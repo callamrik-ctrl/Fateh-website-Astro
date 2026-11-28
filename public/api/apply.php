@@ -37,11 +37,20 @@ if (strlen($digits) !== 10) $e['phone'] = 'Enter a 10-digit phone number.';
 else $a['phone'] = substr($digits, 0, 3) . '-' . substr($digits, 3, 3) . '-' . substr($digits, 6);
 if (!filter_var($a['email'], FILTER_VALIDATE_EMAIL)) $e['email'] = 'Enter a valid email.';
 if (mb_strlen($a['address']) < 5) $e['address'] = 'Enter your home address.';
-if ($a['workAuth'] === '') $e['workAuth'] = 'Please answer this.';
+foreach (['workAuth', 'licence', 'transport', 'fullPart'] as $k) if ($a[$k] === '') $e[$k] = 'Please answer this.';
+if ($a['startDate'] === '') $e['startDate'] = 'Pick the date you can start.';
 if ($a['role'] !== 'Co-op student') {
   if ($a['level'] === '') $e['level'] = 'Choose your level.';
+  if ($a['years'] === '') $e['years'] = 'Please answer this.';
+  if ($a['workType'] === '') $e['workType'] = 'Please answer this.';
+  if ($a['pay'] === '') $e['pay'] = 'Enter the pay you expect.';
 } else {
   if ($a['school'] === '') $e['school'] = 'Enter your school or college.';
+  if ($a['program'] === '') $e['program'] = 'Enter your program or course.';
+  if ($a['teacher'] === '') $e['teacher'] = 'Enter your teacher or co-op contact.';
+  if ($a['placeStart'] === '') $e['placeStart'] = 'Pick the start date.';
+  if ($a['placeEnd'] === '') $e['placeEnd'] = 'Pick the end date.';
+  if ($a['hours'] === '') $e['hours'] = 'Enter hours per week.';
 }
 if (empty($_POST['consent'])) $e['consent'] = 'Please tick the box to continue.';
 

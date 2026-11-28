@@ -20,6 +20,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
     <p class="ja-lead">We are always happy to hear from good plumbers, electricians, helpers and co-op students in Brampton and the GTA. Fill in this short form and your information stays on file. When a spot opens up that fits you, we will call you.</p>
 
     <form id="ja-form" class="ja-card" novalidate enctype="multipart/form-data">
+      <p class="ja-req-note">All questions are required unless marked <em>optional</em>.</p>
       <!-- 1. Role -->
       <fieldset class="ja-step">
         <legend><span>1</span> What are you applying for?</legend>
@@ -47,7 +48,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
         </label>
         <div class="ja-row">
           <label>Unit / Apt # <span class="ja-hint">optional</span> <input name="unit" autocomplete="address-line2" maxlength="20" placeholder="e.g. Unit 12"></label>
-          <label>Postal code <input id="ja-postal" name="postal" autocomplete="postal-code" placeholder="L6X 1A1"></label>
+          <label>Postal code <span class="ja-hint">optional</span> <input id="ja-postal" name="postal" autocomplete="postal-code" placeholder="L6X 1A1"></label>
         </div>
         <p class="ja-note">🔒 Your address is used only for hiring and is never shared.</p>
       </fieldset>
@@ -62,11 +63,13 @@ const canonical = "https://fatehplumelec.com/careers.html";
           </label>
           <label>Driver's licence
             <select name="licence"><option value="">Choose</option><option>G</option><option>G2</option><option>G1</option><option>No licence</option></select>
+            <span class="ja-error" data-err="licence"></span>
           </label>
         </div>
         <div class="ja-row">
           <label>Can you get to job sites on your own?
             <select name="transport"><option value="">Choose</option><option>Yes, I have a car</option><option>Yes, by transit or a ride</option><option>No</option></select>
+            <span class="ja-error" data-err="transport"></span>
           </label>
         </div>
 
@@ -83,23 +86,25 @@ const canonical = "https://fatehplumelec.com/careers.html";
             </label>
             <label>Years of experience
               <select name="years"><option value="">Choose</option><option>None</option><option>Less than 1</option><option>1–2</option><option>3–5</option><option>6–10</option><option>10+</option></select>
+              <span class="ja-error" data-err="years"></span>
             </label>
           </div>
           <label>Type of work you have done
             <select name="workType"><option value="">Choose</option><option>Residential</option><option>Commercial</option><option>Both</option><option>None yet</option></select>
+            <span class="ja-error" data-err="workType"></span>
           </label>
         </div>
 
         <div data-for="coop" hidden>
           <label>School or college <input name="school" placeholder="e.g. Sheridan College, Brampton high school"><span class="ja-error" data-err="school"></span></label>
           <div class="ja-row">
-            <label>Program / course <input name="program" placeholder="e.g. Plumbing techniques, OYAP"></label>
-            <label>Teacher or co-op contact <input name="teacher" placeholder="Name and phone or email"></label>
+            <label>Program / course <input name="program" placeholder="e.g. Plumbing techniques, OYAP"><span class="ja-error" data-err="program"></span></label>
+            <label>Teacher or co-op contact <input name="teacher" placeholder="Name and phone or email"><span class="ja-error" data-err="teacher"></span></label>
           </div>
           <div class="ja-row ja-row-3">
-            <label>Placement starts <input name="placeStart" type="date"></label>
-            <label>Placement ends <input name="placeEnd" type="date"></label>
-            <label>Hours per week <input name="hours" inputmode="numeric" placeholder="e.g. 20"></label>
+            <div class="ja-field"><span class="ja-flabel">Placement starts</span><div class="ja-date" ><button type="button" class="ja-date-btn" aria-haspopup="dialog">📅 <span>Pick a date</span></button><input type="hidden" name="placeStart"></div><span class="ja-error" data-err="placeStart"></span></div>
+            <div class="ja-field"><span class="ja-flabel">Placement ends</span><div class="ja-date" data-min-from="placeStart"><button type="button" class="ja-date-btn" aria-haspopup="dialog">📅 <span>Pick a date</span></button><input type="hidden" name="placeEnd"></div><span class="ja-error" data-err="placeEnd"></span></div>
+            <label>Hours per week <input name="hours" inputmode="numeric" maxlength="3" placeholder="e.g. 20"><span class="ja-error" data-err="hours"></span></label>
           </div>
         </div>
 
@@ -126,9 +131,10 @@ const canonical = "https://fatehplumelec.com/careers.html";
         <div class="ja-row ja-row-3">
           <label>Full or part time
             <select name="fullPart"><option value="">Choose</option><option>Full time</option><option>Part time</option><option>Either</option></select>
+            <span class="ja-error" data-err="fullPart"></span>
           </label>
-          <label>When can you start? <input name="startDate" type="date"></label>
-          <label data-for="trade">Expected pay ($/hour) <input name="pay" inputmode="decimal" placeholder="e.g. 22"></label>
+          <div class="ja-field"><span class="ja-flabel">When can you start?</span><div class="ja-date" data-min="today"><button type="button" class="ja-date-btn" aria-haspopup="dialog">📅 <span>Pick a date</span></button><input type="hidden" name="startDate"></div><span class="ja-error" data-err="startDate"></span></div>
+          <label data-for="trade">Expected pay ($/hour) <input name="pay" inputmode="decimal" maxlength="6" placeholder="e.g. 22"><span class="ja-error" data-err="pay"></span></label>
         </div>
       </fieldset>
 
@@ -168,6 +174,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
     function setErr(name, msg) {
       form.querySelectorAll('[data-err="' + name + '"]').forEach(function (el) { el.textContent = msg || ""; });
       var input = form.querySelector('[name="' + name + '"]');
+      if (input && input.type === "hidden") input = input.previousElementSibling;
       if (input) input.setAttribute("aria-invalid", msg ? "true" : "false");
     }
 
@@ -184,6 +191,71 @@ const canonical = "https://fatehplumelec.com/careers.html";
     var pre = new URLSearchParams(location.search).get("role");
     if (pre) { var m = form.querySelector('[name="role"][value="' + ({ plumbing: "Plumbing", electrical: "Electrical", coop: "Co-op student" }[pre] || "") + '"]'); if (m) m.checked = true; }
     applyRole();
+
+    form.addEventListener("change", function (e) { if (e.target.name) setErr(e.target.name, ""); });
+
+    // ---------- Calendar date picker (same on phones and computers) ----------
+    var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+    function parse(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+    function nice(d) { return d.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric" }); }
+    var openPop = null;
+    function closePop() { if (openPop) { openPop.remove(); openPop = null; } }
+    document.addEventListener("click", function (e) { if (openPop && !e.target.closest(".ja-date")) closePop(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePop(); });
+    form.querySelectorAll(".ja-date").forEach(function (wrap) {
+      var btn = wrap.querySelector(".ja-date-btn"), input = wrap.querySelector("input"), label = btn.querySelector("span");
+      function minDate() {
+        var t = new Date(); t.setHours(0, 0, 0, 0);
+        if (wrap.dataset.min === "today") return t;
+        if (wrap.dataset.minFrom) return parse(form.querySelector('[name="' + wrap.dataset.minFrom + '"]').value);
+        return null;
+      }
+      function setValue(d) {
+        input.value = d ? iso(d) : "";
+        label.textContent = d ? nice(d) : "Pick a date";
+        btn.classList.toggle("has-value", !!d);
+        setErr(input.name, "");
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      wrap.setValue = setValue;
+      btn.addEventListener("click", function () {
+        if (openPop && openPop.parentNode === wrap) { closePop(); return; }
+        closePop();
+        var min = minDate(), sel = parse(input.value);
+        var view = new Date((sel || min || new Date()).getTime()); view.setDate(1);
+        var pop = document.createElement("div");
+        pop.className = "ja-cal"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Choose a date");
+        function render() {
+          var y = view.getFullYear(), m = view.getMonth();
+          var html = '<div class="ja-cal-head"><button type="button" data-nav="-1" aria-label="Previous month">‹</button><strong>' + MONTHS[m] + " " + y + '</strong><button type="button" data-nav="1" aria-label="Next month">›</button></div><div class="ja-cal-grid">';
+          ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(function (w) { html += '<span class="ja-cal-wd">' + w + "</span>"; });
+          var first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), today = iso(new Date());
+          for (var i = 0; i < first; i++) html += "<span></span>";
+          for (var d = 1; d <= days; d++) {
+            var dt = new Date(y, m, d), v = iso(dt), off = min && dt < min;
+            html += '<button type="button" data-day="' + v + '"' + (off ? " disabled" : "") + ' class="' + (sel && v === iso(sel) ? "is-sel " : "") + (v === today ? "is-today" : "") + '">' + d + "</button>";
+          }
+          pop.innerHTML = html + "</div>";
+          var prev = pop.querySelector('[data-nav="-1"]');
+          if (min && (y < min.getFullYear() || (y === min.getFullYear() && m <= min.getMonth()))) prev.disabled = true;
+        }
+        pop.addEventListener("click", function (e) {
+          var b = e.target.closest("button"); if (!b || b.disabled) return;
+          e.stopPropagation();
+          if (b.dataset.nav) { view.setMonth(view.getMonth() + Number(b.dataset.nav)); render(); return; }
+          setValue(parse(b.dataset.day)); closePop(); btn.focus();
+        });
+        render();
+        wrap.appendChild(pop); openPop = pop;
+      });
+    });
+    // If the placement start moves past the end date, clear the end date
+    var ps = form.querySelector('[name="placeStart"]');
+    if (ps) ps.addEventListener("change", function () {
+      var pe = form.querySelector('[name="placeEnd"]');
+      if (pe.value && ps.value && pe.value < ps.value) pe.closest(".ja-date").setValue(null);
+    });
 
     // ---------- Address auto-fill (Google Places) ----------
     var plain = document.getElementById("ja-address");
@@ -222,7 +294,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       formErr.textContent = "";
-      ["role", "name", "phone", "email", "address", "workAuth", "level", "school", "consent", "resume"].forEach(function (n) { setErr(n, ""); });
+      ["role", "name", "phone", "email", "address", "workAuth", "licence", "transport", "level", "years", "workType", "pay", "school", "program", "teacher", "placeStart", "placeEnd", "hours", "fullPart", "startDate", "consent", "resume"].forEach(function (n) { setErr(n, ""); });
       var data = new FormData(form);
       var role = data.get("role") || "";
       var coop = role === "Co-op student";
@@ -233,8 +305,24 @@ const canonical = "https://fatehplumelec.com/careers.html";
       if (!/^\S+@\S+\.\S+$/.test(String(data.get("email") || ""))) bad.email = "Enter a valid email.";
       if (String(data.get("address") || "").trim().length < 5) bad.address = "Enter your home address.";
       if (!data.get("workAuth")) bad.workAuth = "Please answer this.";
-      if (!coop && !data.get("level")) bad.level = "Choose your level.";
-      if (coop && !String(data.get("school") || "").trim()) bad.school = "Enter your school or college.";
+      if (!data.get("licence")) bad.licence = "Please answer this.";
+      if (!data.get("transport")) bad.transport = "Please answer this.";
+      function blank(n) { return !String(data.get(n) || "").trim(); }
+      if (!coop) {
+        if (!data.get("level")) bad.level = "Choose your level.";
+        if (!data.get("years")) bad.years = "Please answer this.";
+        if (!data.get("workType")) bad.workType = "Please answer this.";
+        if (blank("pay")) bad.pay = "Enter the pay you expect.";
+      } else {
+        if (blank("school")) bad.school = "Enter your school or college.";
+        if (blank("program")) bad.program = "Enter your program or course.";
+        if (blank("teacher")) bad.teacher = "Enter your teacher or co-op contact.";
+        if (blank("placeStart")) bad.placeStart = "Pick the start date.";
+        if (blank("placeEnd")) bad.placeEnd = "Pick the end date.";
+        if (blank("hours")) bad.hours = "Enter hours per week.";
+      }
+      if (!data.get("fullPart")) bad.fullPart = "Please answer this.";
+      if (blank("startDate")) bad.startDate = "Pick the date you can start.";
       if (!data.get("consent")) bad.consent = "Please tick the box to continue.";
       var f = form.querySelector('[name="resume"]').files[0];
       if (f && f.size > 5 * 1024 * 1024) bad.resume = "Resume must be under 5 MB.";
@@ -242,7 +330,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
       if (Object.keys(bad).length) {
         formErr.textContent = "Please fix the highlighted fields.";
         var first = form.querySelector('[data-err="' + Object.keys(bad)[0] + '"]');
-        if (first) first.closest("fieldset, label").scrollIntoView({ behavior: "smooth", block: "center" });
+        if (first) first.closest(".ja-field, label, fieldset").scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
       data.append("elapsed", String(Math.round((Date.now() - openedAt) / 1000)));
@@ -288,6 +376,25 @@ const canonical = "https://fatehplumelec.com/careers.html";
   .ja-card input[type="date"], .ja-card input[type="month"] { display: block; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
   .ja-card input[type="date"]::-webkit-date-and-time-value, .ja-card input[type="month"]::-webkit-date-and-time-value { text-align: left; }
   .ja-role-hint { margin: -6px 0 12px; }
+  .ja-req-note { margin: 16px 0 0; color: var(--muted); font-size: .9rem; }
+  .ja-field { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+  .ja-flabel { font-weight: 700; font-size: .95rem; color: var(--ink); }
+  .ja-date { position: relative; min-width: 0; }
+  .ja-date-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+  .ja-date-btn.has-value { color: var(--ink); }
+  .ja-date-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ja-date-btn:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+  .ja-cal { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 300px; max-width: calc(100vw - 40px); padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 18px 40px rgba(15, 23, 42, .22); }
+  .ja-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: var(--ink); }
+  .ja-cal-head button { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font-size: 1.3rem; cursor: pointer; }
+  .ja-cal-head button:disabled { opacity: .35; cursor: default; }
+  .ja-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .ja-cal-wd { font-size: .75rem; font-weight: 700; color: var(--muted); padding: 4px 0; }
+  .ja-cal-grid button { height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .ja-cal-grid button:hover:not(:disabled) { background: rgba(37, 99, 235, .12); }
+  .ja-cal-grid button.is-today { box-shadow: inset 0 0 0 1px var(--brand); }
+  .ja-cal-grid button.is-sel { background: var(--brand); color: #fff; }
+  .ja-cal-grid button:disabled { opacity: .3; cursor: default; }
   .ja-hint { color: var(--muted); font-weight: 400; font-size: .85rem; }
   .ja-note { margin: -4px 0 0; color: var(--muted); font-size: .88rem; }
   .ja-error { color: var(--accent); font-weight: 600; font-size: .88rem; margin: 0; }
