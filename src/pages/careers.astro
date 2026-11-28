@@ -126,7 +126,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
       </fieldset>
 
       <!-- 4. Availability -->
-      <fieldset class="ja-step">
+      <fieldset class="ja-step" data-for="trade">
         <legend><span>4</span> Availability</legend>
         <div class="ja-row ja-row-3">
           <label>Full or part time
@@ -134,13 +134,13 @@ const canonical = "https://fatehplumelec.com/careers.html";
             <span class="ja-error" data-err="fullPart"></span>
           </label>
           <div class="ja-field"><span class="ja-flabel">When can you start?</span><div class="ja-date" data-min="today"><button type="button" class="ja-date-btn" aria-haspopup="dialog">📅 <span>Pick a date</span></button><input type="hidden" name="startDate"></div><span class="ja-error" data-err="startDate"></span></div>
-          <label data-for="trade">Expected pay ($/hour) <input name="pay" inputmode="decimal" maxlength="6" placeholder="e.g. 22"><span class="ja-error" data-err="pay"></span></label>
+          <label>Expected pay ($/hour) <input name="pay" inputmode="decimal" maxlength="6" placeholder="e.g. 22"><span class="ja-error" data-err="pay"></span></label>
         </div>
       </fieldset>
 
       <!-- 5. Finish -->
       <fieldset class="ja-step">
-        <legend><span>5</span> Almost done</legend>
+        <legend><span id="ja-last-num">5</span> Almost done</legend>
         <label>Resume <span class="ja-hint">PDF, Word or a photo · optional · max 5 MB</span>
           <input name="resume" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,image/*">
           <span class="ja-error" data-err="resume"></span>
@@ -184,6 +184,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
       var coop = role === "Co-op student";
       form.querySelectorAll('[data-for="trade"]').forEach(function (el) { el.hidden = coop; });
       form.querySelectorAll('[data-for="coop"]').forEach(function (el) { el.hidden = !coop; });
+      document.getElementById("ja-last-num").textContent = coop ? "4" : "5";
       form.querySelectorAll(".ja-role").forEach(function (el) { el.classList.toggle("is-on", el.querySelector("input").checked); });
       if (role) setErr("role", "");
     }
@@ -321,8 +322,8 @@ const canonical = "https://fatehplumelec.com/careers.html";
         if (blank("placeEnd")) bad.placeEnd = "Pick the end date.";
         if (blank("hours")) bad.hours = "Enter hours per week.";
       }
-      if (!data.get("fullPart")) bad.fullPart = "Please answer this.";
-      if (blank("startDate")) bad.startDate = "Pick the date you can start.";
+      if (!coop && !data.get("fullPart")) bad.fullPart = "Please answer this.";
+      if (!coop && blank("startDate")) bad.startDate = "Pick the date you can start.";
       if (!data.get("consent")) bad.consent = "Please tick the box to continue.";
       var f = form.querySelector('[name="resume"]').files[0];
       if (f && f.size > 5 * 1024 * 1024) bad.resume = "Resume must be under 5 MB.";

@@ -37,9 +37,10 @@ if (strlen($digits) !== 10) $e['phone'] = 'Enter a 10-digit phone number.';
 else $a['phone'] = substr($digits, 0, 3) . '-' . substr($digits, 3, 3) . '-' . substr($digits, 6);
 if (!filter_var($a['email'], FILTER_VALIDATE_EMAIL)) $e['email'] = 'Enter a valid email.';
 if (mb_strlen($a['address']) < 5) $e['address'] = 'Enter your home address.';
-foreach (['workAuth', 'licence', 'transport', 'fullPart'] as $k) if ($a[$k] === '') $e[$k] = 'Please answer this.';
-if ($a['startDate'] === '') $e['startDate'] = 'Pick the date you can start.';
+foreach (['workAuth', 'licence', 'transport'] as $k) if ($a[$k] === '') $e[$k] = 'Please answer this.';
 if ($a['role'] !== 'Co-op student') {
+  if ($a['fullPart'] === '') $e['fullPart'] = 'Please answer this.';
+  if ($a['startDate'] === '') $e['startDate'] = 'Pick the date you can start.';
   if ($a['level'] === '') $e['level'] = 'Choose your level.';
   if ($a['years'] === '') $e['years'] = 'Please answer this.';
   if ($a['workType'] === '') $e['workType'] = 'Please answer this.';
@@ -87,18 +88,25 @@ if ($resume) {
 }
 
 $isCoop = $a['role'] === 'Co-op student';
+// Co-op placement length in weeks (number, so the sheet can sort/compare it)
+$weeks = '';
+if ($isCoop) {
+  $ps = DateTimeImmutable::createFromFormat('!Y-m-d', $a['placeStart']);
+  $pe = DateTimeImmutable::createFromFormat('!Y-m-d', $a['placeEnd']);
+  if ($ps && $pe && $pe >= $ps) $weeks = round(((int) $ps->diff($pe)->days + 1) / 7, 1);
+}
 $row = [
   (new DateTimeImmutable('now', bk_tz()))->format('Y-m-d H:i'), 'New', $a['role'], $a['name'], $a['phone'], $a['email'],
   $a['address'], $a['unit'], $a['postal'], $a['workAuth'], $a['licence'], $a['transport'],
-  $isCoop ? '' : $a['level'], $isCoop ? '' : $a['years'], $isCoop ? '' : $a['workType'], $a['fullPart'],
-  $a['startDate'], $isCoop ? '' : $a['pay'], $a['employer'], $a['position'], $a['empFrom'], $a['empTo'],
+  $isCoop ? '' : $a['level'], $isCoop ? '' : $a['years'], $isCoop ? '' : $a['workType'], $isCoop ? '' : $a['fullPart'],
+  $isCoop ? '' : $a['startDate'], $isCoop ? '' : $a['pay'], $a['employer'], $a['position'], $a['empFrom'], $a['empTo'],
   $a['supName'], $a['supPhone'],
   $isCoop ? $a['school'] : '', $isCoop ? $a['program'] : '', $isCoop ? $a['teacher'] : '', $isCoop ? $a['placeStart'] : '',
-  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $resumeCell, $id,
+  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $weeks, $resumeCell, $id,
 ];
 // Sheet column L ("Can get to job sites") = "No" turns the row red (conditional formatting in the sheet).
 // Stop a cell from being read as a formula
-$row = array_map(fn($v) => preg_match('/^[=+\-@]/', (string) $v) ? "'" . $v : $v, $row);
+$row = array_map(fn($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v, $row);
 
 $saved = false;
 try {
@@ -116,9 +124,10 @@ $lines = ["New job application ($id)" . ($saved ? '' : ' – NOT saved to the sh
 $heads = ['Applying for', 'Full name', 'Phone', 'Email', 'Address', 'Unit / Apt #', 'Postal code', 'Legally entitled to work',
   "Driver's licence", 'Can get to job sites', 'Level', 'Years of experience', 'Residential / commercial', 'Full / part time',
   'Can start', 'Expected pay ($/hr)', 'Last employer', 'Position', 'Worked from', 'Worked to', 'Supervisor name', 'Supervisor phone',
-  'School / college', 'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Resume'];
+  'School / college', 'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Placement length (weeks)', 'Resume'];
 if ($a['transport'] === 'No') $lines[] = '⚠️ Cannot get to job sites on their own';
-foreach (array_slice($row, 2, count($heads)) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v;
+foreach (array_slice($row, 2, count($heads)) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v
+  . ($heads[$i] === 'Placement length (weeks)' ? ' (about ' . round($v / 4.345, 1) . ' months)' : '');
 $lines[] = ''; $lines[] = 'All applications: https://docs.google.com/spreadsheets/d/' . JA_SHEET_ID . '/edit';
 $att = $resume ? [[$id . '-resume.' . $resume[0], JA_RESUME_TYPES[$resume[0]], $resume[1]]] : [];
 bk_mail(BK_NOTIFY_TO, 'New job application – ' . $a['role'] . ' – ' . $a['name'], implode("\n", $lines), $att, $a['email']);
