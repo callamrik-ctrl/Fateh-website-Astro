@@ -23,6 +23,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
       <!-- 1. Role -->
       <fieldset class="ja-step">
         <legend><span>1</span> What are you applying for?</legend>
+        <p class="ja-note ja-role-hint">Pick one first. The questions below change to match your choice.</p>
         <div class="ja-roles" role="radiogroup" aria-label="Applying for">
           <label class="ja-role"><input type="radio" name="role" value="Plumbing"><span class="ja-role-icon" aria-hidden="true">🔧</span><strong>Plumbing</strong><small>Helper, apprentice or licensed</small></label>
           <label class="ja-role"><input type="radio" name="role" value="Electrical"><span class="ja-role-icon" aria-hidden="true">⚡</span><strong>Electrical</strong><small>Helper, apprentice or licensed</small></label>
@@ -45,7 +46,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
           <span class="ja-error" data-err="address"></span>
         </label>
         <div class="ja-row">
-          <label>City <input id="ja-city" name="city" autocomplete="address-level2"></label>
+          <label>Unit / Apt # <span class="ja-hint">optional</span> <input name="unit" autocomplete="address-line2" maxlength="20" placeholder="e.g. Unit 12"></label>
           <label>Postal code <input id="ja-postal" name="postal" autocomplete="postal-code" placeholder="L6X 1A1"></label>
         </div>
         <p class="ja-note">🔒 Your address is used only for hiring and is never shared.</p>
@@ -59,15 +60,11 @@ const canonical = "https://fatehplumelec.com/careers.html";
             <select name="workAuth" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
             <span class="ja-error" data-err="workAuth"></span>
           </label>
-          <label data-for="trade">Are you 18 or older?
-            <select name="adult"><option value="">Choose</option><option>Yes</option><option>No</option></select>
-            <span class="ja-error" data-err="adult"></span>
-          </label>
-        </div>
-        <div class="ja-row">
           <label>Driver's licence
             <select name="licence"><option value="">Choose</option><option>G</option><option>G2</option><option>G1</option><option>No licence</option></select>
           </label>
+        </div>
+        <div class="ja-row">
           <label>Can you get to job sites on your own?
             <select name="transport"><option value="">Choose</option><option>Yes, I have a car</option><option>Yes, by transit or a ride</option><option>No</option></select>
           </label>
@@ -78,7 +75,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
             <label>Your level
               <select name="level">
                 <option value="">Choose</option>
-                <option>Helper / no experience</option>
+                <option>Helper / no experience</option><option>Helper / some experience</option>
                 <option>Apprentice – 1st year</option><option>Apprentice – 2nd year</option><option>Apprentice – 3rd year</option><option>Apprentice – 4th year+</option>
                 <option>Licensed (306A plumber)</option><option>Licensed (309A electrician)</option><option>Other</option>
               </select>
@@ -109,13 +106,16 @@ const canonical = "https://fatehplumelec.com/careers.html";
         <details class="ja-more">
           <summary>Last job (optional)</summary>
           <div class="ja-row">
-            <label>Company <input name="employer"></label>
-            <label>Your position <input name="position"></label>
+            <label>Company <input name="employer" maxlength="80"></label>
+            <label>Your position <input name="position" maxlength="60"></label>
           </div>
-          <div class="ja-row ja-row-3">
+          <div class="ja-row">
             <label>From <input name="empFrom" type="month"></label>
             <label>To <input name="empTo" type="month"></label>
-            <label>Supervisor &amp; phone <input name="supervisor"></label>
+          </div>
+          <div class="ja-row">
+            <label>Supervisor name <input name="supName" maxlength="60" autocomplete="off"></label>
+            <label>Supervisor phone <input name="supPhone" type="tel" inputmode="tel" maxlength="20" placeholder="647-555-1234" autocomplete="off"></label>
           </div>
         </details>
       </fieldset>
@@ -123,16 +123,6 @@ const canonical = "https://fatehplumelec.com/careers.html";
       <!-- 4. Availability -->
       <fieldset class="ja-step">
         <legend><span>4</span> Availability</legend>
-        <p class="ja-label">Days you can work</p>
-        <div class="ja-chips">
-          <label><input type="checkbox" name="days[]" value="Mon"><span>Mon</span></label>
-          <label><input type="checkbox" name="days[]" value="Tue"><span>Tue</span></label>
-          <label><input type="checkbox" name="days[]" value="Wed"><span>Wed</span></label>
-          <label><input type="checkbox" name="days[]" value="Thu"><span>Thu</span></label>
-          <label><input type="checkbox" name="days[]" value="Fri"><span>Fri</span></label>
-          <label><input type="checkbox" name="days[]" value="Sat"><span>Sat</span></label>
-          <label><input type="checkbox" name="days[]" value="Sun"><span>Sun</span></label>
-        </div>
         <div class="ja-row ja-row-3">
           <label>Full or part time
             <select name="fullPart"><option value="">Choose</option><option>Full time</option><option>Part time</option><option>Either</option></select>
@@ -148,19 +138,6 @@ const canonical = "https://fatehplumelec.com/careers.html";
         <label>Resume <span class="ja-hint">PDF, Word or a photo · optional · max 5 MB</span>
           <input name="resume" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,image/*">
           <span class="ja-error" data-err="resume"></span>
-        </label>
-        <p class="ja-label">Languages you speak</p>
-        <div class="ja-chips">
-          <label><input type="checkbox" name="languages[]" value="English"><span>English</span></label>
-          <label><input type="checkbox" name="languages[]" value="Punjabi"><span>Punjabi</span></label>
-          <label><input type="checkbox" name="languages[]" value="Hindi"><span>Hindi</span></label>
-          <label><input type="checkbox" name="languages[]" value="Other"><span>Other</span></label>
-        </div>
-        <label>How did you hear about us?
-          <select name="heard"><option value="">Choose</option><option>Google</option><option>Friend or family</option><option>Instagram / Facebook / TikTok</option><option>Indeed or job site</option><option>School / co-op office</option><option>Saw our van</option><option>Other</option></select>
-        </label>
-        <label>Anything else we should know? <span class="ja-hint">optional</span>
-          <textarea name="about" rows="3" placeholder="Tools you own, certificates (WHMIS, Working at Heights), the kind of work you enjoy…"></textarea>
         </label>
         <label class="ja-consent">
           <input type="checkbox" name="consent" value="yes">
@@ -215,7 +192,6 @@ const canonical = "https://fatehplumelec.com/careers.html";
       function get(t) { var c = comps.find(function (x) { return x.types.indexOf(t) !== -1; }); return c ? c.shortText || c.longText : ""; }
       var line = [get("street_number"), get("route")].filter(Boolean).join(" ");
       plain.value = place.formattedAddress || line;
-      document.getElementById("ja-city").value = get("locality") || get("sublocality") || get("administrative_area_level_3") || "";
       var pc = get("postal_code"); if (pc) document.getElementById("ja-postal").value = pc.toUpperCase();
       setErr("address", "");
     }
@@ -246,7 +222,7 @@ const canonical = "https://fatehplumelec.com/careers.html";
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       formErr.textContent = "";
-      ["role", "name", "phone", "email", "address", "workAuth", "adult", "level", "school", "consent", "resume"].forEach(function (n) { setErr(n, ""); });
+      ["role", "name", "phone", "email", "address", "workAuth", "level", "school", "consent", "resume"].forEach(function (n) { setErr(n, ""); });
       var data = new FormData(form);
       var role = data.get("role") || "";
       var coop = role === "Co-op student";
@@ -257,7 +233,6 @@ const canonical = "https://fatehplumelec.com/careers.html";
       if (!/^\S+@\S+\.\S+$/.test(String(data.get("email") || ""))) bad.email = "Enter a valid email.";
       if (String(data.get("address") || "").trim().length < 5) bad.address = "Enter your home address.";
       if (!data.get("workAuth")) bad.workAuth = "Please answer this.";
-      if (!coop && !data.get("adult")) bad.adult = "Please answer this.";
       if (!coop && !data.get("level")) bad.level = "Choose your level.";
       if (coop && !String(data.get("school") || "").trim()) bad.school = "Enter your school or college.";
       if (!data.get("consent")) bad.consent = "Please tick the box to continue.";
@@ -308,6 +283,11 @@ const canonical = "https://fatehplumelec.com/careers.html";
   .ja-card [aria-invalid="true"] { border-color: var(--accent); }
   .ja-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
   .ja-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .ja-row > label { min-width: 0; }
+  /* iPhone date/month boxes have a built-in minimum width that pushed them off small screens */
+  .ja-card input[type="date"], .ja-card input[type="month"] { display: block; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
+  .ja-card input[type="date"]::-webkit-date-and-time-value, .ja-card input[type="month"]::-webkit-date-and-time-value { text-align: left; }
+  .ja-role-hint { margin: -6px 0 12px; }
   .ja-hint { color: var(--muted); font-weight: 400; font-size: .85rem; }
   .ja-note { margin: -4px 0 0; color: var(--muted); font-size: .88rem; }
   .ja-error { color: var(--accent); font-weight: 600; font-size: .88rem; margin: 0; }

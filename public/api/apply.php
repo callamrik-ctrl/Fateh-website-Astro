@@ -21,12 +21,12 @@ if ((int) ($_POST['elapsed'] ?? 99) < 5) bk_json(['ok' => true]);
 
 $p = fn(string $k, int $max = 200) => mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($_POST[$k] ?? ''))), 0, $max);
 $a = [];
-foreach (['role', 'name', 'phone', 'email', 'address', 'city', 'postal', 'workAuth', 'adult', 'licence', 'transport', 'level',
-          'years', 'workType', 'fullPart', 'startDate', 'pay', 'employer', 'position', 'empFrom', 'empTo', 'supervisor',
-          'school', 'program', 'teacher', 'placeStart', 'placeEnd', 'hours', 'heard'] as $k) $a[$k] = $p($k);
-$a['about'] = mb_substr(trim((string) ($_POST['about'] ?? '')), 0, 1500);
-$a['days'] = implode(', ', array_slice(array_map(fn($d) => mb_substr(trim((string) $d), 0, 10), (array) ($_POST['days'] ?? [])), 0, 7));
-$a['languages'] = implode(', ', array_slice(array_map(fn($d) => mb_substr(trim((string) $d), 0, 20), (array) ($_POST['languages'] ?? [])), 0, 6));
+foreach (['role', 'name', 'phone', 'email', 'address', 'postal', 'workAuth', 'licence', 'transport', 'level',
+          'years', 'workType', 'fullPart', 'startDate', 'pay', 'employer', 'position', 'empFrom', 'empTo',
+          'school', 'program', 'teacher', 'placeStart', 'placeEnd', 'hours'] as $k) $a[$k] = $p($k);
+$a['unit'] = $p('unit', 20);
+$a['supName'] = $p('supName', 60);
+$a['supPhone'] = $p('supPhone', 20);
 
 $e = [];
 if (!in_array($a['role'], JA_ROLES, true)) $e['role'] = 'Choose what you are applying for.';
@@ -39,7 +39,6 @@ if (!filter_var($a['email'], FILTER_VALIDATE_EMAIL)) $e['email'] = 'Enter a vali
 if (mb_strlen($a['address']) < 5) $e['address'] = 'Enter your home address.';
 if ($a['workAuth'] === '') $e['workAuth'] = 'Please answer this.';
 if ($a['role'] !== 'Co-op student') {
-  if ($a['adult'] === '') $e['adult'] = 'Please answer this.';
   if ($a['level'] === '') $e['level'] = 'Choose your level.';
 } else {
   if ($a['school'] === '') $e['school'] = 'Enter your school or college.';
@@ -81,12 +80,14 @@ if ($resume) {
 $isCoop = $a['role'] === 'Co-op student';
 $row = [
   (new DateTimeImmutable('now', bk_tz()))->format('Y-m-d H:i'), 'New', $a['role'], $a['name'], $a['phone'], $a['email'],
-  $a['address'], $a['city'], $a['postal'], $a['workAuth'], $isCoop ? '' : $a['adult'], $a['licence'], $a['transport'],
-  $isCoop ? '' : $a['level'], $isCoop ? '' : $a['years'], $isCoop ? '' : $a['workType'], $a['days'], $a['fullPart'],
-  $a['startDate'], $isCoop ? '' : $a['pay'], $a['employer'], $a['position'], $a['empFrom'], $a['empTo'], $a['supervisor'],
+  $a['address'], $a['unit'], $a['postal'], $a['workAuth'], $a['licence'], $a['transport'],
+  $isCoop ? '' : $a['level'], $isCoop ? '' : $a['years'], $isCoop ? '' : $a['workType'], $a['fullPart'],
+  $a['startDate'], $isCoop ? '' : $a['pay'], $a['employer'], $a['position'], $a['empFrom'], $a['empTo'],
+  $a['supName'], $a['supPhone'],
   $isCoop ? $a['school'] : '', $isCoop ? $a['program'] : '', $isCoop ? $a['teacher'] : '', $isCoop ? $a['placeStart'] : '',
-  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $a['languages'], $a['heard'], $resumeCell, $a['about'], $id,
+  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $resumeCell, $id,
 ];
+// Sheet column L ("Can get to job sites") = "No" turns the row red (conditional formatting in the sheet).
 // Stop a cell from being read as a formula
 $row = array_map(fn($v) => preg_match('/^[=+\-@]/', (string) $v) ? "'" . $v : $v, $row);
 
@@ -103,11 +104,12 @@ try {
 
 // Email the owner (always, so nothing is lost if the sheet is down)
 $lines = ["New job application ($id)" . ($saved ? '' : ' – NOT saved to the sheet, please add it by hand'), ''];
-$heads = ['Applying for', 'Full name', 'Phone', 'Email', 'Address', 'City', 'Postal code', 'Legally entitled to work', '18 or older',
-  "Driver's licence", 'Can get to job sites', 'Level', 'Years of experience', 'Residential / commercial', 'Days available', 'Full / part time',
-  'Can start', 'Expected pay ($/hr)', 'Last employer', 'Position', 'Worked from', 'Worked to', 'Supervisor & phone', 'School / college',
-  'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Languages', 'How they heard about us', 'Resume', 'About'];
-foreach (array_slice($row, 2, 33) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v;
+$heads = ['Applying for', 'Full name', 'Phone', 'Email', 'Address', 'Unit / Apt #', 'Postal code', 'Legally entitled to work',
+  "Driver's licence", 'Can get to job sites', 'Level', 'Years of experience', 'Residential / commercial', 'Full / part time',
+  'Can start', 'Expected pay ($/hr)', 'Last employer', 'Position', 'Worked from', 'Worked to', 'Supervisor name', 'Supervisor phone',
+  'School / college', 'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Resume'];
+if ($a['transport'] === 'No') $lines[] = '⚠️ Cannot get to job sites on their own';
+foreach (array_slice($row, 2, count($heads)) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v;
 $lines[] = ''; $lines[] = 'All applications: https://docs.google.com/spreadsheets/d/' . JA_SHEET_ID . '/edit';
 $att = $resume ? [[$id . '-resume.' . $resume[0], JA_RESUME_TYPES[$resume[0]], $resume[1]]] : [];
 bk_mail(BK_NOTIFY_TO, 'New job application – ' . $a['role'] . ' – ' . $a['name'], implode("\n", $lines), $att, $a['email']);
