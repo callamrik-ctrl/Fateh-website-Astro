@@ -88,21 +88,33 @@ if ($resume) {
 }
 
 $isCoop = $a['role'] === 'Co-op student';
-// Co-op placement length in weeks (number, so the sheet can sort/compare it)
+// Co-op placement length, e.g. "18 weeks 2 days" (start and end day both counted)
 $weeks = '';
 if ($isCoop) {
   $ps = DateTimeImmutable::createFromFormat('!Y-m-d', $a['placeStart']);
   $pe = DateTimeImmutable::createFromFormat('!Y-m-d', $a['placeEnd']);
-  if ($ps && $pe && $pe >= $ps) $weeks = round(((int) $ps->diff($pe)->days + 1) / 7, 1);
+  if ($ps && $pe && $pe >= $ps) {
+    $days = (int) $ps->diff($pe)->days + 1;
+    $w = intdiv($days, 7); $d = $days % 7;
+    $parts = [];
+    if ($w) $parts[] = $w . ($w === 1 ? ' week' : ' weeks');
+    if ($d || !$w) $parts[] = $d . ($d === 1 ? ' day' : ' days');
+    $weeks = implode(' ', $parts);
+  }
 }
+// Easy-to-read dates in the sheet: "Apr 15, 2027" and "Nov 2025"
+$niceDay = function (string $v): string { $d = DateTimeImmutable::createFromFormat('!Y-m-d', $v); return $d ? $d->format('M j, Y') : $v; };
+$niceMonth = function (string $v): string { $d = DateTimeImmutable::createFromFormat('!Y-m', $v); return $d ? $d->format('M Y') : $v; };
+foreach (['startDate', 'placeStart', 'placeEnd'] as $k) $a[$k] = $niceDay($a[$k]);
+foreach (['empFrom', 'empTo'] as $k) $a[$k] = $niceMonth($a[$k]);
 $row = [
   (new DateTimeImmutable('now', bk_tz()))->format('Y-m-d H:i'), 'New', $a['role'], $a['name'], $a['phone'], $a['email'],
   $a['address'], $a['unit'], $a['postal'], $a['workAuth'], $a['licence'], $a['transport'],
   $isCoop ? '' : $a['level'], $isCoop ? '' : $a['years'], $isCoop ? '' : $a['workType'], $isCoop ? '' : $a['fullPart'],
   $isCoop ? '' : $a['startDate'], $isCoop ? '' : $a['pay'], $a['employer'], $a['position'], $a['empFrom'], $a['empTo'],
-  $a['supName'], $a['supPhone'],
+  $a['supName'], $a['supPhone'], $weeks,
   $isCoop ? $a['school'] : '', $isCoop ? $a['program'] : '', $isCoop ? $a['teacher'] : '', $isCoop ? $a['placeStart'] : '',
-  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $weeks, $resumeCell, $id,
+  $isCoop ? $a['placeEnd'] : '', $isCoop ? $a['hours'] : '', $resumeCell, $id,
 ];
 // Sheet column L ("Can get to job sites") = "No" turns the row red (conditional formatting in the sheet).
 // Stop a cell from being read as a formula
@@ -124,10 +136,9 @@ $lines = ["New job application ($id)" . ($saved ? '' : ' – NOT saved to the sh
 $heads = ['Applying for', 'Full name', 'Phone', 'Email', 'Address', 'Unit / Apt #', 'Postal code', 'Legally entitled to work',
   "Driver's licence", 'Can get to job sites', 'Level', 'Years of experience', 'Residential / commercial', 'Full / part time',
   'Can start', 'Expected pay ($/hr)', 'Last employer', 'Position', 'Worked from', 'Worked to', 'Supervisor name', 'Supervisor phone',
-  'School / college', 'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Placement length (weeks)', 'Resume'];
+  'Placement length', 'School / college', 'Program', 'Teacher / co-op contact', 'Placement start', 'Placement end', 'Hours per week', 'Resume'];
 if ($a['transport'] === 'No') $lines[] = '⚠️ Cannot get to job sites on their own';
-foreach (array_slice($row, 2, count($heads)) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v
-  . ($heads[$i] === 'Placement length (weeks)' ? ' (about ' . round($v / 4.345, 1) . ' months)' : '');
+foreach (array_slice($row, 2, count($heads)) as $i => $v) if ((string) $v !== '') $lines[] = $heads[$i] . ': ' . $v;
 $lines[] = ''; $lines[] = 'All applications: https://docs.google.com/spreadsheets/d/' . JA_SHEET_ID . '/edit';
 $att = $resume ? [[$id . '-resume.' . $resume[0], JA_RESUME_TYPES[$resume[0]], $resume[1]]] : [];
 bk_mail(BK_NOTIFY_TO, 'New job application – ' . $a['role'] . ' – ' . $a['name'], implode("\n", $lines), $att, $a['email']);
