@@ -113,7 +113,7 @@ try {
   if (bk_mock()) { @file_put_contents(sys_get_temp_dir() . '/ja_mock_rows.log', json_encode($row) . "\n", FILE_APPEND); $saved = true; }
   else {
     $url = 'https://sheets.googleapis.com/v4/spreadsheets/' . rawurlencode(JA_SHEET_ID) . '/values/'
-         . rawurlencode(JA_SHEET_TAB . '!A1') . ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
+         . rawurlencode(JA_SHEET_TAB . '!A1') . ':append?valueInputOption=RAW&insertDataOption=OVERWRITE';
     $r = bk_api('POST', $url, ['values' => [$row]]);
     $saved = !empty($r['updates']);
   }
