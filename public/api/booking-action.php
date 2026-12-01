@@ -21,10 +21,10 @@ function ba_page(string $title, string $body, string $tone = ''): void {
      . 'h1{font-size:1.25rem;margin:0 0 12px}.msg{border:1px solid;border-radius:10px;padding:12px 14px;font-weight:600;margin-bottom:14px}'
      . 'dl{margin:0 0 16px;display:grid;grid-template-columns:90px 1fr;gap:6px 10px}dt{color:#6b7280}dd{margin:0;font-weight:600}'
      . 'button,select{width:100%;font-size:1.05rem;padding:14px;border-radius:10px;border:0;margin-top:10px;cursor:pointer}'
-     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#16a34a;color:#fff}.b{background:#2563eb;color:#fff}.r{background:#fff;color:#b91c1c;border:1px solid #fca5a5}'
+     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#16a34a;color:#fff}.b{background:#2563eb;color:#fff}.r{background:#dc2626;color:#fff}.o{background:#ea580c;color:#fff}'
      . 'a{color:#2563eb}.small{color:#6b7280;font-size:.9rem;margin-top:12px}'
      . '.dist{background:#eff6ff;border-radius:10px;padding:12px 14px;margin-bottom:10px}.dist span{color:#6b7280;font-size:.85rem}'
-     . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#fff;color:#111827;border:1px solid #d1d5db}'
+     . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#0d9488;color:#fff}'
      . '</style></head><body><div class="card">' . $box . $body . '</div></body></html>';
   exit;
 }
@@ -247,6 +247,6 @@ $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . b
 ba_page('Online booking', $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
   . ($status === 'new' ? $btn('confirm', 'g', '✅ Confirm and send WhatsApp') : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
-  . '<a href="' . ba_h($self) . '&a=return"><button class="w" type="button">↩️ Return visit (went, need to come back)</button></a>'
+  . '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>'
   . '<a href="' . ba_h($self) . '&a=decline"><button class="r" type="button">❌ Decline / cancel</button></a>'
   . '<p class="small">The customer gets the WhatsApp message from ' . ba_h(BK_TWILIO_FROM) . '.</p>');
