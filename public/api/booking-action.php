@@ -132,6 +132,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       $warn = ba_send($phone, 'cancelled', [$first, $date, $time]);
       ba_page('❌ Cancelled. The entry stays on the calendar in grey and the time is free again' . ($warn ? '.' : '. The customer got the WhatsApp cancellation.'), $warn . $mkDetails('declined'), 'warn');
     }
+    if ($action === 'return') {
+      // This visit stays as it is; a new yellow "Return visit" entry is made (customer gets WhatsApp only on Confirm)
+      $win = bk_window((string) ($_POST['date'] ?? ''), (string) ($_POST['start'] ?? ''));
+      if (!$win) ba_page('Please pick a day and time.', '<p><a href="' . ba_h($self) . '&a=return">Go back</a></p>', 'bad');
+      [$ns, $ne] = $win;
+      if (!bk_window_bookable($ns, true)) ba_page('That time has already passed. Pick another one.', '<p><a href="' . ba_h($self) . '&a=return">Go back</a></p>', 'bad');
+      $newId = 'bk' . bin2hex(random_bytes(10));
+      $newLink = bk_action_url($newId);
+      $base = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED|CANCELLED|MOVED[^:]*):\s*/', '', (string) ($ev['summary'] ?? ''));
+      $base = preg_replace('/^Return visit – /', '', $base);
+      $note = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 1000);
+      $desc = str_replace(bk_action_url($id), $newLink, (string) ($ev['description'] ?? ''));
+      $desc = preg_replace('/^(Customer:)/m', 'RETURN VISIT – first visit: ' . $date . ', ' . $time . "\n\n$1", $desc, 1);
+      $desc = preg_replace('/^Service:[ \t]*(?!Return visit)/m', 'Service: Return visit – ', $desc, 1);
+      if ($note !== '') {
+        $pos = strpos($desc, "Details:\n");
+        if ($pos !== false) $desc = substr_replace($desc, "Details:\nReturn visit: " . $note . "\n\nFirst visit notes:\n", $pos, strlen("Details:\n"));
+      }
+      $priv = $ev['extendedProperties']['private'] ?? [];
+      $newEv = [
+        'id' => $newId, 'summary' => 'NEW: Return visit – ' . $base, 'location' => $addr, 'description' => $desc,
+        'start' => ['dateTime' => $ns->format(DATE_RFC3339), 'timeZone' => BK_TZ],
+        'end' => ['dateTime' => $ne->format(DATE_RFC3339), 'timeZone' => BK_TZ],
+        'colorId' => BK_COLOR_NEW,
+        'extendedProperties' => ['private' => ['bkStatus' => 'new', 'bkReturnOf' => $id] + $priv],
+      ];
+      bk_insert_event($newEv);
+      bk_sheet_log($newEv, 'New (yellow) – return visit');
+      [$nd, $nt] = bk_when_parts($ns);
+      ba_page('↩️ Return visit made for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
+        '<p>This visit stays green. Open the new entry and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
+        . '<p><a href="' . ba_h($newLink) . '"><button class="g" type="button">Open the return visit</button></a></p>', 'ok');
+    }
     if ($action === 'reschedule') {
       $win = bk_window((string) ($_POST['date'] ?? ''), (string) ($_POST['start'] ?? ''));
       if (!$win) ba_page('Please pick a new time.', '<p><a href="' . ba_h($self) . '&a=reschedule">Go back</a></p>', 'bad');
@@ -182,7 +215,8 @@ if ($action === 'decline') {
 }
 
 // ---- Pick a new time ----
-if ($action === 'reschedule') {
+if ($action === 'reschedule' || $action === 'return') {
+  $isReturn = $action === 'return';
   // Owner view: also shows short-notice open times (e.g. later today), not only 12+ hours ahead
   try { $days = bk_slots(true); } catch (Throwable $e) { $days = []; }
   $opts = '';
@@ -196,11 +230,14 @@ if ($action === 'reschedule') {
     }
   }
   if ($opts === '') ba_page('No open times in the next 2 weeks.', '<p>Call the customer to set a time: <a href="tel:' . ba_h(bk_e164($phone)) . '">' . ba_h($phone) . '</a></p>', 'warn');
-  ba_page('Change the time', $details
+  ba_page($isReturn ? 'Return visit: pick the day and time' : 'Change the time', $details
+    . ($isReturn ? '<p class="small">This visit stays as it is (green). A new <b>yellow</b> "Return visit" entry is made with the same customer details. The customer gets a WhatsApp only when you press Confirm on it.</p>' : '')
     . '<form method="post" action="' . ba_h($self) . '" onsubmit="var v=this.slot.value.split(\'|\');this.date.value=v[0];this.start.value=v[1];this.querySelector(\'button\').disabled=true">'
-    . '<input type="hidden" name="a" value="reschedule"><input type="hidden" name="date"><input type="hidden" name="start">'
+    . '<input type="hidden" name="a" value="' . ($isReturn ? 'return' : 'reschedule') . '"><input type="hidden" name="date"><input type="hidden" name="start">'
     . '<select name="slot" required>' . $opts . '</select>'
-    . '<button class="b" type="submit">🔁 Move booking and send WhatsApp</button></form>'
+    . ($isReturn ? '<textarea name="note" placeholder="What is left to do / parts to bring (optional)" style="width:100%;box-sizing:border-box;margin-top:10px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem;min-height:70px"></textarea>'
+                 . '<button class="b" type="submit">↩️ Make return visit</button>'
+                 : '<button class="b" type="submit">🔁 Move booking and send WhatsApp</button>') . '</form>'
     . '<p class="small"><a href="' . ba_h($self) . '">← Back</a></p>');
 }
 
@@ -210,5 +247,6 @@ $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . b
 ba_page('Online booking', $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
   . ($status === 'new' ? $btn('confirm', 'g', '✅ Confirm and send WhatsApp') : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
+  . '<a href="' . ba_h($self) . '&a=return"><button class="w" type="button">↩️ Return visit (went, need to come back)</button></a>'
   . '<a href="' . ba_h($self) . '&a=decline"><button class="r" type="button">❌ Decline / cancel</button></a>'
   . '<p class="small">The customer gets the WhatsApp message from ' . ba_h(BK_TWILIO_FROM) . '.</p>');
