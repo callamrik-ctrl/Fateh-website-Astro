@@ -247,6 +247,7 @@ $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . b
 ba_page('Online booking', $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
   . ($status === 'new' ? $btn('confirm', 'g', '✅ Confirm and send WhatsApp') : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
-  . '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>'
+  // Return visit only on confirmed bookings (a new/yellow one hasn't been visited yet)
+  . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>')
   . '<a href="' . ba_h($self) . '&a=decline"><button class="r" type="button">❌ Decline / cancel</button></a>'
   . '<p class="small">The customer gets the WhatsApp message from ' . ba_h(BK_TWILIO_FROM) . '.</p>');
