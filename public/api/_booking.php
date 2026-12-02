@@ -310,7 +310,8 @@ function bk_slots(bool $owner = false): array {
 }
 
 function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): array {
-  $addr = $b['address'] . ($b['unit'] ? ', ' . $b['unit'] : '') . ', ' . $b['city'] . ', ON ' . $b['postal'];
+  // fullAddress: already-formatted address (used by "Book again"); otherwise built from the form parts
+  $addr = !empty($b['fullAddress']) ? $b['fullAddress'] : $b['address'] . ($b['unit'] ? ', ' . $b['unit'] : '') . ', ' . $b['city'] . ', ON ' . $b['postal'];
   // Our own event id (Google allows 0-9 + a-v), so the signed owner link can go in the description
   $id = 'bk' . bin2hex(random_bytes(10));
   try { $link = bk_action_url($id); } catch (Throwable $e) { $link = ''; }

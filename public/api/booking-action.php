@@ -51,7 +51,53 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'moved') {
     $toLink ? '<p><a href="' . ba_h($toLink) . '"><button class="g" type="button">Open the new booking</button></a></p>' : '', 'warn');
 }
 if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
-  ba_page('This booking was cancelled. It stays on the calendar in grey for the record.', '<p>To book this customer again, make a new booking (ask Claude or use the owner booking page).</p>', 'warn');
+  // Cancelled: offer "Book again" (same customer details, job box pre-filled and editable, new yellow booking)
+  $self = '?b=' . rawurlencode($code);
+  $act = (string) ($_REQUEST['a'] ?? '');
+  $desc0 = strip_tags((string) ($ev['description'] ?? ''));
+  $get0 = fn($label) => preg_match('/^' . $label . ':[ \t]*(.*)$/m', $desc0, $m) ? trim($m[1]) : '';
+  $oldService = preg_replace('/^Return visit – /u', '', $get0('Service'));
+  $oldDetails = preg_match('/^Details:\s*\n(.*?)(?:\n\s*\nPhotos:|\z)/ms', $desc0, $m) ? trim($m[1]) : '';
+  if ($act === 'again' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    $win = bk_window((string) ($_POST['date'] ?? ''), (string) ($_POST['start'] ?? ''));
+    if (!$win || !bk_window_bookable($win[0], true)) ba_page('Please pick a day and time that has not passed.', '<p><a href="' . ba_h($self) . '&a=again">Go back</a></p>', 'bad');
+    $loc = (string) ($ev['location'] ?? '');
+    [$fn, $ln] = array_pad(preg_split('/\s+/', $get0('Customer'), 2), 2, '');
+    [, $ph] = bk_event_customer($ev);
+    $city = preg_match('/,\s*([^,]+),\s*ON\b/u', $loc, $m) ? trim($m[1]) : 'Brampton';
+    $svc = mb_substr(trim((string) ($_POST['service'] ?? '')), 0, 80) ?: ($oldService ?: 'Service call');
+    $b = [
+      'firstName' => $fn, 'lastName' => $ln, 'phone' => $ph, 'email' => $get0('Email'),
+      'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => $city, 'postal' => '',
+      'service' => $svc, 'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 2000) ?: '(none given)',
+      'lat' => '', 'lng' => '', 'photoCount' => 0, 'source' => 'Owner (book again)',
+    ];
+    try { $newEv = bk_create_event($b, $win[0], $win[1]); }
+    catch (Throwable $e) { error_log('[booking] book again: ' . $e->getMessage()); ba_page('Could not save to the calendar. Try again.', '', 'bad'); }
+    bk_sheet_log($newEv, 'New');
+    $newLink = bk_action_url((string) $newEv['id']);
+    [$nd, $nt] = bk_when_parts($win[0]);
+    ba_page('📅 Booked again for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
+      '<p>Open the new booking and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
+      . '<p><a href="' . ba_h($newLink) . '"><button class="g" type="button">Open the new booking</button></a></p>', 'ok');
+  }
+  if ($act === 'again') {
+    $opts = ba_slot_opts();
+    if ($opts === '') ba_page('No open times in the next 2 weeks.', '<p><a href="' . ba_h($self) . '">← Back</a></p>', 'warn');
+    $ta = 'width:100%;box-sizing:border-box;margin-top:4px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem';
+    ba_page('Book again: same customer, new day and time',
+      '<p class="small">Name, phone and address are copied from the cancelled booking. Change the job below if it is new work.</p>'
+      . '<form method="post" action="' . ba_h($self) . '" onsubmit="var v=this.slot.value.split(\'|\');this.date.value=v[0];this.start.value=v[1];this.querySelector(\'button\').disabled=true">'
+      . '<input type="hidden" name="a" value="again"><input type="hidden" name="date"><input type="hidden" name="start">'
+      . '<select name="slot" required>' . $opts . '</select>'
+      . '<p style="margin:12px 0 0;font-weight:600">Job <span style="font-weight:400;color:#9ca3af">(not shown to customer)</span></p>'
+      . '<input name="service" value="' . ba_h($oldService) . '" style="' . $ta . '">'
+      . '<textarea name="details" style="' . $ta . ';min-height:80px">' . ba_h($oldDetails) . '</textarea>'
+      . '<button class="b" type="submit">📅 Make the new booking</button></form>'
+      . '<p class="small"><a href="' . ba_h($self) . '">← Back</a></p>');
+  }
+  ba_page('This booking was cancelled. It stays on the calendar in grey for the record.',
+    '<p><a href="' . ba_h($self) . '&a=again"><button class="b" type="button">📅 Book again (same customer)</button></a></p>', 'warn');
 }
 
 $start = new DateTimeImmutable($ev['start']['dateTime'] ?? 'now', bk_tz());
@@ -88,6 +134,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' && ($_REQUEST['a'] ?? '') === 
       . ba_h(sprintf('%F,%F,%F,%F', $dist['lng'] - $d * 2, $dist['lat'] - $d, $dist['lng'] + $d * 2, $dist['lat'] + $d)) . '&layer=mapnik&marker=' . ba_h(sprintf('%F,%F', $dist['lat'], $dist['lng'])) . '"></iframe>';
   }
   if ($addr !== '') $where .= '<a href="' . ba_h(bk_directions_url($addr)) . '" target="_blank" rel="noopener"><button class="w" type="button">🗺️ Directions in Google Maps (live traffic)</button></a>';
+}
+
+/** <option>s for the owner time picker: open times plus busy ones (marked), next 2 weeks, owner view. */
+function ba_slot_opts(): string {
+  try { $days = bk_slots(true); } catch (Throwable $e) { $days = []; }
+  $opts = '';
+  foreach ($days as $d) {
+    $label = (new DateTimeImmutable($d['date'], bk_tz()))->format('D, M j');
+    foreach ($d['windows'] as $w) {
+      // Owner can also pick a time that overlaps another job (shown as busy); times already started are left out
+      $free = $w['available'];
+      if (!$free && !($w['booked'] && bk_window_bookable(bk_window($d['date'], $w['start'])[0], true))) continue;
+      $opts .= '<option value="' . ba_h($d['date'] . '|' . $w['start']) . '">' . ba_h($label . ', ' . $w['label'] . ($free ? '' : '  ⚠️ busy – overlaps another job')) . '</option>';
+    }
+  }
+  return $opts;
 }
 
 /** Mark the event confirmed (green) and remember the status. */
@@ -228,24 +290,15 @@ if ($action === 'decline') {
 if ($action === 'reschedule' || $action === 'return') {
   $isReturn = $action === 'return';
   // Owner view: also shows short-notice open times (e.g. later today), not only 12+ hours ahead
-  try { $days = bk_slots(true); } catch (Throwable $e) { $days = []; }
-  $opts = '';
-  foreach ($days as $d) {
-    $label = (new DateTimeImmutable($d['date'], bk_tz()))->format('D, M j');
-    foreach ($d['windows'] as $w) {
-      // Owner can also pick a time that overlaps another job (shown as busy); times already started are left out
-      $free = $w['available'];
-      if (!$free && !($w['booked'] && bk_window_bookable(bk_window($d['date'], $w['start'])[0], true))) continue;
-      $opts .= '<option value="' . ba_h($d['date'] . '|' . $w['start']) . '">' . ba_h($label . ', ' . $w['label'] . ($free ? '' : '  ⚠️ busy – overlaps another job')) . '</option>';
-    }
-  }
+  $opts = ba_slot_opts();
   if ($opts === '') ba_page('No open times in the next 2 weeks.', '<p>Call the customer to set a time: <a href="tel:' . ba_h(bk_e164($phone)) . '">' . ba_h($phone) . '</a></p>', 'warn');
   ba_page($isReturn ? 'Return visit: pick the day and time' : 'Change the time', $details
     . ($isReturn ? '<p class="small">This visit stays as it is (green). A new <b>yellow</b> "Return visit" entry is made with the same customer details. The customer gets a WhatsApp only when you press Confirm on it.</p>' : '')
     . '<form method="post" action="' . ba_h($self) . '" onsubmit="var v=this.slot.value.split(\'|\');this.date.value=v[0];this.start.value=v[1];this.querySelector(\'button\').disabled=true">'
     . '<input type="hidden" name="a" value="' . ($isReturn ? 'return' : 'reschedule') . '"><input type="hidden" name="date"><input type="hidden" name="start">'
     . '<select name="slot" required>' . $opts . '</select>'
-    . ($isReturn ? '<textarea name="note" placeholder="What is left to do / parts to bring (optional)" style="width:100%;box-sizing:border-box;margin-top:10px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem;min-height:70px"></textarea>'
+    . ($isReturn ? '<p style="margin:12px 0 0;font-weight:600">Note <span style="font-weight:400;color:#9ca3af">(not shown to customer)</span></p>'
+                 . '<textarea name="note" placeholder="What is left to do / parts to bring (optional)" style="width:100%;box-sizing:border-box;margin-top:10px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem;min-height:70px"></textarea>'
                  . '<button class="b" type="submit">↩️ Make return visit</button>'
                  : '<button class="b" type="submit">🔁 Move booking and send WhatsApp</button>') . '</form>'
     . '<p class="small"><a href="' . ba_h($self) . '">← Back</a></p>');
