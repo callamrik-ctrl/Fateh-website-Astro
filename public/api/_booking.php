@@ -320,7 +320,7 @@ function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): 
     !empty($b['source']) ? 'Booked by: ' . $b['source'] : '',
     '',
     'Customer: ' . $b['firstName'] . ' ' . $b['lastName'],
-    'Phone: ' . $b['phone'],
+    'Phone: ' . bk_wa_html($b['phone']),
     'Email: ' . $b['email'],
     'Address: ' . $addr,
     'Service: ' . $b['service'],
@@ -584,7 +584,7 @@ function bk_event_customer(array $ev): array {
   $phone = $p['bkPhone'] ?? '';
   $desc = (string) ($ev['description'] ?? '');
   if ($first === '' && preg_match('/^Customer:\s*(\S+)/m', $desc, $m)) $first = $m[1];
-  if ($phone === '' && preg_match('/^Phone:\s*([\d -]+)/m', $desc, $m)) $phone = trim($m[1]);
+  if ($phone === '' && preg_match('/^Phone:\s*([\d -]+)/m', strip_tags($desc), $m)) $phone = trim($m[1]);
   return [$first ?: 'there', $phone];
 }
 
@@ -657,10 +657,18 @@ function bk_sheet_row(string $id): array {
 
 function bk_sheet_now(): string { return (new DateTimeImmutable('now', bk_tz()))->format('Y-m-d H:i'); }
 
+/** WhatsApp chat link for a 10-digit Canadian number, e.g. https://wa.me/16475551234 */
+function bk_wa_url(string $phone): string { return 'https://wa.me/' . ltrim(bk_e164($phone), '+'); }
+
+/** Phone shown as a link that opens WhatsApp (used in calendar descriptions, so tapping it opens WhatsApp, not a call). */
+function bk_wa_html(string $phone): string {
+  return '<a href="' . bk_wa_url($phone) . '">' . htmlspecialchars($phone, ENT_QUOTES) . '</a>';
+}
+
 /** Full row for a booking, read from its calendar event. */
 function bk_sheet_row_from_event(array $ev, string $status): array {
   $desc = (string) ($ev['description'] ?? '');
-  $get = fn($label) => preg_match('/^' . $label . ':[ \t]*(.*)$/m', $desc, $m) ? trim($m[1]) : '';
+  $get = fn($label) => preg_match('/^' . $label . ':[ \t]*(.*)$/m', $desc, $m) ? trim(strip_tags($m[1])) : '';
   $details = preg_match('/^Details:\s*\n(.*?)(?:\n\s*\nPhotos:|\z)/ms', $desc, $m) ? trim($m[1]) : '';
   $s = (new DateTimeImmutable($ev['start']['dateTime'] ?? 'now'))->setTimezone(bk_tz());
   $e = (new DateTimeImmutable($ev['end']['dateTime'] ?? 'now'))->setTimezone(bk_tz());
