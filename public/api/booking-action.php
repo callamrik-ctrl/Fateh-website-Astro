@@ -21,10 +21,10 @@ function ba_page(string $title, string $body, string $tone = ''): void {
      . 'h1{font-size:1.25rem;margin:0 0 12px}.msg{border:1px solid;border-radius:10px;padding:12px 14px;font-weight:600;margin-bottom:14px}'
      . 'dl{margin:0 0 16px;display:grid;grid-template-columns:90px 1fr;gap:6px 10px}dt{color:#6b7280}dd{margin:0;font-weight:600}'
      . 'button,select{width:100%;font-size:1.05rem;padding:14px;border-radius:10px;border:0;margin-top:10px;cursor:pointer}'
-     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#16a34a;color:#fff}.b{background:#2563eb;color:#fff}.r{background:#dc2626;color:#fff}.o{background:#ea580c;color:#fff}'
+     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#dcfce7;color:#166534;border:1px solid #86efac}.b{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}.r{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.o{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}'
      . 'a{color:#2563eb}.small{color:#6b7280;font-size:.9rem;margin-top:12px}'
      . '.dist{background:#eff6ff;border-radius:10px;padding:12px 14px;margin-bottom:10px}.dist span{color:#6b7280;font-size:.85rem}'
-     . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#0d9488;color:#fff}'
+     . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#ccfbf1;color:#115e59;border:1px solid #5eead4}'
      . '</style></head><body><div class="card">' . $box . $body . '</div></body></html>';
   exit;
 }
@@ -115,7 +115,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   try {
     if ($action === 'confirm') {
       if ($status !== 'new') ba_page('Already confirmed. No new message was sent.', $details, 'ok');
-      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, ba_mark($ev))), 'Confirmed (green)');
+      $isRet = !empty($ev['extendedProperties']['private']['bkReturnOf']) || stripos((string) ($ev['summary'] ?? ''), 'Return visit') !== false;
+      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, ba_mark($ev))), $isRet ? 'Return visit – Confirmed (green)' : 'Confirmed (green)');
       $warn = ba_send($phone, 'confirmed', [$first, $date, $time, $addr]);
       ba_page('✅ Confirmed. The calendar entry is now green' . ($warn ? '.' : ' and the customer got the WhatsApp confirmation.'), $warn . $mkDetails('confirmed'), 'ok');
     }
@@ -159,7 +160,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         'extendedProperties' => ['private' => ['bkStatus' => 'new', 'bkReturnOf' => $id] + $priv],
       ];
       bk_insert_event($newEv);
-      bk_sheet_log($newEv, 'New (yellow) – return visit');
+      bk_sheet_log($newEv, 'Return visit – New (yellow)');
       [$nd, $nt] = bk_when_parts($ns);
       ba_page('↩️ Return visit made for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
         '<p>This visit stays green. Open the new entry and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
