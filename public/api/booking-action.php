@@ -60,7 +60,7 @@ $start = $start->setTimezone(bk_tz());
 [$date, $time] = bk_when_parts($start);
 $addr = (string) ($ev['location'] ?? '');
 $status = $ev['extendedProperties']['private']['bkStatus'] ?? 'new';
-$name = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED):\s*/', '', (string) ($ev['summary'] ?? ''));
+$name = ba_base((string) ($ev['summary'] ?? ''));
 $self = '?b=' . rawurlencode($code);
 // Email, job details and photos, read from the calendar entry's description
 $descText = (string) ($ev['description'] ?? '');
@@ -91,11 +91,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' && ($_REQUEST['a'] ?? '') === 
 }
 
 /** Mark the event confirmed (green) and remember the status. */
+function ba_base(string $summary): string {
+  // Strip status prefixes: "NEW:", "CONFIRMED:", "RETURN VISIT – CONFIRMED:", "MOVED → …:" etc., and an old "Return visit – " label
+  $s = preg_replace('/^(RETURN VISIT – (NEW|CONFIRMED)|NEW|CONFIRMED|RESCHEDULED|CANCELLED|MOVED[^:]*):\s*/u', '', $summary);
+  return preg_replace('/^Return visit – /u', '', $s);
+}
+
 function ba_mark(array $ev, array $extra = []): array {
   $priv = $ev['extendedProperties']['private'] ?? [];
   $priv['bkStatus'] = 'confirmed';
-  $summary = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED):\s*/', '', (string) ($ev['summary'] ?? ''));
-  return ['colorId' => BK_COLOR_CONFIRMED, 'summary' => 'CONFIRMED: ' . $summary, 'extendedProperties' => ['private' => $priv]] + $extra;
+  $raw = (string) ($ev['summary'] ?? '');
+  $isRet = !empty($priv['bkReturnOf']) || stripos($raw, 'return visit') !== false;
+  $title = ($isRet ? 'RETURN VISIT – CONFIRMED: ' : 'CONFIRMED: ') . ba_base($raw);
+  return ['colorId' => $isRet ? BK_COLOR_RETURN : BK_COLOR_CONFIRMED, 'summary' => $title, 'extendedProperties' => ['private' => $priv]] + $extra;
 }
 
 function ba_send(string $phone, string $template, array $vars): string {
@@ -128,7 +136,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       // Kept on the calendar in grey (marked "free", so the time opens up again for bookings)
       $priv = $ev['extendedProperties']['private'] ?? [];
       $priv['bkStatus'] = 'declined';
-      $summary = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED|CANCELLED):\s*/', '', (string) ($ev['summary'] ?? ''));
+      $summary = ba_base((string) ($ev['summary'] ?? ''));
       bk_patch_event($id, ['colorId' => BK_COLOR_CANCELLED, 'summary' => 'CANCELLED: ' . $summary, 'transparency' => 'transparent',
                            'extendedProperties' => ['private' => $priv]]);
       bk_sheet_log($ev, 'Cancelled');
@@ -143,8 +151,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       if (!bk_window_bookable($ns, true)) ba_page('That time has already passed. Pick another one.', '<p><a href="' . ba_h($self) . '&a=return">Go back</a></p>', 'bad');
       $newId = 'bk' . bin2hex(random_bytes(10));
       $newLink = bk_action_url($newId);
-      $base = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED|CANCELLED|MOVED[^:]*):\s*/', '', (string) ($ev['summary'] ?? ''));
-      $base = preg_replace('/^Return visit – /', '', $base);
+      $base = ba_base((string) ($ev['summary'] ?? ''));
       $note = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 1000);
       $desc = str_replace(bk_action_url($id), $newLink, (string) ($ev['description'] ?? ''));
       $desc = preg_replace('/^(Customer:)/m', 'RETURN VISIT – first visit: ' . $date . ', ' . $time . "\n\n$1", $desc, 1);
@@ -155,7 +162,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       }
       $priv = $ev['extendedProperties']['private'] ?? [];
       $newEv = [
-        'id' => $newId, 'summary' => 'NEW: Return visit – ' . $base, 'location' => $addr, 'description' => $desc,
+        'id' => $newId, 'summary' => 'RETURN VISIT – NEW: ' . $base, 'location' => $addr, 'description' => $desc,
         'start' => ['dateTime' => $ns->format(DATE_RFC3339), 'timeZone' => BK_TZ],
         'end' => ['dateTime' => $ne->format(DATE_RFC3339), 'timeZone' => BK_TZ],
         'colorId' => BK_COLOR_NEW,
@@ -178,7 +185,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       [$nd, $nt] = bk_when_parts($ns);
       $newId = 'bk' . bin2hex(random_bytes(10));
       $oldLink = bk_action_url($id); $newLink = bk_action_url($newId);
-      $base = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED|CANCELLED|MOVED[^:]*):\s*/', '', (string) ($ev['summary'] ?? ''));
+      $base = ba_base((string) ($ev['summary'] ?? ''));
       $priv = $ev['extendedProperties']['private'] ?? [];
       $desc = str_replace($oldLink, $newLink, (string) ($ev['description'] ?? ''));
       $desc = preg_replace('/^(Customer:)/m', 'Rescheduled from: ' . $date . ', ' . $time . "\n\n$1", $desc, 1);
