@@ -28,6 +28,7 @@ const BK_RATE_LIMIT   = 5;    // bookings per IP per hour
 const BK_SITE         = 'https://fatehplumelec.com';
 const BK_COLOR_NEW       = '5';   // Google Calendar "Banana" (yellow): waiting for owner to confirm
 const BK_COLOR_CONFIRMED = '10';  // Google Calendar "Basil" (green): confirmed, WhatsApp sent
+const BK_COLOR_RETURN    = '2';   // Google Calendar "Sage" (soft green): confirmed return visit (close to green, but different)
 const BK_COLOR_MOVED     = '3';   // Google Calendar "Grape" (purple): old time of a rescheduled booking, kept for the record, slot free again
 const BK_COLOR_CANCELLED = '8';   // Google Calendar "Graphite" (grey): declined/cancelled, kept for the record, slot free again
 

@@ -116,7 +116,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($action === 'confirm') {
       if ($status !== 'new') ba_page('Already confirmed. No new message was sent.', $details, 'ok');
       $isRet = !empty($ev['extendedProperties']['private']['bkReturnOf']) || stripos((string) ($ev['summary'] ?? ''), 'Return visit') !== false;
-      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, ba_mark($ev))), $isRet ? 'Return visit – Confirmed' : 'Confirmed');
+      $chg = ba_mark($ev);
+      if ($isRet) $chg['colorId'] = BK_COLOR_RETURN;
+      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, $chg)), $isRet ? 'Return visit – Confirmed' : 'Confirmed');
       $warn = ba_send($phone, 'confirmed', [$first, $date, $time, $addr]);
       ba_page('✅ Confirmed. The calendar entry is now green' . ($warn ? '.' : ' and the customer got the WhatsApp confirmation.'), $warn . $mkDetails('confirmed'), 'ok');
     }
