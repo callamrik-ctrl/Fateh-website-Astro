@@ -320,7 +320,9 @@ function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): 
     !empty($b['source']) ? 'Booked by: ' . $b['source'] : '',
     '',
     'Customer: ' . $b['firstName'] . ' ' . $b['lastName'],
-    'Phone: ' . bk_wa_html($b['phone']),
+    'Phone: ' . $b['phone'],
+    // Separate WhatsApp line: the phone app turns any phone-looking text into a "Call" popup, so the chat link has its own line
+    'WhatsApp: ' . bk_wa_url($b['phone']),
     'Email: ' . $b['email'],
     'Address: ' . $addr,
     'Service: ' . $b['service'],
