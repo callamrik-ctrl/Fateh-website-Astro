@@ -116,7 +116,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($action === 'confirm') {
       if ($status !== 'new') ba_page('Already confirmed. No new message was sent.', $details, 'ok');
       $isRet = !empty($ev['extendedProperties']['private']['bkReturnOf']) || stripos((string) ($ev['summary'] ?? ''), 'Return visit') !== false;
-      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, ba_mark($ev))), $isRet ? 'Return visit – Confirmed (green)' : 'Confirmed (green)');
+      bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, ba_mark($ev))), $isRet ? 'Return visit – Confirmed' : 'Confirmed');
       $warn = ba_send($phone, 'confirmed', [$first, $date, $time, $addr]);
       ba_page('✅ Confirmed. The calendar entry is now green' . ($warn ? '.' : ' and the customer got the WhatsApp confirmation.'), $warn . $mkDetails('confirmed'), 'ok');
     }
@@ -129,7 +129,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       $summary = preg_replace('/^(NEW|CONFIRMED|RESCHEDULED|CANCELLED):\s*/', '', (string) ($ev['summary'] ?? ''));
       bk_patch_event($id, ['colorId' => BK_COLOR_CANCELLED, 'summary' => 'CANCELLED: ' . $summary, 'transparency' => 'transparent',
                            'extendedProperties' => ['private' => $priv]]);
-      bk_sheet_log($ev, 'Cancelled (grey)');
+      bk_sheet_log($ev, 'Cancelled');
       $warn = ba_send($phone, 'cancelled', [$first, $date, $time]);
       ba_page('❌ Cancelled. The entry stays on the calendar in grey and the time is free again' . ($warn ? '.' : '. The customer got the WhatsApp cancellation.'), $warn . $mkDetails('declined'), 'warn');
     }
@@ -160,7 +160,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         'extendedProperties' => ['private' => ['bkStatus' => 'new', 'bkReturnOf' => $id] + $priv],
       ];
       bk_insert_event($newEv);
-      bk_sheet_log($newEv, 'Return visit – New (yellow)');
+      bk_sheet_log($newEv, 'Return visit – New');
       [$nd, $nt] = bk_when_parts($ns);
       ba_page('↩️ Return visit made for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
         '<p>This visit stays green. Open the new entry and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
@@ -192,8 +192,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       $priv['bkStatus'] = 'moved'; $priv['bkMovedTo'] = $newId;
       bk_patch_event($id, ['colorId' => BK_COLOR_MOVED, 'summary' => 'MOVED → ' . $nd . ', ' . $nt . ': ' . $base,
                            'transparency' => 'transparent', 'extendedProperties' => ['private' => $priv]]);
-      bk_sheet_log($ev, 'Moved → ' . $nd . ', ' . $nt . ' (purple)');
-      bk_sheet_log($newEv, 'Rescheduled (green)');
+      bk_sheet_log($ev, 'Moved → ' . $nd . ', ' . $nt . '');
+      bk_sheet_log($newEv, 'Rescheduled');
       $warn = ba_send($phone, 'rescheduled', [$first, $nd, $nt, $addr]);
       ba_page('🔁 Moved to ' . $nd . ', ' . $nt . '. New green entry made; the old time stays in purple (free)' . ($warn ? '.' : ' and the customer got the WhatsApp message.'),
         $warn . '<p><a href="' . ba_h($newLink) . '"><button class="g" type="button">Open the new booking</button></a></p>', 'ok');
