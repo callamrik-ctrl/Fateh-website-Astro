@@ -32,7 +32,8 @@ function shop_num($v): ?float {
 
 /** Whole catalogue + settings from the sheet, cached 5 minutes. */
 function shop_catalog(): array {
-  $cache = sys_get_temp_dir() . '/shop_catalog_' . md5(SHOP_SHEET_ID) . '.json';
+  // v2: settings include time_factor and max_km
+  $cache = sys_get_temp_dir() . '/shop_catalog2_' . md5(SHOP_SHEET_ID) . '.json';
   if (@is_readable($cache) && filemtime($cache) > time() - SHOP_CACHE_SECONDS) {
     $c = json_decode((string) file_get_contents($cache), true);
     if (is_array($c)) return $c;
@@ -67,6 +68,8 @@ function shop_catalog(): array {
     'fee_per_15'     => $v(1, 25),   // $ per extra 15 minutes
     'max_minutes'    => $v(2, 60),   // farther = call for a quote
     'hst'            => $v(3, 0.13),
+    'time_factor'    => $v(9, 1.25),  // free map times are ideal; make them closer to real driving
+    'max_km'         => $v(10, 50),   // farther = call / WhatsApp for a quote
   ];
   $out = ['products' => $products, 'settings' => $settings, 'at' => time()];
   @file_put_contents($cache, json_encode($out));
@@ -80,7 +83,7 @@ function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = n
   if (!$to || !$from) return null;
   $r = bk_cached_get(sprintf('https://router.project-osrm.org/route/v1/driving/%F,%F;%F,%F?overview=false', $from[1], $from[0], $to[1], $to[0]));
   if (empty($r['routes'][0])) return null;
-  return ['min' => (int) round($r['routes'][0]['duration'] / 60), 'lat' => $to[0], 'lng' => $to[1]];
+  return ['min' => (int) round($r['routes'][0]['duration'] / 60), 'km' => round($r['routes'][0]['distance'] / 1000, 1), 'lat' => $to[0], 'lng' => $to[1]];
 }
 
 /** Price breakdown for one product at one address. All amounts in cents. */
@@ -91,8 +94,8 @@ function shop_quote(string $slug, string $address, ?float $lat = null, ?float $l
   $s = $cat['settings'];
   $drive = shop_drive_minutes($address, $lat, $lng);
   if (!$drive) return ['ok' => false, 'error' => "We couldn't find that address. Please check it and include the city."];
-  $min = $drive['min'];
-  if ($min > $s['max_minutes']) {
+  $min = (int) ceil($drive['min'] * max(1, $s['time_factor']));
+  if ($min > $s['max_minutes'] || $drive['km'] > $s['max_km']) {
     return ['ok' => false, 'far' => true, 'error' => "This address is outside our online-order area. Call us at " . BK_PHONE . " for a quote."];
   }
   $extra = max(0, $min - $s['free_minutes']);
