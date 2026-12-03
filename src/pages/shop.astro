@@ -4,12 +4,12 @@ import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import ShopBar from "../components/ShopBar.astro";
 import ProductCard from "../components/ProductCard.astro";
-import { SHOP_LIVE, SITE, shopCategories, shopProducts, productsIn } from "../data/shopProducts.js";
+import { SHOP_LIVE, SITE, shopDepartments, shopProducts, productsIn, productsInDept, catsIn } from "../data/shopProducts.js";
 
 const title = "Shop Plumbing Fixtures with Installation | Brampton | Fateh Plumbing";
 const description = "Buy bidets, faucets, shower panels, toilets and vanities with professional installation included. One price, booked online. Brampton & the GTA.";
 const canonical = `${SITE}/shop.html`;
-const cats = shopCategories.filter((c) => productsIn(c.slug).length);
+const depts = shopDepartments.filter((d) => productsInDept(d.slug).length);
 const schemas = [
   JSON.stringify({
     "@context": "https://schema.org",
@@ -33,7 +33,7 @@ const schemas = [
   }),
 ];
 ---
-<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203"]}>
+<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203c"]}>
   <SiteHeader />
   <ShopBar />
   <div class="shop-page">
@@ -51,15 +51,22 @@ const schemas = [
     </section>
 
     <main class="shop-in shop-main">
-      <section aria-labelledby="cat-h">
-        <h2 id="cat-h">Shop by category</h2>
-        <div class="shop-cats">
-          {shopCategories.map((c) => (
-            <a class="shop-cat" href={productsIn(c.slug).length ? `/shop/${c.slug}.html` : "/contact.html"}>
-              <span class="shop-ph">Photo coming soon</span>
-              <strong>{c.name}</strong>
-              {!productsIn(c.slug).length && <small>Coming soon</small>}
-            </a>
+      <section aria-labelledby="dept-h">
+        <h2 id="dept-h">Shop by department</h2>
+        <div class="shop-depts">
+          {shopDepartments.map((d) => (
+            <div class="shop-dept">
+              <a class="shop-dept-img" href={`/shop/${d.slug}.html`}>
+                <img src={d.banner} alt="" loading="lazy" width="600" height="300" />
+                <span>{d.name}</span>
+              </a>
+              <ul>
+                {catsIn(d.slug).map((c) => (
+                  <li><a href={`/shop/${c.slug}.html`}>{c.name}</a>{!productsIn(c.slug).length && <small> · soon</small>}</li>
+                ))}
+              </ul>
+              <a class="shop-dept-all" href={`/shop/${d.slug}.html`}>Shop all {d.name} →</a>
+            </div>
           ))}
         </div>
       </section>
@@ -69,7 +76,7 @@ const schemas = [
           <h2 id="prod-h">All products</h2>
           <div class="shop-filters" role="group" aria-label="Filter by category">
             <button type="button" class="is-on" data-filter="all">All</button>
-            {cats.map((c) => <button type="button" data-filter={c.slug}>{c.name}</button>)}
+            {depts.map((d) => <button type="button" data-filter={d.slug}>{d.name}</button>)}
           </div>
         </div>
         <p class="shop-empty" hidden>No products match your search. <a href="/contact.html">Ask us for a quote</a>.</p>
@@ -88,5 +95,5 @@ const schemas = [
     </main>
   </div>
   <SiteFooter />
-  <script is:inline src="/shop.js?v=20261203"></script>
+  <script is:inline src="/shop.js?v=20261203b"></script>
 </BaseLayout>

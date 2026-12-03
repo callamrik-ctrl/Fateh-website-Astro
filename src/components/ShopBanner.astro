@@ -1,0 +1,31 @@
+---
+import { catsIn, productsIn } from "../data/shopProducts.js";
+const { dept, title, intro, crumbs = [], activeCat = "" } = Astro.props;
+const cats = catsIn(dept.slug);
+---
+<section class="shop-dept-top">
+  <div class="shop-in">
+    <nav class="shop-crumbs" aria-label="Breadcrumb">
+      {crumbs.map(([name, href], i) => (
+        <>{i > 0 && " / "}{href ? <a href={href}>{name}</a> : <span>{name}</span>}</>
+      ))}
+    </nav>
+    <div class="shop-banner">
+      <img src={dept.banner} alt="" width="1200" height="300" fetchpriority="high" />
+      <div class="shop-banner-text">
+        <span class="shop-banner-dept">{dept.name}</span>
+        <h1>{title}</h1>
+        <p>{intro}</p>
+      </div>
+      <span class="shop-banner-sample">Sample banner</span>
+    </div>
+    <nav class="shop-subcats" aria-label={`${dept.name} categories`}>
+      <a href={`/shop/${dept.slug}.html`} class={activeCat ? "" : "is-on"} aria-current={activeCat ? undefined : "page"}>All {dept.name}</a>
+      {cats.map((c) => (
+        <a href={`/shop/${c.slug}.html`} class={activeCat === c.slug ? "is-on" : ""} aria-current={activeCat === c.slug ? "page" : undefined}>
+          {c.name}{!productsIn(c.slug).length && <small> · soon</small>}
+        </a>
+      ))}
+    </nav>
+  </div>
+</section>

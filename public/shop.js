@@ -8,7 +8,7 @@
     if (!grid) return;
     var shown = 0;
     grid.querySelectorAll(".shop-card").forEach(function (c) {
-      var ok = (cat === "all" || c.dataset.cat === cat) && (!q || (c.dataset.name || "").indexOf(q) > -1);
+      var ok = (cat === "all" || c.dataset.dept === cat) && (!q || (c.dataset.name || "").indexOf(q) > -1);
       c.hidden = !ok; if (ok) shown++;
     });
     if (empty) empty.hidden = shown > 0;

@@ -5,13 +5,24 @@ export const SHOP_LIVE = false;
 
 export const SITE = "https://fatehplumelec.com";
 
+// Departments: top level of the shop. banner = sample photo until Fateh supplies the final banners.
+export const shopDepartments = [
+  { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "/assets/service-photos/bidet-installation-brampton.webp" },
+  { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "/assets/service-photos/kitchen-sink-installation-brampton.webp" },
+  { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
+];
+
 export const shopCategories = [
-  { slug: "toilets-toilet-seats", name: "Toilets & Toilet Seats", intro: "Toilets and seats we supply and install." },
-  { slug: "bidets", name: "Bidets", intro: "Bidet seats and attachments, installed by our plumbers." },
-  { slug: "shower-panels", name: "Shower Panels", intro: "Shower panels and systems, supplied and installed." },
-  { slug: "kitchen-faucets", name: "Kitchen Faucets", intro: "Kitchen faucets with professional installation." },
-  { slug: "bathroom-faucets", name: "Bathroom Faucets", intro: "Bathroom faucets with professional installation." },
-  { slug: "vanities", name: "Vanities", intro: "Bathroom vanities, supplied and installed." },
+  { slug: "toilets-toilet-seats", dept: "bathroom", name: "Toilets & Toilet Seats", intro: "Toilets and seats we supply and install." },
+  { slug: "bidets", dept: "bathroom", name: "Bidets", intro: "Bidet seats and attachments, installed by our plumbers." },
+  { slug: "shower-panels", dept: "bathroom", name: "Shower Panels", intro: "Shower panels and systems, supplied and installed." },
+  { slug: "bathroom-faucets", dept: "bathroom", name: "Bathroom Faucets", intro: "Bathroom faucets with professional installation." },
+  { slug: "vanities", dept: "bathroom", name: "Vanities", intro: "Bathroom vanities, supplied and installed." },
+  { slug: "kitchen-faucets", dept: "kitchen", name: "Kitchen Faucets", intro: "Kitchen faucets with professional installation." },
+  { slug: "kitchen-sinks", dept: "kitchen", name: "Kitchen Sinks", intro: "Kitchen sinks, supplied and installed." },
+  { slug: "garbage-disposals", dept: "kitchen", name: "Garbage Disposals", intro: "Garbage disposals, supplied and installed." },
+  { slug: "light-fixtures", dept: "electrical", name: "Light Fixtures", intro: "Ceiling lights, pot lights and fixtures, installed by licensed electricians." },
+  { slug: "switches-outlets", dept: "electrical", name: "Switches & Outlets", intro: "Smart switches, dimmers and outlets, installed by licensed electricians." },
 ];
 
 // price = our product price, install = standard installation price (CAD, before HST).
@@ -79,5 +90,8 @@ export const shopProducts = [
 
 export const money = (n) => "$" + Number(n).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const catOf = (slug) => shopCategories.find((c) => c.slug === slug);
+export const deptOf = (slug) => shopDepartments.find((d) => d.slug === slug);
+export const catsIn = (dept) => shopCategories.filter((c) => c.dept === dept);
+export const productsInDept = (dept) => shopProducts.filter((p) => catOf(p.category)?.dept === dept);
 export const productsIn = (slug) => shopProducts.filter((p) => p.category === slug);
 export const photoUrl = (p, file) => `/assets/shop/${p.slug}/${file}`;
