@@ -1,10 +1,10 @@
 ---
-import { money, catOf, photoUrl } from "../data/shopProducts.js";
+import { money, catOf, deptOf, photoUrl } from "../data/shopProducts.js";
 const { p, small = false } = Astro.props;
 const cat = catOf(p.category);
 const img = p.photos[0];
 ---
-<article class={small ? "shop-card shop-card-sm" : "shop-card"} data-cat={p.category} data-dept={cat?.dept} data-name={`${p.name} ${cat?.name ?? ""}`.toLowerCase()}>
+<article class={small ? "shop-card shop-card-sm" : "shop-card"} data-cat={p.category} data-dept={cat?.dept} data-name={`${p.name} ${cat?.name ?? ""} ${deptOf(cat?.dept)?.name ?? ""} ${p.features.join(" ")} ${p.finish}`.toLowerCase()}>
   <a class="shop-card-img" href={`/shop/${p.slug}.html`} tabindex="-1" aria-hidden="true">
     {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <span class="shop-ph">Photo coming soon</span>}
     {p.sample && <span class="shop-sample">SAMPLE</span>}

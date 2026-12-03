@@ -1,8 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import SiteHeader from "../components/SiteHeader.astro";
-import SiteFooter from "../components/SiteFooter.astro";
-import ShopBar from "../components/ShopBar.astro";
+import ShopFooter from "../components/ShopFooter.astro";
+import ShopHeader from "../components/ShopHeader.astro";
 import ProductCard from "../components/ProductCard.astro";
 import { SHOP_LIVE, SITE, shopDepartments, shopProducts, productsIn, productsInDept, catsIn } from "../data/shopProducts.js";
 
@@ -33,9 +32,8 @@ const schemas = [
   }),
 ];
 ---
-<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203d"]}>
-  <SiteHeader />
-  <ShopBar />
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203e"]}>
+  <ShopHeader active="all" />
   <div class="shop-page">
     <section class="shop-hero">
       <div class="shop-in">
@@ -73,7 +71,7 @@ const schemas = [
 
       <section aria-labelledby="prod-h">
         <div class="shop-head">
-          <h2 id="prod-h">All products</h2>
+          <h2 id="prod-h" data-default="All products">All products</h2>
           <div class="shop-filters" role="group" aria-label="Filter by category">
             <button type="button" class="is-on" data-filter="all">All</button>
             {depts.map((d) => <button type="button" data-filter={d.slug}>{d.name}</button>)}
@@ -94,6 +92,6 @@ const schemas = [
       </section>
     </main>
   </div>
-  <SiteFooter />
-  <script is:inline src="/shop.js?v=20261203b"></script>
+  <ShopFooter />
+  <script is:inline src="/shop.js?v=20261203e"></script>
 </BaseLayout>

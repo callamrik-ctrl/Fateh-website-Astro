@@ -1,0 +1,55 @@
+---
+import { SHOP_LIVE, shopDepartments, catsIn } from "../data/shopProducts.js";
+const { active = "" } = Astro.props;
+---
+<header class="sh">
+  <div class="sh-top">
+    <div class="sh-in sh-top-in">
+      <a class="sh-back" href="/">← Back to Fateh Plumbing &amp; Electric</a>
+      <div class="sh-top-right">
+        <a href="tel:+16479809211">Call 647-980-9211</a>
+        <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="sh-main">
+    <div class="sh-in sh-main-in">
+      <a class="sh-brand" href="/shop.html" aria-label="Shop home">
+        <img src="/assets/fateh-logo-clean.webp" alt="Fateh Plumbing &amp; Electric" width="242" height="120" />
+        <span class="sh-brand-word">SHOP</span>
+      </a>
+      <form class="sh-search" action="/shop.html" method="get" role="search">
+        <label class="sr-only" for="shop-q">Search products</label>
+        <input id="shop-q" name="q" type="search" placeholder="Search products, e.g. shower, faucet, toilet" autocomplete="off" />
+        <button type="submit" aria-label="Search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+      </form>
+      <a class="sh-order" href="tel:+16479809211">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>
+        <span>My order</span>
+      </a>
+    </div>
+  </div>
+  <nav class="sh-nav" aria-label="Shop departments">
+    <div class="sh-in sh-nav-in">
+      <a href="/shop.html" class={active === "all" ? "is-on" : ""}>All products</a>
+      {shopDepartments.map((d) => (
+        <div class="sh-dd">
+          <a href={`/shop/${d.slug}.html`} class={active === d.slug ? "is-on" : ""}>{d.name} <span aria-hidden="true">▾</span></a>
+          <div class="sh-dd-menu">
+            {catsIn(d.slug).map((c) => <a href={`/shop/${c.slug}.html`}>{c.name}</a>)}
+          </div>
+        </div>
+      ))}
+      <a href="/shop/help.html" class={active === "help" ? "is-on" : ""}>Help &amp; installation</a>
+    </div>
+  </nav>
+  {!SHOP_LIVE && (
+    <div class="shop-soon" role="status">
+      <strong>Coming soon:</strong> we're still setting up the shop and online ordering isn't open yet. Prices shown are samples. To order a fixture with installation today, call <a href="tel:+16479809211">647-980-9211</a>.
+    </div>
+  )}
+</header>

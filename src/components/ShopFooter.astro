@@ -1,0 +1,40 @@
+---
+import { shopDepartments } from "../data/shopProducts.js";
+---
+<footer class="sf">
+  <div class="sh-in sf-grid">
+    <div class="sf-brand">
+      <img src="/assets/fateh-logo-clean.webp" alt="Fateh Plumbing &amp; Electric" width="242" height="120" loading="lazy" />
+      <p>The shop of Fateh Plumbing &amp; Electric, a licensed and insured plumbing and electrical contractor in Brampton. Every product is installed by our own Red Seal certified team.</p>
+    </div>
+    <div>
+      <h2>Shop</h2>
+      <ul>
+        <li><a href="/shop.html">All products</a></li>
+        {shopDepartments.map((d) => <li><a href={`/shop/${d.slug}.html`}>{d.name}</a></li>)}
+      </ul>
+    </div>
+    <div>
+      <h2>Help</h2>
+      <ul>
+        <li><a href="/shop/help.html#installation">Installation &amp; service area</a></li>
+        <li><a href="/shop/help.html#ordering">How ordering works</a></li>
+        <li><a href="/shop/help.html#returns">Returns &amp; cancellations</a></li>
+        <li><a href="/disclaimer.html">Terms &amp; disclaimer</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Contact</h2>
+      <ul>
+        <li><a href="tel:+16479809211">647-980-9211</a></li>
+        <li><a href="mailto:info@fatehplumelec.com">info@fatehplumelec.com</a></li>
+        <li>5 Loomis Rd, Brampton, ON L7A 4X9</li>
+        <li><a href="/">Visit our main website →</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="sh-in sf-bottom">
+    <span>© {new Date().getFullYear()} Fateh Plumbing &amp; Electric. Prices in CAD, plus HST.</span>
+    <span>Secure online payment by Square coming soon.</span>
+  </div>
+</footer>

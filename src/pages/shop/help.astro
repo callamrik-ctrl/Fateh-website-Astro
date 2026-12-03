@@ -1,0 +1,48 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ShopHeader from "../../components/ShopHeader.astro";
+import ShopFooter from "../../components/ShopFooter.astro";
+import { SHOP_LIVE, SITE } from "../../data/shopProducts.js";
+const title = "Shop Help: Installation, Ordering & Returns | Fateh Plumbing";
+const description = "How ordering a fixture with installation works at Fateh Plumbing & Electric: service area, scheduling, payment, cancellations and returns.";
+const canonical = `${SITE}/shop/help.html`;
+---
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203e"]}>
+  <ShopHeader active="help" />
+  <div class="shop-page">
+    <main class="shop-in shop-main shop-help">
+      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop.html">Shop</a> / <span>Help</span></nav>
+      <h1>Help &amp; installation</h1>
+      <p class="shop-help-draft">Draft: these terms are being finalised and will be confirmed before online ordering opens.</p>
+
+      <section id="ordering">
+        <h2>How ordering works</h2>
+        <ol>
+          <li>Choose a product and press <strong>Buy &amp; Book Installation</strong>.</li>
+          <li>Enter your address and pick an installation time.</li>
+          <li>Pay securely online. You get an email confirmation and receipt.</li>
+          <li>We confirm stock with our supplier within 1 business day. If a product isn't available, we offer a similar model or a full refund.</li>
+          <li>We bring the product on the day and install it.</li>
+        </ol>
+      </section>
+
+      <section id="installation">
+        <h2>Installation &amp; service area</h2>
+        <p>Standard installation is included in the installed price and covers what's listed on each product page. We install across Brampton and the GTA. Farther addresses pay a travel fee, shown before payment.</p>
+        <p>If we find extra work on site (for example a seized shut-off valve or a missing outlet), we tell you the cost and get your OK before we start. Plumbing is done by our licensed plumbers and electrical work by our licensed electricians.</p>
+      </section>
+
+      <section id="returns">
+        <h2>Returns &amp; cancellations</h2>
+        <ul>
+          <li><strong>Cancel before we pick up your product:</strong> full refund.</li>
+          <li><strong>Cancel after pickup or when we arrive:</strong> a trip charge and restocking fee apply. The rest is refunded.</li>
+          <li><strong>Unopened products:</strong> returnable within the supplier's return period.</li>
+          <li><strong>Installed products and special orders</strong> (such as vanities): not returnable. Manufacturer warranty applies.</li>
+        </ul>
+        <p>Questions? Call <a href="tel:+16479809211">647-980-9211</a> or email <a href="mailto:info@fatehplumelec.com">info@fatehplumelec.com</a>.</p>
+      </section>
+    </main>
+  </div>
+  <ShopFooter />
+</BaseLayout>
