@@ -1,5 +1,6 @@
 ---
-import { SHOP_LIVE, SITE, shopDepartments, catsIn, shopLink } from "../data/shopProducts.js";
+import { SHOP_LIVE, SITE, shopDepartments, shopCategories, shopProducts, catsIn, catOf, shopLink, catIconSvg, catThumb, photoUrl } from "../data/shopProducts.js";
+const searchIndex = JSON.stringify(shopProducts.map((p) => ({ n: p.name, u: shopLink(p.slug), c: catOf(p.category)?.name ?? "", i: p.photos[0] ? photoUrl(p, p.photos[0]) : "", k: `${p.name} ${catOf(p.category)?.name ?? ""} ${p.features.join(" ")} ${p.finish}`.toLowerCase() })));
 const { active = "" } = Astro.props;
 ---
 <header class="sh">
@@ -26,7 +27,21 @@ const { active = "" } = Astro.props;
         <button type="submit" aria-label="Search">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
+        <div class="sh-panel" data-search-panel hidden>
+          <div class="sh-panel-head"><span>Shop by category</span><button type="button" data-panel-close aria-label="Close">✕</button></div>
+          <div class="sh-results" data-search-results hidden></div>
+          <div class="shop-tiles" data-search-tiles>
+            {shopCategories.map((c) => (
+              <a class="shop-tile" href={shopLink(c.slug)}>
+                <span class="shop-tile-img">{catThumb(c.slug) ? <img src={catThumb(c.slug)} alt="" loading="lazy" width="80" height="80" /> : <Fragment set:html={catIconSvg(c.slug)} />}</span>
+                <span class="shop-tile-name">{c.name}</span>
+                <span class="shop-tile-go" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></span>
+              </a>
+            ))}
+          </div>
+        </div>
       </form>
+      <script type="application/json" id="shop-search-index" set:html={searchIndex} />
       <a class="sh-order" href="tel:+16479809211">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>
         <span>My order</span>

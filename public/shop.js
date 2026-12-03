@@ -17,6 +17,32 @@
     }).catch(function () {});
   }
 
+  // Search panel: tapping the search box opens category boxes; typing shows matching products.
+  (function () {
+    var form = document.querySelector(".sh-search"), inp = document.getElementById("shop-q");
+    var panel = document.querySelector("[data-search-panel]"); if (!form || !inp || !panel) return;
+    var tiles = panel.querySelector("[data-search-tiles]"), res = panel.querySelector("[data-search-results]");
+    var idx = []; try { idx = JSON.parse(document.getElementById("shop-search-index").textContent); } catch (e) {}
+    var esc = function (t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; };
+    var render = function () {
+      var v = inp.value.trim().toLowerCase();
+      if (!v) { res.hidden = true; tiles.hidden = false; return; }
+      var hits = idx.filter(function (p) { return p.k.indexOf(v) > -1; }).slice(0, 6);
+      res.innerHTML = hits.map(function (p) {
+        return '<a class="sh-result" href="' + p.u + '">' + (p.i ? '<img src="' + p.i + '" alt="">' : '<span class="sh-result-ph"></span>') + '<span>' + esc(p.n) + '<small>' + esc(p.c) + '</small></span></a>';
+      }).join("") + (hits.length ? "" : '<p class="sh-result-all">No products match. Try another word, or browse the categories below.</p>');
+      res.hidden = false; tiles.hidden = hits.length > 0;
+    };
+    var open = function () { panel.hidden = false; render(); };
+    var close = function () { panel.hidden = true; };
+    inp.addEventListener("focus", open);
+    inp.addEventListener("input", function () { panel.hidden = false; render(); });
+    panel.querySelector("[data-panel-close]").addEventListener("click", function () { close(); inp.blur(); });
+    document.addEventListener("click", function (e) { if (!form.contains(e.target)) close(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    form.addEventListener("submit", function () { close(); });
+  })();
+
   // Filters + search on the shop home page
   var grid = document.querySelector(".shop-grid");
   var filters = document.querySelectorAll(".shop-filters button");
@@ -120,6 +146,10 @@
       fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
+          if (far) far.hidden = !d.far;
+          if (buyBtn) buyBtn.hidden = !!d.far || (coForm && !coForm.hidden);
+          if (d.far && coForm) coForm.hidden = true;
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
           set("product", money(d.product)); set("install", money(d.install));
@@ -141,6 +171,7 @@
   if (canCheckout) {
     if (testMode) co.querySelector("[data-co-test]").hidden = false;
     buy.setAttribute("href", "#");
+    buy.firstChild.nodeValue = "Buy & Book Installation ";
     buy.querySelector("[data-buy-note]").textContent = "Check your address first";
     var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
     var slotFail = function () { daySel.innerHTML = '<option value="">Times not loading, please call 647-980-9211</option>'; };

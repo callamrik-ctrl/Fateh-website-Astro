@@ -192,3 +192,19 @@ export const catsIn = (dept) => shopCategories.filter((c) => c.dept === dept);
 export const productsInDept = (dept) => shopProducts.filter((p) => catOf(p.category)?.dept === dept);
 export const productsIn = (slug) => shopProducts.filter((p) => p.category === slug);
 export const photoUrl = (p, file) => `${SITE}/assets/shop/${p.slug}/${file}`;
+
+// Simple line icons for categories that have no product photo yet.
+const ICONS = {
+  "toilets-toilet-seats": '<path d="M7 3h10v6H7zM5 9h14c0 4-3 7-7 7s-7-3-7-7zM9 16l-1 5h8l-1-5"/>',
+  "bidets": '<ellipse cx="12" cy="13" rx="7" ry="5"/><path d="M5 13h14M10 7h4v3"/>',
+  "shower-panels": '<path d="M7 21V5a2 2 0 0 1 2-2h1M10 3h6M13 6v2M11 10v2M15 10v2M13 13v2"/>',
+  "bathroom-faucets": '<path d="M5 21h14M12 21v-8M8 13h8M12 9V5M12 5h5v3"/>',
+  "vanities": '<rect x="4" y="9" width="16" height="12" rx="1"/><path d="M4 13h16M12 13v8M9 5h6M12 5v4"/>',
+  "kitchen-faucets": '<path d="M6 21h12M10 21v-9a5 5 0 0 1 10 0v2M8 12h4"/>',
+  "kitchen-sinks": '<path d="M3 10h18v3a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM12 10V6h4"/>',
+  "garbage-disposals": '<rect x="7" y="7" width="10" height="13" rx="2"/><path d="M9 3h6v4M10 12h4"/>',
+  "light-fixtures": '<path d="M12 3v4M6 11a6 6 0 0 1 12 0zM9 14l-1 2M12 15v2M15 14l1 2"/>',
+  "switches-outlets": '<rect x="6" y="3" width="12" height="18" rx="2"/><rect x="10" y="7" width="4" height="10" rx="1"/>',
+};
+export const catIconSvg = (slug) => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0072ce" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[slug] ?? '<rect x="4" y="4" width="16" height="16" rx="3"/>'}</svg>`;
+export const catThumb = (catSlug) => { const x = productsIn(catSlug).find((q) => q.photos.length); return x ? photoUrl(x, x.photos[0]) : null; };
