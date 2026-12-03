@@ -336,3 +336,9 @@
 /* v20261203k */
 .pd-call{display:block;text-align:center;background:#0b7a3b;color:#fff!important;padding:16px;border-radius:12px;font-weight:800;font-size:17px;text-decoration:none}
 .pd-call small{display:block;font-weight:600;font-size:13px;opacity:.9}
+/* v20261203l: faint share icons */
+.pd-share{gap:6px;font-size:13px;color:#8a96a3;font-weight:600}
+.pd-share a,.pd-share button{border:0!important;background:transparent!important;padding:0!important;width:40px;height:40px;min-height:40px!important;justify-content:center;border-radius:50%!important;color:#9aa6b2!important}
+.pd-share a:hover,.pd-share button:hover{color:#0072ce!important;background:#eef3f9!important}
+.pd-share button.is-done{color:#0b7a3b!important}
+.theme-dark .pd-share a,.theme-dark .pd-share button{background:transparent!important;color:#6f7f94!important}

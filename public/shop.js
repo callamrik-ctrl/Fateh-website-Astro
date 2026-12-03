@@ -104,7 +104,7 @@
   if (copy) copy.addEventListener("click", function () {
     var url = copy.dataset.url;
     if (navigator.share && /Mobi/i.test(navigator.userAgent)) { navigator.share({ url: url }).catch(function () {}); return; }
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = "Link copied"; }, function () { prompt("Copy this link:", url); });
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.title = "Link copied"; copy.classList.add("is-done"); }, function () { prompt("Copy this link:", url); });
   });
 
   // Address check: travel fee + total
@@ -125,12 +125,18 @@
           el.className = "pd-place";
           qf.querySelector("[data-place-slot]").appendChild(el);
           addr.type = "hidden";
+          // Keep the address box in view on phones while the keyboard and suggestions are open
+          var keepInView = function () { setTimeout(function () { el.scrollIntoView({ behavior: "smooth", block: "start" }); window.scrollBy(0, -90); }, 350); };
+          el.addEventListener("focusin", keepInView);
           el.addEventListener("gmp-select", async function (ev) {
             var place = ev.placePrediction.toPlace();
             await place.fetchFields({ fields: ["formattedAddress", "location"] });
             addr.value = place.formattedAddress || "";
             latIn.value = place.location ? place.location.lat().toFixed(6) : "";
             lngIn.value = place.location ? place.location.lng().toFixed(6) : "";
+            // Close the phone keyboard once an address is picked
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            try { el.blur(); } catch (e2) {}
             qf.requestSubmit ? qf.requestSubmit() : qf.dispatchEvent(new Event("submit", { cancelable: true }));
           });
         } catch (err) { addr.type = "text"; }
