@@ -366,3 +366,11 @@
   .pd-thumbs button{width:52px;height:52px}
   .pd-main{height:260px}
 }
+/* v20261203o: dim buy button until address is checked; lightbox nav */
+.pd-buy.is-dim{background:#f3b3b6;color:#fff!important;box-shadow:none}
+.pd-soon{margin:0;background:#fff8d6;border:1px solid #f0dc8a;border-radius:10px;padding:10px 14px;font-size:14px}
+.pd-lightbox{touch-action:none}
+.pd-lightbox .pd-lb-nav{position:absolute;top:50%;right:auto;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:30px;line-height:1;cursor:pointer;color:#16191d}
+.pd-lightbox .pd-lb-prev{left:12px;right:auto}.pd-lightbox .pd-lb-next{right:12px;left:auto}
+.pd-lb-close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:20px;cursor:pointer}
+.pd-lb-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:14px}

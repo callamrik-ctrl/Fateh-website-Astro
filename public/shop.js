@@ -87,14 +87,33 @@
       document.querySelectorAll(".pd-thumbs button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
     });
   });
-  // Larger photo (lightbox)
+  // Larger photo (lightbox) with swipe / arrows between photos; page behind does not scroll
   var lb = document.querySelector("[data-lightbox]"), zoom = document.querySelector("[data-zoom]");
   if (lb && zoom) {
-    var openLb = function () { var m = document.getElementById("pd-main-img"); if (!m) return; lb.querySelector("img").src = m.src; lb.querySelector("img").alt = m.alt; lb.hidden = false; };
+    var mainImg = document.getElementById("pd-main-img");
+    var pics = [].map.call(document.querySelectorAll(".pd-thumbs button"), function (b) { return b.dataset.src; });
+    if (!pics.length && mainImg) pics = [mainImg.src];
+    var cur = 0, lbImg = lb.querySelector("img"), count = lb.querySelector("[data-lb-count]");
+    var show = function (i) {
+      cur = (i + pics.length) % pics.length; lbImg.src = pics[cur]; lbImg.alt = mainImg ? mainImg.alt : "";
+      count.textContent = pics.length > 1 ? (cur + 1) + " / " + pics.length : "";
+      lb.querySelectorAll(".pd-lb-nav").forEach(function (n) { n.hidden = pics.length < 2; });
+    };
+    var openLb = function () { var i = pics.indexOf(mainImg ? mainImg.src : ""); show(i < 0 ? 0 : i); lb.hidden = false; document.documentElement.style.overflow = "hidden"; document.body.style.overflow = "hidden"; };
+    var closeLb = function () { lb.hidden = true; document.documentElement.style.overflow = ""; document.body.style.overflow = ""; };
     zoom.addEventListener("click", openLb);
-    var mi = document.getElementById("pd-main-img"); if (mi) { mi.style.cursor = "zoom-in"; mi.addEventListener("click", openLb); }
-    lb.addEventListener("click", function (e) { if (e.target === lb || e.target.closest("[data-lightbox-close]")) lb.hidden = true; });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") lb.hidden = true; });
+    if (mainImg) { mainImg.style.cursor = "zoom-in"; mainImg.addEventListener("click", openLb); }
+    lb.querySelector("[data-lb-prev]").addEventListener("click", function (e) { e.stopPropagation(); show(cur - 1); });
+    lb.querySelector("[data-lb-next]").addEventListener("click", function (e) { e.stopPropagation(); show(cur + 1); });
+    lb.addEventListener("click", function (e) { if (e.target === lb || e.target.closest("[data-lightbox-close]")) closeLb(); });
+    document.addEventListener("keydown", function (e) { if (lb.hidden) return; if (e.key === "Escape") closeLb(); if (e.key === "ArrowRight") show(cur + 1); if (e.key === "ArrowLeft") show(cur - 1); });
+    var sx = 0, sy = 0;
+    lb.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    lb.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+    lb.addEventListener("touchend", function (e) {
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
+    });
   }
   // Tabs
   var tabs = document.querySelectorAll(".pd-tablist [role=tab]");
@@ -168,6 +187,9 @@
             if (wa) wa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order the " + (document.querySelector("[data-product]") || {}).dataset.name + " with installation, but the website says my address is outside the online-order area. Address: " + a + ". Can you send me a quote?");
           }
           if (buyBtn) buyBtn.hidden = !!d.far || (coForm && !coForm.hidden);
+          if (buyBtn && d.ok) { buyBtn.classList.remove("is-dim"); buyBtn.removeAttribute("aria-disabled"); var bn = buyBtn.querySelector("[data-buy-note]"); if (bn) bn.textContent = canCheckout ? "Pick a time and pay securely" : "Your total is shown above"; }
+          var soonWa = document.querySelector("[data-soon-wa]");
+          if (soonWa) soonWa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order the " + (document.querySelector("[data-product]") || {}).dataset.name + " with installation. Address: " + a + ".");
           if (d.far && coForm) coForm.hidden = true;
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
@@ -175,9 +197,7 @@
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
           sum.hidden = false;
           msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
-          if (canCheckout) {
-            var note = document.querySelector("[data-buy-note]"); if (note) note.textContent = "Pick a time and pay securely";
-          }
+
         })
         .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
     });
@@ -189,9 +209,7 @@
   var canCheckout = co && buy && (buy.dataset.live === "1" || testMode);
   if (canCheckout) {
     if (testMode) co.querySelector("[data-co-test]").hidden = false;
-    buy.setAttribute("href", "#");
-    buy.firstChild.nodeValue = "Buy & Book Installation ";
-    buy.querySelector("[data-buy-note]").textContent = "Check your address first";
+
     var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
     var slotFail = function () { daySel.innerHTML = '<option value="">Times not loading, please call 647-980-9211</option>'; };
     var loadSlots = function () {
@@ -213,6 +231,7 @@
     });
     buy.addEventListener("click", function (e) {
       e.preventDefault();
+      if (buy.classList.contains("is-dim")) { var a0 = document.getElementById("pd-address"); var pl = document.querySelector(".pd-place"); (pl || a0).focus(); (pl || a0).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       var sum = document.querySelector("[data-quote-sum]");
       if (sum && sum.hidden) { var a = document.getElementById("pd-address"); a.focus(); a.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       co.hidden = false; buy.hidden = true; if (!days.length) loadSlots();
@@ -230,6 +249,15 @@
         .then(function (r) { return r.json(); })
         .then(function (d) { if (d.ok && d.url) { try { sessionStorage.setItem("fatehShopPending", JSON.stringify({ order: d.order, name: document.querySelector("[data-product]").dataset.name, date: new Date().toISOString().slice(0, 10) })); } catch (e) {} location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
         .catch(function () { m.textContent = "Something went wrong. Please call 647-980-9211."; btn.disabled = false; });
+    });
+  }
+
+  // Shop not open yet (and no ?test=1): the button explains how to order instead of taking payment
+  if (buy && !canCheckout) {
+    buy.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (buy.classList.contains("is-dim")) { var pl = document.querySelector(".pd-place") || document.getElementById("pd-address"); pl.focus(); pl.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      var s = document.querySelector("[data-soon]"); if (s) s.hidden = false;
     });
   }
 

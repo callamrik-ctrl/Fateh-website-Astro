@@ -83,7 +83,7 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203n`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203o`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -224,7 +224,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             <p class="pd-note">If extra work is needed on site, we tell you the cost and get your OK before we start.</p>
           </div>
 
-          <a class="pd-buy" href="tel:+16479809211" data-buy data-live={SHOP_LIVE ? "1" : "0"}>{SHOP_LIVE ? "Buy & Book Installation" : "Call to order: 647-980-9211"} <small data-buy-note>{SHOP_LIVE ? "Check your address first" : "Online ordering opens soon"}</small></a>
+          <a class="pd-buy is-dim" href="#" data-buy data-live={SHOP_LIVE ? "1" : "0"} aria-disabled="true">Buy &amp; Book Installation <small data-buy-note>Enter your address above first</small></a>
+          <p class="pd-soon" data-soon hidden>Online ordering opens soon. To order now, <a href="https://wa.me/16479809211" target="_blank" rel="noopener" data-soon-wa>message us on WhatsApp</a> or call <a href="tel:+16479809211">647-980-9211</a>.</p>
           <div class="pd-far" data-far-call hidden>
             <a class="pd-wa" href="https://wa.me/16479809211" target="_blank" rel="noopener" data-far-wa><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg> Message us on WhatsApp <small>Your address is outside our online-order area. We'll send you a quote.</small></a>
             <a class="pd-far-call" href="tel:+16479809211">or call 647-980-9211</a>
@@ -306,7 +307,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </main>
   )}
   </div>
-  <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" data-lightbox-close aria-label="Close">✕</button><img alt="" /></div>
+  <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261203n`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261203o`}></script>
 </BaseLayout>
