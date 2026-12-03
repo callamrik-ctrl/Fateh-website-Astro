@@ -1,13 +1,19 @@
 ---
+// Every page of shop.fatehplumelec.com except help: home (index), departments, categories, products.
+// Built into dist/shop/, the subdomain's folder. Assets and the main site live on fatehplumelec.com.
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ShopFooter from "../../components/ShopFooter.astro";
 import ShopHeader from "../../components/ShopHeader.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import ShopBanner from "../../components/ShopBanner.astro";
-import { SHOP_LIVE, SITE, shopDepartments, shopCategories, shopProducts, productsIn, productsInDept, catOf, deptOf, money, photoUrl } from "../../data/shopProducts.js";
+import {
+  SHOP_LIVE, SITE, shopDepartments, shopCategories, shopProducts, productsIn, productsInDept,
+  catOf, deptOf, catsIn, money, photoUrl, shopLink,
+} from "../../data/shopProducts.js";
 
 export function getStaticPaths() {
   return [
+    { params: { slug: "index" }, props: { kind: "home", item: null } },
     ...shopDepartments.map((d) => ({ params: { slug: d.slug }, props: { kind: "department", item: d } })),
     ...shopCategories.map((c) => ({ params: { slug: c.slug }, props: { kind: "category", item: c } })),
     ...shopProducts.map((p) => ({ params: { slug: p.slug }, props: { kind: "product", item: p } })),
@@ -15,68 +21,135 @@ export function getStaticPaths() {
 }
 
 const { kind, item } = Astro.props;
-const shopUrl = `${SITE}/shop.html`;
-const canonical = `${SITE}/shop/${item.slug}.html`;
+const canonical = shopLink(item?.slug ?? "index");
 const crumbs = (list) => JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
+  "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: list.map(([name, url], i) => ({ "@type": "ListItem", position: i + 1, name, item: url })),
 });
+const listSchema = (name, description, items) => JSON.stringify({
+  "@context": "https://schema.org", "@type": "CollectionPage", name, url: canonical, description,
+  isPartOf: { "@type": "WebSite", name: "Fateh Plumbing & Electric", url: SITE },
+  mainEntity: { "@type": "ItemList", itemListElement: items.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: shopLink(x.slug), name: x.name })) },
+});
+const thumbFor = (catSlug) => { const x = productsIn(catSlug).find((q) => q.photos.length); return x ? photoUrl(x, x.photos[0]) : null; };
 
-let title, description, schemas, p, cat, dept, related = [], items = [], pageNoindex = !SHOP_LIVE;
-if (kind === "department" || kind === "category") {
+let title, description, schemas, p, cat, dept, related = [], items = [], pageNoindex = !SHOP_LIVE, active = "";
+if (kind === "home") {
+  active = "all";
+  title = "Shop Plumbing & Electrical Fixtures with Installation | Brampton | Fateh";
+  description = "Buy faucets, toilets, bidets, shower systems, vanities, lights and switches with professional installation by licensed trades. Brampton & the GTA.";
+  schemas = [listSchema("Shop", description, shopProducts), crumbs([["Home", `${SITE}/`], ["Shop", canonical]])];
+} else if (kind === "department" || kind === "category") {
   dept = kind === "department" ? item : deptOf(item.dept);
   cat = kind === "category" ? item : null;
+  active = dept.slug;
   items = cat ? productsIn(cat.slug) : productsInDept(dept.slug);
   if (!items.length) pageNoindex = true;
   const label = cat ? cat.name : dept.name;
-  title = `${label} with Installation | Brampton | Fateh Plumbing`;
-  description = `${label} supplied and installed by licensed ${dept.slug === "electrical" ? "electricians" : "plumbers"} in Brampton and the GTA. Product and installation in one price, booked online.`;
-  const trail = [["Home", `${SITE}/`], ["Shop", shopUrl], [dept.name, `${SITE}/shop/${dept.slug}.html`]];
+  const trade = dept.slug === "electrical" ? "electricians" : "plumbers";
+  title = `${label} with Installation | Brampton | Fateh Plumbing & Electric`;
+  description = `${label} supplied and installed by licensed ${trade} in Brampton and the GTA. Buy online and book your installation time.`;
+  const trail = [["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, shopLink(dept.slug)]];
   if (cat) trail.push([cat.name, canonical]);
-  schemas = [
-    JSON.stringify({
-      "@context": "https://schema.org", "@type": "CollectionPage", name: label, url: canonical, description,
-      mainEntity: { "@type": "ItemList", itemListElement: items.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/shop/${x.slug}.html`, name: x.name })) },
-    }),
-    crumbs(trail),
-  ];
+  schemas = [listSchema(label, description, items), crumbs(trail)];
 } else {
   p = item;
   cat = catOf(p.category);
+  dept = deptOf(cat.dept);
+  active = dept.slug;
   related = productsIn(p.category).filter((x) => x.slug !== p.slug);
-  if (related.length < 3) related = related.concat(shopProducts.filter((x) => x.category !== p.category)).slice(0, 4);
-  const total = p.price + p.install;
-  title = `${p.name} – Supply & Install | Brampton | Fateh Plumbing`;
-  description = `${p.short} Installed by licensed ${p.electrical ? "electricians" : "plumbers"} in Brampton & the GTA: ${money(p.price)} + ${money(p.install)} installation = ${money(total)}.`.slice(0, 300);
-  const images = p.photos.length ? p.photos.map((f) => SITE + photoUrl(p, f)) : [`${SITE}/assets/fateh-logo-clean.png`];
+  related = related.concat(productsInDept(dept.slug).filter((x) => x.category !== p.category), shopProducts.filter((x) => catOf(x.category).dept !== dept.slug)).slice(0, 8);
+  const trade = p.electrical ? "electricians" : "plumbers";
+  title = `${p.name} – Supplied & Installed | Brampton | Fateh`;
+  description = `${p.short} ${money(p.price)} + installation by licensed ${trade} in Brampton & the GTA.`.slice(0, 300);
+  const images = p.photos.length ? p.photos.map((f) => photoUrl(p, f)) : [`${SITE}/assets/fateh-logo-clean.png`];
   schemas = [
     JSON.stringify({
       "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.short, image: images,
-      sku: p.sku, mpn: p.model, brand: { "@type": "Brand", name: p.brand }, category: cat?.name,
+      sku: p.sku, mpn: p.model, brand: { "@type": "Brand", name: p.brand }, category: cat.name,
       offers: {
         "@type": "Offer", url: canonical, priceCurrency: "CAD", price: p.price.toFixed(2),
         availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition",
         seller: { "@type": "Organization", name: "Fateh Plumbing & Electric" },
       },
     }),
-    crumbs([["Home", `${SITE}/`], ["Shop", shopUrl], [deptOf(cat.dept).name, `${SITE}/shop/${cat.dept}.html`], [cat.name, `${SITE}/shop/${cat.slug}.html`], [p.name, canonical]]),
+    crumbs([["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, shopLink(dept.slug)], [cat.name, shopLink(cat.slug)], [p.name, canonical]]),
   ];
 }
-const ogImage = p && p.photos.length ? SITE + photoUrl(p, p.photos[0]) : undefined;
+const ogImage = p && p.photos.length ? photoUrl(p, p.photos[0]) : undefined;
 const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by Fateh Plumbing & Electric: ${canonical}`) : "";
+const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref="/" ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={["/shop.css?v=20261203e"]}>
-  <ShopHeader active={dept?.slug ?? cat?.dept ?? ""} />
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203f`]}>
+  <ShopHeader active={active} />
   <div class="shop-page">
-  {kind !== "product" ? (
+
+  {kind === "home" && (
+    <>
+      <section class="shop-hero">
+        <div class="shop-in">
+          <h1>Fixtures supplied and installed by licensed trades</h1>
+          <p>Pick a product, choose your installation time and pay online. We bring it and install it. Brampton &amp; the GTA.</p>
+        </div>
+      </section>
+      <main class="shop-in shop-main">
+        <section aria-labelledby="cat-h">
+          <div class="shop-row-head">
+            <h2 id="cat-h">Shop by category</h2>
+            <a href="#departments">All categories →</a>
+          </div>
+          <div class="shop-strip shop-catstrip">
+            {shopCategories.map((c) => (
+              <a class="shop-chip" href={shopLink(c.slug)}>
+                <span class="shop-chip-img">{thumbFor(c.slug) ? <img src={thumbFor(c.slug)} alt="" loading="lazy" width="96" height="96" /> : <span class="shop-chip-letter" aria-hidden="true">{c.name.charAt(0)}</span>}</span>
+                <span class="shop-chip-name">{c.name}</span>
+              </a>
+            ))}
+            <a class="shop-chip shop-chip-more" href="#departments"><span class="shop-chip-img"><span aria-hidden="true">→</span></span><span class="shop-chip-name">More</span></a>
+          </div>
+        </section>
+
+        <section aria-labelledby="prod-h">
+          <div class="shop-head">
+            <h2 id="prod-h" data-default="All products">All products</h2>
+            <div class="shop-filters" role="group" aria-label="Filter by department">
+              <button type="button" class="is-on" data-filter="all">All</button>
+              {shopDepartments.filter((d) => productsInDept(d.slug).length).map((d) => <button type="button" data-filter={d.slug}>{d.name}</button>)}
+            </div>
+          </div>
+          <p class="shop-empty" hidden>No products match your search. <a href={`${SITE}/contact.html`}>Ask us for a quote</a>.</p>
+          <div class="shop-grid">{shopProducts.map((x) => <ProductCard p={x} />)}</div>
+        </section>
+
+        <section id="departments" aria-labelledby="dept-h">
+          <h2 id="dept-h">Shop by department</h2>
+          <div class="shop-depts">
+            {shopDepartments.map((d) => (
+              <div class="shop-dept">
+                <a class="shop-dept-img" href={shopLink(d.slug)}><img src={d.banner} alt="" loading="lazy" width="600" height="300" /><span>{d.name}</span></a>
+                <ul>{catsIn(d.slug).map((c) => <li><a href={shopLink(c.slug)}>{c.name}</a>{!productsIn(c.slug).length && <small> · soon</small>}</li>)}</ul>
+                <a class="shop-dept-all" href={shopLink(d.slug)}>Shop all {d.name} →</a>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section class="shop-cta">
+          <div><h2>Don't see what you need?</h2><p>We can supply and install almost any fixture. Send us the model and we'll quote it.</p></div>
+          <a href={`${SITE}/contact.html`}>Get a quote</a>
+        </section>
+      </main>
+    </>
+  )}
+
+  {(kind === "department" || kind === "category") && (
     <>
       <ShopBanner
         dept={dept}
         activeCat={cat?.slug}
         title={cat ? `${cat.name}, supplied and installed` : `${dept.name} products, supplied and installed`}
-        intro={`${(cat ?? dept).intro} One price for the product and standard installation. Brampton & the GTA.`}
-        crumbs={cat ? [["Home", "/"], ["Shop", "/shop.html"], [dept.name, `/shop/${dept.slug}.html`], [cat.name, ""]] : [["Home", "/"], ["Shop", "/shop.html"], [dept.name, ""]]}
+        intro={`${(cat ?? dept).intro} Buy online and book your installation time. Brampton & the GTA.`}
+        crumbs={cat ? [["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, shopLink(dept.slug)], [cat.name, ""]] : [["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, ""]]}
       />
       <main class="shop-in shop-main">
         {items.length ? (
@@ -86,18 +159,20 @@ const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by 
         )}
         <section class="shop-cta">
           <div><h2>Need a different model?</h2><p>Tell us what you want and we'll quote supply and installation.</p></div>
-          <a href="/contact.html">Get a quote</a>
+          <a href={`${SITE}/contact.html`}>Get a quote</a>
         </section>
       </main>
     </>
-  ) : (
-    <main class="shop-in shop-main" data-product={p.slug} data-name={p.name} data-total={money(p.price + p.install)}>
-      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop.html">Shop</a> / <a href={`/shop/${cat.dept}.html`}>{deptOf(cat.dept).name}</a> / <a href={`/shop/${cat.slug}.html`}>{cat.name}</a> / <span>{p.name}</span></nav>
+  )}
+
+  {kind === "product" && (
+    <main class="shop-in shop-main" data-product={p.slug} data-name={p.name} data-price={money(p.price)} data-img={firstPhoto}>
+      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href={`${SITE}/`}>Home</a> / <a href={shopLink()}>Shop</a> / <a href={shopLink(dept.slug)}>{dept.name}</a> / <a href={shopLink(cat.slug)}>{cat.name}</a> / <span>{p.name}</span></nav>
 
       <section class="pd">
         <div class="pd-gallery">
           <div class="pd-main">
-            {p.photos.length ? <img id="pd-main-img" src={photoUrl(p, p.photos[0])} alt={`${p.name}, ${p.finish}`} width="800" height="800" /> : <span class="shop-ph">Photo coming soon</span>}
+            {p.photos.length ? <img id="pd-main-img" src={photoUrl(p, p.photos[0])} alt={`${p.name}, ${p.finish}`} width="800" height="800" /> : <span class="shop-noimg shop-noimg-lg"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></svg></span>}
             {p.sample && <span class="shop-sample">SAMPLE</span>}
           </div>
           {p.photos.length > 1 && (
@@ -115,14 +190,36 @@ const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by 
           <span class="shop-card-cat">{cat.name}</span>
           <h1>{p.name}</h1>
           <p class="pd-meta">Brand: {p.brand} · Model: {p.model}</p>
-          <div class="pd-price">
-            <div><span>Product</span><span>{money(p.price)}</span></div>
-            <div><span>Standard installation</span><span>{money(p.install)}</span></div>
-            <div class="pd-total"><span>Total installed</span><strong>{money(p.price + p.install)}</strong></div>
-            <p>Plus HST. Standard installation price. If extra work is needed on site, we tell you the cost and get your OK before we start.</p>
+          <p class="pd-bigprice"><strong data-live-price={p.slug}>{money(p.price)}</strong> <span>product price</span></p>
+
+          <div class="pd-price" data-quote={p.slug}>
+            <label class="pd-inst">
+              <input type="checkbox" checked disabled />
+              <span><strong>Installation by our licensed {p.electrical ? "electricians" : "plumbers"}</strong> <em>(required)</em><br /><small>This product is sold with installation only.</small></span>
+              <span class="pd-inst-price" data-live-install={p.slug}>{money(p.install)}</span>
+            </label>
+
+            <form class="pd-addr" data-quote-form>
+              <label for="pd-address">Installation address</label>
+              <div class="pd-addr-row">
+                <input id="pd-address" name="address" type="text" autocomplete="street-address" placeholder="Street address, city" required />
+                <button type="submit">Check</button>
+              </div>
+              <p class="pd-addr-msg" data-quote-msg role="status" aria-live="polite">Enter your address to see the travel fee (free within 30 minutes of Brampton) and your total.</p>
+            </form>
+
+            <dl class="pd-sum" data-quote-sum hidden>
+              <div><dt>Product</dt><dd data-q="product"></dd></div>
+              <div><dt>Installation</dt><dd data-q="install"></dd></div>
+              <div><dt>Travel</dt><dd data-q="travel"></dd></div>
+              <div><dt>HST (13%)</dt><dd data-q="hst"></dd></div>
+              <div class="pd-total"><dt>Total</dt><dd data-q="total"></dd></div>
+            </dl>
+            <p class="pd-note">If extra work is needed on site, we tell you the cost and get your OK before we start.</p>
           </div>
-          {SHOP_LIVE ? <a class="pd-buy" href={`/book-online.html?product=${p.slug}`}>Buy &amp; Book Installation</a> : <a class="pd-buy" href="tel:+16479809211">Buy &amp; Book Installation <small>(online ordering coming soon, call to order)</small></a>}
-          <p class="pd-trust">Installed by licensed, Red Seal certified {p.electrical ? "electricians" : "plumbers"} · Brampton &amp; the GTA · Subject to supplier availability, confirmed within 1 business day</p>
+
+          {SHOP_LIVE ? <a class="pd-buy" href="#" data-buy>Buy &amp; Book Installation</a> : <a class="pd-buy" href="tel:+16479809211">Buy &amp; Book Installation <small>(online ordering coming soon, call to order)</small></a>}
+          <p class="pd-trust">Licensed &amp; insured · Red Seal certified · Brampton &amp; the GTA · Subject to supplier availability, confirmed within 1 business day</p>
           <div class="pd-share">
             <span>Share:</span>
             <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noopener">WhatsApp</a>
@@ -150,7 +247,7 @@ const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by 
             <dt>Finish</dt><dd>{p.finish}</dd>
             <dt>Size</dt><dd>{p.size}</dd>
             <dt>Warranty</dt><dd>{p.warranty}</dd>
-            <dt>Returns</dt><dd>{p.returns}. Installed products are not returnable.</dd>
+            <dt>Returns</dt><dd>{p.returns}. Installed products are not returnable. <a href={shopLink("help", "#returns")}>Returns &amp; cancellations</a></dd>
             <dt>SKU</dt><dd>{p.sku}</dd>
           </dl>
         </div>
@@ -159,24 +256,24 @@ const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by 
           <p>Standard installation includes:</p>
           <ul>{p.installIncludes.map((f) => <li>{f}</li>)}</ul>
           {p.needsOutlet && <p>Needs a grounded outlet nearby. If there isn't one, our electrician can add it; we quote it before starting.</p>}
-          <p class="pd-muted">Inside our standard service area. A travel fee is shown before payment for farther addresses.</p>
+          <p class="pd-muted">No travel fee within 30 minutes of Brampton. Farther addresses pay a small travel fee, shown before payment.</p>
         </div>
       </section>
 
       {related.length > 0 && (
         <section class="shop-rel">
           <h2>You may also like</h2>
-          <div class="shop-grid shop-grid-sm">{related.map((x) => <ProductCard p={x} small />)}</div>
+          <div class="shop-strip">{related.map((x) => <ProductCard p={x} small />)}</div>
         </section>
       )}
 
       <section class="shop-rel" id="recently-viewed" hidden>
         <h2>Recently viewed</h2>
-        <div class="shop-recent"></div>
+        <div class="shop-strip shop-recent"></div>
       </section>
     </main>
   )}
   </div>
   <ShopFooter />
-  <script is:inline src="/shop.js?v=20261203e"></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261203f`}></script>
 </BaseLayout>

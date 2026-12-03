@@ -1,11 +1,31 @@
 (function () {
-  // Filters + search on /shop.html
+  var API = location.hostname.indexOf("shop.") === 0 ? location.origin + "/api/" : "https://shop.fatehplumelec.com/api/";
+  var SHOP = location.hostname.indexOf("shop.") === 0 ? location.origin + "/" : "https://shop.fatehplumelec.com/";
+  function money(cents) { return "$" + (cents / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function dollars(n) { return money(Math.round(n * 100)); }
+
+  // Live prices from the Google Sheet (cached on the server for 5 minutes).
+  if (document.querySelector("[data-live-price]")) {
+    fetch(API + "catalog.php").then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) return;
+      document.querySelectorAll("[data-live-price]").forEach(function (el) {
+        var p = d.products[el.dataset.livePrice]; if (p && p.price != null) el.textContent = dollars(p.price);
+      });
+      document.querySelectorAll("[data-live-install]").forEach(function (el) {
+        var p = d.products[el.dataset.liveInstall]; if (p && p.install != null) el.textContent = dollars(p.install);
+      });
+    }).catch(function () {});
+  }
+
+  // Filters + search on the shop home page
   var grid = document.querySelector(".shop-grid");
   var filters = document.querySelectorAll(".shop-filters button");
-  var empty = document.querySelector(".shop-empty");
+  var empty = document.querySelector(".shop-empty[hidden], .shop-empty");
+  var heading = document.getElementById("prod-h");
+  var input = document.getElementById("shop-q");
   var q = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
   function apply(cat) {
-    if (!grid) return;
+    if (!grid || !heading) return;
     var shown = 0;
     grid.querySelectorAll(".shop-card").forEach(function (c) {
       var ok = (cat === "all" || c.dataset.dept === cat) && (!q || (c.dataset.name || "").indexOf(q) > -1);
@@ -13,29 +33,27 @@
     });
     if (empty) empty.hidden = shown > 0;
   }
-  filters.forEach(function (b) {
-    b.addEventListener("click", function () {
-      filters.forEach(function (x) { x.classList.toggle("is-on", x === b); });
-      apply(b.dataset.filter);
-    });
-  });
-  var heading = document.getElementById("prod-h");
-  var input = document.getElementById("shop-q");
   function setQ(v) {
     q = (v || "").trim().toLowerCase();
     if (heading) heading.textContent = q ? 'Results for "' + v.trim() + '"' : heading.dataset.default;
     var on = document.querySelector(".shop-filters .is-on");
     apply(on ? on.dataset.filter : "all");
   }
+  filters.forEach(function (b) {
+    b.addEventListener("click", function () {
+      filters.forEach(function (x) { x.classList.toggle("is-on", x === b); });
+      apply(b.dataset.filter);
+    });
+  });
   if (input) input.value = new URLSearchParams(location.search).get("q") || "";
   if (heading && grid && input) {
-    // On the shop page, results filter as you type.
     input.addEventListener("input", function () { setQ(input.value); });
-    input.form.addEventListener("submit", function (e) { e.preventDefault(); setQ(input.value); if (heading) heading.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    input.form.addEventListener("submit", function (e) { e.preventDefault(); setQ(input.value); heading.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    setQ(input.value);
+    if (q) setTimeout(function () { heading.scrollIntoView({ block: "start" }); }, 50);
   }
-  if (filters.length) setQ(input ? input.value : "");
 
-  // Product page: gallery, tabs, copy link, recently viewed
+  // Product page: gallery
   document.querySelectorAll(".pd-thumbs button").forEach(function (b) {
     b.addEventListener("click", function () {
       var m = document.getElementById("pd-main-img");
@@ -43,6 +61,7 @@
       document.querySelectorAll(".pd-thumbs button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
     });
   });
+  // Tabs
   var tabs = document.querySelectorAll(".pd-tablist [role=tab]");
   tabs.forEach(function (t) {
     t.addEventListener("click", function () {
@@ -54,29 +73,58 @@
       });
     });
   });
+  // Copy / share link
   var copy = document.querySelector(".pd-copy");
   if (copy) copy.addEventListener("click", function () {
     var url = copy.dataset.url;
     if (navigator.share && /Mobi/i.test(navigator.userAgent)) { navigator.share({ url: url }).catch(function () {}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = "Link copied"; }, function () { prompt("Copy this link:", url); });
   });
+
+  // Address check: travel fee + total
+  var qf = document.querySelector("[data-quote-form]");
+  if (qf) {
+    var box = qf.closest("[data-quote]"), msg = box.querySelector("[data-quote-msg]"), sum = box.querySelector("[data-quote-sum]");
+    var addr = qf.querySelector("input[name=address]");
+    try { var saved = localStorage.getItem("fatehShopAddress"); if (saved) addr.value = saved; } catch (e) {}
+    qf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please enter your street address and city."; return; }
+      msg.textContent = "Checking your address…"; sum.hidden = true;
+      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, address: a }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
+          try { localStorage.setItem("fatehShopAddress", a); } catch (e) {}
+          var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
+          set("product", money(d.product)); set("install", money(d.install));
+          set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
+          sum.hidden = false;
+          msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
+        })
+        .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
+    });
+  }
+
+  // Recently viewed (kept in this browser only)
   var main = document.querySelector("[data-product]");
   if (main) {
     var key = "fatehShopRecent", list = [];
     try { list = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
-    var me = { slug: main.dataset.product, name: main.dataset.name, total: main.dataset.total };
-    var others = list.filter(function (x) { return x && x.slug !== me.slug; }).slice(0, 4);
+    var me = { slug: main.dataset.product, name: main.dataset.name, price: main.dataset.price, img: main.dataset.img || "" };
+    var others = list.filter(function (x) { return x && x.slug && x.slug !== me.slug; }).slice(0, 8);
     if (others.length) {
-      var box = document.querySelector("#recently-viewed .shop-recent");
+      var row = document.querySelector("#recently-viewed .shop-recent");
       others.forEach(function (x) {
-        var a = document.createElement("a");
-        a.href = "/shop/" + x.slug + ".html";
-        var n = document.createElement("span"); n.textContent = x.name;
-        var s = document.createElement("strong"); s.textContent = x.total + " installed";
-        a.appendChild(n); a.appendChild(s); box.appendChild(a);
+        var a = document.createElement("a"); a.className = "shop-rv"; a.href = SHOP + x.slug + ".html";
+        var pic = document.createElement("span"); pic.className = "shop-rv-img";
+        if (x.img) { var im = document.createElement("img"); im.src = x.img; im.alt = ""; im.loading = "lazy"; pic.appendChild(im); }
+        var n = document.createElement("span"); n.className = "shop-rv-name"; n.textContent = x.name;
+        var s = document.createElement("strong"); s.textContent = x.price || "";
+        a.appendChild(pic); a.appendChild(n); a.appendChild(s); row.appendChild(a);
       });
       document.getElementById("recently-viewed").hidden = false;
     }
-    try { localStorage.setItem(key, JSON.stringify([me].concat(others).slice(0, 8))); } catch (e) {}
+    try { localStorage.setItem(key, JSON.stringify([me].concat(others).slice(0, 10))); } catch (e) {}
   }
 })();

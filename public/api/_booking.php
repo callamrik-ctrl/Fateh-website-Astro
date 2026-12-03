@@ -424,7 +424,7 @@ function bk_origin_ok(): bool {
   $o = $_SERVER['HTTP_ORIGIN'] ?? '';
   if ($o === '') return true;
   $host = parse_url($o, PHP_URL_HOST) ?: '';
-  return $host === 'fatehplumelec.com' || $host === 'www.fatehplumelec.com' || $host === 'localhost' || $host === '127.0.0.1';
+  return $host === 'fatehplumelec.com' || $host === 'www.fatehplumelec.com' || $host === 'shop.fatehplumelec.com' || $host === 'localhost' || $host === '127.0.0.1';
 }
 
 // ---------------- Email ----------------

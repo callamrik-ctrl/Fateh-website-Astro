@@ -1,0 +1,69 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+
+const title = "Privacy Policy | Fateh Plumbing & Electric";
+const description = "How Fateh Plumbing & Electric collects, uses and protects your personal information when you call, book online, buy from our shop or apply for a job.";
+const canonical = "https://fatehplumelec.com/privacy-policy.html";
+---
+
+<BaseLayout title={title} description={description} canonical={canonical}>
+  <SiteHeader />
+
+  <main class="page-hero simple-page-hero">
+    <div>
+      <p class="eyebrow">Your information</p>
+      <h1>Privacy Policy</h1>
+      <p>Effective December 3, 2026. This page explains what personal information Fateh Plumbing &amp; Electric collects, why, and how you can reach us about it.</p>
+    </div>
+  </main>
+
+  <section class="content legal-content">
+    <div>
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Booking and contact forms:</strong> your name, phone number, email, service address, the details of the job and any photos you send.</li>
+        <li><strong>Shop orders:</strong> your name, phone number, email, installation address and the products you order. Card payments are processed by Square. We never see or store your full card number.</li>
+        <li><strong>Job applications:</strong> the details and resume you send through our careers page.</li>
+        <li><strong>Newsletter:</strong> your email address, if you sign up.</li>
+        <li><strong>Messages:</strong> booking confirmations and review requests we send by WhatsApp, SMS or email, and your replies.</li>
+      </ul>
+
+      <h2>How we use it</h2>
+      <p>We use your information to schedule and carry out your job, deliver and install products you order, send confirmations and invoices, answer your questions, follow up on our work and, if you agree, send occasional news and offers. We use addresses to plan our route and to work out any travel fee.</p>
+
+      <h2>Who we share it with</h2>
+      <p>We do not sell your personal information. We share it only with the services that help us run the business, and only as needed:</p>
+      <ul>
+        <li>Google (calendar, email and spreadsheets where bookings and orders are kept)</li>
+        <li>Square (card payments and receipts)</li>
+        <li>Twilio (WhatsApp and SMS messages)</li>
+        <li>Zoho Books (invoices and accounting)</li>
+        <li>OpenStreetMap services (turning an address into a map location to work out drive time)</li>
+        <li>Our suppliers, when we order a product for your job</li>
+      </ul>
+      <p>Some of these services may store information outside Canada. We may also share information when the law requires it.</p>
+
+      <h2>Cookies and browser storage</h2>
+      <p>Our website does not use advertising or tracking cookies. Your browser may remember a few settings on your own device, such as light or dark mode, products you viewed recently in our shop and the address you entered for a price check. You can clear these at any time in your browser settings.</p>
+
+      <h2>How long we keep it</h2>
+      <p>We keep job, order and invoice records for as long as needed for warranty, tax and legal purposes, normally up to seven years. Job applications are kept for up to one year.</p>
+
+      <h2>Your choices</h2>
+      <p>You can ask to see, correct or delete the personal information we hold about you, or unsubscribe from our emails at any time. Email <a href="mailto:info@fatehplumelec.com">info@fatehplumelec.com</a> or call <a href="tel:+16479809211">647-980-9211</a>. If you are not satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.</p>
+
+      <h2>Changes to this policy</h2>
+      <p>We may update this page from time to time. The date at the top shows when it last changed.</p>
+    </div>
+    <aside class="quick-card">
+      <h2>Questions about your information?</h2>
+      <p>Contact us and we'll help.</p>
+      <a class="button" href="mailto:info@fatehplumelec.com">Email us</a>
+      <a class="button secondary" href="tel:+16479809211">Call 647-980-9211</a>
+    </aside>
+  </section>
+
+  <SiteFooter />
+</BaseLayout>

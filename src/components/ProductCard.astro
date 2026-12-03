@@ -1,19 +1,19 @@
 ---
-import { money, catOf, deptOf, photoUrl } from "../data/shopProducts.js";
+import { money, catOf, deptOf, photoUrl, shopLink } from "../data/shopProducts.js";
 const { p, small = false } = Astro.props;
 const cat = catOf(p.category);
 const img = p.photos[0];
 ---
 <article class={small ? "shop-card shop-card-sm" : "shop-card"} data-cat={p.category} data-dept={cat?.dept} data-name={`${p.name} ${cat?.name ?? ""} ${deptOf(cat?.dept)?.name ?? ""} ${p.features.join(" ")} ${p.finish}`.toLowerCase()}>
-  <a class="shop-card-img" href={`/shop/${p.slug}.html`} tabindex="-1" aria-hidden="true">
-    {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <span class="shop-ph">Photo coming soon</span>}
+  <a class="shop-card-img" href={shopLink(p.slug)} tabindex="-1" aria-hidden="true">
+    {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <span class="shop-noimg"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></svg></span>}
     {p.sample && <span class="shop-sample">SAMPLE</span>}
   </a>
   <div class="shop-card-body">
     {!small && <span class="shop-card-cat">{cat?.name}</span>}
-    <h3 class="shop-card-name"><a href={`/shop/${p.slug}.html`}>{p.name}</a></h3>
-    {!small && <span class="shop-card-split">Product {money(p.price)} + Installation {money(p.install)}</span>}
-    <p class="shop-card-total"><strong>{money(p.price + p.install)}</strong> <span>installed</span></p>
-    {!small && <a class="shop-card-btn" href={`/shop/${p.slug}.html`}>View &amp; book</a>}
+    <h3 class="shop-card-name"><a href={shopLink(p.slug)}>{p.name}</a></h3>
+    <p class="shop-card-price"><strong data-live-price={p.slug}>{money(p.price)}</strong></p>
+    <p class="shop-card-inst">+ installation <span data-live-install={p.slug}>{money(p.install)}</span></p>
+    {!small && <a class="shop-card-btn" href={shopLink(p.slug)}>View &amp; book</a>}
   </div>
 </article>

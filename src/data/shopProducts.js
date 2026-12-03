@@ -4,12 +4,15 @@
 export const SHOP_LIVE = false;
 
 export const SITE = "https://fatehplumelec.com";
+// The shop lives on its own subdomain. Its pages are built into dist/shop/, which is the subdomain's folder on Hostinger.
+export const SHOP_ORIGIN = "https://shop.fatehplumelec.com";
+export const shopLink = (slug = "index", hash = "") => (slug === "index" ? `${SHOP_ORIGIN}/` : `${SHOP_ORIGIN}/${slug}.html`) + hash;
 
 // Departments: top level of the shop. banner = sample photo until Fateh supplies the final banners.
 export const shopDepartments = [
-  { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "/assets/service-photos/bidet-installation-brampton.webp" },
-  { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "/assets/service-photos/kitchen-sink-installation-brampton.webp" },
-  { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
+  { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/bidet-installation-brampton.webp" },
+  { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/kitchen-sink-installation-brampton.webp" },
+  { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "https://fatehplumelec.com/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
 ];
 
 export const shopCategories = [
@@ -188,4 +191,4 @@ export const deptOf = (slug) => shopDepartments.find((d) => d.slug === slug);
 export const catsIn = (dept) => shopCategories.filter((c) => c.dept === dept);
 export const productsInDept = (dept) => shopProducts.filter((p) => catOf(p.category)?.dept === dept);
 export const productsIn = (slug) => shopProducts.filter((p) => p.category === slug);
-export const photoUrl = (p, file) => `/assets/shop/${p.slug}/${file}`;
+export const photoUrl = (p, file) => `${SITE}/assets/shop/${p.slug}/${file}`;

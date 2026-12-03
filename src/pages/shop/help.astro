@@ -2,18 +2,18 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ShopHeader from "../../components/ShopHeader.astro";
 import ShopFooter from "../../components/ShopFooter.astro";
-import { SHOP_LIVE, SITE } from "../../data/shopProducts.js";
+import { SHOP_LIVE, SITE, shopLink } from "../../data/shopProducts.js";
 const title = "Shop Help: Installation, Ordering & Returns | Fateh Plumbing";
 const description = "How ordering a fixture with installation works at Fateh Plumbing & Electric: service area, scheduling, payment, cancellations and returns.";
-const canonical = `${SITE}/shop/help.html`;
+const canonical = shopLink("help");
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203e"]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} noindex={!SHOP_LIVE} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261203f`]}>
   <ShopHeader active="help" />
   <div class="shop-page">
     <main class="shop-in shop-main shop-help">
-      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop.html">Shop</a> / <span>Help</span></nav>
+      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href={`${SITE}/`}>Home</a> / <a href={shopLink()}>Shop</a> / <span>Help</span></nav>
       <h1>Help &amp; installation</h1>
-      <p class="shop-help-draft">Draft: these terms are being finalised and will be confirmed before online ordering opens.</p>
+      <p class="shop-help-draft">Draft: these terms will be confirmed before online ordering opens.</p>
 
       <section id="ordering">
         <h2>How ordering works</h2>
@@ -28,7 +28,7 @@ const canonical = `${SITE}/shop/help.html`;
 
       <section id="installation">
         <h2>Installation &amp; service area</h2>
-        <p>Standard installation is included in the installed price and covers what's listed on each product page. We install across Brampton and the GTA. Farther addresses pay a travel fee, shown before payment.</p>
+        <p>Standard installation is included in the installed price and covers what's listed on each product page. We install across Brampton and the GTA. Within 30 minutes' drive of Brampton there is no travel fee. Farther addresses pay $25 for each extra 15 minutes of drive, up to 60 minutes, shown before payment. For addresses farther than that, call us for a quote.</p>
         <p>If we find extra work on site (for example a seized shut-off valve or a missing outlet), we tell you the cost and get your OK before we start. Plumbing is done by our licensed plumbers and electrical work by our licensed electricians.</p>
       </section>
 
@@ -36,7 +36,7 @@ const canonical = `${SITE}/shop/help.html`;
         <h2>Returns &amp; cancellations</h2>
         <ul>
           <li><strong>Cancel before we pick up your product:</strong> full refund.</li>
-          <li><strong>Cancel after pickup or when we arrive:</strong> a trip charge and restocking fee apply. The rest is refunded.</li>
+          <li><strong>Cancel after we pick up your product, or when we arrive:</strong> a $95 trip charge and a 15% restocking fee on the product apply. The rest is refunded.</li>
           <li><strong>Unopened products:</strong> returnable within the supplier's return period.</li>
           <li><strong>Installed products and special orders</strong> (such as vanities): not returnable. Manufacturer warranty applies.</li>
         </ul>

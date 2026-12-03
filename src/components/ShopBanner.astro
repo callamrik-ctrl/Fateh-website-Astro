@@ -1,5 +1,5 @@
 ---
-import { catsIn, productsIn } from "../data/shopProducts.js";
+import { catsIn, productsIn, shopLink } from "../data/shopProducts.js";
 const { dept, title, intro, crumbs = [], activeCat = "" } = Astro.props;
 const cats = catsIn(dept.slug);
 ---
@@ -20,9 +20,9 @@ const cats = catsIn(dept.slug);
       <span class="shop-banner-sample">Sample banner</span>
     </div>
     <nav class="shop-subcats" aria-label={`${dept.name} categories`}>
-      <a href={`/shop/${dept.slug}.html`} class={activeCat ? "" : "is-on"} aria-current={activeCat ? undefined : "page"}>All {dept.name}</a>
+      <a href={shopLink(dept.slug)} class={activeCat ? "" : "is-on"} aria-current={activeCat ? undefined : "page"}>All {dept.name}</a>
       {cats.map((c) => (
-        <a href={`/shop/${c.slug}.html`} class={activeCat === c.slug ? "is-on" : ""} aria-current={activeCat === c.slug ? "page" : undefined}>
+        <a href={shopLink(c.slug)} class={activeCat === c.slug ? "is-on" : ""} aria-current={activeCat === c.slug ? "page" : undefined}>
           {c.name}{!productsIn(c.slug).length && <small> · soon</small>}
         </a>
       ))}
