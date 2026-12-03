@@ -296,3 +296,22 @@
 .pd-place-slot:empty{display:none}
 .pd-place-slot{flex:1;min-width:0}
 .pd-place{width:100%;color-scheme:light}
+/* v20261203i: category boxes (photo, name, arrow) */
+.shop-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.shop-tile{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #e3e6ea;border-radius:18px;padding:12px 14px;min-height:84px;color:#16191d;text-decoration:none;box-shadow:0 1px 3px rgba(1,26,58,.05)}
+.shop-page a.shop-tile:hover{text-decoration:none;border-color:#0072ce}
+.shop-tile-img{flex:0 0 60px;height:60px;display:flex;align-items:center;justify-content:center}
+.shop-tile-img img{max-width:100%;max-height:100%;object-fit:contain}
+.shop-tile-name{flex:1;font-size:16px;font-weight:600;line-height:1.25}
+.shop-tile-go{flex:0 0 32px;height:32px;border:1.5px solid #9aa6b2;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#3d4752}
+.shop-tile:hover .shop-tile-go{border-color:#0072ce;color:#0072ce}
+@media (max-width:760px){
+  .shop-tiles{grid-template-columns:1fr 1fr;gap:10px}
+  .shop-tile{flex-wrap:nowrap;padding:10px;gap:8px;min-height:76px;border-radius:16px}
+  .shop-tile-img{flex-basis:44px;height:48px}
+  .shop-tile-name{font-size:14px}
+  .shop-tile-go{flex-basis:26px;height:26px}
+}
+.theme-dark .shop-tile{background:#121c2e;border-color:#22314a;color:#e6eef8}
+.theme-dark .shop-tile-img{background:#fff;border-radius:10px}
+.theme-dark .shop-tile-go{color:#e6eef8;border-color:#5b6b80}
