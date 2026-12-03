@@ -46,7 +46,7 @@ export const shopProducts = [
     install: 120,
     installIncludes: ["Removing your old toilet seat", "Installing the bidet seat and water connection", "Leak test and showing you how it works"],
     needsOutlet: true,
-    photos: [],
+    photos: ["bidet-seat-elongated-1.webp", "bidet-seat-elongated-2.webp"],
   },
   {
     slug: "pull-down-kitchen-faucet-black",
@@ -65,7 +65,7 @@ export const shopProducts = [
     price: 219,
     install: 120,
     installIncludes: ["Removing and disposing of your old faucet", "Installing and connecting the new faucet", "Leak test and clean-up"],
-    photos: [],
+    photos: ["pull-down-kitchen-faucet-black-1.webp", "pull-down-kitchen-faucet-chrome-2.webp"],
   },
   {
     slug: "shower-panel-rain-massage",
@@ -84,7 +84,7 @@ export const shopProducts = [
     price: 489,
     install: 300,
     installIncludes: ["Removing your old shower head and trim", "Mounting and connecting the shower panel", "Leak test and clean-up"],
-    photos: [],
+    photos: ["shower-panel-rain-massage-1.webp"],
   },
 ];
 

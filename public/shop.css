@@ -38,7 +38,7 @@
 .shop-grid-sm{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .shop-card{background:#fff;border:1px solid #e3e6ea;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .shop-card-img{position:relative;display:block;aspect-ratio:1/1;background:#eef3f9}
-.shop-card-img img{width:100%;height:100%;object-fit:contain;display:block}
+.shop-card-img{background:#fff}.shop-card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px;box-sizing:border-box;display:block}
 .shop-card-img .shop-ph{border-radius:0}
 .shop-sample{position:absolute;top:12px;left:12px;background:#fff1f0;color:#b80009;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
 .shop-card-body{padding:16px;display:flex;flex-direction:column;gap:6px;flex-grow:1}
