@@ -1,0 +1,44 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ShopHeader from "../../components/ShopHeader.astro";
+import ShopFooter from "../../components/ShopFooter.astro";
+import { SITE, shopLink } from "../../data/shopProducts.js";
+---
+<BaseLayout bodyClass="shop-body" title="My order | Fateh Plumbing & Electric Shop" description="Your shop orders with Fateh Plumbing & Electric." canonical={shopLink("my-order")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261203m`]}>
+  <ShopHeader />
+  <div class="shop-page">
+    <main class="shop-in shop-main shop-help">
+      <section>
+        <h1>My order</h1>
+        <div data-orders hidden>
+          <p>Orders placed on this device:</p>
+          <ul class="shop-orders" data-order-list></ul>
+        </div>
+        <p data-no-orders>You haven't placed an order from this device yet. <a href={shopLink()}>Browse the shop</a>.</p>
+        <p>After you pay, Square emails your receipt, and we confirm your installation time within 1 business day.</p>
+      </section>
+      <section>
+        <h2>Need help with an order?</h2>
+        <p>Send us a WhatsApp message and we'll get back to you, or call <a href="tel:+16479809211">647-980-9211</a>.</p>
+        <a class="pd-wa" href="https://wa.me/16479809211?text=Hi%20Fateh%20Plumbing%20%26%20Electric%2C%20I%20have%20a%20question%20about%20my%20shop%20order." target="_blank" rel="noopener" data-help-wa>Message us on WhatsApp</a>
+      </section>
+    </main>
+  </div>
+  <ShopFooter />
+  <script is:inline>
+    (function () {
+      var list = []; try { list = JSON.parse(localStorage.getItem("fatehShopOrders") || "[]"); } catch (e) {}
+      if (!list.length) return;
+      document.querySelector("[data-no-orders]").hidden = true;
+      document.querySelector("[data-orders]").hidden = false;
+      var ul = document.querySelector("[data-order-list]");
+      list.forEach(function (x) {
+        var li = document.createElement("li");
+        li.textContent = x.order + (x.name ? " – " + x.name : "") + (x.date ? " (" + x.date + ")" : "");
+        ul.appendChild(li);
+      });
+      var wa = document.querySelector("[data-help-wa]");
+      wa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I have a question about my shop order " + list[0].order + (list[0].name ? " (" + list[0].name + ")" : "") + ".");
+    })();
+  </script>
+</BaseLayout>

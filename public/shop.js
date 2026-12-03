@@ -153,7 +153,11 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
-          if (far) far.hidden = !d.far;
+          if (far) {
+            far.hidden = !d.far;
+            var wa = far.querySelector("[data-far-wa]");
+            if (wa) wa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order the " + (document.querySelector("[data-product]") || {}).dataset.name + " with installation, but the website says my address is outside the online-order area. Address: " + a + ". Can you send me a quote?");
+          }
           if (buyBtn) buyBtn.hidden = !!d.far || (coForm && !coForm.hidden);
           if (d.far && coForm) coForm.hidden = true;
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
@@ -215,7 +219,7 @@
       btn.disabled = true; m.textContent = "Opening secure payment…";
       fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
-        .then(function (d) { if (d.ok && d.url) { location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
+        .then(function (d) { if (d.ok && d.url) { try { sessionStorage.setItem("fatehShopPending", JSON.stringify({ order: d.order, name: document.querySelector("[data-product]").dataset.name, date: new Date().toISOString().slice(0, 10) })); } catch (e) {} location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
         .catch(function () { m.textContent = "Something went wrong. Please call 647-980-9211."; btn.disabled = false; });
     });
   }

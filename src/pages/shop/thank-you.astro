@@ -4,7 +4,7 @@ import ShopHeader from "../../components/ShopHeader.astro";
 import ShopFooter from "../../components/ShopFooter.astro";
 import { SITE, shopLink } from "../../data/shopProducts.js";
 ---
-<BaseLayout bodyClass="shop-body" title="Thank you for your order | Fateh Plumbing & Electric" description="Your order with Fateh Plumbing & Electric." canonical={shopLink("thank-you")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261203h`]}>
+<BaseLayout bodyClass="shop-body" title="Thank you for your order | Fateh Plumbing & Electric" description="Your order with Fateh Plumbing & Electric." canonical={shopLink("thank-you")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261203m`]}>
   <ShopHeader />
   <div class="shop-page">
     <main class="shop-in shop-main shop-help">
@@ -20,6 +20,14 @@ import { SITE, shopLink } from "../../data/shopProducts.js";
   <ShopFooter />
   <script is:inline>
     var o = new URLSearchParams(location.search).get("order");
-    if (o && /^FS-[0-9A-F-]+$/i.test(o)) document.querySelector("[data-order]").textContent = "Your order number is " + o + ".";
+    if (o && /^FS-[0-9A-F-]+$/i.test(o)) {
+      document.querySelector("[data-order]").textContent = "Your order number is " + o + ".";
+      try {
+        var pend = JSON.parse(sessionStorage.getItem("fatehShopPending") || "null") || {};
+        var list = JSON.parse(localStorage.getItem("fatehShopOrders") || "[]").filter(function (x) { return x.order !== o; });
+        list.unshift({ order: o, name: pend.order === o ? pend.name : "", date: pend.date || new Date().toISOString().slice(0, 10) });
+        localStorage.setItem("fatehShopOrders", JSON.stringify(list.slice(0, 10)));
+      } catch (e) {}
+    }
   </script>
 </BaseLayout>

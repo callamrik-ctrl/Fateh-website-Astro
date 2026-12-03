@@ -342,3 +342,10 @@
 .pd-share a:hover,.pd-share button:hover{color:#0072ce!important;background:#eef3f9!important}
 .pd-share button.is-done{color:#0b7a3b!important}
 .theme-dark .pd-share a,.theme-dark .pd-share button{background:transparent!important;color:#6f7f94!important}
+/* v20261203m: WhatsApp buttons */
+.pd-far{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.pd-wa{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;background:#1f9d55;color:#fff!important;padding:14px 16px;border-radius:12px;font-weight:800;font-size:17px;text-decoration:none!important;text-align:center}
+.pd-wa small{flex-basis:100%;font-weight:600;font-size:13px;opacity:.92}
+.pd-far-call{text-align:center;font-size:14px;font-weight:600;color:#0052a3}
+.shop-orders{padding-left:20px}
+.shop-help .pd-wa{display:inline-flex;margin-top:4px}
