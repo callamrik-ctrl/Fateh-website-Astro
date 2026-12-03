@@ -279,11 +279,16 @@ const canonical = "https://fatehplumelec.com/careers.html";
           el.setAttribute("placeholder", "Start typing your address");
           el.className = "ja-place";
           document.getElementById("ja-place-slot").appendChild(el);
+          // Keep the address box in view on phones while the keyboard and suggestions are open
+          el.addEventListener("focusin", function () { setTimeout(function () { el.scrollIntoView({ behavior: "smooth", block: "start" }); window.scrollBy(0, -90); }, 350); });
           plain.type = "hidden";
           el.addEventListener("gmp-select", async function (e) {
             var place = e.placePrediction.toPlace();
             await place.fetchFields({ fields: ["addressComponents", "formattedAddress"] });
             fillFromPlace(place);
+            // Close the phone keyboard once an address is picked
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            try { el.blur(); } catch (e3) {}
           });
         } catch (err) { /* keep the plain address box */ }
       };

@@ -313,12 +313,17 @@ const canonical = "https://fatehplumelec.com/book-online.html";
           el.setAttribute("placeholder", "Start typing, e.g. 123 Main St");
           el.className = "bk-place";
           document.getElementById("bk-place-slot").appendChild(el);
+          // Keep the address box in view on phones while the keyboard and suggestions are open
+          el.addEventListener("focusin", function () { setTimeout(function () { el.scrollIntoView({ behavior: "smooth", block: "start" }); window.scrollBy(0, -90); }, 350); });
           var plain = document.getElementById("bk-address");
           plain.type = "hidden";
           el.addEventListener("gmp-select", async function (e) {
             var place = e.placePrediction.toPlace();
             await place.fetchFields({ fields: ["addressComponents", "formattedAddress", "location"] });
             fillFromPlace(place);
+            // Close the phone keyboard once an address is picked
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            try { el.blur(); } catch (e3) {}
             // Exact map point, so the owner page can show distance from home
             var loc = place.location;
             document.getElementById("bk-lat").value = loc ? loc.lat().toFixed(6) : "";
