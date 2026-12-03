@@ -1,6 +1,6 @@
 (function () {
-  var API = location.hostname.indexOf("shop.") === 0 ? location.origin + "/api/" : "https://shop.fatehplumelec.com/api/";
-  var SHOP = location.hostname.indexOf("shop.") === 0 ? location.origin + "/" : "https://shop.fatehplumelec.com/";
+  var API = "/shop/api/";
+  var SHOP = "/shop/";
   function money(cents) { return "$" + (cents / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function dollars(n) { return money(Math.round(n * 100)); }
 
@@ -85,17 +85,42 @@
   var qf = document.querySelector("[data-quote-form]");
   if (qf) {
     var box = qf.closest("[data-quote]"), msg = box.querySelector("[data-quote-msg]"), sum = box.querySelector("[data-quote-sum]");
-    var addr = qf.querySelector("input[name=address]");
-    try { var saved = localStorage.getItem("fatehShopAddress"); if (saved) addr.value = saved; } catch (e) {}
+    var addr = qf.querySelector("input[name=address]"), latIn = qf.querySelector("input[name=lat]"), lngIn = qf.querySelector("input[name=lng]");
+    try { localStorage.removeItem("fatehShopAddress"); } catch (e) {}
+    addr.addEventListener("input", function () { latIn.value = ""; lngIn.value = ""; });
+    // Google address auto-fill (same as the booking page). If it can't load, the plain box stays.
+    var key = qf.dataset.mapsKey;
+    if (key) {
+      window.fatehShopMaps = async function () {
+        try {
+          var lib = await google.maps.importLibrary("places");
+          var el = new lib.PlaceAutocompleteElement({ includedRegionCodes: ["ca"], locationRestriction: { north: 44.15, south: 43.20, east: -78.95, west: -80.10 } });
+          el.setAttribute("placeholder", "Start typing your address");
+          el.className = "pd-place";
+          qf.querySelector("[data-place-slot]").appendChild(el);
+          addr.type = "hidden";
+          el.addEventListener("gmp-select", async function (ev) {
+            var place = ev.placePrediction.toPlace();
+            await place.fetchFields({ fields: ["formattedAddress", "location"] });
+            addr.value = place.formattedAddress || "";
+            latIn.value = place.location ? place.location.lat().toFixed(6) : "";
+            lngIn.value = place.location ? place.location.lng().toFixed(6) : "";
+            qf.requestSubmit ? qf.requestSubmit() : qf.dispatchEvent(new Event("submit", { cancelable: true }));
+          });
+        } catch (err) { addr.type = "text"; }
+      };
+      var gs = document.createElement("script");
+      gs.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) + "&v=weekly&loading=async&callback=fatehShopMaps";
+      gs.async = true; document.head.appendChild(gs);
+    }
     qf.addEventListener("submit", function (e) {
       e.preventDefault();
-      var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please enter your street address and city."; return; }
+      var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; sum.hidden = true;
-      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, address: a }) })
+      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
-          try { localStorage.setItem("fatehShopAddress", a); } catch (e) {}
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
           set("product", money(d.product)); set("install", money(d.install));
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
@@ -118,16 +143,20 @@
     buy.setAttribute("href", "#");
     buy.querySelector("[data-buy-note]").textContent = "Check your address first";
     var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
+    var slotFail = function () { daySel.innerHTML = '<option value="">Times not loading, please call 647-980-9211</option>'; };
     var loadSlots = function () {
-      fetch(API + "slots.php").then(function (r) { return r.json(); }).then(function (d) {
+      var done = false; setTimeout(function () { if (!done) slotFail(); }, 15000);
+      fetch("/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+        done = true;
         if (!d.ok) { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; return; }
         days = d.days.filter(function (x) { return x.windows.some(function (w) { return w.available; }); });
         daySel.innerHTML = '<option value="">Choose a day</option>' + days.map(function (x) {
           var dt = new Date(x.date + "T12:00:00");
           return '<option value="' + x.date + '">' + dt.toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" }) + "</option>";
         }).join("");
-      }).catch(function () { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; });
+      }).catch(function () { done = true; slotFail(); });
     };
+    loadSlots();
     daySel.addEventListener("change", function () {
       var day = days.filter(function (x) { return x.date === daySel.value; })[0];
       winSel.innerHTML = day ? '<option value="">Choose a time</option>' + day.windows.filter(function (w) { return w.available; }).map(function (w) { return '<option value="' + w.start + '">' + w.label + "</option>"; }).join("") : '<option value="">Pick a day first</option>';
@@ -142,7 +171,8 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
-      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, address: document.getElementById("pd-address").value.trim() };
+      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, address: document.getElementById("pd-address").value.trim(),
+        lat: (document.querySelector("[data-quote-form] input[name=lat]") || {}).value || null, lng: (document.querySelector("[data-quote-form] input[name=lng]") || {}).value || null };
       f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
       if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
       btn.disabled = true; m.textContent = "Opening secure payment…";

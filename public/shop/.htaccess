@@ -1,0 +1,4 @@
+# Old shop.fatehplumelec.com links go to fatehplumelec.com/shop/
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^shop\.fatehplumelec\.com$ [NC]
+RewriteRule ^(.*)$ https://fatehplumelec.com/shop/$1 [R=301,L]

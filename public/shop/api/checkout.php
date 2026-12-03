@@ -33,7 +33,7 @@ try {
 } catch (Throwable $e) { $open = false; }
 if (!$open) bk_json(['ok' => false, 'error' => 'That time was just taken. Please pick another time.'], 409);
 
-try { $q = shop_quote($slug, $address); }
+try { $q = shop_quote($slug, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null); }
 catch (Throwable $e) { bk_json(['ok' => false, 'error' => "We couldn't work out the price. Please call " . BK_PHONE . '.'], 503); }
 if (!$q['ok']) bk_json($q, 400);
 

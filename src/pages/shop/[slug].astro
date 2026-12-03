@@ -79,8 +79,10 @@ if (kind === "home") {
 const ogImage = p && p.photos.length ? photoUrl(p, p.photos[0]) : undefined;
 const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by Fateh Plumbing & Electric: ${canonical}`) : "";
 const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
+// Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
+const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203g`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203h`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -199,10 +201,12 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
               <span class="pd-inst-price" data-live-install={p.slug}>{money(p.install)}</span>
             </label>
 
-            <form class="pd-addr" data-quote-form>
+            <form class="pd-addr" data-quote-form data-maps-key={MAPS_KEY}>
               <label for="pd-address">Installation address</label>
               <div class="pd-addr-row">
+                <div class="pd-place-slot" data-place-slot></div>
                 <input id="pd-address" name="address" type="text" autocomplete="street-address" placeholder="Street address, city" required />
+                <input type="hidden" name="lat" /><input type="hidden" name="lng" />
                 <button type="submit">Check</button>
               </div>
               <p class="pd-addr-msg" data-quote-msg role="status" aria-live="polite">Enter your address to see the travel fee (free within 30 minutes of Brampton) and your total.</p>
@@ -227,7 +231,7 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
               <label>Full name<input name="name" autocomplete="name" required /></label>
               <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></label>
               <label class="pd-co-wide">Email<input name="email" type="email" autocomplete="email" required /></label>
-              <label class="pd-co-wide">Unit / buzzer (optional)<input name="unit" autocomplete="address-line2" /></label>
+              <label class="pd-co-wide">Apartment or unit number (optional)<input name="unit" autocomplete="address-line2" /></label>
             </div>
             <fieldset class="pd-co-time">
               <legend>Installation time</legend>
@@ -297,5 +301,5 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
   )}
   </div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261203g`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261203h`}></script>
 </BaseLayout>

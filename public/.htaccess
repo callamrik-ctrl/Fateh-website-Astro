@@ -3,11 +3,8 @@ RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.fatehplumelec\.com$ [NC]
 RewriteRule ^(.*)$ https://fatehplumelec.com/$1 [R=301,L]
 
-# Shop lives on shop.fatehplumelec.com (its files are in public_html/shop/)
-RewriteCond %{HTTP_HOST} ^fatehplumelec\.com$ [NC]
-RewriteRule ^shop\.html$ https://shop.fatehplumelec.com/ [R=301,L]
-RewriteCond %{HTTP_HOST} ^fatehplumelec\.com$ [NC]
-RewriteRule ^shop/(?!api/)(.*)$ https://shop.fatehplumelec.com/$1 [R=301,L]
+# Shop lives at /shop/
+RewriteRule ^shop\.html$ /shop/ [R=301,L]
 
 # Old service-area clean URLs
 RewriteRule ^service-areas/brampton/?$ /brampton-plumber.html [R=301,L]

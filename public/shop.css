@@ -292,3 +292,7 @@
 .theme-dark .pd-co{background:#121c2e}
 .theme-dark .pd-co h2{color:#e6eef8}
 .theme-dark .pd-co input,.theme-dark .pd-co select,.theme-dark .pd-co textarea{background:#0b1220;border-color:#2a3a55;color:#e6eef8}
+/* v20261203h: Google address box */
+.pd-place-slot:empty{display:none}
+.pd-place-slot{flex:1;min-width:0}
+.pd-place{width:100%;color-scheme:light}

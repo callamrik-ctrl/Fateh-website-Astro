@@ -4,8 +4,8 @@
 export const SHOP_LIVE = false;
 
 export const SITE = "https://fatehplumelec.com";
-// The shop lives on its own subdomain. Its pages are built into dist/shop/, which is the subdomain's folder on Hostinger.
-export const SHOP_ORIGIN = "https://shop.fatehplumelec.com";
+// The shop lives at fatehplumelec.com/shop/ (pages built into dist/shop/).
+export const SHOP_ORIGIN = "https://fatehplumelec.com/shop";
 export const shopLink = (slug = "index", hash = "") => (slug === "index" ? `${SHOP_ORIGIN}/` : `${SHOP_ORIGIN}/${slug}.html`) + hash;
 
 // Departments: top level of the shop. banner = sample photo until Fateh supplies the final banners.

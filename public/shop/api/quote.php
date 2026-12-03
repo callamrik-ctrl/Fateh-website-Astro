@@ -8,7 +8,7 @@ $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($in['product'] ?? 
 $address = trim(mb_substr((string) ($in['address'] ?? ''), 0, 200));
 if ($slug === '' || mb_strlen($address) < 6) bk_json(['ok' => false, 'error' => 'Please enter your street address and city.'], 400);
 try {
-  bk_json(shop_quote($slug, $address));
+  bk_json(shop_quote($slug, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null));
 } catch (Throwable $e) {
   bk_json(['ok' => false, 'error' => "We couldn't work out the price right now. Please call " . BK_PHONE . '.'], 503);
 }

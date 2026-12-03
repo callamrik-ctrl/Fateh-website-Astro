@@ -9,7 +9,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 require_once dirname(__DIR__, 2) . '/api/_booking.php';
 
 const SHOP_SHEET_ID = '1TGbuVL8PvBh4NDAP1vWL0c-xB7ZpNdqxdYVMqykJPlQ';
-const SHOP_ORIGIN   = 'https://shop.fatehplumelec.com';
+const SHOP_ORIGIN   = 'https://fatehplumelec.com/shop';
 const SHOP_CACHE_SECONDS = 300; // sheet changes show on the site within 5 minutes
 
 function shop_cors(): void {
@@ -74,8 +74,8 @@ function shop_catalog(): array {
 }
 
 /** Normal (no-traffic) drive time from the base, in minutes. */
-function shop_drive_minutes(string $address): ?array {
-  $to = bk_geocode($address);
+function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = null): ?array {
+  $to = ($lat && $lng && $lat > 41 && $lat < 47 && $lng < -74 && $lng > -84) ? [$lat, $lng] : bk_geocode($address);
   $from = bk_geocode(BK_HOME_ADDRESS);
   if (!$to || !$from) return null;
   $r = bk_cached_get(sprintf('https://router.project-osrm.org/route/v1/driving/%F,%F;%F,%F?overview=false', $from[1], $from[0], $to[1], $to[0]));
@@ -84,12 +84,12 @@ function shop_drive_minutes(string $address): ?array {
 }
 
 /** Price breakdown for one product at one address. All amounts in cents. */
-function shop_quote(string $slug, string $address): array {
+function shop_quote(string $slug, string $address, ?float $lat = null, ?float $lng = null): array {
   $cat = shop_catalog();
   $p = $cat['products'][$slug] ?? null;
   if (!$p || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'This product is not available right now.'];
   $s = $cat['settings'];
-  $drive = shop_drive_minutes($address);
+  $drive = shop_drive_minutes($address, $lat, $lng);
   if (!$drive) return ['ok' => false, 'error' => "We couldn't find that address. Please check it and include the city."];
   $min = $drive['min'];
   if ($min > $s['max_minutes']) {
