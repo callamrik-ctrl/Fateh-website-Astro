@@ -87,6 +87,15 @@
       document.querySelectorAll(".pd-thumbs button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
     });
   });
+  // Larger photo (lightbox)
+  var lb = document.querySelector("[data-lightbox]"), zoom = document.querySelector("[data-zoom]");
+  if (lb && zoom) {
+    var openLb = function () { var m = document.getElementById("pd-main-img"); if (!m) return; lb.querySelector("img").src = m.src; lb.querySelector("img").alt = m.alt; lb.hidden = false; };
+    zoom.addEventListener("click", openLb);
+    var mi = document.getElementById("pd-main-img"); if (mi) { mi.style.cursor = "zoom-in"; mi.addEventListener("click", openLb); }
+    lb.addEventListener("click", function (e) { if (e.target === lb || e.target.closest("[data-lightbox-close]")) lb.hidden = true; });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") lb.hidden = true; });
+  }
   // Tabs
   var tabs = document.querySelectorAll(".pd-tablist [role=tab]");
   tabs.forEach(function (t) {

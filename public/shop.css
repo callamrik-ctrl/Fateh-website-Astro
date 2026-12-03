@@ -349,3 +349,20 @@
 .pd-far-call{text-align:center;font-size:14px;font-weight:600;color:#0052a3}
 .shop-orders{padding-left:20px}
 .shop-help .pd-wa{display:inline-flex;margin-top:4px}
+/* v20261203n: smaller product photo, thumbnails beside it, zoom */
+.pd-gallery{flex:1 1 380px;max-width:520px;display:flex;flex-direction:row;gap:10px;align-items:flex-start}
+.pd-gallery.has-thumbs .pd-thumbs{display:flex;flex-direction:column;gap:8px;flex:0 0 64px}
+.pd-thumbs button{width:64px;height:64px;aspect-ratio:auto}
+.pd-main{flex:1;min-width:0;aspect-ratio:auto;height:clamp(240px,34vw,400px)}
+.pd-main img{padding:12px;box-sizing:border-box}
+.pd-zoom{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;border:1px solid #d5dbe2;background:#fff;color:#3d4752;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.pd-zoom:hover{color:#0072ce;border-color:#0072ce}
+.pd-lightbox{position:fixed;inset:0;z-index:200;background:rgba(8,14,24,.88);display:flex;align-items:center;justify-content:center;padding:20px}
+.pd-lightbox img{max-width:min(92vw,900px);max-height:86vh;background:#fff;border-radius:14px;padding:16px;box-sizing:border-box;object-fit:contain}
+.pd-lightbox button{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:20px;cursor:pointer}
+@media (max-width:760px){
+  .pd-gallery{max-width:none;flex-basis:100%}
+  .pd-gallery.has-thumbs .pd-thumbs{flex-basis:52px}
+  .pd-thumbs button{width:52px;height:52px}
+  .pd-main{height:260px}
+}
