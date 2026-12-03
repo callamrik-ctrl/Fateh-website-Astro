@@ -128,7 +128,18 @@ function shop_square_config(): ?array {
 function shop_square(string $method, string $path, ?array $body = null): array {
   $c = shop_square_config();
   if (!$c) throw new RuntimeException('Square is not set up');
-  return bk_http($method, $c['base'] . $path, $body === null ? null : json_encode($body), [
-    'Authorization: Bearer ' . $c['token'], 'Content-Type: application/json', 'Square-Version: 2024-10-17',
-  ]);
+  $ch = curl_init($c['base'] . $path);
+  curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c['token'], 'Content-Type: application/json', 'Square-Version: 2024-10-17']]);
+  if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+  $raw = curl_exec($ch);
+  $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  curl_close($ch);
+  if ($raw === false) throw new RuntimeException('Network error');
+  $data = json_decode((string) $raw, true) ?? [];
+  if ($code >= 400) {
+    $e = $data['errors'][0] ?? [];
+    throw new RuntimeException('HTTP ' . $code . ' ' . ($e['code'] ?? '') . ': ' . ($e['detail'] ?? ''));
+  }
+  return $data;
 }
