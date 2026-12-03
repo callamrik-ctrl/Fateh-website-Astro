@@ -80,7 +80,7 @@ const ogImage = p && p.photos.length ? photoUrl(p, p.photos[0]) : undefined;
 const shareText = p ? encodeURIComponent(`${p.name} – supplied & installed by Fateh Plumbing & Electric: ${canonical}`) : "";
 const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203f`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203g`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -218,7 +218,29 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
             <p class="pd-note">If extra work is needed on site, we tell you the cost and get your OK before we start.</p>
           </div>
 
-          {SHOP_LIVE ? <a class="pd-buy" href="#" data-buy>Buy &amp; Book Installation</a> : <a class="pd-buy" href="tel:+16479809211">Buy &amp; Book Installation <small>(online ordering coming soon, call to order)</small></a>}
+          <a class="pd-buy" href="tel:+16479809211" data-buy data-live={SHOP_LIVE ? "1" : "0"}>Buy &amp; Book Installation <small data-buy-note>{SHOP_LIVE ? "Check your address first" : "(online ordering coming soon, call to order)"}</small></a>
+
+          <form class="pd-co" data-checkout hidden novalidate>
+            <h2>Book &amp; pay</h2>
+            <p class="pd-co-test" data-co-test hidden>Test mode: Square sandbox. Use test card 4111 1111 1111 1111, any future date, any CVV. No real money.</p>
+            <div class="pd-co-grid">
+              <label>Full name<input name="name" autocomplete="name" required /></label>
+              <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></label>
+              <label class="pd-co-wide">Email<input name="email" type="email" autocomplete="email" required /></label>
+              <label class="pd-co-wide">Unit / buzzer (optional)<input name="unit" autocomplete="address-line2" /></label>
+            </div>
+            <fieldset class="pd-co-time">
+              <legend>Installation time</legend>
+              <label>Day<select name="date" required><option value="">Loading…</option></select></label>
+              <label>Arrival window<select name="window" required><option value="">Pick a day first</option></select></label>
+            </fieldset>
+            <label class="pd-co-wide">Anything we should know? (optional)<textarea name="notes" rows="2"></textarea></label>
+            <input class="pd-co-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <label class="pd-co-agree"><input type="checkbox" name="agree" required /> <span>I agree to the <a href={shopLink("help", "#returns")} target="_blank" rel="noopener">cancellation &amp; refund policy</a>.</span></label>
+            <button type="submit" class="pd-buy">Continue to secure payment</button>
+            <p class="pd-co-msg" data-co-msg role="status" aria-live="polite"></p>
+            <p class="pd-note">Payment is handled by Square. We never see your card number.</p>
+          </form>
           <p class="pd-trust">Licensed &amp; insured · Red Seal certified · Brampton &amp; the GTA · Subject to supplier availability, confirmed within 1 business day</p>
           <div class="pd-share">
             <span>Share:</span>
@@ -275,5 +297,5 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
   )}
   </div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261203f`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261203g`}></script>
 </BaseLayout>

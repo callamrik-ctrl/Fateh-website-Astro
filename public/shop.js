@@ -101,8 +101,55 @@
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
           sum.hidden = false;
           msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
+          if (canCheckout) {
+            var note = document.querySelector("[data-buy-note]"); if (note) note.textContent = "Pick a time and pay securely";
+          }
         })
         .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
+    });
+  }
+
+  // Checkout (shown when the shop is live, or with ?test=1 for Square sandbox testing)
+  var co = document.querySelector("[data-checkout]"), buy = document.querySelector("[data-buy]");
+  var testMode = new URLSearchParams(location.search).get("test") === "1";
+  var canCheckout = co && buy && (buy.dataset.live === "1" || testMode);
+  if (canCheckout) {
+    if (testMode) co.querySelector("[data-co-test]").hidden = false;
+    buy.setAttribute("href", "#");
+    buy.querySelector("[data-buy-note]").textContent = "Check your address first";
+    var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
+    var loadSlots = function () {
+      fetch(API + "slots.php").then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.ok) { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; return; }
+        days = d.days.filter(function (x) { return x.windows.some(function (w) { return w.available; }); });
+        daySel.innerHTML = '<option value="">Choose a day</option>' + days.map(function (x) {
+          var dt = new Date(x.date + "T12:00:00");
+          return '<option value="' + x.date + '">' + dt.toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" }) + "</option>";
+        }).join("");
+      }).catch(function () { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; });
+    };
+    daySel.addEventListener("change", function () {
+      var day = days.filter(function (x) { return x.date === daySel.value; })[0];
+      winSel.innerHTML = day ? '<option value="">Choose a time</option>' + day.windows.filter(function (w) { return w.available; }).map(function (w) { return '<option value="' + w.start + '">' + w.label + "</option>"; }).join("") : '<option value="">Pick a day first</option>';
+    });
+    buy.addEventListener("click", function (e) {
+      e.preventDefault();
+      var sum = document.querySelector("[data-quote-sum]");
+      if (sum && sum.hidden) { var a = document.getElementById("pd-address"); a.focus(); a.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      co.hidden = false; buy.hidden = true; if (!days.length) loadSlots();
+      co.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    co.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
+      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, address: document.getElementById("pd-address").value.trim() };
+      f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
+      if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
+      btn.disabled = true; m.textContent = "Opening secure payment…";
+      fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.ok && d.url) { location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
+        .catch(function () { m.textContent = "Something went wrong. Please call 647-980-9211."; btn.disabled = false; });
     });
   }
 

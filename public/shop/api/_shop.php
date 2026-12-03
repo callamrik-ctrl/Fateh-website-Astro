@@ -117,12 +117,28 @@ function shop_square_config(): ?array {
       if (!is_array($c)) continue;
       $env = ($c['env'] ?? 'sandbox') === 'production' ? 'production' : 'sandbox';
       $token = $env === 'production' ? ($c['production_token'] ?? '') : ($c['sandbox_token'] ?? '');
-      $loc = $env === 'production' ? ($c['production_location_id'] ?? $c['location_id'] ?? '') : ($c['sandbox_location_id'] ?? $c['location_id'] ?? '');
-      if ($token && $loc) return ['env' => $env, 'token' => $token, 'location_id' => $loc,
-        'base' => $env === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com'];
+      // location_id in square.json is the real (production) shop location. The sandbox test
+      // account has its own location, found automatically unless sandbox_location_id is given.
+      $loc = $env === 'production' ? ($c['production_location_id'] ?? $c['location_id'] ?? '') : ($c['sandbox_location_id'] ?? '');
+      $base = $env === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';
+      if ($token && $loc === '' && $env === 'sandbox') $loc = shop_sandbox_location($base, $token);
+      if ($token && $loc) return ['env' => $env, 'token' => $token, 'location_id' => $loc, 'base' => $base];
     }
   }
   return null;
+}
+
+function shop_sandbox_location(string $base, string $token): string {
+  $cache = sys_get_temp_dir() . '/shop_sbx_loc_' . md5($token) . '.txt';
+  if (@is_readable($cache)) return trim((string) file_get_contents($cache));
+  $ch = curl_init($base . '/v2/locations');
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
+    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Square-Version: 2024-10-17']]);
+  $d = json_decode((string) curl_exec($ch), true);
+  curl_close($ch);
+  $id = (string) ($d['locations'][0]['id'] ?? '');
+  if ($id) @file_put_contents($cache, $id);
+  return $id;
 }
 
 function shop_square(string $method, string $path, ?array $body = null): array {
