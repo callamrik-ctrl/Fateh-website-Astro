@@ -1,0 +1,92 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import ShopBar from "../components/ShopBar.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { SHOP_LIVE, SITE, shopCategories, shopProducts, productsIn } from "../data/shopProducts.js";
+
+const title = "Shop Plumbing Fixtures with Installation | Brampton | Fateh Plumbing";
+const description = "Buy bidets, faucets, shower panels, toilets and vanities with professional installation included. One price, booked online. Brampton & the GTA.";
+const canonical = `${SITE}/shop.html`;
+const cats = shopCategories.filter((c) => productsIn(c.slug).length);
+const schemas = [
+  JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Shop",
+    url: canonical,
+    description,
+    isPartOf: { "@type": "WebSite", name: "Fateh Plumbing & Electric", url: SITE },
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: shopProducts.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/shop/${p.slug}.html`, name: p.name })),
+    },
+  }),
+  JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` },
+      { "@type": "ListItem", position: 2, name: "Shop", item: canonical },
+    ],
+  }),
+];
+---
+<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} noindex={!SHOP_LIVE} baseHref="/" stylesheets={["/shop.css?v=20261203"]}>
+  <SiteHeader />
+  <ShopBar />
+  <div class="shop-page">
+    <section class="shop-hero">
+      <div class="shop-in">
+        <nav class="shop-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <span>Shop</span></nav>
+        <h1>Shop fixtures, installed by our licensed plumbers</h1>
+        <p>Pick a product, choose your installation time and pay online. We bring the product and install it. Brampton &amp; the GTA.</p>
+        <ul class="shop-pills">
+          <li>Product + installation in one price</li>
+          <li>Red Seal certified</li>
+          <li>Book your time online</li>
+        </ul>
+      </div>
+    </section>
+
+    <main class="shop-in shop-main">
+      <section aria-labelledby="cat-h">
+        <h2 id="cat-h">Shop by category</h2>
+        <div class="shop-cats">
+          {shopCategories.map((c) => (
+            <a class="shop-cat" href={productsIn(c.slug).length ? `/shop/${c.slug}.html` : "/contact.html"}>
+              <span class="shop-ph">Photo coming soon</span>
+              <strong>{c.name}</strong>
+              {!productsIn(c.slug).length && <small>Coming soon</small>}
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="prod-h">
+        <div class="shop-head">
+          <h2 id="prod-h">All products</h2>
+          <div class="shop-filters" role="group" aria-label="Filter by category">
+            <button type="button" class="is-on" data-filter="all">All</button>
+            {cats.map((c) => <button type="button" data-filter={c.slug}>{c.name}</button>)}
+          </div>
+        </div>
+        <p class="shop-empty" hidden>No products match your search. <a href="/contact.html">Ask us for a quote</a>.</p>
+        <div class="shop-grid">
+          {shopProducts.map((p) => <ProductCard p={p} />)}
+        </div>
+      </section>
+
+      <section class="shop-cta">
+        <div>
+          <h2>Don't see what you need?</h2>
+          <p>We can supply and install almost any fixture. Send us the model and we'll quote it.</p>
+        </div>
+        <a href="/contact.html">Get a quote</a>
+      </section>
+    </main>
+  </div>
+  <SiteFooter />
+  <script is:inline src="/shop.js?v=20261203"></script>
+</BaseLayout>

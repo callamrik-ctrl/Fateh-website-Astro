@@ -1,0 +1,19 @@
+---
+import { money, catOf, photoUrl } from "../data/shopProducts.js";
+const { p, small = false } = Astro.props;
+const cat = catOf(p.category);
+const img = p.photos[0];
+---
+<article class={small ? "shop-card shop-card-sm" : "shop-card"} data-cat={p.category} data-name={`${p.name} ${cat?.name ?? ""}`.toLowerCase()}>
+  <a class="shop-card-img" href={`/shop/${p.slug}.html`} tabindex="-1" aria-hidden="true">
+    {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <span class="shop-ph">Photo coming soon</span>}
+    {p.sample && <span class="shop-sample">SAMPLE</span>}
+  </a>
+  <div class="shop-card-body">
+    {!small && <span class="shop-card-cat">{cat?.name}</span>}
+    <h3 class="shop-card-name"><a href={`/shop/${p.slug}.html`}>{p.name}</a></h3>
+    {!small && <span class="shop-card-split">Product {money(p.price)} + Installation {money(p.install)}</span>}
+    <p class="shop-card-total"><strong>{money(p.price + p.install)}</strong> <span>installed</span></p>
+    {!small && <a class="shop-card-btn" href={`/shop/${p.slug}.html`}>View &amp; book</a>}
+  </div>
+</article>
