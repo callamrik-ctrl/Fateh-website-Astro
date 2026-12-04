@@ -8,7 +8,6 @@ const img = p.photos[0];
 <article class={small ? "shop-card shop-card-sm" : "shop-card"} data-cat={p.category} data-dept={cat?.dept} data-name={`${p.name} ${cat?.name ?? ""} ${deptOf(cat?.dept)?.name ?? ""} ${p.features.join(" ")} ${p.finish}`.toLowerCase()}>
   <a class="shop-card-img" href={shopLink(p.slug)} tabindex="-1" aria-hidden="true">
     {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <span class="shop-noimg"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></svg></span>}
-    {p.sample && <span class="shop-sample">SAMPLE</span>}
     <ShopRibbon />
   </a>
   <div class="shop-card-body">
