@@ -1,0 +1,336 @@
+{
+  "products": [
+    {
+      "slug": "bidet-seat-elongated",
+      "show": false,
+      "category": "bidets",
+      "name": "Electric bidet seat, elongated",
+      "brand": "Example brand",
+      "model": "EX-1000",
+      "short": "Heated electric bidet seat with warm water wash and dryer. Fits most elongated toilets.",
+      "features": [
+        "Heated seat",
+        "Warm water wash",
+        "Air dryer",
+        "Remote control"
+      ],
+      "finish": "White",
+      "size": "Elongated",
+      "warranty": "1 year manufacturer",
+      "returns": "Returnable if unopened",
+      "price": 35,
+      "install": 99,
+      "photos": []
+    },
+    {
+      "slug": "pull-down-kitchen-faucet-black",
+      "show": false,
+      "category": "kitchen-faucets",
+      "name": "Pull-down kitchen faucet, matte black",
+      "brand": "Example brand",
+      "model": "EX-2000",
+      "short": "Single-handle pull-down kitchen faucet with two spray modes.",
+      "features": [
+        "Pull-down sprayer",
+        "2 spray modes",
+        "Single handle",
+        "Deck plate included"
+      ],
+      "finish": "Matte black",
+      "size": "Fits 1 or 3-hole sinks",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "Returnable if unopened",
+      "price": 219,
+      "install": 118,
+      "photos": []
+    },
+    {
+      "slug": "shower-panel-rain-massage",
+      "show": false,
+      "category": "shower-panels",
+      "name": "Shower panel with rain head and body jets",
+      "brand": "Example brand",
+      "model": "EX-3000",
+      "short": "Stainless steel shower panel with rain head, hand shower and massage jets.",
+      "features": [
+        "Rain head",
+        "Hand shower",
+        "Body jets",
+        "Thermostatic valve"
+      ],
+      "finish": "Brushed nickel",
+      "size": "Approx. 60 in tall",
+      "warranty": "1 year manufacturer",
+      "returns": "Returnable if unopened",
+      "price": 489,
+      "install": 360,
+      "photos": []
+    },
+    {
+      "slug": "two-piece-elongated-toilet",
+      "show": false,
+      "category": "toilets-toilet-seats",
+      "name": "Two-piece elongated toilet, white",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "Comfort-height two-piece toilet with an elongated bowl and dual flush.",
+      "features": [
+        "Elongated bowl",
+        "Comfort height",
+        "Dual flush",
+        "Soft-close seat included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in",
+      "warranty": "Manufacturer warranty",
+      "returns": "Returnable if unopened",
+      "price": 329,
+      "install": 145,
+      "photos": []
+    },
+    {
+      "slug": "single-handle-bathroom-faucet-chrome",
+      "show": false,
+      "category": "bathroom-faucets",
+      "name": "Single-handle bathroom faucet, chrome",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "Single-handle bathroom sink faucet with pop-up drain.",
+      "features": [
+        "Single handle",
+        "Pop-up drain included",
+        "Ceramic disc cartridge"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole or 4 in centreset",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "Returnable if unopened",
+      "price": 149,
+      "install": 118,
+      "photos": []
+    },
+    {
+      "slug": "bathroom-vanity-30-inch-white",
+      "show": false,
+      "category": "vanities",
+      "name": "30 in bathroom vanity with top, white",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "30 inch freestanding vanity with countertop and undermount sink.",
+      "features": [
+        "Soft-close doors",
+        "Countertop and sink included",
+        "Faucet not included"
+      ],
+      "finish": "White",
+      "size": "30 in W x 22 in D",
+      "warranty": "Manufacturer warranty",
+      "returns": "Special order, no returns",
+      "price": 649,
+      "install": 350,
+      "photos": [
+        {
+          "file": "bathroom-vanity-30-inch-white-1hdp3urdxl.webp",
+          "md5": ""
+        },
+        {
+          "file": "bathroom-vanity-30-inch-white-1gmjff3gr5.webp",
+          "md5": ""
+        }
+      ]
+    },
+    {
+      "slug": "double-bowl-kitchen-sink-stainless",
+      "show": false,
+      "category": "kitchen-sinks",
+      "name": "Double-bowl kitchen sink, stainless steel",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "Drop-in double-bowl stainless steel kitchen sink.",
+      "features": [
+        "18-gauge stainless",
+        "Double bowl",
+        "Sound dampening pads"
+      ],
+      "finish": "Stainless steel",
+      "size": "33 in x 22 in",
+      "warranty": "Manufacturer warranty",
+      "returns": "Returnable if unopened",
+      "price": 299,
+      "install": 245,
+      "photos": []
+    },
+    {
+      "slug": "garbage-disposal-3-4-hp",
+      "show": true,
+      "category": "garbage-disposals",
+      "name": "Garbage disposal, 3/4 HP",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "3/4 HP continuous-feed garbage disposal with quiet grind.",
+      "features": [
+        "3/4 HP motor",
+        "Continuous feed",
+        "Quiet grind"
+      ],
+      "finish": "Black",
+      "size": "Standard 3-bolt mount",
+      "warranty": "Manufacturer warranty",
+      "returns": "Returnable if unopened",
+      "price": 249,
+      "install": 178,
+      "photos": [
+        {
+          "file": "garbage-disposal-3-4-hp-1ocnuz2l0d.webp",
+          "md5": ""
+        },
+        {
+          "file": "garbage-disposal-3-4-hp-18yvblswg8.webp",
+          "md5": ""
+        }
+      ]
+    },
+    {
+      "slug": "led-flush-mount-ceiling-light",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "LED flush-mount ceiling light, 13 in",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "Slim LED flush-mount ceiling light with selectable colour temperature.",
+      "features": [
+        "Integrated LED",
+        "3 colour temperatures",
+        "Dimmable"
+      ],
+      "finish": "White",
+      "size": "13 in diameter",
+      "warranty": "Manufacturer warranty",
+      "returns": "Returnable if unopened",
+      "price": 89,
+      "install": 129,
+      "photos": [
+        {
+          "file": "led-flush-mount-ceiling-light-1jj8aaan2e.webp",
+          "md5": ""
+        },
+        {
+          "file": "led-flush-mount-ceiling-light-1w8nov1mdh.webp",
+          "md5": ""
+        }
+      ]
+    },
+    {
+      "slug": "smart-dimmer-switch-wifi",
+      "show": true,
+      "category": "switches-outlets",
+      "name": "Smart Wi-Fi dimmer switch",
+      "brand": "[Brand]",
+      "model": "[Model #]",
+      "short": "Wi-Fi dimmer switch that works with phone apps and voice assistants.",
+      "features": [
+        "Works with Alexa and Google",
+        "App schedules",
+        "No hub needed"
+      ],
+      "finish": "White",
+      "size": "Single-pole or 3-way",
+      "warranty": "Manufacturer warranty",
+      "returns": "Returnable if unopened",
+      "price": 59,
+      "install": 118,
+      "photos": [
+        {
+          "file": "smart-dimmer-switch-wifi-1ddzt7ziqe.webp",
+          "md5": ""
+        },
+        {
+          "file": "smart-dimmer-switch-wifi-1fnnvpvpec.webp",
+          "md5": ""
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "slug": "toilets-toilet-seats",
+      "name": "Toilets & Toilet Seats",
+      "dept": "bathroom",
+      "show": true,
+      "order": 1,
+      "intro": "Toilets and seats we supply and install."
+    },
+    {
+      "slug": "bidets",
+      "name": "Bidets",
+      "dept": "bathroom",
+      "show": true,
+      "order": 2,
+      "intro": "Bidet seats and attachments, installed by our plumbers."
+    },
+    {
+      "slug": "shower-panels",
+      "name": "Shower Panels",
+      "dept": "bathroom",
+      "show": true,
+      "order": 3,
+      "intro": "Shower panels and systems, supplied and installed."
+    },
+    {
+      "slug": "bathroom-faucets",
+      "name": "Bathroom Faucets",
+      "dept": "bathroom",
+      "show": true,
+      "order": 4,
+      "intro": "Bathroom faucets with professional installation."
+    },
+    {
+      "slug": "vanities",
+      "name": "Vanities",
+      "dept": "bathroom",
+      "show": true,
+      "order": 5,
+      "intro": "Bathroom vanities, supplied and installed."
+    },
+    {
+      "slug": "kitchen-faucets",
+      "name": "Kitchen Faucets",
+      "dept": "kitchen",
+      "show": true,
+      "order": 6,
+      "intro": "Kitchen faucets with professional installation."
+    },
+    {
+      "slug": "kitchen-sinks",
+      "name": "Kitchen Sinks",
+      "dept": "kitchen",
+      "show": true,
+      "order": 7,
+      "intro": "Kitchen sinks, supplied and installed."
+    },
+    {
+      "slug": "garbage-disposals",
+      "name": "Garbage Disposals",
+      "dept": "kitchen",
+      "show": true,
+      "order": 8,
+      "intro": "Garbage disposals, supplied and installed."
+    },
+    {
+      "slug": "light-fixtures",
+      "name": "Light Fixtures",
+      "dept": "electrical",
+      "show": true,
+      "order": 9,
+      "intro": "Ceiling lights, pot lights and fixtures, installed by licensed electricians."
+    },
+    {
+      "slug": "switches-outlets",
+      "name": "Switches & Outlets",
+      "dept": "electrical",
+      "show": true,
+      "order": 10,
+      "intro": "Smart switches, dimmers and outlets, installed by licensed electricians."
+    }
+  ]
+}

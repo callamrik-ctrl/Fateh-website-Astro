@@ -209,7 +209,7 @@ function shop_photo_folders(): array {
   } while ($token);
   foreach ($folders as $name => &$f) {
     $r = shop_drive('files', ['q' => "'" . $f['id'] . "' in parents and mimeType contains 'image/' and trashed = false",
-      'fields' => 'files(id,name,mimeType,modifiedTime,md5Checksum)', 'orderBy' => 'name', 'pageSize' => 50]);
+      'fields' => 'files(id,name,mimeType,modifiedTime,createdTime,md5Checksum)', 'orderBy' => 'createdTime,name', 'pageSize' => 50]);
     $f['files'] = $r['files'] ?? [];
   }
   return $folders;

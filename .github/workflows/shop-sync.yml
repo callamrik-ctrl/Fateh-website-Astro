@@ -1,0 +1,36 @@
+name: Sync shop from Google Sheet and Drive
+
+# Every 30 minutes: reads the product sheet + "Fateh Shop Photos" folder (through fatehplumelec.com/shop/api/export.php,
+# which holds no secrets here), converts new photos to WebP and commits only if something changed.
+# A commit to main makes Hostinger rebuild the site. Can also be run by hand from the Actions tab.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shop-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/sync-shop.mjs
+      - name: Commit changes
+        run: |
+          git add src/data/shop-sync.json public/assets/shop
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git config user.name "Shop sync"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Shop: update from product sheet / Drive photos"
+          git push

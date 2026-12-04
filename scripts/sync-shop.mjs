@@ -1,0 +1,74 @@
+// Shop sync: pulls the product sheet + Drive photos (via fatehplumelec.com/shop/api/export.php) into the site.
+// Writes src/data/shop-sync.json and public/assets/shop/<slug>/*.webp. Run by .github/workflows/shop-sync.yml.
+// Local use: node scripts/sync-shop.mjs [--export file.json] [--photos dir-with-<driveId>-files]
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const OUT = path.join(ROOT, "src/data/shop-sync.json");
+const ASSETS = path.join(ROOT, "public/assets/shop");
+const API = process.env.SHOP_API || "https://fatehplumelec.com/shop/api";
+const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
+
+const slugify = (s) => String(s).toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const deptSlug = (s) => ({ "bathroom": "bathroom", "kitchen": "kitchen", "electrical-lighting": "electrical", "electrical": "electrical" })[slugify(s)] || slugify(s);
+
+async function getJson() {
+  if (arg("--export")) return JSON.parse(fs.readFileSync(arg("--export"), "utf8"));
+  const r = await fetch(`${API}/export.php`, { headers: { "User-Agent": "fateh-shop-sync" } });
+  if (!r.ok) throw new Error(`export.php HTTP ${r.status}`);
+  return r.json();
+}
+async function getPhoto(id) {
+  const dir = arg("--photos");
+  if (dir && fs.existsSync(path.join(dir, id))) return fs.readFileSync(path.join(dir, id));
+  const r = await fetch(`${API}/photo.php?id=${encodeURIComponent(id)}`, { headers: { "User-Agent": "fateh-shop-sync" } });
+  if (!r.ok) throw new Error(`photo ${id}: HTTP ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : { products: [], categories: [] };
+const prevBySlug = Object.fromEntries(prev.products.map((p) => [p.slug, p]));
+const data = await getJson();
+if (!data.ok) { console.log("Sheet not reachable, nothing changed:", data.error); process.exit(0); }
+const photosOk = !data.photo_error;
+if (!photosOk) console.log("Photos skipped (kept as they are):", data.photo_error);
+
+const products = [];
+for (const p of data.products) {
+  const old = prevBySlug[p.slug];
+  let photos = old?.photos ?? [];
+  if (photosOk) {
+    photos = [];
+    const dir = path.join(ASSETS, p.slug);
+    for (const f of p.photos) {
+      const file = `${p.slug}-${String(f.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toLowerCase()}.webp`;
+      const was = old?.photos?.find((x) => x.file === file);
+      if (!fs.existsSync(path.join(dir, file)) || (was && f.md5 && was.md5 !== f.md5)) {
+        try {
+          const buf = await sharp(await getPhoto(f.id)).rotate()
+            .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+            .flatten({ background: "#ffffff" }).webp({ quality: 82 }).toBuffer();
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, file), buf);
+          console.log("photo added:", p.slug, f.name, "->", file);
+        } catch (e) { console.log("photo failed:", p.slug, f.name, e.message); continue; }
+      }
+      photos.push({ file, md5: f.md5 || "" });
+    }
+    // Remove photos this sync added earlier that are no longer in Drive (hand-placed files are left alone).
+    for (const o of old?.photos ?? []) {
+      if (!photos.some((x) => x.file === o.file) && fs.existsSync(path.join(dir, o.file))) { fs.unlinkSync(path.join(dir, o.file)); console.log("photo removed:", o.file); }
+    }
+  }
+  products.push({
+    slug: p.slug, show: !!p.show, category: slugify(p.category), name: p.name, brand: p.brand, model: p.model,
+    short: p.short, features: p.features, finish: p.finish, size: p.size, warranty: p.warranty, returns: p.returns,
+    price: p.price, install: p.install, ...(p.installIncludes?.length ? { installIncludes: p.installIncludes } : {}), photos,
+  });
+}
+const categories = (data.categories || []).map((c) => ({ slug: slugify(c.name), name: c.name, dept: deptSlug(c.dept), show: c.show, order: c.order, intro: c.intro }));
+const next = JSON.stringify({ products, categories }, null, 2) + "\n";
+if (fs.existsSync(OUT) && fs.readFileSync(OUT, "utf8") === next) console.log("No changes.");
+else { fs.writeFileSync(OUT, next); console.log("shop-sync.json updated:", products.length, "products"); }

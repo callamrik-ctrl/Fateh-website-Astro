@@ -15,7 +15,7 @@ export const shopDepartments = [
   { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "https://fatehplumelec.com/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
 ];
 
-export const shopCategories = [
+const baseCategories = [
   { slug: "toilets-toilet-seats", dept: "bathroom", name: "Toilets & Toilet Seats", intro: "Toilets and seats we supply and install." },
   { slug: "bidets", dept: "bathroom", name: "Bidets", intro: "Bidet seats and attachments, installed by our plumbers." },
   { slug: "shower-panels", dept: "bathroom", name: "Shower Panels", intro: "Shower panels and systems, supplied and installed." },
@@ -30,7 +30,7 @@ export const shopCategories = [
 
 // price = our product price, install = standard installation price (CAD, before HST).
 // photos: file names under /assets/shop/<slug>/ (WebP). Empty = "Photo coming soon".
-export const shopProducts = [
+const baseProducts = [
   {
     slug: "bidet-seat-elongated",
     sample: true,
@@ -184,6 +184,28 @@ export const shopProducts = [
     photos: [],
   },
 ];
+
+// ---- Live data from the Google Sheet + Drive photos (src/data/shop-sync.json, refreshed by the "Sync shop" GitHub Action).
+// The sheet wins for names, wording, prices and photos; the lists above only fill gaps (and are the fallback if the sync file is empty).
+import sync from "./shop-sync.json";
+const filled = (v) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0);
+const syncCats = (sync.categories || []).filter((c) => c.show && c.slug).sort((a, b) => (a.order || 99) - (b.order || 99));
+export const shopCategories = syncCats.length
+  ? syncCats.map((c) => ({ ...(baseCategories.find((b) => b.slug === c.slug) || {}), slug: c.slug, dept: c.dept, name: c.name, ...(c.intro ? { intro: c.intro } : {}) }))
+  : baseCategories;
+const syncProducts = (sync.products || []).filter((p) => p.slug && p.name && p.price != null && p.install != null && shopCategories.some((c) => c.slug === p.category));
+export const shopProducts = syncProducts.length
+  ? syncProducts.filter((p) => p.show || !SHOP_LIVE).map((p) => {
+      const b = baseProducts.find((x) => x.slug === p.slug) || { sample: false, installIncludes: [] };
+      const out = { ...b };
+      for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes"]) if (filled(p[k])) out[k] = p[k];
+      out.photos = p.photos?.length ? p.photos.map((f) => f.file) : (b.photos || []);
+      out.features = out.features || [];
+      out.installIncludes = out.installIncludes || [];
+      if (out.electrical === undefined && shopCategories.find((c) => c.slug === out.category)?.dept === "electrical") out.electrical = true;
+      return out;
+    })
+  : baseProducts;
 
 export const money = (n) => "$" + Number(n).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const catOf = (slug) => shopCategories.find((c) => c.slug === slug);

@@ -1,4 +1,5 @@
 ---
+import ShopRibbon from "../../components/ShopRibbon.astro";
 // Every page of shop.fatehplumelec.com except help: home (index), departments, categories, products.
 // Built into dist/shop/, the subdomain's folder. Assets and the main site live on fatehplumelec.com.
 import BaseLayout from "../../layouts/BaseLayout.astro";
@@ -83,7 +84,7 @@ const firstPhoto = p && p.photos.length ? photoUrl(p, p.photos[0]) : "";
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203p`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261203s`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -186,7 +187,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <div class="pd-main">
             {p.photos.length ? <img id="pd-main-img" src={photoUrl(p, p.photos[0])} alt={`${p.name}, ${p.finish}`} width="800" height="800" /> : <span class="shop-noimg shop-noimg-lg"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></svg></span>}
             {p.sample && <span class="shop-sample">SAMPLE</span>}
-            <span class="shop-ribbon shop-ribbon-lg" aria-hidden="true"><span>With Installation</span></span>
+            <ShopRibbon size="shop-ribbon-lg" />
             {p.photos.length > 0 && <button type="button" class="pd-zoom" data-zoom aria-label="View larger photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>}
           </div>
         </div>
