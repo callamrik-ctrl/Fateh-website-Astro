@@ -162,3 +162,55 @@ function shop_square(string $method, string $path, ?array $body = null): array {
   }
   return $data;
 }
+
+// ---------------- Google Drive (photos), read-only ----------------
+const SHOP_PHOTOS_FOLDER = '1lXoh_3rvRe3noielobC6NRWgpbkSaQ0i'; // "Fateh Shop Photos"
+
+function shop_drive_token(): string {
+  static $token = null;
+  if ($token) return $token;
+  $cache = sys_get_temp_dir() . '/shop_drive_tok_' . md5(__DIR__) . '.json';
+  if (@is_readable($cache)) {
+    $c = json_decode((string) file_get_contents($cache), true);
+    if (!empty($c['token']) && ($c['exp'] ?? 0) > time() + 120) return $token = $c['token'];
+  }
+  $k = bk_load_key();
+  if (!$k) throw new RuntimeException('Service account key file not found');
+  $now = time();
+  $aud = $k['token_uri'] ?? 'https://oauth2.googleapis.com/token';
+  $jwt = bk_b64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])) . '.' . bk_b64url(json_encode([
+    'iss' => $k['client_email'], 'scope' => 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/spreadsheets.readonly',
+    'aud' => $aud, 'iat' => $now, 'exp' => $now + 3600,
+  ]));
+  if (!openssl_sign($jwt, $sig, $k['private_key'], 'sha256WithRSAEncryption')) throw new RuntimeException('Could not sign token');
+  $jwt .= '.' . bk_b64url($sig);
+  $r = bk_http('POST', $aud, http_build_query(['grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion' => $jwt]),
+               ['Content-Type: application/x-www-form-urlencoded']);
+  if (empty($r['access_token'])) throw new RuntimeException('Google did not return a token');
+  @file_put_contents($cache, json_encode(['token' => $r['access_token'], 'exp' => $now + (int) ($r['expires_in'] ?? 3600)]));
+  @chmod($cache, 0600);
+  return $token = $r['access_token'];
+}
+
+function shop_drive(string $path, array $q = []): array {
+  $url = 'https://www.googleapis.com/drive/v3/' . $path . ($q ? '?' . http_build_query($q) : '');
+  return bk_http('GET', $url, null, ['Authorization: Bearer ' . shop_drive_token()]);
+}
+
+/** Product photo folders: folder name (= Product ID) => [files sorted by name]. */
+function shop_photo_folders(): array {
+  $folders = [];
+  $token = null;
+  do {
+    $r = shop_drive('files', ['q' => "'" . SHOP_PHOTOS_FOLDER . "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+      'fields' => 'nextPageToken, files(id,name)', 'pageSize' => 200, 'pageToken' => $token]);
+    foreach ($r['files'] ?? [] as $f) $folders[$f['name']] = ['id' => $f['id'], 'files' => []];
+    $token = $r['nextPageToken'] ?? null;
+  } while ($token);
+  foreach ($folders as $name => &$f) {
+    $r = shop_drive('files', ['q' => "'" . $f['id'] . "' in parents and mimeType contains 'image/' and trashed = false",
+      'fields' => 'files(id,name,mimeType,modifiedTime,md5Checksum)', 'orderBy' => 'name', 'pageSize' => 50]);
+    $f['files'] = $r['files'] ?? [];
+  }
+  return $folders;
+}
