@@ -192,7 +192,7 @@
     },
     {
       "slug": "led-flush-mount-ceiling-light",
-      "show": true,
+      "show": false,
       "category": "light-fixtures",
       "name": "LED flush-mount ceiling light, 13 in",
       "brand": "[Brand]",
@@ -222,7 +222,7 @@
     },
     {
       "slug": "smart-dimmer-switch-wifi",
-      "show": true,
+      "show": false,
       "category": "switches-outlets",
       "name": "Smart Wi-Fi dimmer switch",
       "brand": "[Brand]",
@@ -328,7 +328,7 @@
       "slug": "switches-outlets",
       "name": "Switches & Outlets",
       "dept": "electrical",
-      "show": true,
+      "show": false,
       "order": 10,
       "intro": "Smart switches, dimmers and outlets, installed by licensed electricians."
     }
