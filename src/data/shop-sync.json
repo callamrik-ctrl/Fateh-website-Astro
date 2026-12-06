@@ -68,7 +68,7 @@
     },
     {
       "slug": "two-piece-elongated-toilet",
-      "show": false,
+      "show": true,
       "category": "toilets-toilet-seats",
       "name": "Two-piece elongated toilet, white",
       "brand": "[Brand]",
@@ -90,7 +90,7 @@
     },
     {
       "slug": "single-handle-bathroom-faucet-chrome",
-      "show": false,
+      "show": true,
       "category": "bathroom-faucets",
       "name": "Single-handle bathroom faucet, chrome",
       "brand": "[Brand]",
@@ -111,7 +111,7 @@
     },
     {
       "slug": "bathroom-vanity-30-inch-white",
-      "show": false,
+      "show": true,
       "category": "vanities",
       "name": "30 in bathroom vanity with top, white",
       "brand": "[Brand]",
@@ -141,7 +141,7 @@
     },
     {
       "slug": "double-bowl-kitchen-sink-stainless",
-      "show": false,
+      "show": true,
       "category": "kitchen-sinks",
       "name": "Double-bowl kitchen sink, stainless steel",
       "brand": "[Brand]",
@@ -180,6 +180,10 @@
       "price": 249,
       "install": 179.99,
       "photos": [
+        {
+          "file": "garbage-disposal-3-4-hp-s59439b492.webp",
+          "md5": "d94173fe7d1c5d4faaef607e2c6f607f"
+        },
         {
           "file": "garbage-disposal-3-4-hp-1ocnuz2l0d.webp",
           "md5": ""
