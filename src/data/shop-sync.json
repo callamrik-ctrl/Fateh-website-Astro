@@ -26,7 +26,7 @@
       "slug": "pull-down-kitchen-faucet-black",
       "show": true,
       "category": "kitchen-faucets",
-      "name": "Pull-down kitchen faucet, matte black",
+      "name": "Example brand EX-2000 Kitchen Faucet",
       "brand": "Example brand",
       "model": "EX-2000",
       "short": "Single-handle pull-down kitchen faucet with two spray modes.",
@@ -40,9 +40,10 @@
       "size": "Fits 1 or 3-hole sinks",
       "warranty": "Limited lifetime manufacturer",
       "returns": "Returnable if unopened",
-      "price": 219,
+      "price": 219.99,
       "install": 118,
-      "photos": []
+      "photos": [],
+      "sku": "FPE-KIT-24807"
     },
     {
       "slug": "shower-panel-rain-massage",
@@ -414,7 +415,7 @@
       "size": "Height 18.9 in, spout reach 8.27 in, spout height 6.89 in",
       "warranty": "",
       "returns": "",
-      "price": 89.99,
+      "price": 119.99,
       "install": 119,
       "photos": [
         {
