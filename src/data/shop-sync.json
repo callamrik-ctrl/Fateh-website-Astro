@@ -310,7 +310,16 @@
       "returns": "",
       "price": 164.99,
       "install": 120,
-      "photos": [],
+      "photos": [
+        {
+          "file": "phivan-commercial-kitchen-faucet-s56c11f7c9.webp",
+          "md5": "9cf8c37b08869c19b30fa2b3aeffa9c9"
+        },
+        {
+          "file": "phivan-commercial-kitchen-faucet-s3c4db1309.webp",
+          "md5": "9cf8c37b08869c19b30fa2b3aeffa9c9"
+        }
+      ],
       "sku": "FPE-KIT-24803"
     }
   ],
