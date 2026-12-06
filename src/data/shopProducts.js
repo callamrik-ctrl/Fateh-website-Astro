@@ -11,9 +11,9 @@ export const shopLink = (slug = "index", hash = "") => (slug === "index" ? `${SH
 // Departments: top level of the shop. banner = sample photo until Fateh supplies the final banners.
 // New departments typed in the admin panel (Categories tab, column Department) are added automatically below.
 const baseDepartments = [
-  { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/bidet-installation-brampton.webp" },
-  { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/kitchen-sink-installation-brampton.webp" },
-  { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "https://fatehplumelec.com/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
+  { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "https://fatehplumelec.com/assets/shop/bathroom-department-banner.webp" },
+  { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "https://fatehplumelec.com/assets/shop/kitchen-department-banner.webp" },
+  { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "https://fatehplumelec.com/assets/shop/electrical-department-banner.webp" },
 ];
 
 const baseCategories = [
