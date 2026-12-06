@@ -287,6 +287,31 @@
         }
       ],
       "sku": "FPE-SHO-24801"
+    },
+    {
+      "slug": "phivan-commercial-kitchen-faucet",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Phivan Commercial Kitchen Faucet",
+      "brand": "Phivan",
+      "model": "",
+      "short": "This heavy-duty wall-mount faucet has two lever handles and a 12-inch swivel spout, built for restaurant, laundry and utility sinks. Its solid brass body and ceramic valves are made for daily commercial use. Fateh Plumbing & Electric can install it professionally across Brampton and the GTA.",
+      "features": [
+        "8 in wall-mount center, adjustable from 7.75 to 8.25 in",
+        "360-degree swivel spout",
+        "Dual lever handles for hot and cold control",
+        "Ceramic valve cartridges",
+        "Solid brass construction",
+        "Built-in aerator and filter, 1.8 GPM"
+      ],
+      "finish": "Polished chrome",
+      "size": "12 in swivel spout, 8 in center",
+      "warranty": "",
+      "returns": "",
+      "price": 164.99,
+      "install": 120,
+      "photos": [],
+      "sku": "FPE-KIT-24803"
     }
   ],
   "categories": [
