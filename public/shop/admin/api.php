@@ -292,6 +292,27 @@ switch ($action) {
     adm_clear_cache(); adm_log("add-on $id saved");
     bk_json(['ok' => true, 'id' => $id]);
 
+  // GitHub key: lets every save start the website update at once (instead of waiting for GitHub's timer)
+  case 'gh_status':
+    bk_json(['ok' => true, 'connected' => (adm_read('shop-admin.json')['github_token'] ?? '') !== '']);
+
+  case 'gh_save':
+    $t = trim((string) ($in['token'] ?? ''));
+    if (!preg_match('/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/', $t)) bk_json(['ok' => false, 'error' => 'That does not look like a GitHub key (it starts with github_pat_).'], 400);
+    try {
+      bk_http('GET', 'https://api.github.com/repos/callamrik-ctrl/Fateh-website-Astro/actions/workflows/shop-sync.yml',
+        null, ['Authorization: Bearer ' . $t, 'Accept: application/vnd.github+json', 'User-Agent: fateh-shop-admin']);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => 'GitHub did not accept this key: ' . $e->getMessage()], 400); }
+    $cfg = adm_read('shop-admin.json'); $cfg['github_token'] = $t;
+    if (!adm_write('shop-admin.json', $cfg)) bk_json(['ok' => false, 'error' => 'Could not save.'], 500);
+    adm_log('GitHub key saved');
+    bk_json(['ok' => true, 'started' => adm_trigger_sync()]);
+
+  case 'update_site':
+    if (!adm_trigger_sync()) bk_json(['ok' => false, 'error' => 'Add the GitHub key in Settings first.'], 400);
+    adm_log('website update started by hand');
+    bk_json(['ok' => true]);
+
   // Labour rules (Settings tab rows 13–18)
   case 'settings':
     $s = shop_catalog()['settings'];
@@ -350,7 +371,7 @@ switch ($action) {
       bk_api('PUT', adm_sheet_url('/values/' . rawurlencode("Categories!A$row:D$row"), ['valueInputOption' => 'RAW']),
         ['values' => [[adm_cell($name), adm_cell($dept), 'Yes', count($cats) + 1]]]);
     } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
-    adm_log("added category \"$name\" ($dept)");
+    adm_log("added category \"$name\" ($dept)"); adm_trigger_sync();
     bk_json(['ok' => true]);
 
   // ---- Photos (kept privately on the server; the shop sync turns them into WebP on the site) ----

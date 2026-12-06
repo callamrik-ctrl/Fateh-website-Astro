@@ -393,6 +393,15 @@ td:first-child,th:first-child{padding-left:18px}
         </form>
       </section>
 
+      <section class="card stack" data-show="settings" hidden style="gap:12px">
+        <div style="font-weight:600;font-size:16px">Faster website updates</div>
+        <div class="note" id="gh-state">Checking…</div>
+        <div class="note" style="line-height:1.6">Without a key, new or switched-on products wait for GitHub's timer, which can take from 5 minutes to a few hours.
+          With the key, every save starts the update at once (about 3–4 minutes).<br>
+          Make it at github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository = <b>Fateh-website-Astro</b> only, Permission <b>Actions: Read and write</b>. Paste it below. It is stored on the server, outside the website.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="gh-key" type="password" placeholder="github_pat_…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-ghsave>Save key</button><button type="button" class="btn-line" data-ghrun>Update website now</button></div>
+      </section>
+
       <section class="card stack" data-show="settings" hidden>
         <div><div style="font-weight:600;font-size:16px">Labour rules</div><div class="note">Saved in the Settings tab of your product sheet. The cart and checkout use these right away.</div></div>
         <form id="sf" class="form" style="gap:20px">
@@ -535,7 +544,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render();
     });
-    loadOrders(); loadSettings(); loadPromos(); loadAddons();
+    loadOrders(); loadSettings(); loadPromos(); loadAddons(); ghStatus();
   }
   $("#reload").addEventListener("click", load);
 
@@ -743,6 +752,15 @@ td:first-child,th:first-child{padding-left:18px}
     var v = { id: adfEdit ? adfEdit.id : "", name: ADF.name.value, price: ADF.price.value, cost: ADF.cost.value, active: ADF.active.checked, notes: ADF.notes.value,
       on: Array.prototype.map.call(ADF.querySelectorAll("input[name=on]:checked"), function (x) { return x.value; }) };
     call("addon_save", { addon: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Add-on saved · shows on the products within 5 minutes"); ADF.hidden = true; loadAddons(); });
+  });
+
+  function ghStatus() { call("gh_status").then(function (d) { $("#gh-state").innerHTML = d.connected ? "<b class='pos'>Connected</b> – saves update the website in about 3–4 minutes." : "<b class='warn'>Not connected</b> – updates wait for GitHub's timer."; }); }
+  document.querySelector("[data-ghsave]").addEventListener("click", function () {
+    var v = $("#gh-key").value.trim(); if (!v) return;
+    call("gh_save", { token: v }).then(function (d) { if (!d.ok) return toast(d.error, true); $("#gh-key").value = ""; toast("Key saved · website update started"); ghStatus(); });
+  });
+  document.querySelector("[data-ghrun]").addEventListener("click", function () {
+    call("update_site").then(function (d) { toast(d.ok ? "Website update started · about 3–4 minutes" : d.error, !d.ok); });
   });
 
   window.ADM = { call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
