@@ -1038,7 +1038,10 @@ td:first-child,th:first-child{padding-left:18px}
       "<span>Square cut " + A.money(fee) + "</span><span>In your pocket <b class='pos'>" + A.money(tot - fee) + "</b></span>" + (cur && cur.waiting ? "<span class='warn'>" + cur.waiting + " customers waiting</span>" : "");
     $("#pv").hidden = false;
   });
-  $("[data-pv-back]").addEventListener("click", function () { $("#pv").hidden = true; fromList = false; });
+  function pvClose() { $("#pv").hidden = true; if (fromList) A.tab("products"); fromList = false; }
+  $("[data-pv-back]").addEventListener("click", pvClose);
+  $("#pv").addEventListener("click", function (e) { if (e.target === this) pvClose(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#pv").hidden) pvClose(); });
   $("[data-golive]").addEventListener("click", function () { setShow("yes"); $("[data-save]").click(); });
   $("[data-save]").addEventListener("click", function () {
     var f = check(); if (!f) return; var b = this; b.disabled = true;
