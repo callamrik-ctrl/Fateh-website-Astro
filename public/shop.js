@@ -35,6 +35,8 @@
         if (buy) { buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
         var ac = pm.querySelector("[data-add-cart]"); if (ac) { ac.dataset.off = "1"; ac.hidden = true; }
       }
+      if (pp && pp.oos) showOutOfStock(pm);
+      if (pp && pp.addons && pp.addons.length && !pp.oos) showAddons(pp.addons);
     }).catch(function () {});
   }
 
@@ -198,7 +200,7 @@
       e.preventDefault();
       var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; sum.hidden = true;
-      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, variant: box.dataset.variant || "", address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ product: box.dataset.quote, variant: box.dataset.variant || "", qty: 1, addons: pickedAddons() }], address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
@@ -214,7 +216,7 @@
           if (d.far && coForm) coForm.hidden = true;
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
-          set("product", money(d.product)); set("install", money(d.install));
+          set("product", money(d.product + (d.addons || 0))); set("install", money(d.install));
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
           sum.hidden = false;
           msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
@@ -261,7 +263,7 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
-      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, variant: document.querySelector("[data-quote]").dataset.variant || "", address: document.getElementById("pd-address").value.trim(),
+      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, variant: document.querySelector("[data-quote]").dataset.variant || "", addons: pickedAddons(), address: document.getElementById("pd-address").value.trim(),
         lat: (document.querySelector("[data-quote-form] input[name=lat]") || {}).value || null, lng: (document.querySelector("[data-quote-form] input[name=lng]") || {}).value || null };
       f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
       if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
@@ -335,9 +337,10 @@
     if (!pm || (addBtn.dataset.off === "1")) return;
     var v = box ? box.dataset.variant || "" : "", c = cartGet(), cn = document.querySelector("[data-colour-name]");
     var img = document.getElementById("pd-main-img"), price = document.querySelector(".pd-bigprice [data-live-price]");
-    var hit = c.filter(function (x) { return x.product === pm.dataset.product && (x.variant || "") === v; })[0];
+    var adds = pickedAddons(), addNames = Array.prototype.map.call(document.querySelectorAll("[data-addon]:checked"), function (x) { return x.dataset.name; });
+    var hit = c.filter(function (x) { return x.product === pm.dataset.product && (x.variant || "") === v && (x.addons || []).join() === adds.join(); })[0];
     if (hit) hit.qty = Math.min(5, (hit.qty || 1) + 1);
-    else c.push({ product: pm.dataset.product, variant: v, qty: 1, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
+    else c.push({ product: pm.dataset.product, variant: v, qty: 1, addons: adds, addonNames: addNames, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
     cartSet(c);
     addBtn.classList.add("is-added");
     addBtn.innerHTML = "Added to cart ✓ <small><a href='" + SHOP + "cart.html'>View cart & checkout</a> · or keep shopping</small>";
@@ -351,7 +354,10 @@
     var addr = af.querySelector("input[name=address]"), latIn = af.querySelector("input[name=lat]"), lngIn = af.querySelector("input[name=lng]");
     var testMode = new URLSearchParams(location.search).get("test") === "1", live = cp.dataset.live === "1" || testMode, quoted = false;
     function esc(t) { return String(t || "").replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
-    function items() { return cartGet().map(function (x) { return { product: x.product, variant: x.variant || "", qty: x.qty || 1 }; }); }
+    function items() { return cartGet().map(function (x) { return { product: x.product, variant: x.variant || "", qty: x.qty || 1, addons: x.addons || [] }; }); }
+    var promoIn = cp.querySelector("[data-promo]"), promoMsg = cp.querySelector("[data-promo-msg]");
+    function promo() { return promoIn ? promoIn.value.trim() : ""; }
+    if (promoIn) cp.querySelector("[data-promo-apply]").addEventListener("click", function () { if (addr.value.trim().length > 5) quote(); else promoMsg.textContent = "Enter your address first, then apply the code."; });
     function stale() { quoted = false; sum.hidden = true; buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); co.hidden = true; buy.hidden = false; }
     function draw() {
       var c = cartGet();
@@ -360,6 +366,7 @@
         return "<div class='cart-row'>" + (x.img ? "<img src='" + esc(x.img) + "' alt=''>" : "<span class='ci-noimg'></span>") +
           "<div class='ci-info'><div class='ci-name'><a href='" + SHOP + esc(x.product) + ".html'>" + esc(x.name) + "</a></div>" +
           "<div class='ci-sub'>" + (x.colour ? "Colour: " + esc(x.colour) + " · " : "") + esc(x.price) + " each + installation</div>" +
+          ((x.addonNames || []).length ? "<div class='ci-sub'>Add-ons: " + esc(x.addonNames.join(", ")) + "</div>" : "") +
           "<div class='cart-lab' data-lab='" + esc(x.product) + "'></div>" +
           "<div class='cart-qty'><button type='button' data-q='-' data-i='" + i + "' aria-label='One less'>−</button><b>" + (x.qty || 1) + "</b>" +
           "<button type='button' data-q='+' data-i='" + i + "' aria-label='One more'>+</button><button type='button' class='ci-rm' data-q='x' data-i='" + i + "'>Remove</button></div></div></div>";
@@ -377,7 +384,7 @@
     function quote() {
       var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; stale();
-      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items(), promo: promo(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); }).then(function (d) {
           if (!d.ok) {
             if (d.gone) { cartSet(cartGet().filter(function (x) { return x.product !== d.gone; })); draw(); }
@@ -385,7 +392,10 @@
             return;
           }
           var set = function (k, v) { var el = sum.querySelector('[data-c="' + k + '"]'); if (el) el.textContent = v; };
-          set("product", money(d.product)); set("install", money(d.install)); set("travel", d.travel ? money(d.travel) : "Free");
+          set("product", money(d.product + (d.addons || 0))); set("install", money(d.install)); set("travel", d.travel ? money(d.travel) : "Free");
+          var pr = d.promo || {}, prRow = sum.querySelector('[data-c-row="promo"]');
+          if (prRow) { prRow.hidden = !pr.amount; if (pr.amount) { set("promo", "−" + money(pr.amount)); set("promo_note", "Promo " + pr.code + " (" + pr.pct + "% off products)"); } }
+          if (promoMsg) promoMsg.textContent = !promo() ? "" : (pr.error ? pr.error : "Code applied." + (pr.excluded && pr.excluded.length ? " Not applied to: " + pr.excluded.join(", ") + "." : ""));
           set("hst", money(d.hst)); set("total", money(d.total));
           sum.querySelector('[data-c-row="discount"]').hidden = !d.discount;
           if (d.discount) { set("discount", "−" + money(d.discount)); set("discount_note", d.discount_note); }
@@ -445,7 +455,7 @@
       e.preventDefault();
       var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
       if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
-      var body = { items: items(), address: addr.value.trim(), lat: latIn.value || null, lng: lngIn.value || null };
+      var body = { items: items(), promo: promo(), address: addr.value.trim(), lat: latIn.value || null, lng: lngIn.value || null };
       new FormData(co).forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
       btn.disabled = true; m.textContent = "Opening secure payment…";
       fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -460,4 +470,32 @@
     });
     draw();
   })();
+
+  // ---------------- Add-ons (tick boxes set in the admin panel) and "out of stock" ----------------
+  function pickedAddons() { return Array.prototype.map.call(document.querySelectorAll("[data-addon]:checked"), function (x) { return x.value; }); }
+  function showAddons(list) {
+    var box = document.querySelector("[data-quote]"); if (!box || document.querySelector("[data-addons]")) return;
+    var wrap = document.createElement("div"); wrap.className = "pd-addons"; wrap.setAttribute("data-addons", "");
+    wrap.innerHTML = "<p class='pd-addons-t'>Add to your installation <small>(optional)</small></p>" + list.map(function (a) {
+      var id = String(a.id).replace(/[^a-z0-9-]/g, "");
+      return "<label class='pd-addon'><input type='checkbox' data-addon value='" + id + "' data-name='" + String(a.name).replace(/[<>'"&]/g, "") + "'> <span>" + String(a.name).replace(/[<>&]/g, "") + "</span> <b>+" + dollars(a.price) + "</b></label>";
+    }).join("") + "<p class='pd-addons-n'>Need another small part? We can supply it on site.</p>";
+    var inst = box.querySelector(".pd-inst"); inst.parentNode.insertBefore(wrap, inst.nextSibling);
+    wrap.addEventListener("change", function () { var qf2 = document.querySelector("[data-quote-form]"), a2 = document.getElementById("pd-address");
+      if (qf2 && a2 && a2.value.trim().length > 5) { if (qf2.requestSubmit) qf2.requestSubmit(); else qf2.dispatchEvent(new Event("submit", { cancelable: true })); } });
+  }
+  function showOutOfStock(pm) {
+    ["[data-add-cart]", "[data-buy]", "[data-quote]", "[data-checkout]"].forEach(function (sel) { var el = pm.querySelector(sel); if (el) el.hidden = true; });
+    var buy = pm.querySelector("[data-buy]"); if (!buy || pm.querySelector("[data-oos]")) return;
+    var box = document.createElement("div"); box.className = "pd-oos"; box.setAttribute("data-oos", "");
+    box.innerHTML = "<p class='pd-oos-t'>Currently out of stock</p><p>Enter your email and we'll let you know as soon as it's available.</p>" +
+      "<form class='pd-oos-f'><input type='email' name='email' required placeholder='you@email.com' aria-label='Your email'><input name='website' class='pd-co-hp' tabindex='-1' autocomplete='off' aria-hidden='true'><button type='submit'>Notify me</button></form><p class='pd-oos-m' role='status'></p>";
+    buy.parentNode.insertBefore(box, buy);
+    box.querySelector("form").addEventListener("submit", function (e) {
+      e.preventDefault(); var m = box.querySelector(".pd-oos-m"), fm = this;
+      fetch(API + "notify.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: pm.dataset.product, email: fm.email.value.trim(), website: fm.website.value }) })
+        .then(function (r) { return r.json(); }).then(function (d) { m.textContent = d.ok ? "Thanks! We'll email you when it's back." : (d.error || "Please try again."); if (d.ok) fm.hidden = true; })
+        .catch(function () { m.textContent = "Please try again."; });
+    });
+  }
 })();

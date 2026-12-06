@@ -34,10 +34,12 @@ try {
 if (!$open) bk_json(['ok' => false, 'error' => 'That time was just taken. Please pick another time.'], 409);
 
 $variant = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($in['variant'] ?? '')));
-$items = isset($in['items']) && is_array($in['items']) ? $in['items'] : [['product' => $slug, 'variant' => $variant, 'qty' => 1]];
-try { $q = shop_cart_quote($items, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null); }
+$items = isset($in['items']) && is_array($in['items']) ? $in['items'] : [['product' => $slug, 'variant' => $variant, 'qty' => 1, 'addons' => (array) ($in['addons'] ?? [])]];
+$promoIn = trim((string) ($in['promo'] ?? ''));
+try { $q = shop_cart_quote($items, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null, $promoIn); }
 catch (Throwable $e) { bk_json(['ok' => false, 'error' => "We couldn't work out the price. Please call " . BK_PHONE . '.'], 503); }
 if (!$q['ok']) bk_json($q, 400);
+if ($promoIn !== '' && !empty($q['promo']['error'])) bk_json(['ok' => false, 'error' => $q['promo']['error'] . ' Remove it to continue.'], 400);
 
 $when = (new DateTimeImmutable($date, bk_tz()))->format('D M j') . ', ' . $label;
 try {

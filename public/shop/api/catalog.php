@@ -11,7 +11,9 @@ try {
     $onSale = !$p['variants'] && $now && $now['price'] < $p['price'];
     $out[$slug] = ['show' => $p['show'], 'price' => $now ? $now['price'] : $p['price'], 'install' => $p['install'],
       'regular' => $onSale ? $p['price'] : null, 'sale_ends' => $onSale ? $p['sale_ends'] : null,
-      'variants' => array_map(fn($v) => ['code' => $v['code'], 'price' => (float) $v['price']], $p['variants'])];
+      'variants' => array_map(fn($v) => ['code' => $v['code'], 'price' => (float) $v['price']], $p['variants']), 'oos' => !empty($p['oos']),
+      'addons' => array_values(array_map(fn($id) => ['id' => $id, 'name' => $c['addons'][$id]['name'], 'price' => $c['addons'][$id]['price']],
+        array_keys(array_filter($c['addons'] ?? [], fn($a) => in_array($slug, $a['on'], true)))))];
   }
   header('Cache-Control: public, max-age=120');
   bk_json(['ok' => true, 'products' => $out, 'free_minutes' => $c['settings']['free_minutes']]);

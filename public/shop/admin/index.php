@@ -66,6 +66,13 @@ td:first-child,th:first-child{padding-left:18px}
 .sw::after{content:"";width:22px;height:22px;border-radius:50%;background:#fff;display:block}
 .sw.on{background:var(--green);justify-content:flex-end}
 .sw:disabled{opacity:.5;cursor:wait}
+.st3{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+.st3 button{border:0;background:#fff;color:var(--muted);padding:8px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.st3 button.on.yes{background:var(--green);color:#fff}.st3 button.on.oos{background:var(--amber);color:#fff}.st3 button.on.no{background:#64748b;color:#fff}
+.st3 button:disabled{opacity:.6;cursor:wait}
+.chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px}
+.chk label{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.pcard{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .swlbl{font-size:12px;color:var(--muted);margin-top:4px}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .cat{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -161,6 +168,8 @@ td:first-child,th:first-child{padding-left:18px}
         <button type="button" data-tab="products">Products</button>
         <button type="button" data-tab="categories">Categories</button>
         <button type="button" data-tab="orders">Orders</button>
+        <button type="button" data-tab="promos">Promotions</button>
+        <button type="button" data-tab="addons">Add-ons</button>
         <button type="button" data-tab="settings">Settings</button>
       </nav>
     </div>
@@ -177,6 +186,7 @@ td:first-child,th:first-child{padding-left:18px}
       <section class="stats" data-show="overview">
         <div class="card stat"><div class="k">Total products</div><div class="v" id="s-total">–</div></div>
         <div class="card stat"><div class="k">Live on website</div><div class="v" id="s-live" style="color:var(--green)">–</div></div>
+        <div class="card stat"><div class="k">Out of stock (shown)</div><div class="v" id="s-oos" style="color:var(--amber)">–</div><small id="s-wait"></small></div>
         <div class="card stat"><div class="k">Off (hidden)</div><div class="v" id="s-off" style="color:var(--soft)">–</div></div>
         <div class="card stat"><div class="k">Sample rows</div><div class="v" id="s-sample" style="color:var(--amber)">–</div><small>Example products to replace</small></div>
         <div class="card stat"><div class="k">Sales this month</div><div class="v" id="s-month">–</div><small id="s-month-sub">Before HST · paid orders</small></div>
@@ -301,7 +311,8 @@ td:first-child,th:first-child{padding-left:18px}
 
             <div class="card stack" style="gap:10px">
               <div class="sec-t">7. Show on website</div>
-              <div class="seg" id="seg-show"><button type="button" data-v="1">Live</button><button type="button" data-v="0" class="on">Off (hidden)</button></div>
+              <div class="seg" id="seg-show"><button type="button" data-v="yes">Live</button><button type="button" data-v="oos">Out of stock (shown)</button><button type="button" data-v="no" class="on">Off (hidden)</button></div>
+              <div class="note">Out of stock: the page stays up, the buy buttons are off and customers can leave their email – they get one automatically when you set it back to Live.</div>
               <label class="field" style="max-width:260px">Go live on (optional – leave empty for now)<input name="golive" type="date"></label>
               <div class="note">With a date and "Live", the product appears by itself on that day.</div>
             </div>
@@ -336,6 +347,50 @@ td:first-child,th:first-child{padding-left:18px}
           <div class="tablebox"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Install time</th><th>Total paid</th><th>Square fee</th><th>In your pocket</th><th>Status</th></tr></thead>
             <tbody id="orders"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         </div>
+      </section>
+
+      <section class="stack" data-show="promos" hidden>
+        <div class="card stack" style="gap:12px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+            <div><div style="font-weight:600;font-size:16px">Promo codes</div><div class="note">Customers type the code in the cart. The % comes off product prices only – never installation, add-ons or travel.
+              Products with a margin of 10% of cost or less, or already on sale, are left out automatically.</div></div>
+            <button type="button" class="btn" data-newpromo>+ New promo code</button>
+          </div>
+          <div class="grid2" id="promos"></div>
+        </div>
+        <form class="card grid2" id="prf" hidden>
+          <div class="full sec-t" id="prf-title">New promo code</div>
+          <label class="field">Code (letters / numbers)<input name="code" maxlength="20" required style="text-transform:uppercase"></label>
+          <label class="field">Percent off product price<input name="pct" type="number" min="1" max="90" step="1" required></label>
+          <label class="field">Starts (optional)<input name="starts" type="date"></label>
+          <label class="field">Expires<input name="expires" type="date"></label>
+          <label class="field">Max uses (blank = no limit)<input name="max" type="number" min="1" step="1"></label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" name="active" checked style="width:18px;height:18px"> Active</label>
+          <div class="full"><div class="sec-t" style="font-size:13px">Left out automatically (low margin or on sale)</div><div class="note" id="prf-auto">–</div></div>
+          <div class="full"><div class="sec-t" style="font-size:13px">Also leave out these products</div><div class="chk" id="prf-ex"></div></div>
+          <label class="field full">Notes (private)<input name="notes"></label>
+          <div class="full" style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn">Save code</button><button type="button" class="btn-line" data-prf-cancel>Cancel</button></div>
+        </form>
+      </section>
+
+      <section class="stack" data-show="addons" hidden>
+        <div class="card stack" style="gap:12px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+            <div><div style="font-weight:600;font-size:16px">Add-ons</div><div class="note">Small items shown as a tick box on the products you choose. Never sold alone, not part of the installation price, no promo codes. Change a price here and every product uses it.</div></div>
+            <button type="button" class="btn" data-newaddon>+ New add-on</button>
+          </div>
+          <div class="grid2" id="addons"></div>
+        </div>
+        <form class="card grid2" id="adf" hidden>
+          <div class="full sec-t" id="adf-title">New add-on</div>
+          <label class="field">Name (customers see this)<input name="name" maxlength="80" required placeholder="e.g. Shut-off valve"></label>
+          <label class="field">Price $<input name="price" type="number" step="0.01" min="0" required></label>
+          <label class="field">Your cost $ (private)<input name="cost" type="number" step="0.01" min="0"></label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" name="active" checked style="width:18px;height:18px"> Active</label>
+          <div class="full"><div class="sec-t" style="font-size:13px">Show on these products</div><div class="chk" id="adf-on"></div></div>
+          <label class="field full">Notes (private)<input name="notes"></label>
+          <div class="full" style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn">Save add-on</button><button type="button" class="btn-line" data-adf-cancel>Cancel</button></div>
+        </form>
       </section>
 
       <section class="card stack" data-show="settings" hidden>
@@ -467,7 +522,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render();
     });
-    loadOrders(); loadSettings();
+    loadOrders(); loadSettings(); loadPromos(); loadAddons();
   }
   $("#reload").addEventListener("click", load);
 
@@ -496,8 +551,10 @@ td:first-child,th:first-child{padding-left:18px}
 
   function render() {
     if (!DATA) return;
-    var P = DATA.products, live = P.filter(function (p) { return p.show; }).length;
-    $("#s-total").textContent = P.length; $("#s-live").textContent = live; $("#s-off").textContent = P.length - live;
+    var P = DATA.products, live = P.filter(function (p) { return p.status === "yes"; }).length, oos = P.filter(function (p) { return p.status === "oos"; });
+    $("#s-total").textContent = P.length; $("#s-live").textContent = live; $("#s-oos").textContent = oos.length; $("#s-off").textContent = P.length - live - oos.length;
+    var waitN = P.reduce(function (t, p) { return t + (p.waiting || 0); }, 0);
+    $("#s-wait").textContent = waitN ? waitN + " customers waiting for an email" : "";
     $("#s-sample").textContent = P.filter(function (p) { return p.sample; }).length;
     var up = [];
     P.forEach(function (p) {
@@ -514,7 +571,7 @@ td:first-child,th:first-child{padding-left:18px}
     var list = P.filter(function (p) {
       return (!d || p.dept === d) && (!c || p.category === c) && (!q || [p.name, p.brand, p.model, p.id].join(" ").toLowerCase().indexOf(q) >= 0);
     });
-    var l = list.filter(function (p) { return p.show; }).length;
+    var l = list.filter(function (p) { return p.status === "yes"; }).length;
     $("#count").textContent = (c || d || "All products") + ": " + list.length + " (" + l + " live, " + (list.length - l) + " off)";
     $("#rows").innerHTML = list.length ? list.map(function (p) {
       var low = p.margin != null && p.cost != null && p.margin <= p.cost * 0.1;
@@ -529,8 +586,9 @@ td:first-child,th:first-child{padding-left:18px}
         "<td class='fee'>" + (p.fee == null ? "—" : money(p.fee) + " <span class='psub'>(" + ((p.fee / (p.price + p.install)) * 100).toFixed(1) + "%)</span>") + "</td>" +
         "<td class='pos'>" + money(p.net) + "</td>" +
         "<td>" + (p.stock != null ? "<span class='stk" + (p.stock <= 1 ? " low" : "") + "'>" + p.stock + " in stock <button type='button' data-minus='" + esc(p.id) + "' aria-label='One used'>−1</button></span>" : "<span class='stk'>Supplier</span>") + "</td>" +
-        "<td><button type='button' class='sw" + (p.show ? " on" : "") + "' data-kind='product' data-key='" + esc(p.id) + "' aria-pressed='" + p.show + "' aria-label='Show " + esc(p.name) + " on website'></button>" +
-        "<div class='swlbl'>" + (p.show ? "Live" : "Off") + "</div></td>" +
+        "<td><div class='st3' role='group' aria-label='Status of " + esc(p.name) + "'>" + [["yes", "Live"], ["oos", "Out of stock"], ["no", "Off"]].map(function (o) {
+          return "<button type='button' class='" + o[0] + (p.status === o[0] ? " on" : "") + "' data-state='" + o[0] + "' data-key='" + esc(p.id) + "' aria-pressed='" + (p.status === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div>" +
+        (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
         "<td><button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button></td></tr>";
     }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
 
@@ -579,6 +637,76 @@ td:first-child,th:first-child{padding-left:18px}
     var v = { default_install: SF.default_install.value, extra_pct: SF.extra_pct.value, round_to: SF.round_to.value, mix_on: mixOn, mix_type: SF.mix_type.value, mix_amount: SF.mix_amount.value };
     call("settings_save", { settings: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Labour rules saved"); loadSettings(); }); });
 
+  // ---- Promo codes ----
+  var PRF = document.getElementById("prf"), PROMOS = [], prfEdit = null;
+  function lowMargin(p) { return p.margin != null && p.cost != null && p.margin <= p.cost * 0.1; }
+  function productChecks(box, name, checked) {
+    box.innerHTML = (DATA ? DATA.products : []).map(function (p) {
+      return "<label><input type='checkbox' name='" + name + "' value='" + esc(p.id) + "'" + (checked.indexOf(p.id) >= 0 ? " checked" : "") + "> <span>" + esc(p.name) + (p.status === "yes" ? "" : " <span class='psub'>(" + (p.status === "oos" ? "out of stock" : "off") + ")</span>") + "</span></label>";
+    }).join("") || "<span class='note'>No products yet.</span>";
+  }
+  function loadPromos() {
+    call("promos").then(function (d) {
+      if (!d.ok) { $("#promos").innerHTML = "<div class='note'>" + esc(d.error) + "</div>"; return; }
+      PROMOS = d.promos; var today = DATA ? DATA.today : "";
+      $("#promos").innerHTML = PROMOS.length ? PROMOS.map(function (p, i) {
+        var state = !p.active ? "Off" : (p.expires && p.expires < today ? "Expired" : (p.starts && p.starts > today ? "Starts " + p.starts : "Active"));
+        return "<div class='pcard'><div style='display:flex;justify-content:space-between;gap:8px'><b style='font-size:18px'>" + esc(p.code) + "</b><span class='stk" + (state === "Active" ? "" : " low") + "'>" + esc(state) + "</span></div>" +
+          "<div class='note'>" + p.pct + "% off product price · " + (p.expires ? "expires " + esc(p.expires) : "no end date") + "</div>" +
+          "<div class='note'>Used " + p.used + (p.max ? " of " + p.max : "") + " times" + (p.exclude.length ? " · " + p.exclude.length + " products left out by hand" : "") + "</div>" +
+          "<div><button type='button' class='btn-line' data-editpromo='" + i + "'>Edit</button></div></div>";
+      }).join("") : "<div class='note'>No promo codes yet.</div>";
+    });
+  }
+  function openPromo(p) {
+    prfEdit = p; PRF.reset(); PRF.hidden = false; $("#prf-title").textContent = p ? "Edit " + p.code : "New promo code";
+    PRF.code.readOnly = !!p;
+    if (p) { PRF.code.value = p.code; PRF.pct.value = p.pct; PRF.starts.value = p.starts; PRF.expires.value = p.expires; PRF.max.value = p.max || ""; PRF.active.checked = p.active; PRF.notes.value = p.notes; }
+    var auto = (DATA ? DATA.products : []).filter(function (x) { return lowMargin(x) || (x.sale && x.sale_ends >= DATA.today); });
+    $("#prf-auto").textContent = auto.length ? auto.map(function (x) { return x.name + (lowMargin(x) ? " (low margin)" : " (on sale)"); }).join(", ") : "None right now.";
+    productChecks($("#prf-ex"), "ex", p ? p.exclude : []);
+    PRF.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.querySelector("[data-newpromo]").addEventListener("click", function () { openPromo(null); });
+  document.querySelector("[data-prf-cancel]").addEventListener("click", function () { PRF.hidden = true; });
+  $("#promos").addEventListener("click", function (e) { var b = e.target.closest("[data-editpromo]"); if (b) openPromo(PROMOS[+b.dataset.editpromo]); });
+  PRF.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = { code: PRF.code.value.trim().toUpperCase(), pct: PRF.pct.value, starts: PRF.starts.value, expires: PRF.expires.value, max: PRF.max.value, active: PRF.active.checked,
+      notes: PRF.notes.value, is_new: !prfEdit, exclude: Array.prototype.map.call(PRF.querySelectorAll("input[name=ex]:checked"), function (x) { return x.value; }) };
+    call("promo_save", { promo: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Promo code saved"); PRF.hidden = true; loadPromos(); });
+  });
+  // ---- Add-ons ----
+  var ADF = document.getElementById("adf"), ADDONS = [], adfEdit = null;
+  function loadAddons() {
+    call("addons").then(function (d) {
+      if (!d.ok) { $("#addons").innerHTML = "<div class='note'>" + esc(d.error) + "</div>"; return; }
+      ADDONS = d.addons;
+      var names = {}; (DATA ? DATA.products : []).forEach(function (p) { names[p.id] = p.name; });
+      $("#addons").innerHTML = ADDONS.length ? ADDONS.map(function (a, i) {
+        return "<div class='pcard'><div style='display:flex;justify-content:space-between;gap:8px'><b>" + esc(a.name) + "</b><span class='stk" + (a.active ? "" : " low") + "'>" + (a.active ? "Active" : "Off") + "</span></div>" +
+          "<div class='note'>Price " + money(a.price) + (a.cost != null ? " · your cost " + money(a.cost) : "") + "</div>" +
+          "<div class='note'>On: " + (a.on.length ? esc(a.on.map(function (id) { return names[id] || id; }).join(", ")) : "no products yet") + "</div>" +
+          "<div><button type='button' class='btn-line' data-editaddon='" + i + "'>Edit</button></div></div>";
+      }).join("") : "<div class='note'>No add-ons yet.</div>";
+    });
+  }
+  function openAddon(a) {
+    adfEdit = a; ADF.reset(); ADF.hidden = false; $("#adf-title").textContent = a ? "Edit " + a.name : "New add-on";
+    if (a) { ADF.name.value = a.name; ADF.price.value = a.price; ADF.cost.value = a.cost == null ? "" : a.cost; ADF.active.checked = a.active; ADF.notes.value = a.notes; }
+    productChecks($("#adf-on"), "on", a ? a.on : []);
+    ADF.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.querySelector("[data-newaddon]").addEventListener("click", function () { openAddon(null); });
+  document.querySelector("[data-adf-cancel]").addEventListener("click", function () { ADF.hidden = true; });
+  $("#addons").addEventListener("click", function (e) { var b = e.target.closest("[data-editaddon]"); if (b) openAddon(ADDONS[+b.dataset.editaddon]); });
+  ADF.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = { id: adfEdit ? adfEdit.id : "", name: ADF.name.value, price: ADF.price.value, cost: ADF.cost.value, active: ADF.active.checked, notes: ADF.notes.value,
+      on: Array.prototype.map.call(ADF.querySelectorAll("input[name=on]:checked"), function (x) { return x.value; }) };
+    call("addon_save", { addon: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Add-on saved · shows on the products within 5 minutes"); ADF.hidden = true; loadAddons(); });
+  });
+
   window.ADM = { call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
     tab: function (t) { TAB = t; document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === t); });
       document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(t) < 0 || (sec.id === "upcoming-sec" && !sec.dataset.has); }); window.scrollTo(0, 0); } };
@@ -588,6 +716,17 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) return toast(d.error, true);
       DATA.products.forEach(function (p) { if (p.id === mn.dataset.minus) p.stock = d.stock; });
       render(); toast(d.stock == null ? "Last one used – now from supplier" : d.stock + " left" + (d.stock === 1 ? " · email sent" : "")); }); return; }
+  });
+  document.addEventListener("click", function (e) {
+    var sb = e.target.closest(".st3 [data-state]"); if (!sb || sb.disabled || sb.classList.contains("on")) return;
+    sb.parentNode.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+    call("set_show", { kind: "product", key: sb.dataset.key, state: sb.dataset.state }).then(function (d) {
+      sb.parentNode.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
+      if (!d.ok) { if (/Editor/.test(d.error || "")) $("#needs-edit").hidden = false; toast(d.error || "Could not save.", true); return; }
+      DATA.products.forEach(function (x) { if (x.id === sb.dataset.key) { x.status = d.state; x.show = d.show; if (d.told) x.waiting = 0; } });
+      render();
+      toast({ yes: "Live", oos: "Out of stock – shown, can't be bought", no: "Off – hidden" }[d.state] + (d.told ? " · " + d.told + " waiting customers emailed" : "") + (d.state === "yes" && !d.synced ? " · on the website within ~30 min" : ""));
+    });
   });
   document.addEventListener("click", function (e) {
     var b = e.target.closest(".sw[data-kind]"); if (!b || b.disabled) return;
@@ -645,8 +784,8 @@ td:first-child,th:first-child{padding-left:18px}
   F.addEventListener("input", update);
   F.category.addEventListener("change", update);
 
-  function setShow(v) { show = v; document.querySelectorAll("#seg-show button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "1") === v); }); }
-  document.querySelectorAll("#seg-show button").forEach(function (b) { b.addEventListener("click", function () { setShow(b.dataset.v === "1"); }); });
+  function setShow(v) { show = v; document.querySelectorAll("#seg-show button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); }); }
+  document.querySelectorAll("#seg-show button").forEach(function (b) { b.addEventListener("click", function () { setShow(b.dataset.v); }); });
 
   function open(p) {
     cur = p || null; draft = p ? "" : "draft-" + Math.random().toString(36).slice(2, 10);
@@ -660,7 +799,7 @@ td:first-child,th:first-child{padding-left:18px}
     vars = p && p.variants ? p.variants.map(function (v) { return Object.assign({}, v, { cost: v.cost == null ? "" : v.cost }); }) : [];
     setStock(p ? p.stock != null : false); F.stock.value = p && p.stock != null ? p.stock : "";
     $("#fetch-note").textContent = "Fills brand, model, description and specs from the page. Always check before saving – some websites block this.";
-    setShow(p ? !!p.show : false);
+    setShow(p ? p.status || "no" : "no");
     photos = p ? (p.photos || []).slice() : [];
     $("#form-title").textContent = p ? "Edit product" : "Add product";
     $("#form-id").textContent = p ? "Web address: /shop/" + p.id + ".html" : "";
@@ -789,7 +928,7 @@ td:first-child,th:first-child{padding-left:18px}
     ["category", "type", "brand", "model", "feature", "short", "cost", "hd", "price", "install", "hours", "size", "finish", "warranty", "returns", "supplier_sku", "link", "notes"]
       .forEach(function (k) { f[k] = F[k].value.trim(); });
     f.features = F.features.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).join(" | ");
-    f.name = heading(); f.show = show;
+    f.name = heading(); f.show = show === "oos" ? "oos" : show === "yes";
     f.sale = vars.length ? "" : F.sale.value; f.sale_ends = vars.length ? "" : F.sale_ends.value; f.golive = F.golive.value;
     f.stock = stockOn ? F.stock.value : "";
     if (vars.length) { f.price = vars[0].price; if (vars[0].cost !== "") f.cost = vars[0].cost; }
@@ -819,7 +958,7 @@ td:first-child,th:first-child{padding-left:18px}
     $("#pv-specs").innerHTML = [["Size", f.size || f.feature], ["Finish", f.finish], ["Warranty", f.warranty], ["Returns", f.returns]]
       .filter(function (r) { return r[1]; }).map(function (r) { return "<b>" + r[0] + ":</b> " + A.esc(r[1]); }).join("<br>");
     $("#pv-img").innerHTML = photos.length ? "<img src='api.php?thumb=" + photos[0] + "' alt=''>" : "No photo yet";
-    $("[data-save]").textContent = f.show ? "Save & show on website" : "Save (stays Off)";
+    $("[data-save]").textContent = f.show === true ? "Save & show on website" : (f.show === "oos" ? "Save (shown as out of stock)" : "Save (stays Off)");
     $("#pv").hidden = false;
   });
   $("[data-pv-back]").addEventListener("click", function () { $("#pv").hidden = true; });
@@ -828,7 +967,7 @@ td:first-child,th:first-child{padding-left:18px}
     A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft, variants: vars }).then(function (d) {
       b.disabled = false;
       if (!d.ok) { if (/Editor/.test(d.error || "")) document.getElementById("needs-edit").hidden = false; return A.toast(d.error || "Could not save.", true); }
-      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show ? " · shows on the website within ~30 min" : ""));
+      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · shows on the website within ~30 min" : ""));
       A.load(); A.tab("products");
     });
   });

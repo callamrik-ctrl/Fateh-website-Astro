@@ -93,6 +93,8 @@ switch ($action) {
     catch (Throwable $e) { bk_json(['ok' => false, 'error' => 'Could not read the product sheet: ' . $e->getMessage()], 503); }
     $col = $sh['col'];
     $deptOf = array_column($cats, 'dept', 'name');
+    $waiting = [];
+    try { foreach (shop_sheet('GET', '/values/' . rawurlencode('Waitlist!A2:E3000'))['values'] ?? [] as $w) if (trim((string) ($w[4] ?? '')) === '') $waiting[$w[0] ?? ''] = ($waiting[$w[0] ?? ''] ?? 0) + 1; } catch (Throwable $e) {}
     $products = [];
     foreach ($sh['rows'] as $i => $row) {
       $f = [];
@@ -109,7 +111,10 @@ switch ($action) {
         'sample' => stripos((string) $f['notes'], 'example') !== false || stripos((string) $f['brand'], 'example') !== false,
       ];
       $i2 = count($products) - 1;
-      $products[$i2]['show'] = strtolower((string) $f['show']) === 'yes';
+      $st = strtolower(trim((string) $f['show']));
+      $products[$i2]['status'] = $st === 'yes' ? 'yes' : ($st === 'out of stock' ? 'oos' : 'no');
+      $products[$i2]['show'] = $st === 'yes';
+      $products[$i2]['waiting'] = $waiting[(string) $f['id']] ?? 0;
       $products[$i2]['sale_ends'] = shop_date($f['sale_ends']); $products[$i2]['golive'] = shop_date($f['golive']);
       $products[$i2]['variants'] = json_decode((string) $f['variants'], true) ?: [];
       $products[$i2]['stock'] = shop_num($f['stock']);
@@ -158,7 +163,7 @@ switch ($action) {
         $code = strtoupper(substr(preg_replace('/[^a-z]/i', '', explode(' ', trim((string) $f['category']))[0]), 0, 3)) ?: 'PRD';
         $f['sku'] = 'FPE-' . $code . '-' . (max(array_merge([24800], $skus)) + 1);
       }
-      $f['show'] = !empty($f['show']) ? 'Yes' : 'No';
+      $f['show'] = ($f['show'] ?? '') === 'oos' ? 'Out of stock' : (!empty($f['show']) ? 'Yes' : 'No');
       foreach (['sale_ends', 'golive'] as $k) if (isset($f[$k])) $f[$k] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $f[$k]) ? $f[$k] : '';
       if (isset($f['stock'])) $f['stock'] = ($n = shop_num($f['stock'])) === null ? '' : max(0, (int) $n);
       // Colours: each gets a code + SKU; the first colour sets the price shown in lists.
@@ -222,6 +227,70 @@ switch ($action) {
       }
     } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
     bk_json(['ok' => true, 'checked' => min($done, 20), 'paid' => $paid]);
+
+  // ---- Promo codes (tab "Promotions") ----
+  case 'promos':
+    try {
+      shop_tab_ensure('Promotions', ['Code', 'Percent off products', 'Starts (date)', 'Expires (date)', 'Active', 'Max uses (blank = no limit)', 'Times used', 'Excluded product IDs (comma)', 'Notes']);
+      $rows = shop_sheet('GET', '/values/' . rawurlencode('Promotions!A2:I300') . '?valueRenderOption=UNFORMATTED_VALUE')['values'] ?? [];
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    $out = [];
+    foreach ($rows as $r) if (trim((string) ($r[0] ?? '')) !== '') $out[] = ['code' => strtoupper(trim((string) $r[0])), 'pct' => shop_num($r[1] ?? null), 'starts' => shop_date($r[2] ?? ''),
+      'expires' => shop_date($r[3] ?? ''), 'active' => strtolower(trim((string) ($r[4] ?? 'yes'))) !== 'no', 'max' => shop_num($r[5] ?? null), 'used' => (int) (shop_num($r[6] ?? null) ?? 0),
+      'exclude' => array_values(array_filter(array_map('trim', explode(',', strtolower((string) ($r[7] ?? '')))))), 'notes' => (string) ($r[8] ?? '')];
+    bk_json(['ok' => true, 'promos' => $out, 'low_margin' => SHOP_LOW_MARGIN]);
+
+  case 'promo_save':
+    $v = (array) ($in['promo'] ?? []);
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string) ($v['code'] ?? '')));
+    $pct = shop_num($v['pct'] ?? null);
+    if (strlen($code) < 3 || $pct === null || $pct <= 0 || $pct > 90) bk_json(['ok' => false, 'error' => 'Code (3+ letters/numbers) and a percent between 1 and 90 are needed.'], 400);
+    $date = fn($x) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $x) ? $x : '';
+    $ex = implode(', ', array_filter(array_map(fn($x) => preg_replace('/[^a-z0-9-]/', '', strtolower((string) $x)), (array) ($v['exclude'] ?? []))));
+    try {
+      shop_tab_ensure('Promotions', ['Code', 'Percent off products', 'Starts (date)', 'Expires (date)', 'Active', 'Max uses (blank = no limit)', 'Times used', 'Excluded product IDs (comma)', 'Notes']);
+      $rows = shop_sheet('GET', '/values/' . rawurlencode('Promotions!A1:G300'))['values'] ?? [];
+      $row = null; $used = 0;
+      foreach ($rows as $i => $r) if ($i > 0 && strtoupper(trim((string) ($r[0] ?? ''))) === $code) { $row = $i + 1; $used = (int) ($r[6] ?? 0); }
+      if (!$row) $row = max(1, count($rows)) + 1;
+      elseif (!empty($v['is_new'])) bk_json(['ok' => false, 'error' => 'That code already exists.'], 400);
+      $max = shop_num($v['max'] ?? null);
+      shop_sheet('PUT', '/values/' . rawurlencode("Promotions!A$row:I$row") . '?valueInputOption=USER_ENTERED', ['values' => [[
+        $code, $pct, $date($v['starts'] ?? ''), $date($v['expires'] ?? ''), empty($v['active']) ? 'No' : 'Yes', $max === null ? '' : (int) $max, $used, $ex, adm_cell($v['notes'] ?? '')]]]);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    adm_clear_cache(); adm_log("promo $code saved");
+    bk_json(['ok' => true]);
+
+  // ---- Add-ons (tab "Add-ons") ----
+  case 'addons':
+    try {
+      shop_tab_ensure('Add-ons', ['Add-on ID', 'Name', 'Your cost $ (private)', 'Price $', 'Used on (product IDs, comma)', 'Active', 'Notes']);
+      $rows = shop_sheet('GET', '/values/' . rawurlencode('Add-ons!A2:G300') . '?valueRenderOption=UNFORMATTED_VALUE')['values'] ?? [];
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    $out = [];
+    foreach ($rows as $r) if (trim((string) ($r[0] ?? '')) !== '') $out[] = ['id' => (string) $r[0], 'name' => (string) ($r[1] ?? ''), 'cost' => shop_num($r[2] ?? null),
+      'price' => shop_num($r[3] ?? null), 'on' => array_values(array_filter(array_map('trim', explode(',', strtolower((string) ($r[4] ?? '')))))),
+      'active' => strtolower(trim((string) ($r[5] ?? 'yes'))) !== 'no', 'notes' => (string) ($r[6] ?? '')];
+    bk_json(['ok' => true, 'addons' => $out]);
+
+  case 'addon_save':
+    $v = (array) ($in['addon'] ?? []);
+    $name = trim(mb_substr(strip_tags((string) ($v['name'] ?? '')), 0, 80)); $price = shop_num($v['price'] ?? null);
+    if ($name === '' || $price === null) bk_json(['ok' => false, 'error' => 'Name and price are needed.'], 400);
+    $on = implode(', ', array_filter(array_map(fn($x) => preg_replace('/[^a-z0-9-]/', '', strtolower((string) $x)), (array) ($v['on'] ?? []))));
+    try {
+      shop_tab_ensure('Add-ons', ['Add-on ID', 'Name', 'Your cost $ (private)', 'Price $', 'Used on (product IDs, comma)', 'Active', 'Notes']);
+      $rows = shop_sheet('GET', '/values/' . rawurlencode('Add-ons!A1:A300'))['values'] ?? [];
+      $ids = array_map(fn($r) => (string) ($r[0] ?? ''), array_slice($rows, 1));
+      $id = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($v['id'] ?? '')));
+      $row = $id !== '' ? array_search($id, $ids, true) : false;
+      if ($row === false) { $base = adm_slugify($name) ?: 'addon'; $id = $base; for ($n = 2; in_array($id, $ids, true); $n++) $id = "$base-$n"; $row = count($rows) + 1; }
+      else $row = $row + 2;
+      shop_sheet('PUT', '/values/' . rawurlencode("Add-ons!A$row:G$row") . '?valueInputOption=USER_ENTERED', ['values' => [[
+        $id, adm_cell($name), adm_cell($v['cost'] ?? '', true), $price, $on, empty($v['active']) ? 'No' : 'Yes', adm_cell($v['notes'] ?? '')]]]);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    adm_clear_cache(); adm_log("add-on $id saved");
+    bk_json(['ok' => true, 'id' => $id]);
 
   // Labour rules (Settings tab rows 13–18)
   case 'settings':
@@ -321,13 +390,20 @@ switch ($action) {
 
   // Live / Off for one product or one category. Finds the row again by its name/ID before writing.
   case 'set_show':
-    $kind = (string) ($in['kind'] ?? ''); $key = trim((string) ($in['key'] ?? '')); $val = !empty($in['show']) ? 'Yes' : 'No';
+    $kind = (string) ($in['kind'] ?? ''); $key = trim((string) ($in['key'] ?? ''));
+    $val = ($in['state'] ?? '') === 'oos' ? 'Out of stock' : (($in['state'] ?? '') === 'yes' || (!isset($in['state']) && !empty($in['show'])) ? 'Yes' : 'No');
+    if ($kind === 'category' && $val === 'Out of stock') $val = 'No';
+    $wasOos = false; $pname = $key;
     if (!in_array($kind, ['product', 'category'], true) || $key === '') bk_json(['ok' => false, 'error' => 'Bad request'], 400);
     try {
-      $range = $kind === 'product' ? 'Products!B1:B500' : 'Categories!A1:A100';
+      $range = $kind === 'product' ? 'Products!A1:D600' : 'Categories!A1:A100';
       $list = bk_api('GET', adm_sheet_url('/values/' . rawurlencode($range)))['values'] ?? [];
-      $row = null;
-      foreach ($list as $i => $r) if ($i > 0 && trim((string) ($r[0] ?? '')) === $key) { $row = $i + 1; break; }
+      $row = null; $k = $kind === 'product' ? 1 : 0;
+      foreach ($list as $i => $r) if ($i > 0 && trim((string) ($r[$k] ?? '')) === $key) {
+        $row = $i + 1;
+        if ($kind === 'product') { $wasOos = strtolower(trim((string) ($r[0] ?? ''))) === 'out of stock'; $pname = $r[3] ?? $key; }
+        break;
+      }
       if (!$row) bk_json(['ok' => false, 'error' => 'Not found in the sheet – reload the page.'], 404);
       adm_sheet_set(($kind === 'product' ? 'Products!A' : 'Categories!C') . $row, $val);
     } catch (Throwable $e) {
@@ -337,8 +413,9 @@ switch ($action) {
     }
     adm_clear_cache();
     $synced = adm_trigger_sync();
-    adm_log("$kind \"$key\" -> $val");
-    bk_json(['ok' => true, 'show' => $val === 'Yes', 'synced' => $synced]);
+    $told = ($kind === 'product' && $wasOos && $val === 'Yes') ? shop_notify_waitlist($key, (string) $pname) : 0;
+    adm_log("$kind \"$key\" -> $val" . ($told ? " ($told waiting customers emailed)" : ''));
+    bk_json(['ok' => true, 'show' => $val === 'Yes', 'state' => $val === 'Yes' ? 'yes' : ($val === 'No' ? 'no' : 'oos'), 'synced' => $synced, 'told' => $told]);
 
   default:
     bk_json(['ok' => false, 'error' => 'Unknown action'], 400);

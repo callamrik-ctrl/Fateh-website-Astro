@@ -77,7 +77,7 @@ function adm_sheet_set(string $range, string $value): void {
 }
 /** Website prices are cached for 5 minutes – clear it so a change shows right away. */
 function adm_clear_cache(): void {
-  @unlink(sys_get_temp_dir() . '/shop_catalog4_' . md5(SHOP_SHEET_ID) . '.json');
+  @unlink(sys_get_temp_dir() . '/shop_catalog5_' . md5(SHOP_SHEET_ID) . '.json');
 }
 /** Optional: start the "Sync shop" GitHub job now instead of waiting up to 30 minutes.
  *  Works only if shop-admin.json has "github_token" (fine-grained token, Actions: read & write). */
