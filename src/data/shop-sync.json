@@ -325,6 +325,40 @@
         }
       ],
       "sku": "FPE-KIT-24803"
+    },
+    {
+      "slug": "plurvix-handheld-bidet-sprayer",
+      "show": true,
+      "category": "bidets",
+      "name": "Plurvix Handheld Bidet Sprayer",
+      "brand": "Plurvix",
+      "model": "",
+      "short": "This handheld bidet sprayer gives a personal rinse with water pressure you adjust right at the sprayer. The kit includes a stainless steel sprayer, a brass T-valve and a 47-inch hose, and it mounts on the toilet tank or the wall. Fateh Plumbing & Electric offers professional installation for this kit across Brampton and the GTA.",
+      "features": [
+        "Stainless steel handheld sprayer with brass T-valve",
+        "Adjustable water pressure controlled from the sprayer",
+        "Reinforced 47-inch bidet hose",
+        "Tank hook or wall holder included for mounting",
+        "Designed for toilets with a 7/8-inch tank connection",
+        "Included washers seal connections, no Teflon tape required"
+      ],
+      "finish": "Stainless Steel",
+      "size": "47 in hose, 7/8 in tank connection",
+      "warranty": "",
+      "returns": "",
+      "price": 39.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "plurvix-handheld-bidet-sprayer-s6d656f546.webp",
+          "md5": "068e541d7ec6124b7819430658351a0d"
+        },
+        {
+          "file": "plurvix-handheld-bidet-sprayer-s759c1d7ed.webp",
+          "md5": "5e8907d06a98e57096ec8e4944676f36"
+        }
+      ],
+      "sku": "FPE-BID-24804"
     }
   ],
   "categories": [
