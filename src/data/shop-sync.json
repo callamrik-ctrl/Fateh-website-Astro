@@ -393,6 +393,44 @@
         }
       ],
       "sku": "FPE-BAT-24805"
+    },
+    {
+      "slug": "forious-kitchen-faucet",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "FORIOUS Kitchen Faucet",
+      "brand": "FORIOUS",
+      "model": "",
+      "short": "This single-handle pull-down kitchen faucet has a high arc spout that gives plenty of room for filling and washing large pots. The brushed nickel finish suits most kitchen styles, and the pull-down sprayer makes rinsing dishes easier. Fateh Plumbing & Electric offers professional installation for this faucet across Brampton and the GTA.",
+      "features": [
+        "High arc spout with clearance for large pots and pitchers",
+        "Swivel spout for a wide range of motion around the sink",
+        "Pull-down sprayer with steam and spray modes",
+        "Ceramic disc cartridge for drip-free performance",
+        "Lead-free stainless steel construction",
+        "Includes deck plate and cold and hot supply hoses"
+      ],
+      "finish": "Brushed Nickel",
+      "size": "Height 18.9 in, spout reach 8.27 in, spout height 6.89 in",
+      "warranty": "",
+      "returns": "",
+      "price": 89.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "forious-kitchen-faucet-sb8be54955.webp",
+          "md5": "b49d3b6d869856cfe2c649ddc22e7840"
+        },
+        {
+          "file": "forious-kitchen-faucet-s77ea94939.webp",
+          "md5": "c5681a68e958dc866ccd14842f68a706"
+        },
+        {
+          "file": "forious-kitchen-faucet-sbc199db50.webp",
+          "md5": "7ae223747ef28f1f9e56ad5083317558"
+        }
+      ],
+      "sku": "FPE-KIT-24806"
     }
   ],
   "categories": [
