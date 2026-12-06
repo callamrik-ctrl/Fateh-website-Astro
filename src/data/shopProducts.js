@@ -47,7 +47,7 @@ const baseProducts = [
     returns: "Returnable if unopened",
     price: 339,
     install: 120,
-    installIncludes: ["Removing your old toilet seat", "Installing the bidet seat and water connection", "Leak test and showing you how it works"],
+    installIncludes: ["Removing your old toilet seat (it stays at your property)", "Installing the bidet seat and water connection", "Leak test and showing you how it works"],
     needsOutlet: true,
     photos: ["bidet-seat-elongated-1.webp", "bidet-seat-elongated-2.webp"],
   },
@@ -67,7 +67,7 @@ const baseProducts = [
     returns: "Returnable if unopened",
     price: 219,
     install: 120,
-    installIncludes: ["Removing and disposing of your old faucet", "Installing and connecting the new faucet", "Leak test and clean-up"],
+    installIncludes: ["Removing your old faucet (it stays at your property)", "Installing and connecting the new faucet", "Leak test"],
     photos: ["pull-down-kitchen-faucet-black-1.webp", "pull-down-kitchen-faucet-chrome-2.webp"],
   },
   {
@@ -86,7 +86,7 @@ const baseProducts = [
     returns: "Returnable if unopened",
     price: 489,
     install: 300,
-    installIncludes: ["Removing your old shower head and trim", "Mounting and connecting the shower panel", "Leak test and clean-up"],
+    installIncludes: ["Removing your old shower head and trim (they stay at your property)", "Mounting and connecting the shower panel", "Leak test"],
     photos: ["shower-panel-rain-massage-1.webp"],
   },
   {
@@ -99,7 +99,7 @@ const baseProducts = [
     finish: "White", size: "12 in rough-in",
     warranty: "Manufacturer warranty", returns: "Returnable if unopened",
     price: 329, install: 220,
-    installIncludes: ["Removing and disposing of your old toilet", "New wax seal, bolts and supply line", "Installing and leak testing the new toilet"],
+    installIncludes: ["Removing your old toilet (it stays at your property)", "Installing and connecting the new toilet", "Leak test"],
     photos: [],
   },
   {
@@ -112,7 +112,7 @@ const baseProducts = [
     finish: "Chrome", size: "Single hole or 4 in centreset",
     warranty: "Limited lifetime manufacturer", returns: "Returnable if unopened",
     price: 149, install: 120,
-    installIncludes: ["Removing your old faucet", "Installing the faucet and pop-up drain", "Leak test and clean-up"],
+    installIncludes: ["Removing your old faucet (it stays at your property)", "Installing the faucet and pop-up drain", "Leak test"],
     photos: [],
   },
   {
@@ -125,7 +125,7 @@ const baseProducts = [
     finish: "White", size: "30 in W x 22 in D",
     warranty: "Manufacturer warranty", returns: "Special order, no returns",
     price: 649, install: 350,
-    installIncludes: ["Removing your old vanity", "Setting and levelling the new vanity", "Connecting the drain and water supply"],
+    installIncludes: ["Removing your old vanity (it stays at your property)", "Setting and levelling the new vanity", "Connecting the drain and water supply"],
     photos: [],
   },
   {
@@ -138,7 +138,7 @@ const baseProducts = [
     finish: "Stainless steel", size: "33 in x 22 in",
     warranty: "Manufacturer warranty", returns: "Returnable if unopened",
     price: 299, install: 250,
-    installIncludes: ["Removing your old sink", "Installing the new sink and drain", "Reconnecting faucet and leak test"],
+    installIncludes: ["Removing your old sink (it stays at your property)", "Installing the new sink and drain", "Reconnecting the faucet and leak test"],
     photos: [],
   },
   {
@@ -151,7 +151,7 @@ const baseProducts = [
     finish: "Black", size: "Standard 3-bolt mount",
     warranty: "Manufacturer warranty", returns: "Returnable if unopened",
     price: 249, install: 180,
-    installIncludes: ["Removing your old disposal if there is one", "Mounting and connecting the new disposal", "Testing for leaks and operation"],
+    installIncludes: ["Removing your old disposal if there is one (it stays at your property)", "Mounting and connecting the new disposal", "Testing for leaks and operation"],
     needsOutlet: true,
     photos: [],
   },
@@ -165,7 +165,7 @@ const baseProducts = [
     finish: "White", size: "13 in diameter",
     warranty: "Manufacturer warranty", returns: "Returnable if unopened",
     price: 89, install: 129,
-    installIncludes: ["Removing your old fixture", "Installing and connecting the new light", "Testing the circuit"],
+    installIncludes: ["Removing your old fixture (it stays at your property)", "Installing and connecting the new light", "Testing the circuit"],
     electrical: true,
     photos: [],
   },
@@ -179,7 +179,7 @@ const baseProducts = [
     finish: "White", size: "Single-pole or 3-way",
     warranty: "Manufacturer warranty", returns: "Returnable if unopened",
     price: 59, install: 99,
-    installIncludes: ["Removing your old switch", "Installing the smart dimmer (neutral wire required)", "Connecting it to your Wi-Fi app"],
+    installIncludes: ["Removing your old switch (it stays at your property)", "Installing the smart dimmer (neutral wire required)", "Testing that it works"],
     electrical: true,
     photos: [],
   },
@@ -201,7 +201,8 @@ export const shopProducts = syncProducts.length
       for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes", "sku", "variants"]) if (filled(p[k])) out[k] = p[k];
       out.photos = p.photos?.length ? p.photos.map((f) => f.file) : (b.photos || []);
       out.features = out.features || [];
-      out.installIncludes = out.installIncludes || [];
+      out.installIncludes = out.installIncludes?.length ? out.installIncludes
+        : ["Removing your old one (it stays at your property)", `Installing and connecting the new ${String(out.name || "product").split(/[–,(]/)[0].trim()}`, "Testing that everything works"];
       if (out.electrical === undefined && shopCategories.find((c) => c.slug === out.category)?.dept === "electrical") out.electrical = true;
       return out;
     })

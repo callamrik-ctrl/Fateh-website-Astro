@@ -219,7 +219,7 @@
           set("product", money(d.product + (d.addons || 0))); set("install", money(d.install));
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
           sum.hidden = false;
-          msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
+          msg.textContent = "Here is your total for this address.";
 
         })
         .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
@@ -405,7 +405,7 @@
           });
           sum.hidden = false; quoted = true;
           buy.classList.remove("is-dim"); buy.removeAttribute("aria-disabled");
-          msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
+          msg.textContent = "Here is your total for this address.";
         }).catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
     }
     af.addEventListener("submit", function (e) { e.preventDefault(); quote(); });

@@ -225,7 +225,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
                 <input type="hidden" name="lat" /><input type="hidden" name="lng" />
                 <button type="submit">Check</button>
               </div>
-              <p class="pd-addr-msg" data-quote-msg role="status" aria-live="polite">Enter your address to see the travel fee (free within 30 minutes of Brampton) and your total.</p>
+              <p class="pd-addr-msg" data-quote-msg role="status" aria-live="polite">Enter your installation address to see your total.</p>
             </form>
 
             <dl class="pd-sum" data-quote-sum hidden>
@@ -235,7 +235,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <div><dt>HST (13%)</dt><dd data-q="hst"></dd></div>
               <div class="pd-total"><dt>Total</dt><dd data-q="total"></dd></div>
             </dl>
-            <p class="pd-note">If extra work is needed on site, we tell you the cost and get your OK before we start.</p>
+            <p class="pd-note">Your old item stays at your property (no haul-away). If extra work, parts or labour are needed, we tell you the cost on site and only go ahead with your OK.</p>
           </div>
 
           <button type="button" class="pd-cart" data-add-cart>Add to cart <small data-cart-note>Buying more than one item? Add them all and book one visit.</small></button>
@@ -304,7 +304,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <p>Standard installation includes:</p>
           <ul>{p.installIncludes.map((f) => <li>{f}</li>)}</ul>
           {p.needsOutlet && <p>Needs a grounded outlet nearby. If there isn't one, our electrician can add it; we quote it before starting.</p>}
-          <p class="pd-muted">No travel fee within 30 minutes of Brampton. Farther addresses pay a small travel fee, shown before payment.</p>
+          <p><strong>Your old item stays at your property.</strong> We remove it and leave it on site; haul-away and disposal are not included.</p>
+          <p><strong>Extra work only with your OK.</strong> If we find that extra work, parts or materials or additional labour are needed, we explain it and give you the price on site before we go ahead.</p>
         </div>
       </section>
 
@@ -324,5 +325,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261205c`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261205d`}></script>
 </BaseLayout>
