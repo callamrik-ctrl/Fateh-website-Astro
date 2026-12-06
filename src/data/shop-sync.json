@@ -111,7 +111,7 @@
     },
     {
       "slug": "bathroom-vanity-30-inch-white",
-      "show": false,
+      "show": true,
       "category": "vanities",
       "name": "30 in bathroom vanity with top, white",
       "brand": "[Brand]",
@@ -141,7 +141,7 @@
     },
     {
       "slug": "double-bowl-kitchen-sink-stainless",
-      "show": false,
+      "show": true,
       "category": "kitchen-sinks",
       "name": "Double-bowl kitchen sink, stainless steel",
       "brand": "[Brand]",
