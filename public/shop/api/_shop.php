@@ -90,7 +90,7 @@ function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = n
 function shop_quote(string $slug, string $address, ?float $lat = null, ?float $lng = null): array {
   $cat = shop_catalog();
   $p = $cat['products'][$slug] ?? null;
-  if (!$p || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'This product is not available right now.'];
+  if (!$p || !$p['show'] || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'This product is not available right now.'];
   $s = $cat['settings'];
   $drive = shop_drive_minutes($address, $lat, $lng);
   if (!$drive) return ['ok' => false, 'error' => "We couldn't find that address. Please check it and include the city."];

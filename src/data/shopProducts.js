@@ -195,7 +195,7 @@ export const shopCategories = syncCats.length
   : baseCategories;
 const syncProducts = (sync.products || []).filter((p) => p.slug && p.name && p.price != null && p.install != null && shopCategories.some((c) => c.slug === p.category));
 export const shopProducts = syncProducts.length
-  ? syncProducts.filter((p) => p.show || !SHOP_LIVE).map((p) => {
+  ? syncProducts.filter((p) => p.show).map((p) => {
       const b = baseProducts.find((x) => x.slug === p.slug) || { sample: false, installIncludes: [] };
       const out = { ...b };
       for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes"]) if (filled(p[k])) out[k] = p[k];

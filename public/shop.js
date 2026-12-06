@@ -14,6 +14,15 @@
       document.querySelectorAll("[data-live-install]").forEach(function (el) {
         var p = d.products[el.dataset.liveInstall]; if (p && p.install != null) el.textContent = dollars(p.install);
       });
+      // Turned Off in the admin panel: hide right away (the next site update removes it for good).
+      document.querySelectorAll(".shop-card[data-slug]").forEach(function (el) {
+        var p = d.products[el.dataset.slug]; if (p && p.show === false) el.hidden = true;
+      });
+      var pm = document.querySelector("[data-product]"), pp = pm && d.products[pm.dataset.product];
+      if (pp && pp.show === false) {
+        var buy = pm.querySelector("[data-buy]");
+        if (buy) { buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
+      }
     }).catch(function () {});
   }
 
