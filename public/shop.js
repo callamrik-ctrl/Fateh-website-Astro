@@ -33,6 +33,7 @@
       if (pp && pp.show === false) {
         var buy = pm.querySelector("[data-buy]");
         if (buy) { buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
+        var ac = pm.querySelector("[data-add-cart]"); if (ac) { ac.dataset.off = "1"; ac.hidden = true; }
       }
     }).catch(function () {});
   }
@@ -315,4 +316,148 @@
       if (qf && addr && addr.value.trim().length > 5) { if (qf.requestSubmit) qf.requestSubmit(); else qf.dispatchEvent(new Event("submit", { cancelable: true })); }
     });
   });
+
+  // ---------------- Cart (kept in this browser; prices are always worked out on the server) ----------------
+  var CART = "fatehShopCart";
+  function cartGet() { try { var c = JSON.parse(localStorage.getItem(CART) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; } }
+  function cartSet(c) { try { localStorage.setItem(CART, JSON.stringify(c)); } catch (e) {} cartPill(); }
+  function cartPill() {
+    var n = cartGet().reduce(function (t, x) { return t + (x.qty || 1); }, 0), el = document.querySelector("[data-cart-pill]");
+    if (!n || document.querySelector("[data-cart-page]")) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement("a"); el.className = "cart-pill"; el.setAttribute("data-cart-pill", ""); el.href = SHOP + "cart.html"; document.body.appendChild(el); }
+    el.hidden = false; el.textContent = "Cart (" + n + ")";
+  }
+  cartPill();
+
+  var addBtn = document.querySelector("[data-add-cart]");
+  if (addBtn) addBtn.addEventListener("click", function () {
+    var pm = document.querySelector("[data-product]"), box = document.querySelector("[data-quote]");
+    if (!pm || (addBtn.dataset.off === "1")) return;
+    var v = box ? box.dataset.variant || "" : "", c = cartGet(), cn = document.querySelector("[data-colour-name]");
+    var img = document.getElementById("pd-main-img"), price = document.querySelector(".pd-bigprice [data-live-price]");
+    var hit = c.filter(function (x) { return x.product === pm.dataset.product && (x.variant || "") === v; })[0];
+    if (hit) hit.qty = Math.min(5, (hit.qty || 1) + 1);
+    else c.push({ product: pm.dataset.product, variant: v, qty: 1, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
+    cartSet(c);
+    addBtn.classList.add("is-added");
+    addBtn.innerHTML = "Added to cart ✓ <small><a href='" + SHOP + "cart.html'>View cart & checkout</a> · or keep shopping</small>";
+  });
+
+  var cp = document.querySelector("[data-cart-page]");
+  if (cp) (function () {
+    var wrap = cp.querySelector("[data-cart-wrap]"), empty = cp.querySelector("[data-cart-empty]"), list = cp.querySelector("[data-cart-items]");
+    var af = cp.querySelector("[data-cart-addr]"), msg = cp.querySelector("[data-cart-msg]"), sum = cp.querySelector("[data-cart-sum]");
+    var buy = cp.querySelector("[data-cart-buy]"), co = cp.querySelector("[data-cart-co]");
+    var addr = af.querySelector("input[name=address]"), latIn = af.querySelector("input[name=lat]"), lngIn = af.querySelector("input[name=lng]");
+    var testMode = new URLSearchParams(location.search).get("test") === "1", live = cp.dataset.live === "1" || testMode, quoted = false;
+    function esc(t) { return String(t || "").replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
+    function items() { return cartGet().map(function (x) { return { product: x.product, variant: x.variant || "", qty: x.qty || 1 }; }); }
+    function stale() { quoted = false; sum.hidden = true; buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); co.hidden = true; buy.hidden = false; }
+    function draw() {
+      var c = cartGet();
+      empty.hidden = c.length > 0; wrap.hidden = !c.length;
+      list.innerHTML = c.map(function (x, i) {
+        return "<div class='cart-row'>" + (x.img ? "<img src='" + esc(x.img) + "' alt=''>" : "<span class='ci-noimg'></span>") +
+          "<div class='ci-info'><div class='ci-name'><a href='" + SHOP + esc(x.product) + ".html'>" + esc(x.name) + "</a></div>" +
+          "<div class='ci-sub'>" + (x.colour ? "Colour: " + esc(x.colour) + " · " : "") + esc(x.price) + " each + installation</div>" +
+          "<div class='cart-lab' data-lab='" + esc(x.product) + "'></div>" +
+          "<div class='cart-qty'><button type='button' data-q='-' data-i='" + i + "' aria-label='One less'>−</button><b>" + (x.qty || 1) + "</b>" +
+          "<button type='button' data-q='+' data-i='" + i + "' aria-label='One more'>+</button><button type='button' class='ci-rm' data-q='x' data-i='" + i + "'>Remove</button></div></div></div>";
+      }).join("");
+    }
+    list.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-q]"); if (!b) return;
+      var c = cartGet(), i = +b.dataset.i; if (!c[i]) return;
+      if (b.dataset.q === "+") c[i].qty = Math.min(5, (c[i].qty || 1) + 1);
+      if (b.dataset.q === "-") c[i].qty = Math.max(1, (c[i].qty || 1) - 1);
+      if (b.dataset.q === "x") c.splice(i, 1);
+      cartSet(c); draw(); stale();
+      if (c.length && addr.value.trim().length > 5) quote();
+    });
+    function quote() {
+      var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
+      msg.textContent = "Checking your address…"; stale();
+      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: items(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) {
+            if (d.gone) { cartSet(cartGet().filter(function (x) { return x.product !== d.gone; })); draw(); }
+            msg.innerHTML = esc(d.error || "Something went wrong. Please call 647-980-9211.") + (d.far ? " <a href='https://wa.me/16479809211' target='_blank' rel='noopener'>Message us on WhatsApp</a>" : "");
+            return;
+          }
+          var set = function (k, v) { var el = sum.querySelector('[data-c="' + k + '"]'); if (el) el.textContent = v; };
+          set("product", money(d.product)); set("install", money(d.install)); set("travel", d.travel ? money(d.travel) : "Free");
+          set("hst", money(d.hst)); set("total", money(d.total));
+          sum.querySelector('[data-c-row="discount"]').hidden = !d.discount;
+          if (d.discount) { set("discount", "−" + money(d.discount)); set("discount_note", d.discount_note); }
+          Object.keys(d.labour || {}).forEach(function (slug) {
+            var l = d.labour[slug], el = list.querySelector('[data-lab="' + slug + '"]');
+            if (el) el.textContent = "Installation " + money(l.first) + (l.extra_units ? " + " + l.extra_units + " more × " + money(l.extra) + " (same visit)" : "");
+          });
+          sum.hidden = false; quoted = true;
+          buy.classList.remove("is-dim"); buy.removeAttribute("aria-disabled");
+          msg.textContent = d.travel ? "Your address is outside our free area, so a travel fee applies." : "Good news: no travel fee for your address.";
+        }).catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
+    }
+    af.addEventListener("submit", function (e) { e.preventDefault(); quote(); });
+    addr.addEventListener("input", function () { latIn.value = ""; lngIn.value = ""; });
+    var key = af.dataset.mapsKey;
+    if (key) {
+      window.fatehCartMaps = async function () {
+        try {
+          var lib = await google.maps.importLibrary("places");
+          var el = new lib.PlaceAutocompleteElement({ includedRegionCodes: ["ca"], locationRestriction: { north: 44.15, south: 43.20, east: -78.95, west: -80.10 } });
+          el.setAttribute("placeholder", "Start typing your address"); el.className = "pd-place";
+          af.querySelector("[data-place-slot]").appendChild(el); addr.type = "hidden";
+          el.addEventListener("gmp-select", async function (ev) {
+            var place = ev.placePrediction.toPlace(); await place.fetchFields({ fields: ["formattedAddress", "location"] });
+            addr.value = place.formattedAddress || ""; latIn.value = place.location ? place.location.lat().toFixed(6) : ""; lngIn.value = place.location ? place.location.lng().toFixed(6) : "";
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            quote();
+          });
+        } catch (err) { addr.type = "text"; }
+      };
+      var gs = document.createElement("script");
+      gs.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(key) + "&v=weekly&loading=async&callback=fatehCartMaps";
+      gs.async = true; document.head.appendChild(gs);
+    }
+    var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
+    function loadSlots() {
+      fetch("/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.ok) { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; return; }
+        days = d.days.filter(function (x) { return x.windows.some(function (w) { return w.available; }); });
+        daySel.innerHTML = '<option value="">Choose a day</option>' + days.map(function (x) {
+          return '<option value="' + x.date + '">' + new Date(x.date + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" }) + "</option>";
+        }).join("");
+      }).catch(function () { daySel.innerHTML = '<option value="">Times not loading, please call 647-980-9211</option>'; });
+    }
+    daySel.addEventListener("change", function () {
+      var day = days.filter(function (x) { return x.date === daySel.value; })[0];
+      winSel.innerHTML = day ? '<option value="">Choose a time</option>' + day.windows.filter(function (w) { return w.available; }).map(function (w) { return '<option value="' + w.start + '">' + w.label + "</option>"; }).join("") : '<option value="">Pick a day first</option>';
+    });
+    buy.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!quoted) { (af.querySelector(".pd-place") || addr).focus(); return; }
+      if (!live) { cp.querySelector("[data-cart-soon]").hidden = false; return; }
+      if (testMode) co.querySelector("[data-co-test]").hidden = false;
+      co.hidden = false; buy.hidden = true; if (!days.length) loadSlots(); co.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    co.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
+      if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
+      var body = { items: items(), address: addr.value.trim(), lat: latIn.value || null, lng: lngIn.value || null };
+      new FormData(co).forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
+      btn.disabled = true; m.textContent = "Opening secure payment…";
+      fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.ok && d.url) {
+            var names = cartGet().map(function (x) { return (x.qty > 1 ? x.qty + " × " : "") + x.name; }).join(", ");
+            try { sessionStorage.setItem("fatehShopPending", JSON.stringify({ order: d.order, name: names, date: new Date().toISOString().slice(0, 10) })); } catch (e2) {}
+            location.href = d.url;
+          } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; }
+        }).catch(function () { m.textContent = "Something went wrong. Please call 647-980-9211."; btn.disabled = false; });
+    });
+    draw();
+  })();
 })();

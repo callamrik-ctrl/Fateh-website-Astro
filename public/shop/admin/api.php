@@ -116,7 +116,7 @@ switch ($action) {
       $products[$i2]['scheduled'] = $products[$i2]['show'] && $products[$i2]['golive'] > shop_today();
     }
     bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A'), 'today' => shop_today(),
-             'default_install' => 120, 'extra_unit_pct' => 15, 'round_to' => 5]);
+             'default_install' => (function () { try { return shop_catalog()['settings']['default_install']; } catch (Throwable $e) { return 120; } })(), 'extra_unit_pct' => 15, 'round_to' => 5]);
 
   // Add a new product (id empty) or save changes to one. New products get a web address (ID) and an SKU that never repeat.
   case 'save_product':
@@ -189,6 +189,60 @@ switch ($action) {
     $synced = adm_trigger_sync();
     adm_log(($isNew ? 'added' : 'edited') . " product \"$id\"");
     bk_json(['ok' => true, 'id' => $id, 'sku' => $f['sku'], 'new' => $isNew, 'synced' => $synced]);
+
+  // Orders from the "Orders" tab, newest first, with this month's and all-time sales.
+  case 'orders':
+    try { shop_orders_tab(); $rows = shop_sheet('GET', '/values/' . rawurlencode('Orders!A1:V3000') . '?valueRenderOption=UNFORMATTED_VALUE')['values'] ?? []; }
+    catch (Throwable $e) { bk_json(['ok' => false, 'error' => 'Could not read orders: ' . $e->getMessage()], 503); }
+    $month = date('Y-m'); $sum = ['month' => ['sales' => 0, 'fees' => 0, 'pocket' => 0, 'count' => 0], 'all' => ['sales' => 0, 'fees' => 0, 'pocket' => 0, 'count' => 0]];
+    $out = [];
+    foreach ($rows as $i => $r) {
+      if ($i === 0 || trim((string) ($r[0] ?? '')) === '') continue;
+      $o = ['id' => $r[0], 'created' => (string) ($r[1] ?? ''), 'status' => (string) ($r[2] ?? ''), 'paid_at' => (string) ($r[3] ?? ''),
+            'name' => $r[4] ?? '', 'phone' => (string) ($r[5] ?? ''), 'email' => $r[6] ?? '', 'address' => $r[7] ?? '', 'when' => $r[8] ?? '', 'items' => $r[9] ?? '',
+            'hst' => shop_num($r[14] ?? null), 'total' => shop_num($r[15] ?? null), 'fee' => shop_num($r[16] ?? null), 'pocket' => shop_num($r[17] ?? null), 'stock' => $r[19] ?? ''];
+      if ($o['status'] === 'Paid') foreach (['all', 'month'] as $k) {
+        if ($k === 'month' && !str_starts_with($o['paid_at'] ?: $o['created'], $month)) continue;
+        $sum[$k]['sales'] += ($o['total'] ?? 0) - ($o['hst'] ?? 0); $sum[$k]['fees'] += $o['fee'] ?? 0; $sum[$k]['pocket'] += $o['pocket'] ?? 0; $sum[$k]['count']++;
+      }
+      $out[] = $o;
+    }
+    bk_json(['ok' => true, 'orders' => array_reverse($out), 'sum' => $sum]);
+
+  // Asks Square about every order still waiting for payment (last 10 days).
+  case 'check_payments':
+    $done = 0; $paid = 0;
+    try {
+      shop_orders_tab();
+      $rows = shop_sheet('GET', '/values/' . rawurlencode('Orders!A1:C3000'))['values'] ?? [];
+      foreach ($rows as $i => $r) {
+        if ($i === 0 || ($r[2] ?? '') !== 'Waiting for payment' || strtotime((string) ($r[1] ?? '')) < time() - 10 * 86400) continue;
+        if (++$done > 20) break;
+        if (shop_confirm_order((string) $r[0]) === 'paid') $paid++;
+      }
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    bk_json(['ok' => true, 'checked' => min($done, 20), 'paid' => $paid]);
+
+  // Labour rules (Settings tab rows 13–18)
+  case 'settings':
+    $s = shop_catalog()['settings'];
+    bk_json(['ok' => true, 'settings' => $s]);
+
+  case 'settings_save':
+    $v = (array) ($in['settings'] ?? []);
+    $n = fn($k, $min, $max, $d) => max($min, min($max, (float) (shop_num($v[$k] ?? null) ?? $d)));
+    $rows = [
+      ['Default installation price for new products ($)', $n('default_install', 0, 5000, 120), 'Set in the shop admin panel. Each product can have its own price.'],
+      ['Same product, extra unit in the same visit: labour less by (%)', $n('extra_pct', 0, 100, 15), 'Set in the shop admin panel.'],
+      ['Round discounted labour to the nearest ($)', $n('round_to', 1, 100, 5), 'Set in the shop admin panel. Example: $102 → $100.'],
+      ['Discount on different products, same visit', !empty($v['mix_on']) ? 'Yes' : 'No', 'Most expensive labour always full; 2nd and 3rd product get the discount.'],
+      ['Different-products discount type ($ or %)', ($v['mix_type'] ?? '$') === '%' ? '%' : '$', ''],
+      ['Different-products discount amount', $n('mix_amount', 0, 1000, 10), ''],
+    ];
+    try { shop_sheet('PUT', '/values/' . rawurlencode('Settings!A13:C18') . '?valueInputOption=RAW', ['values' => $rows]); }
+    catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    adm_clear_cache(); adm_log('labour settings saved');
+    bk_json(['ok' => true]);
 
   // One piece used from stock (e.g. on a service call). At 1 left: email. At 0: back to "pick up from supplier".
   case 'stock_minus':

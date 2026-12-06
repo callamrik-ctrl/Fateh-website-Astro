@@ -160,6 +160,8 @@ td:first-child,th:first-child{padding-left:18px}
         <button type="button" data-tab="overview" class="on">Overview</button>
         <button type="button" data-tab="products">Products</button>
         <button type="button" data-tab="categories">Categories</button>
+        <button type="button" data-tab="orders">Orders</button>
+        <button type="button" data-tab="settings">Settings</button>
       </nav>
     </div>
   </header>
@@ -177,7 +179,8 @@ td:first-child,th:first-child{padding-left:18px}
         <div class="card stat"><div class="k">Live on website</div><div class="v" id="s-live" style="color:var(--green)">–</div></div>
         <div class="card stat"><div class="k">Off (hidden)</div><div class="v" id="s-off" style="color:var(--soft)">–</div></div>
         <div class="card stat"><div class="k">Sample rows</div><div class="v" id="s-sample" style="color:var(--amber)">–</div><small>Example products to replace</small></div>
-        <div class="card stat"><div class="k">Sales this month</div><div class="v">–</div><small>Comes with orders (next part)</small></div>
+        <div class="card stat"><div class="k">Sales this month</div><div class="v" id="s-month">–</div><small id="s-month-sub">Before HST · paid orders</small></div>
+        <div class="card stat"><div class="k">Sales all time</div><div class="v" id="s-all">–</div><small id="s-all-sub">Before HST</small></div>
       </section>
 
       <section class="card stack" data-show="overview" style="gap:10px" id="upcoming-sec" hidden>
@@ -320,6 +323,50 @@ td:first-child,th:first-child{padding-left:18px}
         <datalist id="depts"></datalist>
       </section>
 
+      <section class="stack" data-show="orders" hidden>
+        <div class="stats">
+          <div class="card stat"><div class="k">This month (before HST)</div><div class="v" id="o-month">–</div><small id="o-month-sub"></small></div>
+          <div class="card stat"><div class="k">All time (before HST)</div><div class="v" id="o-all">–</div><small id="o-all-sub"></small></div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)">
+            <div><div style="font-weight:600;font-size:16px">Orders</div><div class="note">From the "Orders" tab of your product sheet. A payment is confirmed when the customer comes back to the thank-you page, or with the button.</div></div>
+            <button type="button" class="btn-line" data-checkpay>Check payments with Square</button>
+          </div>
+          <div class="tablebox"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Install time</th><th>Total paid</th><th>Square fee</th><th>In your pocket</th><th>Status</th></tr></thead>
+            <tbody id="orders"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="card stack" data-show="settings" hidden>
+        <div><div style="font-weight:600;font-size:16px">Labour rules</div><div class="note">Saved in the Settings tab of your product sheet. The cart and checkout use these right away.</div></div>
+        <form id="sf" class="form" style="gap:20px">
+          <div class="col" style="gap:14px">
+            <div class="grid2">
+              <label class="field">Square online fee<input class="inp" value="2.8% + $0.30" disabled></label>
+              <label class="field">Default installation price for new products ($)<input name="default_install" type="number" step="1" min="0"></label>
+              <label class="field">Same product, extra unit – labour less by (%)<input name="extra_pct" type="number" step="1" min="0" max="100"></label>
+              <label class="field">Round the result to nearest ($)<input name="round_to" type="number" step="1" min="1"></label>
+            </div>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+              <button type="button" class="sw" id="mix-sw" aria-pressed="false" aria-label="Discount on different products"></button>
+              <div style="flex:1 1 220px;font-weight:600">Discount on different products, same visit · <span id="mix-lbl">Off</span></div>
+              <div id="mix-fields" hidden style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:12px">
+                <label class="field" style="flex:0 1 200px">Discount type<select class="inp" name="mix_type"><option value="$">Fixed $</option><option value="%">Percent %</option></select></label>
+                <label class="field" style="flex:0 1 200px"><span id="mix-amt-lbl">Dollars off cheaper labour</span><input class="inp" name="mix_amount" type="number" step="1" min="0"></label>
+              </div>
+            </div>
+            <div><button type="submit" class="btn">Save rules</button></div>
+          </div>
+          <aside class="note" style="background:#f8fafc;border-radius:10px;padding:14px;line-height:1.6;position:static">
+            <div style="font-weight:600;color:#0f172a;margin-bottom:6px">How the labour discounts work</div>
+            <p style="margin:0 0 8px"><b>Same product, extra unit:</b> first full, each extra less by the %, rounded. 2 toilet seats: $120 + $100 ($102 rounded). Every extra after that is also $100.</p>
+            <p style="margin:0 0 8px"><b>Different products (when On):</b> most expensive labour always full; the 2nd and 3rd products get the discount; 4th onward full again. At 15%: Shower $240 → $240 · Toilet $120 → $100 · Faucet $120 → $100 · 4th $120 → $120.</p>
+            <p style="margin:0">Travel fee is charged once per order.</p>
+          </aside>
+        </form>
+      </section>
+
       <section class="card stack" data-show="categories" hidden>
         <div><div style="font-weight:600;font-size:16px">Categories</div><div class="note">Turning a category Off hides it and all its products on the website.</div></div>
         <div class="cats" id="cats"></div>
@@ -420,6 +467,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render();
     });
+    loadOrders(); loadSettings();
   }
   $("#reload").addEventListener("click", load);
 
@@ -494,6 +542,43 @@ td:first-child,th:first-child{padding-left:18px}
     }).join("");
   }
 
+  // ---- Orders ----
+  function loadOrders() {
+    call("orders").then(function (d) {
+      if (!d.ok) { $("#orders").innerHTML = "<tr><td colspan='8'>" + esc(d.error || "Could not load") + "</td></tr>"; return; }
+      var S = d.sum;
+      $("#s-month").textContent = money(S.month.sales); $("#s-month-sub").textContent = S.month.count + " paid orders · in pocket " + money(S.month.pocket);
+      $("#s-all").textContent = money(S.all.sales); $("#s-all-sub").textContent = S.all.count + " paid · Square fees " + money(S.all.fees);
+      $("#o-month").textContent = money(S.month.sales); $("#o-month-sub").textContent = S.month.count + " orders · Square fees " + money(S.month.fees) + " · in pocket " + money(S.month.pocket);
+      $("#o-all").textContent = money(S.all.sales); $("#o-all-sub").textContent = S.all.count + " orders · Square fees " + money(S.all.fees) + " · in pocket " + money(S.all.pocket);
+      $("#orders").innerHTML = d.orders.length ? d.orders.map(function (o) {
+        var paid = o.status === "Paid";
+        return "<tr><td><b>" + esc(o.id) + "</b><div class='psub'>" + esc(o.created) + "</div></td><td>" + esc(o.name) + "<div class='psub'>" + esc(o.phone) + "</div><div class='psub'>" + esc(o.address) + "</div></td>" +
+          "<td style='white-space:pre-line;font-size:13px'>" + esc(o.items) + (o.stock && o.stock !== "No stock items" ? "<div class='psub'>Stock: " + esc(o.stock) + "</div>" : "") + "</td><td>" + esc(o.when) + "</td>" +
+          "<td>" + money(o.total) + "<div class='psub'>HST " + money(o.hst) + "</div></td><td class='fee'>" + money(o.fee) + "</td><td class='pos'>" + money(o.pocket) + "</td>" +
+          "<td><span class='stk" + (paid ? "" : " low") + "'>" + esc(o.status) + "</span></td></tr>";
+      }).join("") : "<tr><td colspan='8'>No orders yet.</td></tr>";
+    });
+  }
+  document.querySelector("[data-checkpay]").addEventListener("click", function () {
+    var b = this; b.disabled = true; b.textContent = "Checking…";
+    call("check_payments").then(function (d) { b.disabled = false; b.textContent = "Check payments with Square";
+      if (!d.ok) return toast(d.error, true); toast(d.checked + " checked · " + d.paid + " newly paid"); loadOrders(); });
+  });
+  // ---- Labour settings ----
+  var SF = document.getElementById("sf"), mixOn = false;
+  function setMix(on) { mixOn = on; var b = $("#mix-sw"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); $("#mix-lbl").textContent = on ? "On" : "Off"; $("#mix-fields").hidden = !on; }
+  $("#mix-sw").addEventListener("click", function () { setMix(!mixOn); });
+  SF.mix_type.addEventListener("change", function () { $("#mix-amt-lbl").textContent = SF.mix_type.value === "%" ? "Percent off cheaper labour" : "Dollars off cheaper labour"; });
+  function loadSettings() {
+    call("settings").then(function (d) { if (!d.ok) return; var s = d.settings; window.ADM_SET = s;
+      ["default_install", "extra_pct", "round_to", "mix_amount"].forEach(function (k) { SF[k].value = s[k]; });
+      SF.mix_type.value = s.mix_type; SF.mix_type.dispatchEvent(new Event("change")); setMix(!!s.mix_on); });
+  }
+  SF.addEventListener("submit", function (e) { e.preventDefault();
+    var v = { default_install: SF.default_install.value, extra_pct: SF.extra_pct.value, round_to: SF.round_to.value, mix_on: mixOn, mix_type: SF.mix_type.value, mix_amount: SF.mix_amount.value };
+    call("settings_save", { settings: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Labour rules saved"); loadSettings(); }); });
+
   window.ADM = { call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
     tab: function (t) { TAB = t; document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === t); });
       document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(t) < 0 || (sec.id === "upcoming-sec" && !sec.dataset.has); }); window.scrollTo(0, 0); } };
@@ -544,7 +629,8 @@ td:first-child,th:first-child{padding-left:18px}
     var h = heading(); $("#heading").textContent = h || "–";
     $("#name-err").textContent = (!F.brand.value.trim() && !F.feature.value.trim()) ? "Fill Brand + Model, or Main feature – one is required." : "";
     var inst = num(F.install.value), price = num(F.price.value), cost = num(F.cost.value);
-    $("#extra").textContent = inst == null ? "–" : A.money(Math.round(inst * 0.85 / 5) * 5) + "  (15% less, rounded to $5)";
+    var ST = window.ADM_SET || { extra_pct: 15, round_to: 5 };
+    $("#extra").textContent = inst == null ? "–" : A.money(Math.round(inst * (1 - ST.extra_pct / 100) / ST.round_to) * ST.round_to) + "  (" + ST.extra_pct + "% less, rounded to $" + ST.round_to + ")";
     var total = (price || 0) + (inst || 0), fee = total ? total * 0.028 + 0.30 : null;
     $("#m-total").textContent = total ? A.money(total) : "–";
     $("#m-cost").textContent = A.money(cost);

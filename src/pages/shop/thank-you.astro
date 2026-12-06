@@ -4,7 +4,7 @@ import ShopHeader from "../../components/ShopHeader.astro";
 import ShopFooter from "../../components/ShopFooter.astro";
 import { SITE, shopLink } from "../../data/shopProducts.js";
 ---
-<BaseLayout bodyClass="shop-body" title="Thank you for your order | Fateh Plumbing & Electric" description="Your order with Fateh Plumbing & Electric." canonical={shopLink("thank-you")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261205a`]}>
+<BaseLayout bodyClass="shop-body" title="Thank you for your order | Fateh Plumbing & Electric" description="Your order with Fateh Plumbing & Electric." canonical={shopLink("thank-you")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261205b`]}>
   <ShopHeader />
   <div class="shop-page">
     <main class="shop-in shop-main shop-help">
@@ -28,6 +28,13 @@ import { SITE, shopLink } from "../../data/shopProducts.js";
         list.unshift({ order: o, name: pend.order === o ? pend.name : "", date: pend.date || new Date().toISOString().slice(0, 10) });
         localStorage.setItem("fatehShopOrders", JSON.stringify(list.slice(0, 10)));
       } catch (e) {}
+      try { localStorage.removeItem("fatehShopCart"); } catch (e) {}
+      // Ask the server to check the payment with Square (marks the order Paid and updates stock once).
+      var tries = 0, check = function () {
+        fetch("https://fatehplumelec.com/shop/api/confirm.php?order=" + encodeURIComponent(o), { cache: "no-store" })
+          .then(function (r) { return r.json(); }).then(function (d) { if (d.status === "waiting" && ++tries < 4) setTimeout(check, 4000); }).catch(function () {});
+      };
+      check();
     }
   </script>
 </BaseLayout>

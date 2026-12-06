@@ -34,7 +34,7 @@ function shop_num($v): ?float {
  *  Columns are found by their header text, so the admin panel can add columns at the end. */
 function shop_catalog(): array {
   // v3: sale price, go-live date, colours (variants)
-  $cache = sys_get_temp_dir() . '/shop_catalog3_' . md5(SHOP_SHEET_ID) . '.json';
+  $cache = sys_get_temp_dir() . '/shop_catalog4_' . md5(SHOP_SHEET_ID) . '.json';
   if (@is_readable($cache) && filemtime($cache) > time() - SHOP_CACHE_SECONDS) {
     $c = json_decode((string) file_get_contents($cache), true);
     if (is_array($c)) return $c;
@@ -55,7 +55,7 @@ function shop_catalog(): array {
   $col = function (string $start) use ($head) { foreach ($head as $i => $h) if ($h !== '' && str_starts_with($h, $start)) return $i; return null; };
   $c = ['show' => $col('show on website') ?? 0, 'id' => $col('product id') ?? 1, 'name' => $col('product name') ?? 3,
         'price' => $col('our product price') ?? 13, 'install' => $col('installation price') ?? 14,
-        'sale' => $col('sale price'), 'sale_ends' => $col('sale ends'), 'golive' => $col('go live on'), 'variants' => $col('colours')];
+        'sale' => $col('sale price'), 'sale_ends' => $col('sale ends'), 'golive' => $col('go live on'), 'variants' => $col('colours'), 'stock' => $col('stock')];
   $get = fn($row, $k) => $c[$k] === null ? '' : ($row[$c[$k]] ?? '');
   $products = [];
   foreach ($rows as $row) {
@@ -69,6 +69,7 @@ function shop_catalog(): array {
       'sale'      => shop_num($get($row, 'sale')),
       'sale_ends' => shop_date($get($row, 'sale_ends')),
       'variants'  => shop_variants((string) $get($row, 'variants')),
+      'stock'     => shop_num($get($row, 'stock')),
     ];
   }
   // Settings rows, by position (see the Settings tab):
@@ -80,6 +81,13 @@ function shop_catalog(): array {
     'hst'            => $v(3, 0.13),
     'time_factor'    => $v(9, 1.25),  // free map times are ideal; make them closer to real driving
     'max_km'         => $v(10, 50),   // farther = call / WhatsApp for a quote
+    // Labour rules (rows 13–18 of the Settings tab, edited in the admin panel)
+    'default_install' => $v(11, 120),  // pre-filled on new products
+    'extra_pct'      => $v(12, 15),    // same product, each extra unit: labour less by %
+    'round_to'       => $v(13, 5),     // ... rounded to the nearest $
+    'mix_on'         => strtolower(trim((string) ($set[14][1] ?? 'No'))) === 'yes',   // different products, same visit
+    'mix_type'       => trim((string) ($set[15][1] ?? '$')) === '%' ? '%' : '$',
+    'mix_amount'     => $v(16, 10),
   ];
   $out = ['products' => $products, 'settings' => $settings, 'at' => time()];
   @file_put_contents($cache, json_encode($out));
@@ -278,4 +286,184 @@ function shop_server_photos(string $slug): array {
     return ($ia === false ? 999 : $ia) <=> ($ib === false ? 999 : $ib) ?: strcmp($a, $b);
   });
   return array_map(fn($f) => ['id' => pathinfo($f, PATHINFO_FILENAME), 'name' => $f, 'md5' => md5_file("$d/$f"), 'file' => "$d/$f"], $files);
+}
+
+
+// ---------------- Cart: several products, one visit ----------------
+/** Labour for one extra unit of the same product (e.g. $120 → $100 with 15% off, rounded to $5). */
+function shop_extra_labour(float $install, array $s): float {
+  $r = max(1, (float) $s['round_to']);
+  return max(0, round($install * (1 - $s['extra_pct'] / 100) / $r) * $r);
+}
+/** Price breakdown for a cart at one address. $items = [['product','variant','qty']]. Amounts in cents.
+ *  Same product: first unit full labour, each extra unit less (Settings). Different products: optional discount on
+ *  the 2nd and 3rd product's labour (never the most expensive one). Travel once per order. */
+function shop_cart_quote(array $items, string $address, ?float $lat = null, ?float $lng = null): array {
+  $cat = shop_catalog(); $s = $cat['settings'];
+  $lines = []; $seen = [];
+  foreach (array_slice($items, 0, 12) as $it) {
+    $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($it['product'] ?? '')));
+    $variant = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($it['variant'] ?? '')));
+    $qty = max(1, min(5, (int) ($it['qty'] ?? 1)));
+    $p = $cat['products'][$slug] ?? null;
+    if (!$p || !$p['show'] || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'One item in your cart is no longer available. Please remove it.', 'gone' => $slug];
+    $now = shop_price_now($p, $variant);
+    if (!$now) return ['ok' => false, 'error' => 'Please choose a colour for ' . $p['name'] . '.'];
+    $key = "$slug|$variant";
+    if (isset($seen[$key])) { $lines[$seen[$key]]['qty'] = min(5, $lines[$seen[$key]]['qty'] + $qty); continue; }
+    $seen[$key] = count($lines);
+    $lines[] = ['product' => $slug, 'variant' => $variant, 'qty' => $qty, 'name' => $p['name'] . ($now['label'] ? ' – ' . $now['label'] : ''),
+                'sku' => $now['sku'], 'unit' => (int) round($now['price'] * 100), 'install' => (float) $p['install']];
+  }
+  if (!$lines) return ['ok' => false, 'error' => 'Your cart is empty.'];
+  // Labour per product (colours of one product count as the same product)
+  $bySlug = [];
+  foreach ($lines as $i => $l) $bySlug[$l['product']][] = $i;
+  $labour = []; $mix = [];
+  foreach ($bySlug as $slug => $idx) {
+    $units = array_sum(array_map(fn($i) => $lines[$i]['qty'], $idx));
+    $first = $lines[$idx[0]]['install'];
+    $extra = shop_extra_labour($first, $s);
+    $labour[$slug] = ['first' => (int) round($first * 100), 'extra' => (int) round($extra * 100), 'extra_units' => $units - 1,
+                      'name' => preg_replace('/ – [^–]+$/', '', $lines[$idx[0]]['name'])];
+    $mix[$slug] = $first;
+  }
+  $discount = 0; $discountNote = '';
+  if ($s['mix_on'] && count($mix) > 1) {
+    arsort($mix);
+    foreach (array_slice(array_keys($mix), 1, 2) as $slug) {
+      $f = $labour[$slug]['first'] / 100;
+      $off = $s['mix_type'] === '%' ? $f - round($f * (1 - $s['mix_amount'] / 100) / max(1, $s['round_to'])) * max(1, $s['round_to']) : min($f, $s['mix_amount']);
+      $discount += (int) round($off * 100);
+    }
+    if ($discount) $discountNote = 'Same-visit installation discount';
+  }
+  $drive = shop_drive_minutes($address, $lat, $lng);
+  if (!$drive) return ['ok' => false, 'error' => "We couldn't find that address. Please check it and include the city."];
+  $min = (int) ceil($drive['min'] * max(1, $s['time_factor']));
+  if ($min > $s['max_minutes'] || $drive['km'] > $s['max_km']) return ['ok' => false, 'far' => true, 'error' => "This address is outside our online-order area. Call us at " . BK_PHONE . " for a quote."];
+  $travel = (int) round(ceil(max(0, $min - $s['free_minutes']) / 15) * $s['fee_per_15'] * 100);
+  $products = array_sum(array_map(fn($l) => $l['unit'] * $l['qty'], $lines));
+  $install = array_sum(array_map(fn($x) => $x['first'] + $x['extra'] * $x['extra_units'], $labour));
+  $sub = $products + $install - $discount + $travel;
+  $hst = (int) round($sub * $s['hst']);
+  return ['ok' => true, 'lines' => $lines, 'labour' => $labour, 'product' => $products, 'install' => $install, 'discount' => $discount,
+          'discount_note' => $discountNote, 'travel' => $travel, 'hst' => $hst, 'total' => $sub + $hst, 'hst_rate' => $s['hst']];
+}
+
+// ---------------- Orders (tab "Orders" in the product sheet) ----------------
+const SHOP_ORDER_HEAD = ['Order #', 'Created', 'Status', 'Paid at', 'Customer', 'Phone', 'Email', 'Address', 'Install time', 'Items',
+  'Products $', 'Installation $', 'Travel $', 'Discount $', 'HST $', 'Total paid $', 'Square fee $ (2.8% + 30¢)', 'In your pocket $ (after fee & HST)',
+  'Square order ID', 'Stock updated', 'Items data (do not edit)', 'Notes'];
+const SHOP_SQ_PCT = 0.028; const SHOP_SQ_FIXED = 30;   // cents
+
+function shop_sheet(string $method, string $path, ?array $body = null): array {
+  return bk_api($method, 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . $path, $body);
+}
+function shop_orders_tab(): void {
+  static $ok = false; if ($ok) return;
+  $meta = shop_sheet('GET', '?fields=sheets.properties.title');
+  foreach ($meta['sheets'] ?? [] as $sh) if (($sh['properties']['title'] ?? '') === 'Orders') { $ok = true; return; }
+  shop_sheet('POST', ':batchUpdate', ['requests' => [['addSheet' => ['properties' => ['title' => 'Orders', 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
+  shop_sheet('PUT', '/values/' . rawurlencode('Orders!A1') . '?valueInputOption=RAW', ['values' => [SHOP_ORDER_HEAD]]);
+  $ok = true;
+}
+/** Starts a Square payment page for a cart and records the order as "Waiting for payment". */
+function shop_start_order(array $q, array $c): array {
+  $sq = shop_square_config();
+  if (!$sq) return ['ok' => false, 'error' => 'Online payment is not set up yet. Please call ' . BK_PHONE . '.'];
+  $orderId = 'FS-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+  $money = fn($v) => ['amount' => $v, 'currency' => 'CAD'];
+  $items = [];
+  foreach ($q['lines'] as $l) $items[] = ['name' => mb_substr($l['name'], 0, 500), 'quantity' => (string) $l['qty'], 'base_price_money' => $money($l['unit']),
+    'note' => $l['product'] . ($l['sku'] ? ' · ' . $l['sku'] : '')];
+  foreach ($q['labour'] as $x) {
+    $items[] = ['name' => 'Installation – ' . mb_substr($x['name'], 0, 200), 'quantity' => '1', 'base_price_money' => $money($x['first'])];
+    if ($x['extra_units'] > 0) $items[] = ['name' => 'Installation – extra unit, same visit', 'quantity' => (string) $x['extra_units'], 'base_price_money' => $money($x['extra'])];
+  }
+  if ($q['travel'] > 0) $items[] = ['name' => 'Travel fee', 'quantity' => '1', 'base_price_money' => $money($q['travel'])];
+  $order = ['location_id' => $sq['location_id'], 'reference_id' => $orderId, 'line_items' => $items,
+    'taxes' => [['uid' => 'hst', 'name' => 'HST', 'percentage' => rtrim(rtrim(number_format($q['hst_rate'] * 100, 3, '.', ''), '0'), '.'), 'scope' => 'ORDER']]];
+  if ($q['discount'] > 0) $order['discounts'] = [['uid' => 'visit', 'name' => $q['discount_note'], 'amount_money' => $money($q['discount']), 'scope' => 'ORDER']];
+  $r = shop_square('POST', '/v2/online-checkout/payment-links', [
+    'idempotency_key' => $orderId, 'order' => $order,
+    'checkout_options' => ['redirect_url' => SHOP_ORIGIN . '/thank-you.html?order=' . $orderId, 'merchant_support_email' => BK_NOTIFY_TO, 'ask_for_shipping_address' => false],
+    'pre_populated_data' => ['buyer_email' => $c['email'], 'buyer_phone_number' => '+1' . $c['phone']],
+    'payment_note' => mb_substr("$orderId · Install {$c['when']} · {$c['address']}" . ($c['unit'] ? " ({$c['unit']})" : ''), 0, 500),
+  ]);
+  $url = $r['payment_link']['url'] ?? '';
+  if (!$url) return ['ok' => false, 'error' => "We couldn't open the payment page. Please call " . BK_PHONE . '.'];
+  $d = fn($cents) => round($cents / 100, 2);
+  $fee = (int) round($q['total'] * SHOP_SQ_PCT) + SHOP_SQ_FIXED;
+  $itemsText = implode("\n", array_map(fn($l) => $l['qty'] . ' × ' . $l['name'] . ($l['sku'] ? " ({$l['sku']})" : ''), $q['lines']));
+  try {
+    shop_orders_tab();
+    shop_sheet('POST', '/values/' . rawurlencode('Orders!A1') . ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', ['values' => [[
+      $orderId, date('Y-m-d H:i'), 'Waiting for payment', '', $c['name'], $c['phone'], $c['email'], $c['address'] . ($c['unit'] ? ", {$c['unit']}" : ''),
+      $c['when'], $itemsText, $d($q['product']), $d($q['install']), $d($q['travel']), $d($q['discount']), $d($q['hst']), $d($q['total']),
+      $d($fee), $d($q['total'] - $q['hst'] - $fee), $r['payment_link']['order_id'] ?? '', '',
+      json_encode(array_map(fn($l) => ['p' => $l['product'], 'v' => $l['variant'], 'q' => $l['qty']], $q['lines'])), $c['notes']]]]);
+  } catch (Throwable $e) { error_log('[shop] order row: ' . $e->getMessage()); }
+  $test = $sq['env'] === 'sandbox' ? '[TEST] ' : '';
+  $m = fn($v) => '$' . number_format($v / 100, 2);
+  bk_mail(BK_NOTIFY_TO, "{$test}Shop order started – {$c['name']}", implode("\n", array_filter([
+    'A customer opened the payment page. You get another email when the payment is confirmed.', '',
+    "Order: $orderId" . ($test ? ' (Square sandbox test, no real money)' : ''), "Items:\n$itemsText", "Install time requested: {$c['when']}",
+    "Customer: {$c['name']}, {$c['phone']}, {$c['email']}", "Address: {$c['address']}" . ($c['unit'] ? ", {$c['unit']}" : ''), $c['notes'] ? "Notes: {$c['notes']}" : '', '',
+    'Products ' . $m($q['product']) . ' + Installation ' . $m($q['install']) . ($q['discount'] ? ' − Discount ' . $m($q['discount']) : '')
+      . ($q['travel'] ? ' + Travel ' . $m($q['travel']) : '') . ' + HST ' . $m($q['hst']) . ' = ' . $m($q['total']),
+  ], fn($x) => $x !== null)), [], $c['email']);
+  return ['ok' => true, 'url' => $url, 'order' => $orderId];
+}
+/** Checks Square for one order; when paid: marks it Paid, takes the pieces off stock, emails you. Returns the status. */
+function shop_confirm_order(string $orderId): string {
+  shop_orders_tab();
+  $rows = shop_sheet('GET', '/values/' . rawurlencode('Orders!A1:V3000'))['values'] ?? [];
+  $row = null;
+  foreach ($rows as $i => $r) if ($i > 0 && ($r[0] ?? '') === $orderId) { $row = $i + 1; $data = $r; break; }
+  if (!$row) return 'unknown';
+  if (($data[2] ?? '') === 'Paid') return 'paid';
+  $sqId = $data[18] ?? '';
+  if ($sqId === '') return 'waiting';
+  $o = shop_square('GET', '/v2/orders/' . rawurlencode($sqId))['order'] ?? [];
+  $due = (int) ($o['net_amount_due_money']['amount'] ?? 1);
+  if (empty($o['tenders']) || $due > 0) return 'waiting';
+  $paidTotal = (int) ($o['total_money']['amount'] ?? 0);
+  $fee = (int) round($paidTotal * SHOP_SQ_PCT) + SHOP_SQ_FIXED; $hst = (int) ($o['total_tax_money']['amount'] ?? 0);
+  bk_api('POST', 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchUpdate', ['valueInputOption' => 'RAW', 'data' => [
+    ['range' => "Orders!C$row:D$row", 'values' => [['Paid', date('Y-m-d H:i')]]],
+    ['range' => "Orders!O$row:Q$row", 'values' => [[round($hst / 100, 2), round($paidTotal / 100, 2), round($fee / 100, 2)]]],
+    ['range' => "Orders!R$row", 'values' => [[round(($paidTotal - $hst - $fee) / 100, 2)]]],
+  ]]);
+  $stockNote = shop_take_stock(json_decode((string) ($data[20] ?? ''), true) ?: []);
+  shop_sheet('PUT', '/values/' . rawurlencode("Orders!T$row") . '?valueInputOption=RAW', ['values' => [[$stockNote ?: 'No stock items']]]);
+  @unlink(sys_get_temp_dir() . '/shop_catalog4_' . md5(SHOP_SHEET_ID) . '.json');
+  bk_mail(BK_NOTIFY_TO, "Shop order PAID – $orderId – " . ($data[4] ?? ''), "Payment confirmed by Square.\n\nOrder: $orderId\nItems:\n" . ($data[9] ?? '')
+    . "\nInstall time requested: " . ($data[8] ?? '') . "\nCustomer: " . ($data[4] ?? '') . ', ' . ($data[5] ?? '') . "\nAddress: " . ($data[7] ?? '')
+    . "\n\nTotal paid: $" . number_format($paidTotal / 100, 2) . ($stockNote ? "\nStock: $stockNote" : '') . "\n\nConfirm the product with the supplier and the time with the customer.");
+  return 'paid';
+}
+/** Takes sold pieces off "Stock on hand". 1 left → email; 0 → blank (back to "pick up from supplier"). */
+function shop_take_stock(array $items): string {
+  if (!$items) return '';
+  $sheet = shop_sheet('GET', '/values/' . rawurlencode('Products!A1:AH600'));
+  $rows = $sheet['values'] ?? []; $head = array_map(fn($h) => strtolower(trim((string) $h)), $rows[0] ?? []);
+  $sc = null; $ic = null; $nc = null;
+  foreach ($head as $i => $h) { if ($sc === null && str_starts_with($h, 'stock')) $sc = $i; if ($ic === null && str_starts_with($h, 'product id')) $ic = $i; if ($nc === null && str_starts_with($h, 'product name')) $nc = $i; }
+  if ($sc === null || $ic === null) return '';
+  $col = ''; for ($n = $sc + 1; $n > 0; $n = intdiv($n - 1, 26)) $col = chr(65 + ($n - 1) % 26) . $col;
+  $notes = []; $data = [];
+  $sold = []; foreach ($items as $it) $sold[$it['p'] ?? ''] = ($sold[$it['p'] ?? ''] ?? 0) + (int) ($it['q'] ?? 1);
+  foreach ($rows as $i => $r) {
+    $slug = $r[$ic] ?? ''; if ($i === 0 || !isset($sold[$slug])) continue;
+    $have = shop_num($r[$sc] ?? null); if ($have === null) continue;
+    $left = max(0, (int) $have - $sold[$slug]);
+    $data[] = ['range' => 'Products!' . $col . ($i + 1), 'values' => [[$left === 0 ? '' : $left]]];
+    $name = $r[$nc] ?? $slug;
+    $notes[] = "$name: $have → " . ($left === 0 ? '0 (now from supplier)' : $left);
+    if ($left === 1) bk_mail(BK_NOTIFY_TO, "Shop stock: only 1 left – $name", "Only 1 piece of \"$name\" is left after an online order.");
+    if ($left === 0) bk_mail(BK_NOTIFY_TO, "Shop stock: $name now from supplier", "The last piece of \"$name\" was sold online. The shop now sells it as \"pick up from supplier\".");
+  }
+  if ($data) bk_api('POST', 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchUpdate', ['valueInputOption' => 'RAW', 'data' => $data]);
+  return implode('; ', $notes);
 }

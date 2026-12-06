@@ -1,0 +1,72 @@
+---
+// Cart: several products, one installation visit. The list lives in the visitor's browser; prices are always worked out on the server.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ShopHeader from "../../components/ShopHeader.astro";
+import ShopFooter from "../../components/ShopFooter.astro";
+import { SHOP_LIVE, SITE, shopLink } from "../../data/shopProducts.js";
+const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
+---
+<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261205b`]}>
+  <ShopHeader />
+  <div class="shop-page">
+    <main class="shop-in shop-main cart" data-cart-page data-live={SHOP_LIVE ? "1" : "0"}>
+      <nav class="shop-crumbs" aria-label="Breadcrumb"><a href={`${SITE}/`}>Home</a> / <a href={shopLink()}>Shop</a> / <span>Cart</span></nav>
+      <h1>Your cart</h1>
+      <p class="cart-empty" data-cart-empty hidden>Your cart is empty. <a href={shopLink()}>Browse the shop</a></p>
+
+      <div class="cart-wrap" data-cart-wrap hidden>
+        <section class="cart-items" data-cart-items aria-label="Items in your cart"></section>
+
+        <aside class="cart-side">
+          <form class="pd-addr" data-cart-addr data-maps-key={MAPS_KEY}>
+            <label for="cart-address">Installation address</label>
+            <div class="pd-addr-row">
+              <div class="pd-place-slot" data-place-slot></div>
+              <input id="cart-address" name="address" type="text" autocomplete="street-address" placeholder="Street address, city" required />
+              <input type="hidden" name="lat" /><input type="hidden" name="lng" />
+              <button type="submit">Check</button>
+            </div>
+            <p class="pd-addr-msg" data-cart-msg role="status" aria-live="polite">Enter your address to see the travel fee and your total. One visit installs everything.</p>
+          </form>
+
+          <dl class="pd-sum cart-sum" data-cart-sum hidden>
+            <div><dt>Products</dt><dd data-c="product"></dd></div>
+            <div><dt>Installation</dt><dd data-c="install"></dd></div>
+            <div data-c-row="discount" hidden><dt data-c="discount_note">Same-visit discount</dt><dd data-c="discount"></dd></div>
+            <div><dt>Travel</dt><dd data-c="travel"></dd></div>
+            <div><dt>HST (13%)</dt><dd data-c="hst"></dd></div>
+            <div class="pd-total"><dt>Total</dt><dd data-c="total"></dd></div>
+          </dl>
+          <p class="pd-note">Installation: the first unit of each product is full price; each extra unit of the same product, installed in the same visit, costs less.</p>
+
+          <a class="pd-buy is-dim" href="#" data-cart-buy aria-disabled="true">Checkout <small>Enter your address above first</small></a>
+          <p class="pd-soon" data-cart-soon hidden>Online ordering opens soon. To order now, call <a href="tel:+16479809211">647-980-9211</a> or <a href="https://wa.me/16479809211" target="_blank" rel="noopener">message us on WhatsApp</a>.</p>
+
+          <form class="pd-co" data-cart-co hidden novalidate>
+            <h2>Your details &amp; installation time</h2>
+            <p class="pd-co-test" data-co-test hidden>Test mode: Square sandbox. Use test card 4111 1111 1111 1111, any future date, any CVV. No real money.</p>
+            <div class="pd-co-grid">
+              <label>Full name<input name="name" autocomplete="name" required /></label>
+              <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></label>
+              <label class="pd-co-wide">Email (for your receipt)<input name="email" type="email" autocomplete="email" required /></label>
+              <label class="pd-co-wide">Apartment or unit number (optional)<input name="unit" autocomplete="address-line2" /></label>
+            </div>
+            <fieldset class="pd-co-time">
+              <legend>Installation time</legend>
+              <label>Day<select name="date" required><option value="">Loading…</option></select></label>
+              <label>Arrival window<select name="window" required><option value="">Pick a day first</option></select></label>
+            </fieldset>
+            <label class="pd-co-wide">Anything we should know? (optional)<textarea name="notes" rows="2"></textarea></label>
+            <input class="pd-co-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <label class="pd-co-agree"><input type="checkbox" name="agree" required /> <span>I agree to the <a href={shopLink("help", "#returns")} target="_blank" rel="noopener">cancellation &amp; refund policy</a>.</span></label>
+            <button type="submit" class="pd-buy">Continue to secure payment</button>
+            <p class="pd-co-msg" data-co-msg role="status" aria-live="polite"></p>
+            <p class="pd-note">Payment is handled by Square. We never see your card number.</p>
+          </form>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <ShopFooter />
+  <script is:inline src={`${SITE}/shop.js?v=20261205b`}></script>
+</BaseLayout>
