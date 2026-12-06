@@ -370,12 +370,26 @@ switch ($action) {
 
   // Reads a supplier / brand product page and fills the form (Claude rewrites the wording when an API key is set).
   case 'fetch_link':
-    $url = trim((string) ($in['url'] ?? ''));
+    // Link, or (when a site blocks reading) the page text pasted by hand and/or a screenshot
+    $url = trim((string) ($in['url'] ?? '')); $pasted = mb_substr(trim((string) ($in['text'] ?? '')), 0, 20000);
+    $img = (string) ($in['image'] ?? ''); $imgType = 'image/jpeg';
+    if ($img !== '' && preg_match('#^data:(image/(?:jpeg|png|webp));base64,(.+)$#s', $img, $im)) { $imgType = $im[1]; $img = $im[2]; } elseif ($img !== '') $img = '';
+    if (strlen($img) > 6_000_000) bk_json(['ok' => false, 'error' => 'Screenshot is too big.'], 400);
+    if ($pasted !== '' || $img !== '') {
+      if (!(adm_read('anthropic.json')['api_key'] ?? '')) bk_json(['ok' => false, 'error' => 'Reading pasted text or a screenshot needs the Claude key in Settings.'], 400);
+      $facts = ['name' => '', 'brand' => '', 'model' => '', 'description' => '', 'colour' => ''];
+      $ai = adm_ai_fill($facts, $pasted, $img, $imgType);
+      if (!$ai || !array_filter(array_map(fn($v) => is_array($v) ? count($v) : trim((string) $v), $ai))) bk_json(['ok' => false, 'error' => 'No product details found in that text or screenshot.'], 404);
+      adm_log('read pasted product details');
+      bk_json(['ok' => true, 'ai' => true, 'fields' => $ai, 'link' => $url]);
+    }
     try { $html = adm_fetch_page($url); }
-    catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 400); }
+    catch (Throwable $e) { bk_json(['ok' => false, 'blocked' => true, 'error' => $e->getMessage()], 400); }
     $facts = adm_page_facts($html);
-    $ai = adm_ai_fill($facts, adm_page_text($html));
-    if (!$ai && $facts['name'] === '' && $facts['description'] === '') bk_json(['ok' => false, 'error' => 'No product details found on that page.'], 404);
+    $blockedPage = $facts['name'] === '' && preg_match('/captcha|robot check|not a robot|access denied|are you a human/i', mb_substr($html, 0, 60000));
+    $ai = $blockedPage ? null : adm_ai_fill($facts, adm_page_text($html));
+    if ($ai && !array_filter(array_map(fn($v) => is_array($v) ? count($v) : trim((string) $v), $ai))) $ai = null;
+    if (!$ai && $facts['name'] === '' && $facts['description'] === '') bk_json(['ok' => false, 'blocked' => true, 'error' => 'This website blocks automatic reading.'], 404);
     adm_log('read link ' . parse_url($url, PHP_URL_HOST));
     bk_json(['ok' => true, 'ai' => (bool) $ai, 'fields' => $ai ?: ['brand' => $facts['brand'], 'model' => $facts['model'], 'short' => $facts['description'], 'finish' => $facts['colour'], 'name_hint' => $facts['name']], 'link' => $url]);
 

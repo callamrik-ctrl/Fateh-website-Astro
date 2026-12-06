@@ -186,7 +186,7 @@ function adm_fetch_page(string $url): string {
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => false, CURLOPT_HEADER => false, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false,
       CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_ENCODING => '',
       CURLOPT_RESOLVE => [$u['host'] . ':' . ($u['port'] ?? (($u['scheme'] === 'https') ? 443 : 80)) . ':' . $ip],
-      CURLOPT_HTTPHEADER => ['User-Agent: Mozilla/5.0 (compatible; FatehShopAdmin/1.0)', 'Accept: text/html,application/xhtml+xml', 'Accept-Language: en-CA,en'],
+      CURLOPT_HTTPHEADER => ['User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Accept-Language: en-CA,en;q=0.9'],
       CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body) { $body .= $chunk; return strlen($body) > 3000000 ? 0 : strlen($chunk); }]);
     curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -232,17 +232,19 @@ function adm_page_text(string $html): string {
   return mb_substr(trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $html))))), 0, 14000);
 }
 /** Optional: rewrites the facts in the shop's own words with Claude. Needs booking-private/anthropic.json {"api_key": "..."}. */
-function adm_ai_fill(array $facts, string $text): ?array {
+function adm_ai_fill(array $facts, string $text, string $imgB64 = '', string $imgType = 'image/jpeg'): ?array {
   $key = adm_read('anthropic.json')['api_key'] ?? '';
   if (!$key) return null;
   $prompt = "You fill a product form for Fateh Plumbing & Electric, a licensed plumbing and electrical company in Brampton, Ontario that sells products WITH professional installation across the GTA.\n"
     . "From the supplier page below, return ONLY a JSON object with these keys: type (short product type, e.g. \"Kitchen Faucet\"), brand, model, feature (main size/material in a few words, e.g. \"60 in, Acrylic\"), "
     . "short (2-3 sentences in our own words – do not copy the supplier's sentences – plain Canadian English, may mention professional installation in Brampton & the GTA), "
     . "features (array of up to 6 short key features), size, finish, warranty. Use \"\" for anything the page does not state. Never invent numbers.\n\n"
-    . "Structured data: " . json_encode($facts) . "\n\nPage text:\n" . $text;
+    . "Structured data: " . json_encode($facts) . "\n\nPage text:\n" . $text
+    . ($imgB64 !== '' ? "\n\nA screenshot of the product page is attached – read the product details from it." : '');
+  $content = $imgB64 !== '' ? [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $imgType, 'data' => $imgB64]], ['type' => 'text', 'text' => $prompt]] : $prompt;
   try {
     $r = bk_http('POST', 'https://api.anthropic.com/v1/messages', json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 900,
-      'messages' => [['role' => 'user', 'content' => $prompt]]]), ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json']);
+      'messages' => [['role' => 'user', 'content' => $content]]]), ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json']);
     $out = (string) ($r['content'][0]['text'] ?? '');
     if (preg_match('/\{.*\}/s', $out, $m)) { $j = json_decode($m[0], true); if (is_array($j)) return $j; }
   } catch (Throwable $e) { error_log('[shop-admin] ai: ' . $e->getMessage()); }

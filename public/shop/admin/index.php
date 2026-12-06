@@ -229,6 +229,11 @@ td:first-child,th:first-child{padding-left:18px}
               <div class="sec-t" style="color:#1e3a8a">Fill from a link</div>
               <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" name="fetch_url" placeholder="Paste the supplier or brand product link" style="flex:1 1 280px"><button type="button" class="btn" data-fetch>Get data</button></div>
               <div class="note" id="fetch-note">Fills brand, model, description and specs from the page. Always check before saving – some websites block this.</div>
+              <button type="button" class="link" data-fetch-alt style="font-size:13px;align-self:flex-start">Site blocked? Paste text or a screenshot instead</button>
+              <div id="fetch-alt" hidden style="display:flex;flex-direction:column;gap:8px">
+                <textarea class="inp" name="fetch_text" rows="4" placeholder="On the product page press Ctrl+A, Ctrl+C, then paste here (Ctrl+V). You can also paste a screenshot here."></textarea>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="btn-line" style="cursor:pointer">Choose screenshot<input type="file" accept="image/*" name="fetch_img" hidden></label><span class="note" id="fetch-img-name"></span><button type="button" class="btn" data-fetch-read style="margin-left:auto">Read</button></div>
+              </div>
             </div>
             <div class="card grid2">
               <div class="full sec-t">1. Product name (page heading)</div>
@@ -911,6 +916,7 @@ td:first-child,th:first-child{padding-left:18px}
     vars = p && p.variants ? p.variants.map(function (v) { return Object.assign({}, v, { cost: v.cost == null ? "" : v.cost }); }) : [];
     setStock(p ? p.stock != null : false); F.stock.value = p && p.stock != null ? p.stock : "";
     $("#fetch-note").textContent = "Fills brand, model, description and specs from the page. Always check before saving – some websites block this.";
+    $("#fetch-alt").hidden = true; fetchImg = ""; $("#fetch-img-name").textContent = "";
     setShow(p ? p.status || "no" : "no");
     photos = p ? (p.photos || []).slice() : [];
     $("#form-title").textContent = p ? "Edit product" : "Add product";
@@ -983,20 +989,44 @@ td:first-child,th:first-child{padding-left:18px}
   document.querySelectorAll("#seg-stock button").forEach(function (b) { b.addEventListener("click", function () { setStock(b.dataset.v === "1"); if (stockOn && !F.stock.value) F.stock.value = 1; }); });
 
   // ---- fill from a link ----
+  var fetchImg = "";
+  function fillFrom(d, b, label) {
+    b.disabled = false; b.textContent = label;
+    if (!d.ok) { if (d.blocked) { $("#fetch-alt").hidden = false; $("#fetch-note").textContent = "This website blocks automatic reading. Paste the page text or a screenshot below."; } return A.toast(d.error, true); }
+    var f = d.fields, put = function (k, v) { if (v && F[k]) F[k].value = v; };
+    ["type", "brand", "model", "feature", "short", "size", "finish", "warranty"].forEach(function (k) { put(k, f[k]); });
+    if (f.features && f.features.length) F.features.value = [].concat(f.features).join("\n");
+    if (!F.link.value && d.link) F.link.value = d.link;
+    $("#fetch-note").textContent = d.ai ? "Filled and reworded in our own words. Check every field before saving." :
+      "Filled from the page" + (f.name_hint ? " (\u201c" + f.name_hint + "\u201d)" : "") + ". The description is the supplier's own text – reword it before saving.";
+    update();
+  }
   $("[data-fetch]").addEventListener("click", function () {
     var url = F.fetch_url.value.trim(), b = this; if (!/^https?:\/\//i.test(url)) return A.toast("Paste a full link starting with https://", true);
     b.disabled = true; b.textContent = "Reading…";
-    A.call("fetch_link", { url: url }).then(function (d) {
-      b.disabled = false; b.textContent = "Get data";
-      if (!d.ok) return A.toast(d.error, true);
-      var f = d.fields, put = function (k, v) { if (v && F[k]) F[k].value = v; };
-      ["type", "brand", "model", "feature", "short", "size", "finish", "warranty"].forEach(function (k) { put(k, f[k]); });
-      if (f.features && f.features.length) F.features.value = [].concat(f.features).join("\n");
-      if (!F.link.value) F.link.value = d.link;
-      $("#fetch-note").textContent = d.ai ? "Filled and reworded in our own words. Check every field before saving." :
-        "Filled from the page" + (f.name_hint ? " (\u201c" + f.name_hint + "\u201d)" : "") + ". The description is the supplier's own text – reword it before saving. (Automatic rewording needs an AI key on the server.)";
-      update();
-    });
+    A.call("fetch_link", { url: url }).then(function (d) { fillFrom(d, b, "Get data"); });
+  });
+  $("[data-fetch-alt]").addEventListener("click", function () { $("#fetch-alt").hidden = !$("#fetch-alt").hidden; });
+  function takeImage(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    var img = new Image(), r = new FileReader();
+    r.onload = function () { img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      fetchImg = c.toDataURL("image/jpeg", 0.85); $("#fetch-img-name").textContent = "Screenshot added ✓";
+    }; img.src = r.result; };
+    r.readAsDataURL(file);
+  }
+  F.fetch_img.addEventListener("change", function () { takeImage(this.files[0]); });
+  F.fetch_text.addEventListener("paste", function (e) {
+    var it = Array.prototype.filter.call((e.clipboardData || {}).items || [], function (x) { return x.type.indexOf("image/") === 0; })[0];
+    if (it) { e.preventDefault(); takeImage(it.getAsFile()); }
+  });
+  $("[data-fetch-read]").addEventListener("click", function () {
+    var t = F.fetch_text.value.trim(), b = this;
+    if (!t && !fetchImg) return A.toast("Paste the page text or add a screenshot first.", true);
+    b.disabled = true; b.textContent = "Reading…";
+    A.call("fetch_link", { url: F.fetch_url.value.trim(), text: t, image: fetchImg }).then(function (d) { fillFrom(d, b, "Read"); if (d.ok) { fetchImg = ""; F.fetch_text.value = ""; $("#fetch-img-name").textContent = ""; $("#fetch-alt").hidden = true; } });
   });
 
   function saveOrder() { A.call("photo_order", { product: pid(), order: photos }); }
