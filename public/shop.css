@@ -472,3 +472,12 @@
 .shop-toast.is-on{opacity:1;transform:translate(-50%,0)}
 @media (min-width:721px){.shop-toast{bottom:32px}}
 .theme-dark .pd-cart{background:#0b1220;color:#e6eef8;border-color:#8ec7ff}.theme-dark .pd-cart a{color:#8ec7ff}
+/* 2026-12-06c: header cart count, normal-size buttons, spacing */
+.sh-cart-ic{position:relative;display:inline-flex}
+.sh-cart-n{position:absolute;top:-7px;right:-9px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#c8202f;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
+.pd-buy{padding:12px 16px;font-size:16px;border-radius:10px}
+[data-cart-buy]{margin-top:16px}
+.pd-actions .pd-cart,.pd-actions .pd-buy{min-height:48px;padding:10px 14px;font-size:15px}
+@media (max-width:720px){.pd-actions{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}.pd-actions .pd-cart,.pd-actions .pd-buy{min-height:44px;padding:8px 10px;font-size:14px;border-radius:9px}body:has(.pd-actions){padding-bottom:70px}body:has(.pd-actions) .cart-pill{bottom:72px}}
+.pd-buy,.pd-buy:hover{text-decoration:none!important}.sh-cart-n{top:-8px;right:-10px}
+@media (min-width:721px){.cart-pill{display:none!important}}

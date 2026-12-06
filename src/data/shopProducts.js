@@ -220,7 +220,7 @@ export const catsIn = (dept) => shopCategories.filter((c) => c.dept === dept);
 export const productsInDept = (dept) => shopProducts.filter((p) => catOf(p.category)?.dept === dept);
 export const productsIn = (slug) => shopProducts.filter((p) => p.category === slug);
 // Shown wherever a product has no photo yet
-export const NO_PHOTO = `${SITE}/assets/shop/product-photos-coming-soon.webp`;
+export const NO_PHOTO = `${SITE}/assets/shop/product-photos-coming-soon.webp?v=2`;
 export const photoUrl = (p, file) => `${SITE}/assets/shop/${p.slug}/${file}`;
 
 // Simple line icons for categories that have no product photo yet.

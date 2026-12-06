@@ -326,6 +326,7 @@
   function cartSet(c) { try { localStorage.setItem(CART, JSON.stringify(c)); } catch (e) {} cartPill(); }
   function cartPill() {
     var n = cartGet().reduce(function (t, x) { return t + (x.qty || 1); }, 0), el = document.querySelector("[data-cart-pill]");
+    var hc = document.querySelector("[data-cart-count]"); if (hc) { hc.hidden = !n; hc.textContent = n > 9 ? "9+" : n; }
     if (!n || document.querySelector("[data-cart-page]")) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement("a"); el.className = "cart-pill"; el.setAttribute("data-cart-pill", ""); el.href = SHOP + "cart.html"; document.body.appendChild(el); }
     el.hidden = false; el.textContent = "Cart (" + n + ")";

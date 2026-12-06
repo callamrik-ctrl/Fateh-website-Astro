@@ -6,7 +6,7 @@ import ShopFooter from "../../components/ShopFooter.astro";
 import { SHOP_LIVE, SITE, shopLink } from "../../data/shopProducts.js";
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261206b`]}>
+<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261206c`]}>
   <ShopHeader />
   <div class="shop-page">
     <main class="shop-in shop-main cart" data-cart-page data-live={SHOP_LIVE ? "1" : "0"}>
@@ -25,7 +25,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <input id="cart-address" name="address" type="text" autocomplete="street-address" placeholder="Street address, city" required />
               <input type="hidden" name="lat" /><input type="hidden" name="lng" />
             </div>
-            <p class="pd-addr-msg" data-cart-msg role="status" aria-live="polite">Enter your installation address to see your total. One visit installs everything.</p>
+            <p class="pd-addr-msg" data-cart-msg role="status" aria-live="polite"></p>
           </form>
 
           <div class="cart-promo">
@@ -72,5 +72,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </main>
   </div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261206b`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261206c`}></script>
 </BaseLayout>

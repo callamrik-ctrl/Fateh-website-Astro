@@ -877,14 +877,15 @@ td:first-child,th:first-child{padding-left:18px}
     if (p && !p.type) $("#name-err").textContent = "";
     $("#newcat").hidden = true;
     drawPhotos(); update(); A.tab("form");
-    if (p && !p.type) A.toast("Older row: fill in Product type and Main feature once.", false);
+    if (!fromList) try { history.pushState({ v: "form" }, ""); } catch (e) {}
+    if (p && !p.type && !fromList) A.toast("Older row: fill in Product type and Main feature once.", false);
   }
   document.addEventListener("click", function (e) {
     var ed = e.target.closest("[data-edit]");
     if (ed) { var p = A.data().products.find(function (x) { return x.id === ed.dataset.edit; }); if (p) open(p); }
     if (e.target.closest("[data-add]")) open(null);
     var pvb = e.target.closest("[data-pview]");
-    if (pvb) { var pp = A.data().products.find(function (x) { return x.id === pvb.dataset.pview; }); if (pp) { open(pp); fromList = true; $("[data-preview]").click(); } }
+    if (pvb) { var pp = A.data().products.find(function (x) { return x.id === pvb.dataset.pview; }); if (pp) { fromList = true; open(pp); $("[data-preview]").click(); } }
     if (e.target.closest("[data-back]")) A.tab("products");
   });
 
@@ -1016,7 +1017,8 @@ td:first-child,th:first-child{padding-left:18px}
     return f;
   }
   $("[data-preview]").addEventListener("click", function () {
-    var f = check(); if (!f) return;
+    var f = fromList ? fields() : check(); if (!f) return;
+    if (fromList && cur) { f.name = cur.name || f.name; f.category = f.category || cur.category || ""; }
     var c = A.data().categories.find(function (x) { return x.name === f.category; });
     $("#pv-cat").textContent = ((c ? c.dept + " · " : "") + f.category).toUpperCase();
     $("#pv-name").textContent = f.name;
@@ -1029,16 +1031,25 @@ td:first-child,th:first-child{padding-left:18px}
     $("#pv-features").innerHTML = f.features ? f.features.split(" | ").map(function (x) { return "<li>" + A.esc(x) + "</li>"; }).join("") : "";
     $("#pv-specs").innerHTML = [["Size", f.size || f.feature], ["Finish", f.finish], ["Warranty", f.warranty]]
       .filter(function (r) { return r[1]; }).map(function (r) { return "<b>" + r[0] + ":</b> " + A.esc(r[1]); }).join("<br>");
-    $("#pv-img").innerHTML = "<img src='" + (photos.length ? "api.php?thumb=" + photos[0] : "/assets/shop/product-photos-coming-soon.webp") + "' alt=''>";
+    $("#pv-img").innerHTML = "<img src='" + (photos.length ? "api.php?thumb=" + photos[0] : "/assets/shop/product-photos-coming-soon.webp?v=2") + "' alt=''>";
     $("[data-save]").textContent = f.show === true ? "Save (Live)" : (f.show === "oos" ? "Save (shown as out of stock)" : "Save (stays Off)");
     $("[data-golive]").hidden = f.show === true;
     // Private money check (only you see this)
     var pr = num(f.price) || 0, co = num(f.cost), ins = num(f.install) || 0, tot = pr + ins, fee = tot * 0.028 + 0.30, mg = co == null ? null : pr - co;
     $("#pv-money").innerHTML = "<b>Only you see this:</b><span>Your cost " + A.money(co) + "</span><span>Margin <b class='" + (mg != null && mg <= co * 0.1 ? "warn" : "pos") + "'>" + A.money(mg) + "</b></span>" +
       "<span>Square cut " + A.money(fee) + "</span><span>In your pocket <b class='pos'>" + A.money(tot - fee) + "</b></span>" + (cur && cur.waiting ? "<span class='warn'>" + cur.waiting + " customers waiting</span>" : "");
-    $("#pv").hidden = false;
+    $("#pv").hidden = false; try { history.pushState({ v: "pv" }, ""); } catch (e) {}
   });
-  function pvClose() { $("#pv").hidden = true; if (fromList) A.tab("products"); fromList = false; }
+  function pvShut() { $("#pv").hidden = true; if (fromList) { A.tab("products"); try { history.replaceState({ v: "list" }, ""); } catch (e) {} } fromList = false; }
+  function pvClose() { if (history.state && history.state.v === "pv") history.back(); else pvShut(); }
+  // Browser Back inside the panel: closes the preview / the edit page instead of leaving the admin
+  window.addEventListener("popstate", function () {
+    if (!$("#pv").hidden) return pvShut();
+    var fm = document.querySelector('[data-show="form"]');
+    if (fm && !fm.hidden) A.tab("products");
+  });
+  // Leaving the admin (Back past the first page, closing the tab, typing another address): ask first
+  window.addEventListener("beforeunload", function (e) { var lo = document.getElementById("logout"); if (!lo || !lo.offsetParent) return; e.preventDefault(); e.returnValue = ""; });
   $("[data-pv-back]").addEventListener("click", pvClose);
   $("#pv").addEventListener("click", function (e) { if (e.target === this) pvClose(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#pv").hidden) pvClose(); });
