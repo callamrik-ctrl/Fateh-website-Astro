@@ -151,7 +151,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       <ShopBanner
         dept={dept}
         activeCat={cat?.slug}
-        title={cat ? `${cat.name}, supplied and installed` : `${dept.name} products, supplied and installed`}
+        title={cat ? cat.name : dept.name}
         intro={`${(cat ?? dept).intro} Buy online and book your installation time. Brampton & the GTA.`}
         crumbs={cat ? [["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, shopLink(dept.slug)], [cat.name, ""]] : [["Home", `${SITE}/`], ["Shop", shopLink()], [dept.name, ""]]}
       />

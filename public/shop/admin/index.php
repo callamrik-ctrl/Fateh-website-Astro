@@ -352,11 +352,21 @@ td:first-child,th:first-child{padding-left:18px}
       <section class="stack" data-show="promos" hidden>
         <div class="card stack" style="gap:12px">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
-            <div><div style="font-weight:600;font-size:16px">Promo codes</div><div class="note">Customers type the code in the cart. The % comes off product prices only – never installation, add-ons or travel.
-              Products with a margin of 10% of cost or less, or already on sale, are left out automatically.</div></div>
+            <div><div style="font-weight:600;font-size:16px">Promo codes</div><div class="note">Product price only. Left out automatically: on sale, low margin, or discount bigger than the margin.</div></div>
             <button type="button" class="btn" data-newpromo>+ New promo code</button>
           </div>
           <div class="grid2" id="promos"></div>
+        </div>
+        <div class="card stack" id="pp" hidden style="gap:10px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+            <div style="font-weight:600;font-size:16px" id="pp-title">Products</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <div class="seg" id="pp-filter"><button type="button" data-f="all" class="on">All</button><button type="button" data-f="in">Included</button><button type="button" data-f="out">Left out</button></div>
+              <select class="inp" id="pp-sort" style="width:auto"><option value="az">A – Z</option><option value="za">Z – A</option><option value="mhi">Margin after: high → low</option><option value="mlo">Margin after: low → high</option><option value="phi">Price: high → low</option><option value="plo">Price: low → high</option></select>
+              <button type="button" class="btn-line" data-pp-close>Close</button>
+            </div>
+          </div>
+          <div style="overflow:auto"><table class="tbl" style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="text-align:left">Product</th><th>Price</th><th>Cost</th><th>Margin</th><th>Discount</th><th>Margin after</th><th style="text-align:left">Promo</th></tr></thead><tbody id="pp-body"></tbody></table></div>
         </div>
         <form class="card grid2" id="prf" hidden>
           <div class="full sec-t" id="prf-title">New promo code</div>
@@ -366,7 +376,7 @@ td:first-child,th:first-child{padding-left:18px}
           <label class="field">Expires<input name="expires" type="date"></label>
           <label class="field">Max uses (blank = no limit)<input name="max" type="number" min="1" step="1"></label>
           <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" name="active" checked style="width:18px;height:18px"> Active</label>
-          <div class="full"><div class="sec-t" style="font-size:13px">Left out automatically (low margin or on sale)</div><div class="note" id="prf-auto">–</div></div>
+          <div class="full" hidden><div class="note" id="prf-auto">–</div></div>
           <div class="full"><div class="sec-t" style="font-size:13px">Also leave out these products</div><div class="chk" id="prf-ex"></div></div>
           <label class="field full">Notes (private)<input name="notes"></label>
           <div class="full" style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn">Save code</button><button type="button" class="btn-line" data-prf-cancel>Cancel</button></div>
@@ -550,9 +560,9 @@ td:first-child,th:first-child{padding-left:18px}
   function load() {
     call("data").then(function (d) {
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
-      DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render();
+      DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render(); loadPromos();
     });
-    loadOrders(); loadSettings(); loadPromos(); loadAddons(); ghStatus(); aiStatus();
+    loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus();
   }
   $("#reload").addEventListener("click", load);
 
@@ -710,7 +720,7 @@ td:first-child,th:first-child{padding-left:18px}
         return "<div class='pcard'><div style='display:flex;justify-content:space-between;gap:8px'><b style='font-size:18px'>" + esc(p.code) + "</b><span class='stk" + (state === "Active" ? "" : " low") + "'>" + esc(state) + "</span></div>" +
           "<div class='note'>" + p.pct + "% off product price · " + (p.expires ? "expires " + esc(p.expires) : "no end date") + "</div>" +
           "<div class='note'>Used " + p.used + (p.max ? " of " + p.max : "") + " times" + (p.exclude.length ? " · " + p.exclude.length + " products left out by hand" : "") + "</div>" +
-          "<div><button type='button' class='btn-line' data-editpromo='" + i + "'>Edit</button></div></div>";
+          "<div style='display:flex;gap:8px;flex-wrap:wrap'><button type='button' class='btn-line' data-editpromo='" + i + "'>Edit</button><button type='button' class='btn-line' data-ppromo='" + i + "'>Products · " + promoRows(p.pct, p.exclude).filter(function (r) { return r.ok; }).length + " in / " + promoRows(p.pct, p.exclude).filter(function (r) { return !r.ok; }).length + " out</button></div></div>";
       }).join("") : "<div class='note'>No promo codes yet.</div>";
     });
   }
@@ -718,19 +728,51 @@ td:first-child,th:first-child{padding-left:18px}
     prfEdit = p; PRF.reset(); PRF.hidden = false; $("#prf-title").textContent = p ? "Edit " + p.code : "New promo code";
     PRF.code.readOnly = !!p;
     if (p) { PRF.code.value = p.code; PRF.pct.value = p.pct; PRF.starts.value = p.starts; PRF.expires.value = p.expires; PRF.max.value = p.max || ""; PRF.active.checked = p.active; PRF.notes.value = p.notes; }
-    var auto = (DATA ? DATA.products : []).filter(function (x) { return lowMargin(x) || (x.sale && x.sale_ends >= DATA.today); });
-    $("#prf-auto").textContent = auto.length ? auto.map(function (x) { return x.name + (lowMargin(x) ? " (low margin)" : " (on sale)"); }).join(", ") : "None right now.";
+    $("#prf-auto").textContent = "See the product list below – it updates as you change the %.";
     productChecks($("#prf-ex"), "ex", p ? p.exclude : []);
+    showPP((p ? p.code : "New code") + " · " + (p ? p.pct : 0) + "% off", p ? p.pct : 0, p ? p.exclude : []);
     PRF.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   document.querySelector("[data-newpromo]").addEventListener("click", function () { openPromo(null); });
-  document.querySelector("[data-prf-cancel]").addEventListener("click", function () { PRF.hidden = true; });
-  $("#promos").addEventListener("click", function (e) { var b = e.target.closest("[data-editpromo]"); if (b) openPromo(PROMOS[+b.dataset.editpromo]); });
+  document.querySelector("[data-prf-cancel]").addEventListener("click", function () { PRF.hidden = true; $("#pp").hidden = true; });
+  $("#promos").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-editpromo]"); if (b) openPromo(PROMOS[+b.dataset.editpromo]);
+    var q = e.target.closest("[data-ppromo]"); if (q) { var pr = PROMOS[+q.dataset.ppromo]; showPP(pr.code + " · " + pr.pct + "% off", pr.pct, pr.exclude); }
+  });
+  // ---- Which products a promo code applies to (same rules as the cart) ----
+  var PP = { pct: 0, ex: [], f: "all" }; function pnum(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
+  function promoRows(pct, ex) {
+    var today = DATA ? DATA.today : "";
+    return (DATA ? DATA.products : []).filter(function (x) { return !x.sample; }).map(function (x) {
+      var price = pnum(x.price), cost = pnum(x.cost), m = price != null && cost != null ? price - cost : null, d = price != null ? Math.round(price * pct) / 100 : null, why = "";
+      if ((ex || []).indexOf(x.id) >= 0) why = "Left out by you";
+      else if (x.sale && x.sale_ends >= today) why = "On sale";
+      else if (m != null && m <= cost * 0.1) why = "Low margin";
+      else if (m != null && d > m) why = "Discount bigger than margin";
+      return { name: x.name, off: x.status !== "yes", price: price, cost: cost, m: m, d: why ? 0 : d, after: m == null ? null : (why ? m : m - d), ok: !why, why: why };
+    });
+  }
+  function drawPP() {
+    var rows = promoRows(PP.pct, PP.ex).filter(function (r) { return PP.f === "all" || (PP.f === "in" ? r.ok : !r.ok); });
+    var k = $("#pp-sort").value, n = function (v) { return v == null ? -1e9 : v; };
+    rows.sort(function (a, b) { return k === "az" ? a.name.localeCompare(b.name) : k === "za" ? b.name.localeCompare(a.name) : k === "mhi" ? n(b.after) - n(a.after) : k === "mlo" ? n(a.after) - n(b.after) : k === "phi" ? n(b.price) - n(a.price) : n(a.price) - n(b.price); });
+    var m = function (v) { return v == null ? "–" : money(v); };
+    $("#pp-body").innerHTML = rows.map(function (r) {
+      return "<tr style='border-top:1px solid var(--line)'><td style='padding:8px 6px'>" + esc(r.name) + (r.off ? " <span class='psub'>(off)</span>" : "") + "</td><td style='text-align:right'>" + m(r.price) + "</td><td style='text-align:right'>" + m(r.cost) + "</td><td style='text-align:right'>" + m(r.m) +
+        "</td><td style='text-align:right'>" + (r.ok ? "−" + m(r.d) : "–") + "</td><td style='text-align:right;font-weight:600' class='" + (r.after != null && r.after < 0 ? "warn" : "pos") + "'>" + m(r.after) + "</td><td>" + (r.ok ? "<span class='pos'>✓ Included</span>" : "<span class='warn'>✗ " + esc(r.why) + "</span>") + "</td></tr>";
+    }).join("") || "<tr><td colspan='7' class='note' style='padding:10px'>No products here.</td></tr>";
+  }
+  function showPP(title, pct, ex) { PP.pct = pnum(pct) || 0; PP.ex = ex || []; $("#pp-title").textContent = title; $("#pp").hidden = false; drawPP(); }
+  $("#pp-sort").addEventListener("change", drawPP);
+  $("#pp-filter").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; PP.f = b.dataset.f; this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); drawPP(); });
+  document.querySelector("[data-pp-close]").addEventListener("click", function () { $("#pp").hidden = true; });
+  // While editing a code: the list follows the % and the "leave out" ticks
+  PRF.addEventListener("input", function () { if (!PRF.hidden) showPP((PRF.code.value || "New code").toUpperCase() + " · " + (PRF.pct.value || 0) + "% off", PRF.pct.value, Array.prototype.map.call(PRF.querySelectorAll("input[name=ex]:checked"), function (x) { return x.value; })); });
   PRF.addEventListener("submit", function (e) {
     e.preventDefault();
     var v = { code: PRF.code.value.trim().toUpperCase(), pct: PRF.pct.value, starts: PRF.starts.value, expires: PRF.expires.value, max: PRF.max.value, active: PRF.active.checked,
       notes: PRF.notes.value, is_new: !prfEdit, exclude: Array.prototype.map.call(PRF.querySelectorAll("input[name=ex]:checked"), function (x) { return x.value; }) };
-    call("promo_save", { promo: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Promo code saved"); PRF.hidden = true; loadPromos(); });
+    call("promo_save", { promo: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Promo code saved"); PRF.hidden = true; $("#pp").hidden = true; loadPromos(); });
   });
   // ---- Add-ons ----
   var ADF = document.getElementById("adf"), ADDONS = [], adfEdit = null;

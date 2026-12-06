@@ -538,6 +538,8 @@ function shop_promo_apply(array $lines, string $code, array $promos): array {
   $base = 0; $excluded = [];
   foreach ($lines as $l) {
     $why = in_array($l['product'], $p['exclude'], true) ? 'not part of this offer' : shop_promo_blocked($l);
+    // Discount would be bigger than our product margin (price - cost): leave it out automatically
+    if (!$why && $l['cost'] !== null && ($l['unit'] / 100) * min(100, $p['pct']) / 100 > ($l['unit'] / 100 - $l['cost'])) $why = 'already our lowest price';
     if ($why) { $excluded[] = $l['name'] . " ($why)"; continue; }
     $base += $l['unit'] * $l['qty'];
   }
