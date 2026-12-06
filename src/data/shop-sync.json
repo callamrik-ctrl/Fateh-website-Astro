@@ -24,7 +24,7 @@
     },
     {
       "slug": "pull-down-kitchen-faucet-black",
-      "show": false,
+      "show": true,
       "category": "kitchen-faucets",
       "name": "Pull-down kitchen faucet, matte black",
       "brand": "Example brand",
@@ -46,7 +46,7 @@
     },
     {
       "slug": "shower-panel-rain-massage",
-      "show": false,
+      "show": true,
       "category": "shower-panels",
       "name": "Shower panel with rain head and body jets",
       "brand": "Example brand",
@@ -164,7 +164,7 @@
       "slug": "garbage-disposal-3-4-hp",
       "show": true,
       "category": "garbage-disposals",
-      "name": "Garbage disposal, 3/4 HP",
+      "name": "[Brand] [Model #] Kicthen sink",
       "brand": "[Brand]",
       "model": "[Model #]",
       "short": "3/4 HP continuous-feed garbage disposal with quiet grind.",
@@ -178,7 +178,7 @@
       "warranty": "Manufacturer warranty",
       "returns": "Returnable if unopened",
       "price": 249,
-      "install": 178,
+      "install": 179.99,
       "photos": [
         {
           "file": "garbage-disposal-3-4-hp-1ocnuz2l0d.webp",
@@ -188,7 +188,8 @@
           "file": "garbage-disposal-3-4-hp-18yvblswg8.webp",
           "md5": ""
         }
-      ]
+      ],
+      "sku": "FPE-GAR-24802"
     },
     {
       "slug": "led-flush-mount-ceiling-light",
@@ -269,8 +270,8 @@
       "size": "Fits a standard 1/2 in shower arm",
       "warranty": "Delta manufacturer warranty",
       "returns": "",
-      "price": 49.99,
-      "install": 120,
+      "price": 69.99,
+      "install": 99.99,
       "photos": [],
       "sku": "FPE-SHO-24801"
     }
