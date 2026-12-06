@@ -6,7 +6,7 @@ import ShopFooter from "../../components/ShopFooter.astro";
 import { SHOP_LIVE, SITE, shopLink } from "../../data/shopProducts.js";
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261206a`]}>
+<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261206b`]}>
   <ShopHeader />
   <div class="shop-page">
     <main class="shop-in shop-main cart" data-cart-page data-live={SHOP_LIVE ? "1" : "0"}>
@@ -42,9 +42,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             <div><dt>HST (13%)</dt><dd data-c="hst"></dd></div>
             <div class="pd-total"><dt>Total</dt><dd data-c="total"></dd></div>
           </dl>
-          <p class="pd-note">Installation: the first unit of each product is full price; each extra unit of the same product, installed in the same visit, costs less. Old items stay at your property (no haul-away). Extra work, parts or labour only with your OK, priced on site.</p>
 
-          <a class="pd-buy is-dim" href="#" data-cart-buy aria-disabled="true">Checkout <small>Enter your address above first</small></a>
+          <a class="pd-buy is-dim" href="#" data-cart-buy aria-disabled="true">Checkout</a>
           <p class="pd-soon" data-cart-soon hidden>Online ordering opens soon. To order now, call <a href="tel:+16479809211">647-980-9211</a> or <a href="https://wa.me/16479809211" target="_blank" rel="noopener">message us on WhatsApp</a>.</p>
 
           <form class="pd-co" data-cart-co hidden novalidate>
@@ -73,5 +72,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </main>
   </div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261206a`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261206b`}></script>
 </BaseLayout>

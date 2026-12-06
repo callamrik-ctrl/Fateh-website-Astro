@@ -410,6 +410,7 @@ switch ($action) {
     $order[] = "$pidPhoto.$ext";
     file_put_contents("$dir/order.json", json_encode(array_values($order)));
     adm_clear_cache();
+    adm_trigger_sync(); // photo goes on the site in ~3-4 min (queued runs merge into one)
     bk_json(['ok' => true, 'photo' => $pidPhoto]);
 
   case 'photo_order':
@@ -419,12 +420,13 @@ switch ($action) {
     $order = [];
     foreach ((array) ($in['order'] ?? []) as $p) if (isset($byId[$p])) $order[] = $byId[$p];
     foreach ($have as $h) if (!in_array($h['name'], $order, true)) $order[] = $h['name'];
-    if ($have) file_put_contents(shop_upload_dir($pid) . '/order.json', json_encode($order));
+    if ($have) { file_put_contents(shop_upload_dir($pid) . '/order.json', json_encode($order)); adm_trigger_sync(); }
     bk_json(['ok' => true]);
 
   case 'photo_delete':
     $pid = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($in['product'] ?? '')));
     foreach (shop_server_photos($pid) as $h) if ($h['id'] === ($in['photo'] ?? '')) { @unlink($h['file']); adm_log("deleted photo $pid/{$h['name']}"); }
+    adm_trigger_sync();
     bk_json(['ok' => true]);
 
   // Live / Off for one product or one category. Finds the row again by its name/ID before writing.

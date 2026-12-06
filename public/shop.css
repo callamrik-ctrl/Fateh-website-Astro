@@ -459,3 +459,16 @@
   body:has(.pd-actions) .cart-pill{bottom:88px}
   .theme-dark .pd-actions{background:#0b1220}
 }
+
+/* 2026-12-06b: matching, calmer buttons; no helper text inside buttons */
+.pd-buy,.pd-buy.is-dim{background:#c8202f;color:#fff!important;box-shadow:none}
+.pd-buy:hover{background:#b01c29}
+.pd-buy.is-off{background:#cbd2da;color:#4b5563!important}
+.pd-cart{border:2px solid #012f66;color:#012f66;background:#fff}
+.pd-cart.is-added{background:#f1f5fa}
+.pd-cart a{color:#012f66;text-decoration:underline}
+.pd-actions .pd-cart,.pd-actions .pd-buy{min-height:52px;font-size:16px;font-weight:700;border-radius:10px}
+.shop-toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#16191d;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:80;transition:.25s;max-width:90vw;text-align:center}
+.shop-toast.is-on{opacity:1;transform:translate(-50%,0)}
+@media (min-width:721px){.shop-toast{bottom:32px}}
+.theme-dark .pd-cart{background:#0b1220;color:#e6eef8;border-color:#8ec7ff}.theme-dark .pd-cart a{color:#8ec7ff}

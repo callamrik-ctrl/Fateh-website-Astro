@@ -33,7 +33,7 @@
       var pm = document.querySelector("[data-product]"), pp = pm && d.products[pm.dataset.product];
       if (pp && pp.show === false) {
         var buy = pm.querySelector("[data-buy]");
-        if (buy) { buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
+        if (buy) { buy.classList.add("is-dim", "is-off"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
         var ac = pm.querySelector("[data-add-cart]"); if (ac) { ac.dataset.off = "1"; ac.hidden = true; }
       }
       if (pp && pp.oos) showOutOfStock(pm);
@@ -255,7 +255,7 @@
     });
     buy.addEventListener("click", function (e) {
       e.preventDefault();
-      if (buy.classList.contains("is-dim")) { var a0 = document.getElementById("pd-address"); var pl = document.querySelector(".pd-place"); (pl || a0).focus(); (pl || a0).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      if (buy.classList.contains("is-off")) return; if (buy.classList.contains("is-dim")) { needAddress(); return; }
       var sum = document.querySelector("[data-quote-sum]");
       if (sum && sum.hidden) { var a = document.getElementById("pd-address"); a.focus(); a.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       co.hidden = false; buy.hidden = true; if (!days.length) loadSlots();
@@ -280,7 +280,7 @@
   if (buy && !canCheckout) {
     buy.addEventListener("click", function (e) {
       e.preventDefault();
-      if (buy.classList.contains("is-dim")) { var pl = document.querySelector(".pd-place") || document.getElementById("pd-address"); pl.focus(); pl.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      if (buy.classList.contains("is-off")) return; if (buy.classList.contains("is-dim")) { needAddress(); return; }
       var s = document.querySelector("[data-soon]"); if (s) s.hidden = false;
     });
   }
@@ -344,7 +344,7 @@
     else c.push({ product: pm.dataset.product, variant: v, qty: 1, addons: adds, addonNames: addNames, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
     cartSet(c);
     addBtn.classList.add("is-added");
-    addBtn.innerHTML = "Added to cart ✓ <small><a href='" + SHOP + "cart.html'>View cart & checkout</a> · or keep shopping</small>";
+    addBtn.innerHTML = "Added ✓ <a href='" + SHOP + "cart.html'>View cart</a>";
   });
 
   var cp = document.querySelector("[data-cart-page]");
@@ -447,7 +447,7 @@
     });
     buy.addEventListener("click", function (e) {
       e.preventDefault();
-      if (!quoted) { (af.querySelector(".pd-place") || addr).focus(); return; }
+      if (!quoted) { needAddress(); return; }
       if (!live) { cp.querySelector("[data-cart-soon]").hidden = false; return; }
       if (testMode) co.querySelector("[data-co-test]").hidden = false;
       co.hidden = false; buy.hidden = true; if (!days.length) loadSlots(); co.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -508,3 +508,13 @@
     inp.addEventListener("change", function () { if (inp.type !== "hidden" && inp.value.trim().length > 5) { if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit", { cancelable: true })); } });
   });
 })();
+
+// Buy pressed before an address: short message + jump to the address box
+function needAddress() {
+  var pl = document.querySelector(".pd-place") || document.getElementById("pd-address") || document.querySelector("[data-cart-addr]");
+  var t = document.querySelector(".shop-toast");
+  if (!t) { t = document.createElement("div"); t.className = "shop-toast"; t.setAttribute("role", "alert"); document.body.appendChild(t); }
+  t.textContent = "Please enter your installation address first.";
+  t.classList.add("is-on"); clearTimeout(needAddress.t); needAddress.t = setTimeout(function () { t.classList.remove("is-on"); }, 3500);
+  if (pl) { pl.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { try { pl.focus(); } catch (e) {} }, 400); }
+}
