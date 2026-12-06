@@ -162,7 +162,7 @@
     },
     {
       "slug": "garbage-disposal-3-4-hp",
-      "show": true,
+      "show": false,
       "category": "garbage-disposals",
       "name": "[Brand] [Model #] Kicthen sink",
       "brand": "[Brand]",
