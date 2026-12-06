@@ -25,7 +25,10 @@ try {
     $slug = preg_replace('/[^a-z0-9-]/', '', strtolower($get($row, 'id')));
     if ($slug === '' || $get($row, 'name') === '') continue;
     $files = $folders[$slug]['files'] ?? [];
-    $main = $get($row, 'main');
+    // Photos uploaded in the admin panel come first, in the order set there (first = main photo).
+    $up = shop_server_photos($slug);
+    if ($up) { $main = ''; $files = array_merge(array_map(fn($f) => ['id' => $f['id'], 'name' => $f['name'], 'md5Checksum' => $f['md5']], $up), $files); }
+    $main = $up ? '' : $get($row, 'main');
     if ($main !== '') usort($files, fn($a, $b) => ($b['name'] === $main) <=> ($a['name'] === $main));
     $products[] = [
       'slug' => $slug, 'show' => strtolower($get($row, 'show')) === 'yes', 'category' => $get($row, 'cat'), 'name' => $get($row, 'name'),

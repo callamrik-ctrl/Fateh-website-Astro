@@ -90,3 +90,49 @@ function adm_trigger_sync(): bool {
     return true;
   } catch (Throwable $e) { error_log('[shop-admin] sync trigger: ' . $e->getMessage()); return false; }
 }
+
+// ---- Product sheet columns (found by header text, so moving columns is safe) ----
+const ADM_FIELDS = [
+  'show' => 'show on website', 'id' => 'product id', 'category' => 'category', 'name' => 'product name', 'brand' => 'brand',
+  'model' => 'model', 'supplier_sku' => 'supplier sku', 'short' => 'short description', 'features' => 'key features',
+  'finish' => 'finish', 'size' => 'size', 'cost' => 'supplier cost', 'hd' => 'home depot', 'price' => 'our product price',
+  'install' => 'installation price', 'total' => 'total installed', 'profit' => 'profit on product', 'cheaper' => 'cheaper than',
+  'folder' => 'photos folder', 'main' => 'main photo', 'warranty' => 'warranty', 'returns' => 'returns', 'hours' => 'install time',
+  'link' => 'supplier product link', 'notes' => 'notes', 'type' => 'product type', 'feature' => 'main feature', 'sku' => 'our sku',
+];
+// Columns the panel adds at the end of the sheet the first time it saves a product.
+const ADM_NEW_HEADERS = ['type' => 'Product type', 'feature' => 'Main feature', 'sku' => 'Our SKU (shown to customers)'];
+// Filled by the panel from the form (formula / link columns are left alone when editing).
+const ADM_EDITABLE = ['show', 'category', 'name', 'brand', 'model', 'supplier_sku', 'short', 'features', 'finish', 'size', 'cost', 'hd',
+  'price', 'install', 'warranty', 'returns', 'hours', 'link', 'notes', 'type', 'feature', 'sku'];
+const ADM_NUMBERS = ['cost', 'hd', 'price', 'install', 'hours'];
+
+function adm_col_letter(int $i): string { $s = ''; for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s; return $s; }
+
+/** Reads the Products tab: ['head' => [...], 'col' => field => index|null, 'rows' => [[...]]] (rows without the header). */
+function adm_products_sheet(): array {
+  $r = bk_api('GET', adm_sheet_url('/values/' . rawurlencode('Products!A1:AH600'), ['valueRenderOption' => 'UNFORMATTED_VALUE']));
+  $rows = $r['values'] ?? [];
+  $head = array_shift($rows) ?? [];
+  $low = array_map(fn($h) => strtolower(trim((string) $h)), $head);
+  $col = [];
+  foreach (ADM_FIELDS as $k => $start) { $col[$k] = null; foreach ($low as $i => $h) if ($h !== '' && str_starts_with($h, $start)) { $col[$k] = $i; break; } }
+  return ['head' => $head, 'col' => $col, 'rows' => $rows];
+}
+function adm_categories(): array {
+  $r = bk_api('GET', adm_sheet_url('/values/' . rawurlencode('Categories!A1:F100')));
+  $out = [];
+  foreach ($r['values'] ?? [] as $i => $row) {
+    if ($i === 0 || trim((string) ($row[0] ?? '')) === '') continue;
+    $out[] = ['row' => $i + 1, 'name' => trim((string) $row[0]), 'dept' => trim((string) ($row[1] ?? '')),
+              'show' => strtolower(trim((string) ($row[2] ?? 'yes'))) !== 'no', 'order' => (int) ($row[3] ?? 0)];
+  }
+  return $out;
+}
+/** Text that starts like a formula is stored as plain text. */
+function adm_cell($v, bool $number = false) {
+  if ($number) { $n = shop_num($v); return $n === null ? '' : $n; }
+  $v = trim(str_replace(["\r\n", "\r"], "\n", (string) $v));
+  return ($v !== '' && strpbrk($v[0], '=+-@') !== false) ? "'" . $v : $v;
+}
+function adm_slugify(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(str_replace('&', ' ', $s))), '-'); }

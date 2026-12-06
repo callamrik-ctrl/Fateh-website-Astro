@@ -3,6 +3,15 @@
 require __DIR__ . '/_shop.php';
 $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['id'] ?? ''));
 if ($id === '') { http_response_code(400); exit; }
+// Photo uploaded in the admin panel (id = s + 10 hex): served from the private folder.
+if (preg_match('/^s[0-9a-f]{10}$/', $id)) {
+  foreach (glob(shop_upload_dir() . '/*/' . $id . '.*') ?: [] as $f) {
+    header('Content-Type: ' . (mime_content_type($f) ?: 'image/jpeg'));
+    header('Cache-Control: no-store');
+    readfile($f); exit;
+  }
+  http_response_code(404); exit;
+}
 try {
   $f = shop_drive('files/' . $id, ['fields' => 'id,mimeType,parents,size']);
   $parent = $f['parents'][0] ?? '';

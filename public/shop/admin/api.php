@@ -3,10 +3,17 @@
 require __DIR__ . '/_admin.php';
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
+// Small preview of an uploaded photo, for the panel only.
+if (($_GET['thumb'] ?? '') !== '') {
+  if (!adm_logged_in()) { http_response_code(403); exit; }
+  $t = preg_replace('/[^a-z0-9]/', '', (string) $_GET['thumb']);
+  foreach (glob(shop_upload_dir() . '/*/' . $t . '.*') ?: [] as $file) { header('Content-Type: ' . (mime_content_type($file) ?: 'image/jpeg')); header('Cache-Control: private, max-age=3600'); readfile($file); exit; }
+  http_response_code(404); exit;
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bk_json(['ok' => false, 'error' => 'POST only'], 405);
 if (!bk_origin_ok()) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
 $in = json_decode((string) file_get_contents('php://input'), true) ?: [];
-$action = (string) ($in['action'] ?? '');
+$action = (string) ($in['action'] ?? ($_POST['action'] ?? ''));
 adm_session();
 
 $pub = ['status', 'setup_send', 'setup_save', 'login', 'code'];
@@ -82,40 +89,142 @@ switch ($action) {
 
   // Everything the panel shows, straight from the sheet (all rows, samples too).
   case 'data':
-    try {
-      $r = bk_api('GET', adm_sheet_url('/values:batchGet') . '?ranges=' . rawurlencode('Products!A1:Z500') . '&ranges=' . rawurlencode('Categories!A1:F100') . '&valueRenderOption=UNFORMATTED_VALUE');
-    } catch (Throwable $e) {
-      bk_json(['ok' => false, 'error' => 'Could not read the product sheet: ' . $e->getMessage()], 503);
-    }
-    $rows = $r['valueRanges'][0]['values'] ?? [];
-    $head = array_map(fn($h) => strtolower(trim((string) $h)), array_shift($rows) ?? []);
-    $col = function (string $start) use ($head) { foreach ($head as $i => $h) if (str_starts_with($h, $start)) return $i; return null; };
-    $c = ['show' => $col('show on website'), 'id' => $col('product id'), 'cat' => $col('category'), 'name' => $col('product name'),
-          'brand' => $col('brand'), 'model' => $col('model'), 'cost' => $col('supplier cost'), 'price' => $col('our product price'),
-          'install' => $col('installation price'), 'notes' => $col('notes')];
-    $get = fn($row, $k) => ($c[$k] === null) ? '' : trim((string) ($row[$c[$k]] ?? ''));
-    $cats = [];
-    foreach ($r['valueRanges'][1]['values'] ?? [] as $i => $row) {
-      if ($i === 0 || trim((string) ($row[0] ?? '')) === '') continue;
-      $cats[] = ['name' => trim((string) $row[0]), 'dept' => trim((string) ($row[1] ?? '')), 'show' => strtolower(trim((string) ($row[2] ?? 'yes'))) !== 'no', 'order' => (int) ($row[3] ?? 0)];
-    }
+    try { $sh = adm_products_sheet(); $cats = adm_categories(); }
+    catch (Throwable $e) { bk_json(['ok' => false, 'error' => 'Could not read the product sheet: ' . $e->getMessage()], 503); }
+    $col = $sh['col'];
     $deptOf = array_column($cats, 'dept', 'name');
     $products = [];
-    foreach ($rows as $i => $row) {
-      $id = $get($row, 'id');
-      if ($id === '' && $get($row, 'name') === '') continue;
-      $price = shop_num($get($row, 'price')); $install = shop_num($get($row, 'install')); $cost = shop_num($get($row, 'cost'));
+    foreach ($sh['rows'] as $i => $row) {
+      $f = [];
+      foreach ($col as $k => $ci) $f[$k] = $ci === null ? '' : (is_string($row[$ci] ?? '') ? trim($row[$ci] ?? '') : $row[$ci]);
+      if ($f['id'] === '' && $f['name'] === '') continue;
+      $price = shop_num($f['price']); $install = shop_num($f['install']); $cost = shop_num($f['cost']);
       $total = ($price ?? 0) + ($install ?? 0);
       $fee = ($price !== null && $install !== null) ? round($total * ADM_SQUARE_PCT + ADM_SQUARE_FIXED, 2) : null;
-      $products[] = [
-        'row' => $i + 2, 'id' => $id, 'show' => strtolower($get($row, 'show')) === 'yes', 'name' => $get($row, 'name'),
-        'brand' => $get($row, 'brand'), 'model' => $get($row, 'model'), 'category' => $get($row, 'cat'), 'dept' => $deptOf[$get($row, 'cat')] ?? '',
-        'cost' => $cost, 'price' => $price, 'install' => $install, 'margin' => ($price !== null && $cost !== null) ? round($price - $cost, 2) : null,
-        'fee' => $fee, 'net' => $fee !== null ? round($total - $fee, 2) : null,
-        'sample' => stripos($get($row, 'notes'), 'example') !== false || stripos($get($row, 'brand'), 'example') !== false,
+      $photos = array_map(fn($p) => $p['id'], shop_server_photos((string) $f['id']));
+      $products[] = $f + [
+        'row' => $i + 2, 'show' => strtolower((string) $f['show']) === 'yes', 'dept' => $deptOf[$f['category']] ?? '',
+        'margin' => ($price !== null && $cost !== null) ? round($price - $cost, 2) : null, 'fee' => $fee,
+        'net' => $fee !== null ? round($total - $fee, 2) : null, 'photos' => $photos,
+        'sample' => stripos((string) $f['notes'], 'example') !== false || stripos((string) $f['brand'], 'example') !== false,
       ];
+      $products[count($products) - 1]['show'] = strtolower((string) $f['show']) === 'yes';
     }
-    bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A')]);
+    bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A'),
+             'default_install' => 120, 'extra_unit_pct' => 15, 'round_to' => 5]);
+
+  // Add a new product (id empty) or save changes to one. New products get a web address (ID) and an SKU that never repeat.
+  case 'save_product':
+    $f = (array) ($in['fields'] ?? []);
+    $id = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($in['id'] ?? '')));
+    $err = [];
+    if (trim((string) ($f['type'] ?? '')) === '') $err[] = 'Product type';
+    if (trim((string) ($f['name'] ?? '')) === '') $err[] = 'a name';
+    if (trim((string) ($f['brand'] ?? '')) === '' && trim((string) ($f['feature'] ?? '')) === '') $err[] = 'Brand + Model, or Main feature';
+    if (trim((string) ($f['category'] ?? '')) === '') $err[] = 'a category';
+    if (shop_num($f['price'] ?? null) === null) $err[] = 'our price';
+    if (shop_num($f['install'] ?? null) === null) $err[] = 'the installation price';
+    if ($err) bk_json(['ok' => false, 'error' => 'Please fill: ' . implode(', ', $err) . '.'], 400);
+    try {
+      $sh = adm_products_sheet(); $col = $sh['col']; $head = $sh['head'];
+      // First save: add the new columns (Product type, Main feature, Our SKU) at the end of the header row.
+      $add = [];
+      foreach (ADM_NEW_HEADERS as $k => $label) if ($col[$k] === null) { $col[$k] = count($head); $head[] = $label; $add[] = ['range' => 'Products!' . adm_col_letter($col[$k]) . '1', 'values' => [[$label]]]; }
+      if ($add) bk_api('POST', adm_sheet_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => $add]);
+      $ids = []; $skus = []; $rowNo = null; $last = 1;
+      foreach ($sh['rows'] as $i => $r) {
+        $rid = trim((string) ($r[$col['id']] ?? ''));
+        if ($rid !== '' || trim((string) ($r[$col['name']] ?? '')) !== '') $last = $i + 2;
+        if ($rid !== '') $ids[] = $rid;
+        if ($col['sku'] !== null && preg_match('/-(\d{5})$/', (string) ($r[$col['sku']] ?? ''), $m)) $skus[] = (int) $m[1];
+        if ($id !== '' && $rid === $id) $rowNo = $i + 2;
+      }
+      $isNew = $id === '';
+      if (!$isNew && !$rowNo) bk_json(['ok' => false, 'error' => 'This product is no longer in the sheet. Reload.'], 404);
+      if ($isNew) {
+        $base = adm_slugify((string) $f['name']) ?: 'product';
+        $id = $base; for ($n = 2; in_array($id, $ids, true); $n++) $id = "$base-$n";
+        $rowNo = $last + 1;
+        $code = strtoupper(substr(preg_replace('/[^a-z]/i', '', explode(' ', trim((string) $f['category']))[0]), 0, 3)) ?: 'PRD';
+        $f['sku'] = 'FPE-' . $code . '-' . (max(array_merge([24800], $skus)) + 1);
+      } elseif ($col['sku'] !== null && trim((string) ($sh['rows'][$rowNo - 2][$col['sku']] ?? '')) !== '') {
+        $f['sku'] = $sh['rows'][$rowNo - 2][$col['sku']];   // an SKU never changes once given
+      } else {
+        $code = strtoupper(substr(preg_replace('/[^a-z]/i', '', explode(' ', trim((string) $f['category']))[0]), 0, 3)) ?: 'PRD';
+        $f['sku'] = 'FPE-' . $code . '-' . (max(array_merge([24800], $skus)) + 1);
+      }
+      $f['show'] = !empty($f['show']) ? 'Yes' : 'No';
+      $L = fn($k) => adm_col_letter($col[$k]);
+      $data = [];
+      foreach (ADM_EDITABLE as $k) if ($col[$k] !== null && array_key_exists($k, $f))
+        $data[] = ['range' => 'Products!' . $L($k) . $rowNo, 'values' => [[adm_cell($f[$k], in_array($k, ADM_NUMBERS, true))]]];
+      if ($isNew) {
+        $data[] = ['range' => 'Products!' . $L('id') . $rowNo, 'values' => [[$id]]];
+        if ($col['total'] !== null) $data[] = ['range' => 'Products!' . $L('total') . $rowNo, 'values' => [["={$L('price')}$rowNo+{$L('install')}$rowNo"]]];
+        if ($col['profit'] !== null) $data[] = ['range' => 'Products!' . $L('profit') . $rowNo, 'values' => [["=IF({$L('cost')}$rowNo=\"\",\"\",{$L('price')}$rowNo-{$L('cost')}$rowNo)"]]];
+        if ($col['cheaper'] !== null) $data[] = ['range' => 'Products!' . $L('cheaper') . $rowNo, 'values' => [["=IF({$L('hd')}$rowNo=\"\",\"\",{$L('hd')}$rowNo-{$L('price')}$rowNo)"]]];
+      }
+      bk_api('POST', adm_sheet_url('/values:batchUpdate'), ['valueInputOption' => 'USER_ENTERED', 'data' => $data]);
+    } catch (Throwable $e) {
+      $m = $e->getMessage();
+      if (stripos($m, 'permission') !== false) $m = 'The website can read the sheet but not change it yet. Share the sheet as Editor with the service account.';
+      bk_json(['ok' => false, 'error' => $m], 503);
+    }
+    // Photos added before the first save were kept under a draft name: move them to the product.
+    $draft = preg_replace('/[^a-z0-9-]/', '', (string) ($in['draft'] ?? ''));
+    if ($isNew && str_starts_with($draft, 'draft-') && is_dir((string) shop_upload_dir($draft)) && !is_dir((string) shop_upload_dir($id))) @rename(shop_upload_dir($draft), shop_upload_dir($id));
+    adm_clear_cache();
+    $synced = adm_trigger_sync();
+    adm_log(($isNew ? 'added' : 'edited') . " product \"$id\"");
+    bk_json(['ok' => true, 'id' => $id, 'sku' => $f['sku'], 'new' => $isNew, 'synced' => $synced]);
+
+  case 'add_category':
+    $name = trim(mb_substr(strip_tags((string) ($in['name'] ?? '')), 0, 60)); $dept = trim(mb_substr(strip_tags((string) ($in['dept'] ?? '')), 0, 60));
+    if ($name === '' || $dept === '') bk_json(['ok' => false, 'error' => 'Type the category name and department.'], 400);
+    try {
+      $cats = adm_categories();
+      foreach ($cats as $c) if (strcasecmp($c['name'], $name) === 0) bk_json(['ok' => false, 'error' => 'That category already exists.'], 400);
+      $row = max(array_merge([1], array_column($cats, 'row'))) + 1;
+      bk_api('PUT', adm_sheet_url('/values/' . rawurlencode("Categories!A$row:D$row"), ['valueInputOption' => 'RAW']),
+        ['values' => [[adm_cell($name), adm_cell($dept), 'Yes', count($cats) + 1]]]);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    adm_log("added category \"$name\" ($dept)");
+    bk_json(['ok' => true]);
+
+  // ---- Photos (kept privately on the server; the shop sync turns them into WebP on the site) ----
+  case 'photo_upload':
+    $pid = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($_POST['product'] ?? '')));
+    $f = $_FILES['photo'] ?? null;
+    if ($pid === '' || !$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) bk_json(['ok' => false, 'error' => 'Upload failed. Try again.'], 400);
+    if ($f['size'] > 12 * 1024 * 1024) bk_json(['ok' => false, 'error' => 'Photo is too big (max 12 MB).'], 400);
+    $info = @getimagesize($f['tmp_name']);
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
+    if (!$ext) bk_json(['ok' => false, 'error' => 'Use a JPG, PNG or WebP photo.'], 400);
+    $dir = shop_upload_dir($pid);
+    if (!$dir || (!is_dir($dir) && !@mkdir($dir, 0700, true))) bk_json(['ok' => false, 'error' => 'The server could not save photos.'], 500);
+    if (count(shop_server_photos($pid)) >= 10) bk_json(['ok' => false, 'error' => 'Up to 10 photos per product.'], 400);
+    $pidPhoto = 's' . bin2hex(random_bytes(5));
+    if (!move_uploaded_file($f['tmp_name'], "$dir/$pidPhoto.$ext")) bk_json(['ok' => false, 'error' => 'Could not save the photo.'], 500);
+    $order = (array) json_decode((string) @file_get_contents("$dir/order.json"), true);
+    $order[] = "$pidPhoto.$ext";
+    file_put_contents("$dir/order.json", json_encode(array_values($order)));
+    adm_clear_cache();
+    bk_json(['ok' => true, 'photo' => $pidPhoto]);
+
+  case 'photo_order':
+    $pid = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($in['product'] ?? '')));
+    $have = shop_server_photos($pid);
+    $byId = array_column($have, 'name', 'id');
+    $order = [];
+    foreach ((array) ($in['order'] ?? []) as $p) if (isset($byId[$p])) $order[] = $byId[$p];
+    foreach ($have as $h) if (!in_array($h['name'], $order, true)) $order[] = $h['name'];
+    if ($have) file_put_contents(shop_upload_dir($pid) . '/order.json', json_encode($order));
+    bk_json(['ok' => true]);
+
+  case 'photo_delete':
+    $pid = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($in['product'] ?? '')));
+    foreach (shop_server_photos($pid) as $h) if ($h['id'] === ($in['photo'] ?? '')) { @unlink($h['file']); adm_log("deleted photo $pid/{$h['name']}"); }
+    bk_json(['ok' => true]);
 
   // Live / Off for one product or one category. Finds the row again by its name/ID before writing.
   case 'set_show':

@@ -214,3 +214,26 @@ function shop_photo_folders(): array {
   }
   return $folders;
 }
+
+// ---------------- Photos uploaded in the shop admin panel ----------------
+// Kept in booking-private/shop-photos/<product-id>/ (outside the website folders). order.json = their order (first = main photo).
+// The "Sync shop" job picks them up through export.php / photo.php and turns them into WebP on the site.
+function shop_upload_dir(?string $slug = null): ?string {
+  foreach (bk_key_paths() as $p) if (@is_readable($p)) {
+    $d = dirname($p) . '/shop-photos' . ($slug !== null ? '/' . preg_replace('/[^a-z0-9-]/', '', $slug) : '');
+    return $d;
+  }
+  return null;
+}
+/** Uploaded photos of one product, in order: [['id','name','md5','file']]. */
+function shop_server_photos(string $slug): array {
+  $d = shop_upload_dir($slug);
+  if (!$d || !is_dir($d)) return [];
+  $order = (array) json_decode((string) @file_get_contents("$d/order.json"), true);
+  $files = array_values(array_filter(scandir($d) ?: [], fn($f) => preg_match('/^s[0-9a-f]{10}\.(jpe?g|png|webp)$/', $f)));
+  usort($files, function ($a, $b) use ($order) {
+    $ia = array_search($a, $order, true); $ib = array_search($b, $order, true);
+    return ($ia === false ? 999 : $ia) <=> ($ib === false ? 999 : $ib) ?: strcmp($a, $b);
+  });
+  return array_map(fn($f) => ['id' => pathinfo($f, PATHINFO_FILENAME), 'name' => $f, 'md5' => md5_file("$d/$f"), 'file' => "$d/$f"], $files);
+}
