@@ -253,7 +253,7 @@ td:first-child,th:first-child{padding-left:18px}
               <div class="sec-t">2. Photos</div>
               <label class="drop" id="drop">Drag photos here or <b><u>choose files</u></b><input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
               <div class="stack" style="gap:8px" id="photos"></div>
-              <div class="note" style="background:#f8fafc;border-radius:8px;padding:10px">Hold the dots and drag to change the order. Top photo = main photo. Photos are resized here, then turned into WebP with an SEO file name on the website (shows after the next shop update, up to 30 min). Photos already in Google Drive still work.</div>
+              <div class="note" style="background:#f8fafc;border-radius:8px;padding:10px">Hold the dots and drag to change the order. Top photo = main photo. Photos are resized here, then turned into WebP with an SEO file name on the website (shows after the next shop update, up to 10 min). Photos already in Google Drive still work.</div>
             </div>
 
             <div class="card grid2">
@@ -423,11 +423,22 @@ td:first-child,th:first-child{padding-left:18px}
       </section>
 
       <section class="card stack" data-show="categories" hidden>
-        <div><div style="font-weight:600;font-size:16px">Categories</div><div class="note">Turning a category Off hides it and all its products on the website.</div></div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div><div style="font-weight:600;font-size:16px">Departments &amp; categories</div><div class="note">Turning a category Off hides its products at once. New departments and categories appear on the shop within about 10 minutes.</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-line" data-cat-new="dept">+ Department</button><button type="button" class="btn" data-cat-new="cat">+ Category</button></div>
+        </div>
+        <form class="grid2" id="cf" hidden style="border:1px solid var(--line);border-radius:10px;padding:14px">
+          <div class="full sec-t" id="cf-title">New category</div>
+          <label class="field" id="cf-dept-new" hidden>New department name<input name="dept_new" placeholder="e.g. Outdoor"></label>
+          <label class="field" id="cf-dept-pick">Department<select name="dept_pick" class="inp"></select></label>
+          <label class="field">Category name<input name="cat" placeholder="e.g. Outdoor Faucets" required></label>
+          <div class="full note" id="cf-note"></div>
+          <div class="full" style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn">Save</button><button type="button" class="btn-line" data-cf-cancel>Cancel</button></div>
+        </form>
         <div class="cats" id="cats"></div>
       </section>
 
-      <p class="note">Turning a product <b>Off</b> hides it right away. Turning something <b>On</b> (or a category change) shows on the website within about 30 minutes, after the automatic shop update.</p>
+      <p class="note">Turning a product <b>Off</b> hides it right away. Turning something <b>On</b> (or a category change) shows on the website within about 10 minutes, after the automatic shop update.</p>
     </div>
   </main>
 </div>
@@ -637,6 +648,29 @@ td:first-child,th:first-child{padding-left:18px}
     var v = { default_install: SF.default_install.value, extra_pct: SF.extra_pct.value, round_to: SF.round_to.value, mix_on: mixOn, mix_type: SF.mix_type.value, mix_amount: SF.mix_amount.value };
     call("settings_save", { settings: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Labour rules saved"); loadSettings(); }); });
 
+  // ---- Departments & categories ----
+  var CF = document.getElementById("cf");
+  document.querySelectorAll("[data-cat-new]").forEach(function (b) { b.addEventListener("click", function () {
+    var dept = b.dataset.catNew === "dept"; CF.reset(); CF.hidden = false;
+    $("#cf-title").textContent = dept ? "New department" : "New category";
+    $("#cf-dept-new").hidden = !dept; $("#cf-dept-pick").hidden = dept;
+    $("#cf-note").textContent = dept ? "A department shows on the shop once it has at least one category, so add its first category here too." : "";
+    var depts = []; (DATA ? DATA.categories : []).forEach(function (c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
+    CF.dept_pick.innerHTML = depts.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("");
+    CF.dataset.mode = b.dataset.catNew; (dept ? CF.dept_new : CF.cat).focus();
+  }); });
+  document.querySelector("[data-cf-cancel]").addEventListener("click", function () { CF.hidden = true; });
+  CF.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var dept = CF.dataset.mode === "dept" ? CF.dept_new.value.trim() : CF.dept_pick.value, name = CF.cat.value.trim();
+    if (!dept || !name) return toast("Type the department and the category name.", true);
+    call("add_category", { name: name, dept: dept }).then(function (d) {
+      if (!d.ok) { if (/Editor|permission/i.test(d.error || "")) $("#needs-edit").hidden = false; return toast(d.error, true); }
+      DATA.categories.push({ name: name, dept: dept, show: true }); CF.hidden = true; render(); fillFilters();
+      toast("Saved · shows on the shop within about 10 minutes");
+    });
+  });
+
   // ---- Promo codes ----
   var PRF = document.getElementById("prf"), PROMOS = [], prfEdit = null;
   function lowMargin(p) { return p.margin != null && p.cost != null && p.margin <= p.cost * 0.1; }
@@ -725,7 +759,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (/Editor/.test(d.error || "")) $("#needs-edit").hidden = false; toast(d.error || "Could not save.", true); return; }
       DATA.products.forEach(function (x) { if (x.id === sb.dataset.key) { x.status = d.state; x.show = d.show; if (d.told) x.waiting = 0; } });
       render();
-      toast({ yes: "Live", oos: "Out of stock – shown, can't be bought", no: "Off – hidden" }[d.state] + (d.told ? " · " + d.told + " waiting customers emailed" : "") + (d.state === "yes" && !d.synced ? " · on the website within ~30 min" : ""));
+      toast({ yes: "Live", oos: "Out of stock – shown, can't be bought", no: "Off – hidden" }[d.state] + (d.told ? " · " + d.told + " waiting customers emailed" : "") + (d.state === "yes" && !d.synced ? " · on the website within ~10 min" : ""));
     });
   });
   document.addEventListener("click", function (e) {
@@ -737,7 +771,7 @@ td:first-child,th:first-child{padding-left:18px}
       var arr = b.dataset.kind === "product" ? DATA.products : DATA.categories, k = b.dataset.kind === "product" ? "id" : "name";
       arr.forEach(function (x) { if (x[k] === b.dataset.key) x.show = d.show; });
       render();
-      toast((d.show ? "Turned On" : "Turned Off") + (d.show && !d.synced ? " · shows on the website within ~30 min" : " · saved"));
+      toast((d.show ? "Turned On" : "Turned Off") + (d.show && !d.synced ? " · shows on the website within ~10 min" : " · saved"));
     });
   });
 })();
@@ -967,7 +1001,7 @@ td:first-child,th:first-child{padding-left:18px}
     A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft, variants: vars }).then(function (d) {
       b.disabled = false;
       if (!d.ok) { if (/Editor/.test(d.error || "")) document.getElementById("needs-edit").hidden = false; return A.toast(d.error || "Could not save.", true); }
-      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · shows on the website within ~30 min" : ""));
+      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · shows on the website within ~10 min" : ""));
       A.load(); A.tab("products");
     });
   });

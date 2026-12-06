@@ -15,8 +15,8 @@ try {
       'addons' => array_values(array_map(fn($id) => ['id' => $id, 'name' => $c['addons'][$id]['name'], 'price' => $c['addons'][$id]['price']],
         array_keys(array_filter($c['addons'] ?? [], fn($a) => in_array($slug, $a['on'], true)))))];
   }
-  header('Cache-Control: public, max-age=120');
-  bk_json(['ok' => true, 'products' => $out, 'free_minutes' => $c['settings']['free_minutes']]);
+  header('Cache-Control: public, max-age=30');
+  bk_json(['ok' => true, 'categories' => $c['categories'] ?? [], 'products' => $out, 'free_minutes' => $c['settings']['free_minutes']]);
 } catch (Throwable $e) {
   bk_json(['ok' => false], 503);
 }

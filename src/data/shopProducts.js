@@ -9,7 +9,8 @@ export const SHOP_ORIGIN = "https://fatehplumelec.com/shop";
 export const shopLink = (slug = "index", hash = "") => (slug === "index" ? `${SHOP_ORIGIN}/` : `${SHOP_ORIGIN}/${slug}.html`) + hash;
 
 // Departments: top level of the shop. banner = sample photo until Fateh supplies the final banners.
-export const shopDepartments = [
+// New departments typed in the admin panel (Categories tab, column Department) are added automatically below.
+const baseDepartments = [
   { slug: "bathroom", name: "Bathroom", intro: "Toilets, bidets, shower panels, faucets and vanities, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/bidet-installation-brampton.webp" },
   { slug: "kitchen", name: "Kitchen", intro: "Kitchen faucets, sinks and garbage disposals, supplied and installed.", banner: "https://fatehplumelec.com/assets/service-photos/kitchen-sink-installation-brampton.webp" },
   { slug: "electrical", name: "Electrical & Lighting", intro: "Light fixtures, switches and outlets, installed by our licensed electricians.", banner: "https://fatehplumelec.com/assets/service-photos/electrical-panel-upgrade-brampton.webp" },
@@ -193,6 +194,10 @@ const syncCats = (sync.categories || []).filter((c) => c.show && c.slug).sort((a
 export const shopCategories = syncCats.length
   ? syncCats.map((c) => ({ ...(baseCategories.find((b) => b.slug === c.slug) || {}), slug: c.slug, dept: c.dept, name: c.name, ...(c.intro ? { intro: c.intro } : {}) }))
   : baseCategories;
+// Departments: the three above plus any new one used by a shown category (added in the admin panel)
+export const shopDepartments = [...baseDepartments];
+for (const c of syncCats) if (c.dept && !shopDepartments.some((x) => x.slug === c.dept))
+  shopDepartments.push({ slug: c.dept, name: c.deptName || c.dept, intro: `${c.deptName || c.dept}, supplied and installed by our licensed team.`, banner: baseDepartments[0].banner });
 const syncProducts = (sync.products || []).filter((p) => p.slug && p.name && p.price != null && p.install != null && shopCategories.some((c) => c.slug === p.category));
 export const shopProducts = syncProducts.length
   ? syncProducts.filter((p) => p.show).map((p) => {

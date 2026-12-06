@@ -34,7 +34,7 @@ function shop_num($v): ?float {
  *  Columns are found by their header text, so the admin panel can add columns at the end. */
 function shop_catalog(): array {
   // v3: sale price, go-live date, colours (variants)
-  $cache = sys_get_temp_dir() . '/shop_catalog5_' . md5(SHOP_SHEET_ID) . '.json';
+  $cache = sys_get_temp_dir() . '/shop_catalog6_' . md5(SHOP_SHEET_ID) . '.json';
   if (@is_readable($cache) && filemtime($cache) > time() - SHOP_CACHE_SECONDS) {
     $c = json_decode((string) file_get_contents($cache), true);
     if (is_array($c)) return $c;
@@ -106,7 +106,10 @@ function shop_catalog(): array {
     if ($id === '' || $price === null || strtolower(trim((string) ($r[5] ?? 'yes'))) === 'no') continue;
     $addons[$id] = ['name' => (string) ($r[1] ?? $id), 'price' => $price, 'on' => array_values(array_filter(array_map('trim', explode(',', strtolower((string) ($r[4] ?? ''))))))];
   }
-  $out = ['products' => $products, 'settings' => $settings, 'promos' => $promos, 'addons' => $addons, 'at' => time()];
+  $cats = [];   // category slug => shown (Off in the panel hides its products at once)
+  foreach ($tab('Categories!A2:C100') as $r) if (trim((string) ($r[0] ?? '')) !== '')
+    $cats[trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(str_replace('&', ' ', (string) $r[0]))), '-')] = strtolower(trim((string) ($r[2] ?? 'yes'))) !== 'no';
+  $out = ['products' => $products, 'settings' => $settings, 'promos' => $promos, 'addons' => $addons, 'categories' => $cats, 'at' => time()];
   @file_put_contents($cache, json_encode($out));
   return $out;
 }
@@ -482,7 +485,7 @@ function shop_confirm_order(string $orderId): string {
     } catch (Throwable $e) { error_log('[shop] promo count: ' . $e->getMessage()); }
   }
   shop_sheet('PUT', '/values/' . rawurlencode("Orders!T$row") . '?valueInputOption=RAW', ['values' => [[$stockNote ?: 'No stock items']]]);
-  @unlink(sys_get_temp_dir() . '/shop_catalog5_' . md5(SHOP_SHEET_ID) . '.json');
+  @unlink(sys_get_temp_dir() . '/shop_catalog6_' . md5(SHOP_SHEET_ID) . '.json');
   bk_mail(BK_NOTIFY_TO, "Shop order PAID – $orderId – " . ($data[4] ?? ''), "Payment confirmed by Square.\n\nOrder: $orderId\nItems:\n" . ($data[9] ?? '')
     . "\nInstall time requested: " . ($data[8] ?? '') . "\nCustomer: " . ($data[4] ?? '') . ', ' . ($data[5] ?? '') . "\nAddress: " . ($data[7] ?? '')
     . "\n\nTotal paid: $" . number_format($paidTotal / 100, 2) . ($stockNote ? "\nStock: $stockNote" : '') . "\n\nConfirm the product with the supplier and the time with the customer.");

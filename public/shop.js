@@ -28,6 +28,7 @@
       // Turned Off in the admin panel: hide right away (the next site update removes it for good).
       document.querySelectorAll(".shop-card[data-slug]").forEach(function (el) {
         var p = d.products[el.dataset.slug]; if (p && p.show === false) el.hidden = true;
+        if (d.categories && d.categories[el.dataset.cat] === false) el.hidden = true;   // category turned Off in the panel
       });
       var pm = document.querySelector("[data-product]"), pp = pm && d.products[pm.dataset.product];
       if (pp && pp.show === false) {

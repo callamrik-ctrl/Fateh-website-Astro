@@ -71,7 +71,7 @@ for (const p of data.products) {
     ...(p.variants?.length ? { variants: p.variants.map((v) => ({ ...v, photo: v.photo ? `${p.slug}-${String(v.photo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toLowerCase()}.webp` : "" })) } : {}),
   });
 }
-const categories = (data.categories || []).map((c) => ({ slug: slugify(c.name), name: c.name, dept: deptSlug(c.dept), show: c.show, order: c.order, intro: c.intro }));
+const categories = (data.categories || []).map((c) => ({ slug: slugify(c.name), name: c.name, dept: deptSlug(c.dept), deptName: c.dept, show: c.show, order: c.order, intro: c.intro }));
 const next = JSON.stringify({ products, categories }, null, 2) + "\n";
 if (fs.existsSync(OUT) && fs.readFileSync(OUT, "utf8") === next) console.log("No changes.");
 else { fs.writeFileSync(OUT, next); console.log("shop-sync.json updated:", products.length, "products"); }

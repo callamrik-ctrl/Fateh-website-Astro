@@ -1,11 +1,11 @@
 name: Sync shop from Google Sheet and Drive
 
-# Every 30 minutes: reads the product sheet + "Fateh Shop Photos" folder (through fatehplumelec.com/shop/api/export.php,
+# Every 5 minutes (GitHub may start it a few minutes late): reads the product sheet + "Fateh Shop Photos" folder (through fatehplumelec.com/shop/api/export.php,
 # which holds no secrets here), converts new photos to WebP and commits only if something changed.
 # A commit to main makes Hostinger rebuild the site. Can also be run by hand from the Actions tab.
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
