@@ -68,7 +68,7 @@
     },
     {
       "slug": "two-piece-elongated-toilet",
-      "show": false,
+      "show": true,
       "category": "toilets-toilet-seats",
       "name": "Two-piece elongated toilet, white",
       "brand": "[Brand]",
@@ -90,7 +90,7 @@
     },
     {
       "slug": "single-handle-bathroom-faucet-chrome",
-      "show": false,
+      "show": true,
       "category": "bathroom-faucets",
       "name": "Single-handle bathroom faucet, chrome",
       "brand": "[Brand]",
