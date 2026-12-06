@@ -245,7 +245,7 @@ function adm_ai_fill(array $facts, string $text, string $imgB64 = '', string $im
   $ch = curl_init('https://api.anthropic.com/v1/messages');
   curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 90,
     CURLOPT_HTTPHEADER => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
-    CURLOPT_POSTFIELDS => json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 1200, 'messages' => [['role' => 'user', 'content' => $content]]], JSON_INVALID_UTF8_SUBSTITUTE)]);
+    CURLOPT_POSTFIELDS => json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 3000, 'messages' => [['role' => 'user', 'content' => $content]]], JSON_INVALID_UTF8_SUBSTITUTE)]);
   $raw = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
   $r = json_decode((string) $raw, true);
   if ($code !== 200) {
@@ -253,9 +253,12 @@ function adm_ai_fill(array $facts, string $text, string $imgB64 = '', string $im
     error_log('[shop-admin] ai: ' . $GLOBALS['ADM_AI_ERR']);
     return null;
   }
-  $out = (string) ($r['content'][0]['text'] ?? '');
+  $out = '';
+  foreach ((array) ($r['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $out .= (string) ($blk['text'] ?? '');
+  $out = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($out));
   if (preg_match('/\{.*\}/s', $out, $m)) { $j = json_decode($m[0], true); if (is_array($j)) return $j; }
-  $GLOBALS['ADM_AI_ERR'] = 'Claude did not return product details.';
+  $GLOBALS['ADM_AI_ERR'] = 'Claude did not return product details (' . ($r['stop_reason'] ?? '?') . '): ' . mb_substr(preg_replace('/\s+/', ' ', $out), 0, 160);
+  error_log('[shop-admin] ai reply: ' . mb_substr($out, 0, 2000));
   return null;
 }
 
