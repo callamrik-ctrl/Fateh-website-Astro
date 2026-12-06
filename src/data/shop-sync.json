@@ -249,6 +249,30 @@
           "md5": ""
         }
       ]
+    },
+    {
+      "slug": "delta-in2ition-2-in-1-handheld-shower-head",
+      "show": true,
+      "category": "shower-heads",
+      "name": "Delta In2ition 2-in-1 Handheld Shower Head",
+      "brand": "Delta",
+      "model": "In2ition",
+      "short": "Two showers in one: a fixed shower head and a handheld shower that work together or on their own. Detach the hand shower to rinse hair, clean the tub or bathe kids and pets, then dock it back in place. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2-in-1 design: shower head and hand shower work together or separately",
+        "4 spray settings, including massage and pause",
+        "Soft rubber spray nozzles that wipe clean of mineral build-up",
+        "Flexible hose for easy rinsing",
+        "Fits a standard shower arm"
+      ],
+      "finish": "Chrome",
+      "size": "Fits a standard 1/2 in shower arm",
+      "warranty": "Delta manufacturer warranty",
+      "returns": "",
+      "price": 49.99,
+      "install": 120,
+      "photos": [],
+      "sku": "FPE-SHO-24801"
     }
   ],
   "categories": [
@@ -256,6 +280,7 @@
       "slug": "toilets-toilet-seats",
       "name": "Toilets & Toilet Seats",
       "dept": "bathroom",
+      "deptName": "Bathroom",
       "show": true,
       "order": 1,
       "intro": "Toilets and seats we supply and install."
@@ -264,6 +289,7 @@
       "slug": "bidets",
       "name": "Bidets",
       "dept": "bathroom",
+      "deptName": "Bathroom",
       "show": true,
       "order": 2,
       "intro": "Bidet seats and attachments, installed by our plumbers."
@@ -272,6 +298,7 @@
       "slug": "shower-panels",
       "name": "Shower Panels",
       "dept": "bathroom",
+      "deptName": "Bathroom",
       "show": true,
       "order": 3,
       "intro": "Shower panels and systems, supplied and installed."
@@ -280,6 +307,7 @@
       "slug": "bathroom-faucets",
       "name": "Bathroom Faucets",
       "dept": "bathroom",
+      "deptName": "Bathroom",
       "show": true,
       "order": 4,
       "intro": "Bathroom faucets with professional installation."
@@ -288,6 +316,7 @@
       "slug": "vanities",
       "name": "Vanities",
       "dept": "bathroom",
+      "deptName": "Bathroom",
       "show": true,
       "order": 5,
       "intro": "Bathroom vanities, supplied and installed."
@@ -296,6 +325,7 @@
       "slug": "kitchen-faucets",
       "name": "Kitchen Faucets",
       "dept": "kitchen",
+      "deptName": "Kitchen",
       "show": true,
       "order": 6,
       "intro": "Kitchen faucets with professional installation."
@@ -304,6 +334,7 @@
       "slug": "kitchen-sinks",
       "name": "Kitchen Sinks",
       "dept": "kitchen",
+      "deptName": "Kitchen",
       "show": true,
       "order": 7,
       "intro": "Kitchen sinks, supplied and installed."
@@ -312,6 +343,7 @@
       "slug": "garbage-disposals",
       "name": "Garbage Disposals",
       "dept": "kitchen",
+      "deptName": "Kitchen",
       "show": true,
       "order": 8,
       "intro": "Garbage disposals, supplied and installed."
@@ -320,6 +352,7 @@
       "slug": "light-fixtures",
       "name": "Light Fixtures",
       "dept": "electrical",
+      "deptName": "Electrical & Lighting",
       "show": true,
       "order": 9,
       "intro": "Ceiling lights, pot lights and fixtures, installed by licensed electricians."
@@ -328,9 +361,19 @@
       "slug": "switches-outlets",
       "name": "Switches & Outlets",
       "dept": "electrical",
-      "show": false,
+      "deptName": "Electrical & Lighting",
+      "show": true,
       "order": 10,
       "intro": "Smart switches, dimmers and outlets, installed by licensed electricians."
+    },
+    {
+      "slug": "shower-heads",
+      "name": "Shower Heads",
+      "dept": "bathroom",
+      "deptName": "Bathroom",
+      "show": true,
+      "order": 11,
+      "intro": "Shower heads and hand showers, supplied and installed by our licensed plumbers."
     }
   ]
 }
