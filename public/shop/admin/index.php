@@ -83,7 +83,8 @@ td:first-child,th:first-child{padding-left:18px}
 .form{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
 .form .col{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .form aside{flex:1 1 320px;min-width:0;position:sticky;top:12px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end}
+.grid2 > .sec-t,.grid2 > .full{align-self:start}
 .sec-t{font-weight:600;margin-bottom:2px}
 .full{grid-column:1/-1}
 .heading{background:#f8fafc;border-radius:8px;padding:12px}.heading b{display:block;font-size:18px;margin-top:4px}
@@ -231,7 +232,7 @@ td:first-child,th:first-child{padding-left:18px}
             </div>
             <div class="card grid2">
               <div class="full sec-t">1. Product name (page heading)</div>
-              <label class="field">Category <span class="req">*</span><select name="category" required></select></label>
+              <label class="field"><span>Category <span class="req">*</span></span><select name="category" required></select></label>
               <div class="field">Department<div class="inp" id="dept-show" style="background:#f8fafc">–</div></div>
               <div class="full" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end" id="newcat" hidden>
                 <label class="field" style="flex:1 1 180px">New category name<input class="inp" name="nc_name"></label>
@@ -239,7 +240,7 @@ td:first-child,th:first-child{padding-left:18px}
                 <button type="button" class="btn-line" data-savecat>Add category</button>
               </div>
               <div class="full"><button type="button" class="link" data-newcat>+ Add a new category</button></div>
-              <label class="field">Product type <span class="req">*</span><input name="type" placeholder="e.g. Kitchen Faucet" required></label>
+              <label class="field"><span>Product type <span class="req">*</span></span><input name="type" placeholder="e.g. Kitchen Faucet" required></label>
               <div class="field">SKU (automatic)<div class="inp" id="sku-show" style="background:#f8fafc;font-weight:600">Given on first save · never repeats</div></div>
               <label class="field">Brand (optional)<input name="brand"></label>
               <label class="field">Model # (optional)<input name="model"></label>
@@ -265,7 +266,7 @@ td:first-child,th:first-child{padding-left:18px}
               <div class="full sec-t">4. Price</div>
               <label class="field">Your cost (private)<input name="cost" type="number" step="0.01" min="0"></label>
               <label class="field">Home Depot price (private)<input name="hd" type="number" step="0.01" min="0"></label>
-              <label class="field">Our price <span class="req">*</span><input name="price" type="number" step="0.01" min="0" required></label>
+              <label class="field"><span>Our price <span class="req">*</span></span><input name="price" type="number" step="0.01" min="0" required></label>
               <label class="field" data-nosale>Sale price (optional)<input name="sale" type="number" step="0.01" min="0"></label>
               <label class="field" data-nosale>Sale ends<input name="sale_ends" type="date"></label>
               <div class="note full" data-nosale>Customers see the regular price crossed out until the end date; then it goes back by itself.</div>
@@ -282,7 +283,7 @@ td:first-child,th:first-child{padding-left:18px}
 
             <div class="card grid2">
               <div class="full sec-t">5. Installation (labour – never discounted by promo codes)</div>
-              <label class="field">Installation price <span class="req">*</span><input name="install" type="number" step="0.01" min="0" required></label>
+              <label class="field"><span>Installation price <span class="req">*</span></span><input name="install" type="number" step="0.01" min="0" required></label>
               <div class="field">Each extra unit, same visit<div class="inp" id="extra" style="background:#f8fafc">–</div></div>
               <label class="field">Install time (hours)<input name="hours" type="number" step="0.25" min="0"></label>
             </div>
@@ -292,7 +293,6 @@ td:first-child,th:first-child{padding-left:18px}
               <label class="field">Size / dimensions<input name="size"></label>
               <label class="field">Finish / colour<input name="finish"></label>
               <label class="field">Warranty<input name="warranty"></label>
-              <label class="field">Returns<input name="returns"></label>
             </div>
 
             <div class="card grid2">
@@ -460,9 +460,11 @@ td:first-child,th:first-child{padding-left:18px}
         <span style="background:var(--blue);color:#fff;text-align:center;border-radius:10px;padding:14px;font-weight:700">Buy &amp; Book Installation</span>
       </div>
     </div>
+    <div id="pv-money" style="display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 16px;background:#f8fafc;border-top:1px solid var(--line);font-size:14px"></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:16px;border-top:1px solid var(--line)">
       <button type="button" class="btn-line" data-pv-back>← Go back &amp; edit</button>
-      <button type="button" class="btn" data-save style="background:#16a34a">Save</button>
+      <button type="button" class="btn-line" data-save>Save</button>
+      <button type="button" class="btn" data-golive style="background:#16a34a">Go live now</button>
     </div>
   </div>
 </div>
@@ -600,7 +602,9 @@ td:first-child,th:first-child{padding-left:18px}
         "<td><div class='st3' role='group' aria-label='Status of " + esc(p.name) + "'>" + [["yes", "Live"], ["oos", "Out of stock"], ["no", "Off"]].map(function (o) {
           return "<button type='button' class='" + o[0] + (p.status === o[0] ? " on" : "") + "' data-state='" + o[0] + "' data-key='" + esc(p.id) + "' aria-pressed='" + (p.status === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div>" +
         (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
-        "<td><button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button></td></tr>";
+        "<td><div style='display:flex;flex-direction:column;gap:6px;align-items:stretch'><button type='button' class='btn' data-pview='" + esc(p.id) + "' style='padding:8px 12px'>Preview</button>" +
+        "<button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button>" +
+        (/^https?:\/\//.test(p.link || "") ? "<a class='btn-line' href='" + esc(p.link) + "' target='_blank' rel='noopener noreferrer' style='text-align:center;text-decoration:none;color:#0f172a'>Supplier ↗</a>" : "") + "</div></td></tr>";
     }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
 
     $("#cats").innerHTML = DATA.categories.map(function (c) {
@@ -779,7 +783,7 @@ td:first-child,th:first-child{padding-left:18px}
 <script>
 (function () {
   var A = window.ADM, F = document.getElementById("pf"), $ = function (s) { return document.querySelector(s); };
-  var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false;
+  var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false, fromList = false;
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
   function pid() { return cur ? cur.id : draft; }
   function heading() {
@@ -824,7 +828,7 @@ td:first-child,th:first-child{padding-left:18px}
   function open(p) {
     cur = p || null; draft = p ? "" : "draft-" + Math.random().toString(36).slice(2, 10);
     F.reset(); fillCats(p ? p.category : "");
-    ["type", "brand", "model", "feature", "short", "cost", "hd", "price", "install", "hours", "size", "finish", "warranty", "returns", "supplier_sku", "link", "notes"]
+    ["type", "brand", "model", "feature", "short", "cost", "hd", "price", "install", "hours", "size", "finish", "warranty", "supplier_sku", "link", "notes"]
       .forEach(function (k) { if (p && p[k] != null) F[k].value = p[k]; });
     if (p) F.features.value = String(p.features || "").split("|").map(function (x) { return x.trim(); }).filter(Boolean).join("\n");
     if (p && !p.type) F.type.value = "";
@@ -847,6 +851,8 @@ td:first-child,th:first-child{padding-left:18px}
     var ed = e.target.closest("[data-edit]");
     if (ed) { var p = A.data().products.find(function (x) { return x.id === ed.dataset.edit; }); if (p) open(p); }
     if (e.target.closest("[data-add]")) open(null);
+    var pvb = e.target.closest("[data-pview]");
+    if (pvb) { var pp = A.data().products.find(function (x) { return x.id === pvb.dataset.pview; }); if (pp) { open(pp); fromList = true; $("[data-preview]").click(); } }
     if (e.target.closest("[data-back]")) A.tab("products");
   });
 
@@ -959,7 +965,7 @@ td:first-child,th:first-child{padding-left:18px}
   // ---- preview + save ----
   function fields() {
     var f = {};
-    ["category", "type", "brand", "model", "feature", "short", "cost", "hd", "price", "install", "hours", "size", "finish", "warranty", "returns", "supplier_sku", "link", "notes"]
+    ["category", "type", "brand", "model", "feature", "short", "cost", "hd", "price", "install", "hours", "size", "finish", "warranty", "supplier_sku", "link", "notes"]
       .forEach(function (k) { f[k] = F[k].value.trim(); });
     f.features = F.features.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).join(" | ");
     f.name = heading(); f.show = show === "oos" ? "oos" : show === "yes";
@@ -989,20 +995,26 @@ td:first-child,th:first-child{padding-left:18px}
     $("#pv-install").textContent = A.money(num(f.install));
     $("#pv-short").textContent = f.short;
     $("#pv-features").innerHTML = f.features ? f.features.split(" | ").map(function (x) { return "<li>" + A.esc(x) + "</li>"; }).join("") : "";
-    $("#pv-specs").innerHTML = [["Size", f.size || f.feature], ["Finish", f.finish], ["Warranty", f.warranty], ["Returns", f.returns]]
+    $("#pv-specs").innerHTML = [["Size", f.size || f.feature], ["Finish", f.finish], ["Warranty", f.warranty]]
       .filter(function (r) { return r[1]; }).map(function (r) { return "<b>" + r[0] + ":</b> " + A.esc(r[1]); }).join("<br>");
-    $("#pv-img").innerHTML = photos.length ? "<img src='api.php?thumb=" + photos[0] + "' alt=''>" : "No photo yet";
-    $("[data-save]").textContent = f.show === true ? "Save & show on website" : (f.show === "oos" ? "Save (shown as out of stock)" : "Save (stays Off)");
+    $("#pv-img").innerHTML = "<img src='" + (photos.length ? "api.php?thumb=" + photos[0] : "/assets/shop/product-photos-coming-soon.webp") + "' alt=''>";
+    $("[data-save]").textContent = f.show === true ? "Save (Live)" : (f.show === "oos" ? "Save (shown as out of stock)" : "Save (stays Off)");
+    $("[data-golive]").hidden = f.show === true;
+    // Private money check (only you see this)
+    var pr = num(f.price) || 0, co = num(f.cost), ins = num(f.install) || 0, tot = pr + ins, fee = tot * 0.028 + 0.30, mg = co == null ? null : pr - co;
+    $("#pv-money").innerHTML = "<b>Only you see this:</b><span>Your cost " + A.money(co) + "</span><span>Margin <b class='" + (mg != null && mg <= co * 0.1 ? "warn" : "pos") + "'>" + A.money(mg) + "</b></span>" +
+      "<span>Square cut " + A.money(fee) + "</span><span>In your pocket <b class='pos'>" + A.money(tot - fee) + "</b></span>" + (cur && cur.waiting ? "<span class='warn'>" + cur.waiting + " customers waiting</span>" : "");
     $("#pv").hidden = false;
   });
-  $("[data-pv-back]").addEventListener("click", function () { $("#pv").hidden = true; });
+  $("[data-pv-back]").addEventListener("click", function () { $("#pv").hidden = true; fromList = false; });
+  $("[data-golive]").addEventListener("click", function () { setShow("yes"); $("[data-save]").click(); });
   $("[data-save]").addEventListener("click", function () {
     var f = check(); if (!f) return; var b = this; b.disabled = true;
     A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft, variants: vars }).then(function (d) {
       b.disabled = false;
       if (!d.ok) { if (/Editor/.test(d.error || "")) document.getElementById("needs-edit").hidden = false; return A.toast(d.error || "Could not save.", true); }
-      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · shows on the website within ~10 min" : ""));
-      A.load(); A.tab("products");
+      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · Live – on the website within ~10 min" : ""));
+      A.load(); A.tab(fromList ? "products" : "products"); fromList = false;
     });
   });
 })();

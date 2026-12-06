@@ -185,7 +185,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             </div>
           )}
           <div class="pd-main">
-            {p.photos.length ? <img id="pd-main-img" src={photoUrl(p, p.photos[0])} alt={`${p.name}, ${p.finish}`} width="800" height="800" /> : <img id="pd-main-img" src={NO_PHOTO} alt="Photo coming soon" width="800" height="800" />}
+            {p.photos.length ? <img id="pd-main-img" src={photoUrl(p, p.photos[0])} alt={`${p.name}, ${p.finish}`} width="800" height="800" /> : <img id="pd-main-img" src={NO_PHOTO} alt="Product photos coming soon" width="800" height="800" />}
             <ShopRibbon size="shop-ribbon-lg" />
             {p.photos.length > 0 && <button type="button" class="pd-zoom" data-zoom aria-label="View larger photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>}
           </div>
@@ -295,7 +295,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             <dt>Finish</dt><dd>{p.finish}</dd>
             <dt>Size</dt><dd>{p.size}</dd>
             <dt>Warranty</dt><dd>{p.warranty}</dd>
-            <dt>Returns</dt><dd>{p.returns}. Installed products are not returnable. <a href={shopLink("help", "#returns")}>Returns &amp; cancellations</a></dd>
+            <dt>Cancellations</dt><dd>Sold with installation. Our <a href={shopLink("help", "#returns")}>cancellation &amp; refund policy</a> applies; installed products can't be returned.</dd>
             <dt>SKU</dt><dd>{p.sku}</dd>
           </dl>
         </div>

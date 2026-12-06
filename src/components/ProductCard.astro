@@ -7,7 +7,7 @@ const img = p.photos[0];
 ---
 <article class={small ? "shop-card shop-card-sm" : "shop-card"} data-slug={p.slug} data-cat={p.category} data-dept={cat?.dept} data-name={`${p.name} ${cat?.name ?? ""} ${deptOf(cat?.dept)?.name ?? ""} ${p.features.join(" ")} ${p.finish}`.toLowerCase()}>
   <a class="shop-card-img" href={shopLink(p.slug)} tabindex="-1" aria-hidden="true">
-    {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <img src={NO_PHOTO} alt="Photo coming soon" loading="lazy" decoding="async" width="400" height="400" />}
+    {img ? <img src={photoUrl(p, img)} alt="" loading="lazy" decoding="async" width="400" height="400" /> : <img src={NO_PHOTO} alt="Product photos coming soon" loading="lazy" decoding="async" width="400" height="400" />}
     <ShopRibbon />
   </a>
   <div class="shop-card-body">

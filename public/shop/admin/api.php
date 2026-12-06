@@ -140,7 +140,7 @@ switch ($action) {
       // First save: add the new columns (Product type, Main feature, Our SKU) at the end of the header row.
       $add = [];
       foreach (ADM_NEW_HEADERS as $k => $label) if ($col[$k] === null) { $col[$k] = count($head); $head[] = $label; $add[] = ['range' => 'Products!' . adm_col_letter($col[$k]) . '1', 'values' => [[$label]]]; }
-      if ($add) bk_api('POST', adm_sheet_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => $add]);
+      if ($add) { adm_ensure_cols('Products', count($head) + 2); bk_api('POST', adm_sheet_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => $add]); }
       $ids = []; $skus = []; $rowNo = null; $last = 1;
       foreach ($sh['rows'] as $i => $r) {
         $rid = trim((string) ($r[$col['id']] ?? ''));

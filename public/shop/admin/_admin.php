@@ -248,3 +248,15 @@ function adm_ai_fill(array $facts, string $text): ?array {
   } catch (Throwable $e) { error_log('[shop-admin] ai: ' . $e->getMessage()); }
   return null;
 }
+
+/** Makes sure a tab has at least $cols columns (Google Sheets refuses writes past the grid edge). */
+function adm_ensure_cols(string $title, int $cols): void {
+  $meta = bk_api('GET', adm_sheet_url('', ['fields' => 'sheets.properties(sheetId,title,gridProperties.columnCount)']));
+  foreach ($meta['sheets'] ?? [] as $sh) {
+    $p = $sh['properties'] ?? [];
+    if (($p['title'] ?? '') !== $title) continue;
+    $have = (int) ($p['gridProperties']['columnCount'] ?? 0);
+    if ($have < $cols) bk_api('POST', adm_sheet_url(':batchUpdate'), ['requests' => [['appendDimension' => ['sheetId' => $p['sheetId'], 'dimension' => 'COLUMNS', 'length' => $cols - $have]]]]);
+    return;
+  }
+}
