@@ -202,7 +202,7 @@ const syncProducts = (sync.products || []).filter((p) => p.slug && p.name && p.p
 export const shopProducts = syncProducts.length
   ? syncProducts.filter((p) => p.show).map((p) => {
       const b = baseProducts.find((x) => x.slug === p.slug) || { sample: false, installIncludes: [] };
-      const out = { ...b };
+      const out = { ...b, slug: p.slug };   // products added in the admin panel have no base entry
       for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes", "sku", "variants"]) if (filled(p[k])) out[k] = p[k];
       out.photos = p.photos?.length ? p.photos.map((f) => f.file) : (b.photos || []);
       out.features = out.features || [];
@@ -219,6 +219,8 @@ export const deptOf = (slug) => shopDepartments.find((d) => d.slug === slug);
 export const catsIn = (dept) => shopCategories.filter((c) => c.dept === dept);
 export const productsInDept = (dept) => shopProducts.filter((p) => catOf(p.category)?.dept === dept);
 export const productsIn = (slug) => shopProducts.filter((p) => p.category === slug);
+// Shown wherever a product has no photo yet
+export const NO_PHOTO = `${SITE}/assets/shop/photo-coming-soon.svg`;
 export const photoUrl = (p, file) => `${SITE}/assets/shop/${p.slug}/${file}`;
 
 // Simple line icons for categories that have no product photo yet.
