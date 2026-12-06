@@ -9,7 +9,18 @@
     fetch(API + "catalog.php").then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !d.ok) return;
       document.querySelectorAll("[data-live-price]").forEach(function (el) {
-        var p = d.products[el.dataset.livePrice]; if (p && p.price != null) el.textContent = dollars(p.price);
+        var p = d.products[el.dataset.livePrice]; if (!p || p.price == null) return;
+        el.textContent = dollars(p.price);
+        if (p.regular) {   // on sale: show the regular price crossed out
+          var was = el.parentNode.querySelector("[data-was]");
+          if (!was) { was = document.createElement("s"); was.setAttribute("data-was", ""); el.parentNode.insertBefore(was, el.nextSibling); el.parentNode.insertBefore(document.createTextNode(" "), was); }
+          was.textContent = dollars(p.regular); was.hidden = false;
+          var note = document.querySelector("[data-sale-note]");
+          if (note && el.closest("[data-product]") && p.sale_ends) {
+            note.textContent = "Sale ends " + new Date(p.sale_ends + "T12:00:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+            note.hidden = false;
+          }
+        }
       });
       document.querySelectorAll("[data-live-install]").forEach(function (el) {
         var p = d.products[el.dataset.liveInstall]; if (p && p.install != null) el.textContent = dollars(p.install);
@@ -186,7 +197,7 @@
       e.preventDefault();
       var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; sum.hidden = true;
-      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+      fetch(API + "quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: box.dataset.quote, variant: box.dataset.variant || "", address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
@@ -249,7 +260,7 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
-      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, address: document.getElementById("pd-address").value.trim(),
+      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, variant: document.querySelector("[data-quote]").dataset.variant || "", address: document.getElementById("pd-address").value.trim(),
         lat: (document.querySelector("[data-quote-form] input[name=lat]") || {}).value || null, lng: (document.querySelector("[data-quote-form] input[name=lng]") || {}).value || null };
       f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
       if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
@@ -291,4 +302,17 @@
     }
     try { localStorage.setItem(key, JSON.stringify([me].concat(others).slice(0, 10))); } catch (e) {}
   }
+
+  // Colour choice: price, SKU, model and photo follow the chosen colour; the quote is worked out again.
+  document.querySelectorAll(".pd-swatches [data-variant]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".pd-swatches [data-variant]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      var box = document.querySelector("[data-quote]"); if (box) box.dataset.variant = b.dataset.variant;
+      var set = function (sel, v) { var el = document.querySelector(sel); if (el && v) el.textContent = v; };
+      set("[data-colour-name]", b.dataset.vColour); set(".pd-bigprice [data-live-price]", b.dataset.vPrice); set("[data-sku]", b.dataset.vSku);
+      var img = document.getElementById("pd-main-img"); if (img && b.dataset.vPhoto) img.src = b.dataset.vPhoto;
+      var qf = document.querySelector("[data-quote-form]"), addr = document.getElementById("pd-address");
+      if (qf && addr && addr.value.trim().length > 5) { if (qf.requestSubmit) qf.requestSubmit(); else qf.dispatchEvent(new Event("submit", { cancelable: true })); }
+    });
+  });
 })();

@@ -7,7 +7,11 @@ try {
   $out = [];
   foreach ($c['products'] as $slug => $p) {
     if ($p['price'] === null) continue;
-    $out[$slug] = ['show' => $p['show'], 'price' => $p['price'], 'install' => $p['install']];
+    $now = shop_price_now($p, $p['variants'][0]['code'] ?? '');
+    $onSale = !$p['variants'] && $now && $now['price'] < $p['price'];
+    $out[$slug] = ['show' => $p['show'], 'price' => $now ? $now['price'] : $p['price'], 'install' => $p['install'],
+      'regular' => $onSale ? $p['price'] : null, 'sale_ends' => $onSale ? $p['sale_ends'] : null,
+      'variants' => array_map(fn($v) => ['code' => $v['code'], 'price' => (float) $v['price']], $p['variants'])];
   }
   header('Cache-Control: public, max-age=120');
   bk_json(['ok' => true, 'products' => $out, 'free_minutes' => $c['settings']['free_minutes']]);

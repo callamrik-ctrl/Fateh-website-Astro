@@ -99,6 +99,12 @@ td:first-child,th:first-child{padding-left:18px}
 .pv .info{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:10px}
 .pv h2{margin:0;font-size:28px;line-height:1.2}
 .req{color:var(--red)}
+.var{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end}
+.var input[type=color]{height:42px;padding:2px;width:100%}
+.var .vsku{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;font-weight:600;font-size:13px}
+.stk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 8px;background:#f1f5f9;color:#334155;white-space:nowrap}
+.stk.low{background:#fef3c7;color:#78350f}
+.stk button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 7px;font-weight:700}
 .setup code{background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:2px 6px;word-break:break-all}
 </style>
 </head>
@@ -174,6 +180,11 @@ td:first-child,th:first-child{padding-left:18px}
         <div class="card stat"><div class="k">Sales this month</div><div class="v">–</div><small>Comes with orders (next part)</small></div>
       </section>
 
+      <section class="card stack" data-show="overview" style="gap:10px" id="upcoming-sec" hidden>
+        <div style="font-weight:600">Coming up</div>
+        <div id="upcoming" class="stack" style="gap:8px"></div>
+      </section>
+
       <section class="card" style="padding:0;overflow:hidden" data-show="overview products">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)">
           <div><div style="font-weight:600;font-size:16px">Products</div><div class="note">From your Google Sheet · Square online fee 2.8% + 30¢ on product + installation · <span id="at"></span></div></div>
@@ -187,8 +198,8 @@ td:first-child,th:first-child{padding-left:18px}
         </div>
         <div class="tablebox">
           <table>
-            <thead><tr><th>Product</th><th>Your cost → Price</th><th>Margin</th><th>Installation</th><th>Square cut</th><th>In your pocket</th><th>Live / Off</th><th></th></tr></thead>
-            <tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody>
+            <thead><tr><th>Product</th><th>Your cost → Price</th><th>Margin</th><th>Installation</th><th>Square cut</th><th>In your pocket</th><th>Stock</th><th>Live / Off</th><th></th></tr></thead>
+            <tbody id="rows"><tr><td colspan="9">Loading…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -200,6 +211,11 @@ td:first-child,th:first-child{padding-left:18px}
         </div>
         <form class="form" id="pf" novalidate>
           <div class="col">
+            <div class="card stack" style="gap:10px;background:#eff6ff;border-color:#bfdbfe">
+              <div class="sec-t" style="color:#1e3a8a">Fill from a link</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" name="fetch_url" placeholder="Paste the supplier or brand product link" style="flex:1 1 280px"><button type="button" class="btn" data-fetch>Get data</button></div>
+              <div class="note" id="fetch-note">Fills brand, model, description and specs from the page. Always check before saving – some websites block this.</div>
+            </div>
             <div class="card grid2">
               <div class="full sec-t">1. Product name (page heading)</div>
               <label class="field">Category <span class="req">*</span><select name="category" required></select></label>
@@ -237,6 +253,18 @@ td:first-child,th:first-child{padding-left:18px}
               <label class="field">Your cost (private)<input name="cost" type="number" step="0.01" min="0"></label>
               <label class="field">Home Depot price (private)<input name="hd" type="number" step="0.01" min="0"></label>
               <label class="field">Our price <span class="req">*</span><input name="price" type="number" step="0.01" min="0" required></label>
+              <label class="field" data-nosale>Sale price (optional)<input name="sale" type="number" step="0.01" min="0"></label>
+              <label class="field" data-nosale>Sale ends<input name="sale_ends" type="date"></label>
+              <div class="note full" data-nosale>Customers see the regular price crossed out until the end date; then it goes back by itself.</div>
+              <div class="note full" id="price-vnote" hidden>This product has colours: each colour's own price is used, and the first colour's price shows in lists. Sale price is not used with colours.</div>
+            </div>
+
+            <div class="card stack" style="gap:12px">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+                <div><div class="sec-t">Colours / variants</div><div class="note">Only if it comes in more than one colour. Each has its own price, cost, model #, SKU and photo.</div></div>
+                <button type="button" class="btn-line" data-addvar style="color:var(--blue);border-color:var(--blue)">+ Add colour</button>
+              </div>
+              <div class="stack" style="gap:10px" id="vars"></div>
             </div>
 
             <div class="card grid2">
@@ -262,8 +290,17 @@ td:first-child,th:first-child{padding-left:18px}
             </div>
 
             <div class="card stack" style="gap:10px">
+              <div class="sec-t">Stock</div>
+              <div class="seg" id="seg-stock"><button type="button" data-v="0" class="on">Pick up from supplier</button><button type="button" data-v="1">We keep it in stock</button></div>
+              <label class="field" id="stock-qty" hidden style="max-width:220px">Pieces on hand<input name="stock" type="number" min="0" step="1"></label>
+              <div class="note" id="stock-note" hidden>Use the −1 button on the product list when one is used. At 1 left you get an email. At 0 it goes back to "pick up from supplier" – the shop never shows it as out of stock.</div>
+            </div>
+
+            <div class="card stack" style="gap:10px">
               <div class="sec-t">7. Show on website</div>
               <div class="seg" id="seg-show"><button type="button" data-v="1">Live</button><button type="button" data-v="0" class="on">Off (hidden)</button></div>
+              <label class="field" style="max-width:260px">Go live on (optional – leave empty for now)<input name="golive" type="date"></label>
+              <div class="note">With a date and "Live", the product appears by itself on that day.</div>
             </div>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -389,7 +426,7 @@ td:first-child,th:first-child{padding-left:18px}
   document.querySelectorAll("[data-tab]").forEach(function (b) {
     b.addEventListener("click", function () { TAB = b.dataset.tab;
       document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x === b); });
-      document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(TAB) < 0; });
+      document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(TAB) < 0 || (sec.id === "upcoming-sec" && !sec.dataset.has); });
     });
   });
 
@@ -414,6 +451,16 @@ td:first-child,th:first-child{padding-left:18px}
     var P = DATA.products, live = P.filter(function (p) { return p.show; }).length;
     $("#s-total").textContent = P.length; $("#s-live").textContent = live; $("#s-off").textContent = P.length - live;
     $("#s-sample").textContent = P.filter(function (p) { return p.sample; }).length;
+    var up = [];
+    P.forEach(function (p) {
+      if (p.scheduled) up.push([p.golive, "<b>" + esc(p.name) + "</b> goes live on " + esc(p.golive)]);
+      if (p.sale && p.sale_ends >= DATA.today) up.push([p.sale_ends, "<b>" + esc(p.name) + "</b> sale " + money(p.sale) + " ends " + esc(p.sale_ends)]);
+      if (p.stock === 1) up.push(["0", "<b>" + esc(p.name) + "</b>: only 1 left in stock"]);
+    });
+    up.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    $("#upcoming").innerHTML = up.map(function (u) { return "<div class='note' style='font-size:13px'>" + u[1] + "</div>"; }).join("");
+    $("#upcoming-sec").dataset.has = up.length ? "1" : "";
+    if (TAB === "overview") $("#upcoming-sec").hidden = !up.length;
 
     var q = $("#q").value.trim().toLowerCase(), d = $("#f-dept").value, c = $("#f-cat").value;
     var list = P.filter(function (p) {
@@ -424,16 +471,20 @@ td:first-child,th:first-child{padding-left:18px}
     $("#rows").innerHTML = list.length ? list.map(function (p) {
       var low = p.margin != null && p.cost != null && p.margin <= p.cost * 0.1;
       return "<tr><td><div class='pname'>" + esc(p.name) + (p.sample ? "<span class='tag'>Sample</span>" : "") + "</div>" +
-        "<div class='psub'>" + esc([p.brand, p.model].filter(Boolean).join(" · ")) + "</div><div class='psub'>" + esc(p.category) + " · " + esc(p.id) + "</div></td>" +
+        "<div class='psub'>" + esc([p.brand, p.model, p.sku].filter(Boolean).join(" · ")) + "</div><div class='psub'>" + esc(p.category) + " · " + esc(p.id) + "</div>" +
+        (p.variants && p.variants.length ? "<div class='psub' style='color:var(--blue);font-weight:600'>" + p.variants.length + " colours: " + esc(p.variants.map(function (v) { return v.colour; }).join(", ")) + "</div>" : "") +
+        (p.scheduled ? "<div class='psub warn'>Goes live " + esc(p.golive) + "</div>" : "") +
+        (p.sale && p.sale_ends >= DATA.today ? "<div class='psub warn'>Sale " + money(p.sale) + " until " + esc(p.sale_ends) + "</div>" : "") + "</td>" +
         "<td>" + money(p.cost) + " → <b>" + money(p.price) + "</b></td>" +
         "<td class='" + (low ? "warn" : "pos") + "'>" + money(p.margin) + (low ? "<div class='psub warn'>Low margin – no promo</div>" : "") + "</td>" +
         "<td>" + money(p.install) + "</td>" +
         "<td class='fee'>" + (p.fee == null ? "—" : money(p.fee) + " <span class='psub'>(" + ((p.fee / (p.price + p.install)) * 100).toFixed(1) + "%)</span>") + "</td>" +
         "<td class='pos'>" + money(p.net) + "</td>" +
+        "<td>" + (p.stock != null ? "<span class='stk" + (p.stock <= 1 ? " low" : "") + "'>" + p.stock + " in stock <button type='button' data-minus='" + esc(p.id) + "' aria-label='One used'>−1</button></span>" : "<span class='stk'>Supplier</span>") + "</td>" +
         "<td><button type='button' class='sw" + (p.show ? " on" : "") + "' data-kind='product' data-key='" + esc(p.id) + "' aria-pressed='" + p.show + "' aria-label='Show " + esc(p.name) + " on website'></button>" +
         "<div class='swlbl'>" + (p.show ? "Live" : "Off") + "</div></td>" +
         "<td><button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button></td></tr>";
-    }).join("") : "<tr><td colspan='8'>No products match.</td></tr>";
+    }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
 
     $("#cats").innerHTML = DATA.categories.map(function (c) {
       var n = P.filter(function (p) { return p.category === c.name; }).length;
@@ -445,7 +496,14 @@ td:first-child,th:first-child{padding-left:18px}
 
   window.ADM = { call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
     tab: function (t) { TAB = t; document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === t); });
-      document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(t) < 0; }); window.scrollTo(0, 0); } };
+      document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(t) < 0 || (sec.id === "upcoming-sec" && !sec.dataset.has); }); window.scrollTo(0, 0); } };
+  document.addEventListener("click", function (e) {
+    var mn = e.target.closest("[data-minus]");
+    if (mn) { mn.disabled = true; call("stock_minus", { id: mn.dataset.minus }).then(function (d) { mn.disabled = false;
+      if (!d.ok) return toast(d.error, true);
+      DATA.products.forEach(function (p) { if (p.id === mn.dataset.minus) p.stock = d.stock; });
+      render(); toast(d.stock == null ? "Last one used – now from supplier" : d.stock + " left" + (d.stock === 1 ? " · email sent" : "")); }); return; }
+  });
   document.addEventListener("click", function (e) {
     var b = e.target.closest(".sw[data-kind]"); if (!b || b.disabled) return;
     var on = b.getAttribute("aria-pressed") !== "true"; b.disabled = true;
@@ -463,7 +521,7 @@ td:first-child,th:first-child{padding-left:18px}
 <script>
 (function () {
   var A = window.ADM, F = document.getElementById("pf"), $ = function (s) { return document.querySelector(s); };
-  var cur = null, draft = "", photos = [], show = false, dragFrom = null;
+  var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false;
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
   function pid() { return cur ? cur.id : draft; }
   function heading() {
@@ -478,6 +536,9 @@ td:first-child,th:first-child{padding-left:18px}
     $("#depts").innerHTML = depts.map(function (d) { return "<option value='" + A.esc(d) + "'>"; }).join("");
   }
   function update() {
+    document.querySelectorAll("[data-nosale]").forEach(function (el) { el.hidden = vars.length > 0; });
+    $("#price-vnote").hidden = !vars.length;
+    if (vars.length) { F.price.value = vars[0].price || ""; if (vars[0].cost !== "" && vars[0].cost != null) F.cost.value = vars[0].cost; }
     var D = A.data(), c = D && D.categories.find(function (x) { return x.name === F.category.value; });
     $("#dept-show").textContent = c ? c.dept : "–";
     var h = heading(); $("#heading").textContent = h || "–";
@@ -509,6 +570,10 @@ td:first-child,th:first-child{padding-left:18px}
     if (p) F.features.value = String(p.features || "").split("|").map(function (x) { return x.trim(); }).filter(Boolean).join("\n");
     if (p && !p.type) F.type.value = "";
     if (!p) F.install.value = A.data().default_install || 120;
+    F.sale.value = p && p.sale != null ? p.sale : ""; F.sale_ends.value = p ? p.sale_ends || "" : ""; F.golive.value = p ? p.golive || "" : "";
+    vars = p && p.variants ? p.variants.map(function (v) { return Object.assign({}, v, { cost: v.cost == null ? "" : v.cost }); }) : [];
+    setStock(p ? p.stock != null : false); F.stock.value = p && p.stock != null ? p.stock : "";
+    $("#fetch-note").textContent = "Fills brand, model, description and specs from the page. Always check before saving – some websites block this.";
     setShow(p ? !!p.show : false);
     photos = p ? (p.photos || []).slice() : [];
     $("#form-title").textContent = p ? "Edit product" : "Add product";
@@ -543,7 +608,57 @@ td:first-child,th:first-child{padding-left:18px}
         "<img src='api.php?thumb=" + id + "' alt=''><div><b>" + (i === 0 ? "Main photo" : "Photo " + (i + 1)) + "</b></div>" +
         "<button type='button' class='x' data-del='" + id + "' aria-label='Delete photo'>×</button></div>";
     }).join("");
+    drawVars();
   }
+  // ---- colours ----
+  var VCOLS = { black: "#1f2937", "matte black": "#111827", chrome: "#c0c7cf", "brushed nickel": "#a8a29e", nickel: "#b4b0a8", white: "#f8fafc", gold: "#ca8a04",
+    "brushed gold": "#b8892e", stainless: "#b7bcc2", bronze: "#7c4a21", "oil rubbed bronze": "#4a2f1d", grey: "#9ca3af", gray: "#9ca3af", silver: "#d1d5db", brass: "#b5a642", copper: "#b87333" };
+  function drawVars() {
+    $("#vars").innerHTML = vars.map(function (v, i) {
+      var opts = '<option value="">Main photo</option>' + photos.map(function (id, j) { return "<option value='" + id + "'" + (v.photo === id ? " selected" : "") + ">Photo " + (j + 1) + "</option>"; }).join("");
+      return "<div class='var' data-vi='" + i + "'>" +
+        "<label class='field'>Colour<input class='inp' data-k='colour' value='" + A.esc(v.colour || "") + "' placeholder='Black'></label>" +
+        "<label class='field'>Swatch<input type='color' class='inp' data-k='swatch' value='" + A.esc(v.swatch || "#cbd5e1") + "'></label>" +
+        "<label class='field'>Brand model #<input class='inp' data-k='model' value='" + A.esc(v.model || "") + "'></label>" +
+        "<label class='field'>Your cost<input class='inp' type='number' step='0.01' data-k='cost' value='" + A.esc(v.cost) + "'></label>" +
+        "<label class='field'>Price<input class='inp' type='number' step='0.01' data-k='price' value='" + A.esc(v.price == null ? "" : v.price) + "'></label>" +
+        "<label class='field'>Photo<select class='inp' data-k='photo'>" + opts + "</select></label>" +
+        "<div class='field'>SKU<div class='vsku'>" + A.esc(v.sku || "Given on save") + "</div></div>" +
+        "<button type='button' class='btn-line' data-delvar='" + i + "' style='color:var(--red)'>Remove</button></div>";
+    }).join("");
+  }
+  $("[data-addvar]").addEventListener("click", function () { vars.push({ colour: "", swatch: "#cbd5e1", model: F.model.value.trim(), cost: F.cost.value, price: F.price.value, photo: "" }); drawVars(); update(); });
+  $("#vars").addEventListener("input", function (e) {
+    var row = e.target.closest("[data-vi]"), k = e.target.dataset.k; if (!row || !k) return;
+    var v = vars[+row.dataset.vi]; v[k] = e.target.value;
+    if (k === "colour" && VCOLS[v.colour.trim().toLowerCase()]) { v.swatch = VCOLS[v.colour.trim().toLowerCase()]; row.querySelector("[data-k=swatch]").value = v.swatch; }
+    update();
+  });
+  $("#vars").addEventListener("change", function (e) { var row = e.target.closest("[data-vi]"), k = e.target.dataset.k; if (row && k) vars[+row.dataset.vi][k] = e.target.value; });
+  $("#vars").addEventListener("click", function (e) { var d = e.target.closest("[data-delvar]"); if (!d) return; vars.splice(+d.dataset.delvar, 1); drawVars(); update(); });
+
+  // ---- stock ----
+  function setStock(on) { stockOn = on; document.querySelectorAll("#seg-stock button").forEach(function (b) { b.classList.toggle("on", (b.dataset.v === "1") === on); });
+    $("#stock-qty").hidden = !on; $("#stock-note").hidden = !on; }
+  document.querySelectorAll("#seg-stock button").forEach(function (b) { b.addEventListener("click", function () { setStock(b.dataset.v === "1"); if (stockOn && !F.stock.value) F.stock.value = 1; }); });
+
+  // ---- fill from a link ----
+  $("[data-fetch]").addEventListener("click", function () {
+    var url = F.fetch_url.value.trim(), b = this; if (!/^https?:\/\//i.test(url)) return A.toast("Paste a full link starting with https://", true);
+    b.disabled = true; b.textContent = "Reading…";
+    A.call("fetch_link", { url: url }).then(function (d) {
+      b.disabled = false; b.textContent = "Get data";
+      if (!d.ok) return A.toast(d.error, true);
+      var f = d.fields, put = function (k, v) { if (v && F[k]) F[k].value = v; };
+      ["type", "brand", "model", "feature", "short", "size", "finish", "warranty"].forEach(function (k) { put(k, f[k]); });
+      if (f.features && f.features.length) F.features.value = [].concat(f.features).join("\n");
+      if (!F.link.value) F.link.value = d.link;
+      $("#fetch-note").textContent = d.ai ? "Filled and reworded in our own words. Check every field before saving." :
+        "Filled from the page" + (f.name_hint ? " (\u201c" + f.name_hint + "\u201d)" : "") + ". The description is the supplier's own text – reword it before saving. (Automatic rewording needs an AI key on the server.)";
+      update();
+    });
+  });
+
   function saveOrder() { A.call("photo_order", { product: pid(), order: photos }); }
   $("#photos").addEventListener("dragstart", function (e) { var r = e.target.closest(".ph"); if (r) dragFrom = +r.dataset.i; });
   $("#photos").addEventListener("dragover", function (e) { e.preventDefault(); });
@@ -589,12 +704,16 @@ td:first-child,th:first-child{padding-left:18px}
       .forEach(function (k) { f[k] = F[k].value.trim(); });
     f.features = F.features.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).join(" | ");
     f.name = heading(); f.show = show;
+    f.sale = vars.length ? "" : F.sale.value; f.sale_ends = vars.length ? "" : F.sale_ends.value; f.golive = F.golive.value;
+    f.stock = stockOn ? F.stock.value : "";
+    if (vars.length) { f.price = vars[0].price; if (vars[0].cost !== "") f.cost = vars[0].cost; }
     return f;
   }
   function check() {
     var f = fields(), miss = [];
     if (!f.category) miss.push("Category"); if (!f.type) miss.push("Product type");
     if (!f.brand && !f.feature) miss.push("Brand + Model, or Main feature");
+    if (vars.some(function (v) { return !String(v.colour || "").trim() || num(v.price) == null; })) miss.push("each colour's name and price");
     if (num(f.price) == null) miss.push("Our price"); if (num(f.install) == null) miss.push("Installation price");
     if (miss.length) { A.toast("Please fill: " + miss.join(", "), true); return null; }
     return f;
@@ -605,7 +724,9 @@ td:first-child,th:first-child{padding-left:18px}
     $("#pv-cat").textContent = ((c ? c.dept + " · " : "") + f.category).toUpperCase();
     $("#pv-name").textContent = f.name;
     $("#pv-sku").textContent = cur && cur.sku ? "SKU " + cur.sku : "SKU given on save";
-    $("#pv-price").textContent = A.money(num(f.price));
+    var onSale = !vars.length && num(f.sale) && f.sale_ends && f.sale_ends >= A.data().today;
+    $("#pv-price").innerHTML = A.money(num(onSale ? f.sale : f.price)) + (onSale ? " <s style='color:var(--soft);font-size:18px;font-weight:500'>" + A.money(num(f.price)) + "</s><div class='warn' style='font-size:14px'>Sale ends " + A.esc(f.sale_ends) + "</div>" : "") +
+      (vars.length ? "<div style='display:flex;gap:10px;margin-top:10px'>" + vars.map(function (v, i) { return "<span title='" + A.esc(v.colour) + "' style='width:34px;height:34px;border-radius:50%;background:" + A.esc(v.swatch || "#cbd5e1") + ";border:2px solid #fff;box-shadow:0 0 0 " + (i ? "2px #cbd5e1" : "3px var(--blue)") + "'></span>"; }).join("") + "</div><div class='note' style='font-size:13px;font-weight:500'>Colour: " + A.esc(vars[0].colour) + "</div>" : "");
     $("#pv-install").textContent = A.money(num(f.install));
     $("#pv-short").textContent = f.short;
     $("#pv-features").innerHTML = f.features ? f.features.split(" | ").map(function (x) { return "<li>" + A.esc(x) + "</li>"; }).join("") : "";
@@ -618,7 +739,7 @@ td:first-child,th:first-child{padding-left:18px}
   $("[data-pv-back]").addEventListener("click", function () { $("#pv").hidden = true; });
   $("[data-save]").addEventListener("click", function () {
     var f = check(); if (!f) return; var b = this; b.disabled = true;
-    A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft }).then(function (d) {
+    A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft, variants: vars }).then(function (d) {
       b.disabled = false;
       if (!d.ok) { if (/Editor/.test(d.error || "")) document.getElementById("needs-edit").hidden = false; return A.toast(d.error || "Could not save.", true); }
       $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show ? " · shows on the website within ~30 min" : ""));

@@ -5,7 +5,7 @@ require __DIR__ . '/_shop.php';
 header('Cache-Control: no-store');
 try {
   $r = bk_api('GET', 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchGet?'
-    . 'ranges=' . rawurlencode('Products!A1:Z500') . '&ranges=' . rawurlencode('Categories!A2:F100') . '&valueRenderOption=UNFORMATTED_VALUE');
+    . 'ranges=' . rawurlencode('Products!A1:AH600') . '&ranges=' . rawurlencode('Categories!A2:F100') . '&valueRenderOption=UNFORMATTED_VALUE');
   $rows = $r['valueRanges'][0]['values'] ?? [];
   $head = array_map(fn($h) => strtolower(trim((string) $h)), array_shift($rows) ?? []);
   $col = function (string $start) use ($head) { foreach ($head as $i => $h) if (str_starts_with($h, $start)) return $i; return null; };
@@ -15,6 +15,7 @@ try {
     'finish' => $col('finish'), 'size' => $col('size'), 'price' => $col('our product price'), 'install' => $col('installation price'),
     'main' => $col('main photo'), 'warranty' => $col('warranty'), 'returns' => $col('returns'), 'hours' => $col('install time'),
     'includes' => $col('installation includes'),
+    'golive' => $col('go live on'), 'variants' => $col('colours'), 'sku' => $col('our sku'),
   ];
   $get = fn($row, $k) => ($c[$k] === null) ? '' : trim((string) ($row[$c[$k]] ?? ''));
   $folders = [];
@@ -31,7 +32,8 @@ try {
     $main = $up ? '' : $get($row, 'main');
     if ($main !== '') usort($files, fn($a, $b) => ($b['name'] === $main) <=> ($a['name'] === $main));
     $products[] = [
-      'slug' => $slug, 'show' => strtolower($get($row, 'show')) === 'yes', 'category' => $get($row, 'cat'), 'name' => $get($row, 'name'),
+      'slug' => $slug, 'show' => shop_is_live($get($row, 'show'), $c['golive'] === null ? '' : ($row[$c['golive']] ?? '')), 'sku' => $get($row, 'sku'),
+      'variants' => array_map(fn($v) => array_intersect_key($v, array_flip(['code', 'colour', 'model', 'price', 'sku', 'swatch', 'photo'])), shop_variants($get($row, 'variants'))), 'category' => $get($row, 'cat'), 'name' => $get($row, 'name'),
       'brand' => $get($row, 'brand'), 'model' => $get($row, 'model'), 'short' => $get($row, 'short'),
       'features' => array_values(array_filter(array_map('trim', explode('|', $get($row, 'features'))))),
       'finish' => $get($row, 'finish'), 'size' => $get($row, 'size'), 'warranty' => $get($row, 'warranty'), 'returns' => $get($row, 'returns'),

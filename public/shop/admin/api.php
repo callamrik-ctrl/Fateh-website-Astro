@@ -108,9 +108,14 @@ switch ($action) {
         'net' => $fee !== null ? round($total - $fee, 2) : null, 'photos' => $photos,
         'sample' => stripos((string) $f['notes'], 'example') !== false || stripos((string) $f['brand'], 'example') !== false,
       ];
-      $products[count($products) - 1]['show'] = strtolower((string) $f['show']) === 'yes';
+      $i2 = count($products) - 1;
+      $products[$i2]['show'] = strtolower((string) $f['show']) === 'yes';
+      $products[$i2]['sale_ends'] = shop_date($f['sale_ends']); $products[$i2]['golive'] = shop_date($f['golive']);
+      $products[$i2]['variants'] = json_decode((string) $f['variants'], true) ?: [];
+      $products[$i2]['stock'] = shop_num($f['stock']);
+      $products[$i2]['scheduled'] = $products[$i2]['show'] && $products[$i2]['golive'] > shop_today();
     }
-    bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A'),
+    bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A'), 'today' => shop_today(),
              'default_install' => 120, 'extra_unit_pct' => 15, 'round_to' => 5]);
 
   // Add a new product (id empty) or save changes to one. New products get a web address (ID) and an SKU that never repeat.
@@ -154,6 +159,13 @@ switch ($action) {
         $f['sku'] = 'FPE-' . $code . '-' . (max(array_merge([24800], $skus)) + 1);
       }
       $f['show'] = !empty($f['show']) ? 'Yes' : 'No';
+      foreach (['sale_ends', 'golive'] as $k) if (isset($f[$k])) $f[$k] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $f[$k]) ? $f[$k] : '';
+      if (isset($f['stock'])) $f['stock'] = ($n = shop_num($f['stock'])) === null ? '' : max(0, (int) $n);
+      // Colours: each gets a code + SKU; the first colour sets the price shown in lists.
+      $oldV = (!$isNew && $col['variants'] !== null) ? (json_decode((string) ($sh['rows'][$rowNo - 2][$col['variants']] ?? ''), true) ?: []) : [];
+      $vars = adm_clean_variants((array) ($in['variants'] ?? []), (string) $f['sku'], $oldV);
+      $f['variants'] = $vars ? json_encode($vars, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
+      if ($vars) { $f['price'] = $vars[0]['price']; if ($vars[0]['cost'] !== null) $f['cost'] = $vars[0]['cost']; }
       $L = fn($k) => adm_col_letter($col[$k]);
       $data = [];
       foreach (ADM_EDITABLE as $k) if ($col[$k] !== null && array_key_exists($k, $f))
@@ -177,6 +189,33 @@ switch ($action) {
     $synced = adm_trigger_sync();
     adm_log(($isNew ? 'added' : 'edited') . " product \"$id\"");
     bk_json(['ok' => true, 'id' => $id, 'sku' => $f['sku'], 'new' => $isNew, 'synced' => $synced]);
+
+  // One piece used from stock (e.g. on a service call). At 1 left: email. At 0: back to "pick up from supplier".
+  case 'stock_minus':
+    $key = trim((string) ($in['id'] ?? ''));
+    try {
+      $sh = adm_products_sheet(); $col = $sh['col'];
+      if ($col['stock'] === null) bk_json(['ok' => false, 'error' => 'No stock column yet. Save a product with stock first.'], 400);
+      $row = null; foreach ($sh['rows'] as $i => $r) if (trim((string) ($r[$col['id']] ?? '')) === $key) { $row = $i + 2; $cur = shop_num($r[$col['stock']] ?? null); $name = $r[$col['name']] ?? $key; break; }
+      if (!$row || $cur === null) bk_json(['ok' => false, 'error' => 'This product is not kept in stock.'], 400);
+      $new = max(0, (int) $cur - 1);
+      adm_sheet_set('Products!' . adm_col_letter($col['stock']) . $row, $new === 0 ? '' : (string) $new);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    if ($new === 1) bk_mail(ADM_EMAIL, "Shop stock: only 1 left – $name", "Only 1 piece of \"$name\" is left in stock.\nWhen it runs out the shop keeps selling it as \"pick up from supplier\" – nothing goes out of stock.");
+    if ($new === 0) bk_mail(ADM_EMAIL, "Shop stock: $name now from supplier", "The last piece of \"$name\" was used. The shop now sells it as \"pick up from supplier\".");
+    adm_log("stock -1 \"$key\" -> $new");
+    bk_json(['ok' => true, 'stock' => $new === 0 ? null : $new]);
+
+  // Reads a supplier / brand product page and fills the form (Claude rewrites the wording when an API key is set).
+  case 'fetch_link':
+    $url = trim((string) ($in['url'] ?? ''));
+    try { $html = adm_fetch_page($url); }
+    catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 400); }
+    $facts = adm_page_facts($html);
+    $ai = adm_ai_fill($facts, adm_page_text($html));
+    if (!$ai && $facts['name'] === '' && $facts['description'] === '') bk_json(['ok' => false, 'error' => 'No product details found on that page.'], 404);
+    adm_log('read link ' . parse_url($url, PHP_URL_HOST));
+    bk_json(['ok' => true, 'ai' => (bool) $ai, 'fields' => $ai ?: ['brand' => $facts['brand'], 'model' => $facts['model'], 'short' => $facts['description'], 'finish' => $facts['colour'], 'name_hint' => $facts['name']], 'link' => $url]);
 
   case 'add_category':
     $name = trim(mb_substr(strip_tags((string) ($in['name'] ?? '')), 0, 60)); $dept = trim(mb_substr(strip_tags((string) ($in['dept'] ?? '')), 0, 60));

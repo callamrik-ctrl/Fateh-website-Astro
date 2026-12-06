@@ -30,16 +30,17 @@ function shop_num($v): ?float {
   return $n === '' ? null : (float) $n;
 }
 
-/** Whole catalogue + settings from the sheet, cached 5 minutes. */
+/** Whole catalogue + settings from the sheet, cached 5 minutes.
+ *  Columns are found by their header text, so the admin panel can add columns at the end. */
 function shop_catalog(): array {
-  // v2: settings include time_factor and max_km
-  $cache = sys_get_temp_dir() . '/shop_catalog2_' . md5(SHOP_SHEET_ID) . '.json';
+  // v3: sale price, go-live date, colours (variants)
+  $cache = sys_get_temp_dir() . '/shop_catalog3_' . md5(SHOP_SHEET_ID) . '.json';
   if (@is_readable($cache) && filemtime($cache) > time() - SHOP_CACHE_SECONDS) {
     $c = json_decode((string) file_get_contents($cache), true);
     if (is_array($c)) return $c;
   }
   $url = 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchGet?'
-       . 'ranges=' . rawurlencode('Products!A2:Y500') . '&ranges=' . rawurlencode('Settings!A2:B20')
+       . 'ranges=' . rawurlencode('Products!A1:AH600') . '&ranges=' . rawurlencode('Settings!A2:B20')
        . '&valueRenderOption=UNFORMATTED_VALUE';
   try {
     $r = bk_api('GET', $url);
@@ -50,15 +51,24 @@ function shop_catalog(): array {
   }
   $rows = $r['valueRanges'][0]['values'] ?? [];
   $set  = $r['valueRanges'][1]['values'] ?? [];
+  $head = array_map(fn($h) => strtolower(trim((string) $h)), array_shift($rows) ?? []);
+  $col = function (string $start) use ($head) { foreach ($head as $i => $h) if ($h !== '' && str_starts_with($h, $start)) return $i; return null; };
+  $c = ['show' => $col('show on website') ?? 0, 'id' => $col('product id') ?? 1, 'name' => $col('product name') ?? 3,
+        'price' => $col('our product price') ?? 13, 'install' => $col('installation price') ?? 14,
+        'sale' => $col('sale price'), 'sale_ends' => $col('sale ends'), 'golive' => $col('go live on'), 'variants' => $col('colours')];
+  $get = fn($row, $k) => $c[$k] === null ? '' : ($row[$c[$k]] ?? '');
   $products = [];
   foreach ($rows as $row) {
-    $slug = trim((string) ($row[1] ?? ''));
+    $slug = trim((string) $get($row, 'id'));
     if ($slug === '') continue;
     $products[$slug] = [
-      'show'    => strtolower(trim((string) ($row[0] ?? ''))) === 'yes',
-      'name'    => (string) ($row[3] ?? ''),
-      'price'   => shop_num($row[13] ?? null),
-      'install' => shop_num($row[14] ?? null),
+      'show'      => shop_is_live((string) $get($row, 'show'), $get($row, 'golive')),
+      'name'      => (string) $get($row, 'name'),
+      'price'     => shop_num($get($row, 'price')),
+      'install'   => shop_num($get($row, 'install')),
+      'sale'      => shop_num($get($row, 'sale')),
+      'sale_ends' => shop_date($get($row, 'sale_ends')),
+      'variants'  => shop_variants((string) $get($row, 'variants')),
     ];
   }
   // Settings rows, by position (see the Settings tab):
@@ -76,6 +86,36 @@ function shop_catalog(): array {
   return $out;
 }
 
+/** Date from the sheet (a real date cell or text) as Y-m-d, or ''. */
+function shop_date($v): string {
+  if ($v === '' || $v === null) return '';
+  if (is_numeric($v)) return gmdate('Y-m-d', (int) round(((float) $v - 25569) * 86400));   // sheet serial date
+  $t = strtotime((string) $v);
+  return $t ? date('Y-m-d', $t) : '';
+}
+function shop_today(): string { return (new DateTimeImmutable('now', new DateTimeZone('America/Toronto')))->format('Y-m-d'); }
+/** "Yes" and, if a go-live date is set, that day has come. */
+function shop_is_live(string $show, $golive): bool {
+  if (strtolower(trim($show)) !== 'yes') return false;
+  $d = shop_date($golive);
+  return $d === '' || $d <= shop_today();
+}
+/** Colours / variants saved by the admin panel as JSON: [{code, colour, model, cost, price, sku, swatch, photo, show}]. */
+function shop_variants(string $json): array {
+  $v = json_decode($json, true);
+  if (!is_array($v)) return [];
+  return array_values(array_filter($v, fn($x) => is_array($x) && !empty($x['code']) && isset($x['price']) && ($x['show'] ?? true)));
+}
+/** Price the customer pays for the product right now (sale price until its end date, or the colour's price). */
+function shop_price_now(array $p, string $variant = ''): ?array {
+  if ($p['variants']) {
+    foreach ($p['variants'] as $v) if ($v['code'] === $variant) return ['price' => (float) $v['price'], 'label' => $v['colour'], 'sku' => $v['sku'] ?? ''];
+    return null;   // a colour must be chosen
+  }
+  $sale = $p['sale'] !== null && $p['sale'] > 0 && $p['sale_ends'] !== '' && $p['sale_ends'] >= shop_today();
+  return ['price' => $sale ? $p['sale'] : $p['price'], 'label' => '', 'sku' => ''];
+}
+
 /** Normal (no-traffic) drive time from the base, in minutes. */
 function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = null): ?array {
   $to = ($lat && $lng && $lat > 41 && $lat < 47 && $lng < -74 && $lng > -84) ? [$lat, $lng] : bk_geocode($address);
@@ -87,10 +127,12 @@ function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = n
 }
 
 /** Price breakdown for one product at one address. All amounts in cents. */
-function shop_quote(string $slug, string $address, ?float $lat = null, ?float $lng = null): array {
+function shop_quote(string $slug, string $address, ?float $lat = null, ?float $lng = null, string $variant = ''): array {
   $cat = shop_catalog();
   $p = $cat['products'][$slug] ?? null;
   if (!$p || !$p['show'] || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'This product is not available right now.'];
+  $now = shop_price_now($p, $variant);
+  if (!$now) return ['ok' => false, 'error' => 'Please choose a colour first.'];
   $s = $cat['settings'];
   $drive = shop_drive_minutes($address, $lat, $lng);
   if (!$drive) return ['ok' => false, 'error' => "We couldn't find that address. Please check it and include the city."];
@@ -100,11 +142,11 @@ function shop_quote(string $slug, string $address, ?float $lat = null, ?float $l
   }
   $extra = max(0, $min - $s['free_minutes']);
   $travel = (int) round(ceil($extra / 15) * $s['fee_per_15'] * 100);
-  $product = (int) round($p['price'] * 100);
+  $product = (int) round($now['price'] * 100);
   $install = (int) round($p['install'] * 100);
   $sub = $product + $install + $travel;
   $hst = (int) round($sub * $s['hst']);
-  return ['ok' => true, 'name' => $p['name'], 'product' => $product, 'install' => $install, 'travel' => $travel,
+  return ['ok' => true, 'name' => $p['name'] . ($now['label'] ? ' – ' . $now['label'] : ''), 'sku' => $now['sku'], 'product' => $product, 'install' => $install, 'travel' => $travel,
           'hst' => $hst, 'total' => $sub + $hst, 'hst_rate' => $s['hst'], 'free_minutes' => $s['free_minutes']];
 }
 

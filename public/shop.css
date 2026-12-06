@@ -404,3 +404,13 @@
 .shop-card-sm .shop-ribbon{width:46%;max-width:104px}
 @media (max-width:760px){.shop-grid .shop-ribbon{width:48%;max-width:116px}.shop-ribbon-lg{width:34%;min-width:96px}}
 .shop-ribbon,.shop-ribbon-lg,.shop-card-sm .shop-ribbon,.shop-grid .shop-ribbon{height:auto!important}
+
+/* Sale price and colour choice (set in the shop admin panel) */
+.pd-was{color:#64748b;font-weight:500;margin-left:6px}
+.pd-sale-note{margin:-6px 0 10px;color:#b45309;font-weight:600;font-size:14px}
+.shop-card-price s{color:#64748b;font-weight:500;font-size:.85em;margin-left:6px}
+.pd-colours{margin:4px 0 14px}
+.pd-colour-lbl{margin:0 0 8px;font-size:14px;color:#475569}
+.pd-swatches{display:flex;flex-wrap:wrap;gap:10px}
+.pd-swatches button{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #cbd5e1;cursor:pointer;padding:0}
+.pd-swatches button.is-on{box-shadow:0 0 0 3px #2563eb}

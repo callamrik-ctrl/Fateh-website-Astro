@@ -77,7 +77,7 @@ function adm_sheet_set(string $range, string $value): void {
 }
 /** Website prices are cached for 5 minutes – clear it so a change shows right away. */
 function adm_clear_cache(): void {
-  @unlink(sys_get_temp_dir() . '/shop_catalog2_' . md5(SHOP_SHEET_ID) . '.json');
+  @unlink(sys_get_temp_dir() . '/shop_catalog3_' . md5(SHOP_SHEET_ID) . '.json');
 }
 /** Optional: start the "Sync shop" GitHub job now instead of waiting up to 30 minutes.
  *  Works only if shop-admin.json has "github_token" (fine-grained token, Actions: read & write). */
@@ -99,13 +99,16 @@ const ADM_FIELDS = [
   'install' => 'installation price', 'total' => 'total installed', 'profit' => 'profit on product', 'cheaper' => 'cheaper than',
   'folder' => 'photos folder', 'main' => 'main photo', 'warranty' => 'warranty', 'returns' => 'returns', 'hours' => 'install time',
   'link' => 'supplier product link', 'notes' => 'notes', 'type' => 'product type', 'feature' => 'main feature', 'sku' => 'our sku',
+  'sale' => 'sale price', 'sale_ends' => 'sale ends', 'stock' => 'stock', 'golive' => 'go live on', 'variants' => 'colours',
 ];
 // Columns the panel adds at the end of the sheet the first time it saves a product.
-const ADM_NEW_HEADERS = ['type' => 'Product type', 'feature' => 'Main feature', 'sku' => 'Our SKU (shown to customers)'];
+const ADM_NEW_HEADERS = ['type' => 'Product type', 'feature' => 'Main feature', 'sku' => 'Our SKU (shown to customers)',
+  'sale' => 'Sale price $ (optional)', 'sale_ends' => 'Sale ends (date)', 'stock' => 'Stock on hand (blank = pick up from supplier)',
+  'golive' => 'Go live on (date, optional)', 'variants' => 'Colours / variants (set in admin panel)'];
 // Filled by the panel from the form (formula / link columns are left alone when editing).
 const ADM_EDITABLE = ['show', 'category', 'name', 'brand', 'model', 'supplier_sku', 'short', 'features', 'finish', 'size', 'cost', 'hd',
-  'price', 'install', 'warranty', 'returns', 'hours', 'link', 'notes', 'type', 'feature', 'sku'];
-const ADM_NUMBERS = ['cost', 'hd', 'price', 'install', 'hours'];
+  'price', 'install', 'warranty', 'returns', 'hours', 'link', 'notes', 'type', 'feature', 'sku', 'sale', 'sale_ends', 'stock', 'golive', 'variants'];
+const ADM_NUMBERS = ['cost', 'hd', 'price', 'install', 'hours', 'sale', 'stock'];
 
 function adm_col_letter(int $i): string { $s = ''; for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s; return $s; }
 
@@ -136,3 +139,112 @@ function adm_cell($v, bool $number = false) {
   return ($v !== '' && strpbrk($v[0], '=+-@') !== false) ? "'" . $v : $v;
 }
 function adm_slugify(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(str_replace('&', ' ', $s))), '-'); }
+
+
+// ---- Colours / variants ----
+/** Short colour code for the SKU, e.g. Black → BLK. Unique inside one product. */
+function adm_colour_code(string $colour, array $taken): string {
+  $map = ['matte black' => 'MBK', 'black' => 'BLK', 'chrome' => 'CHR', 'brushed nickel' => 'BRN', 'nickel' => 'NKL', 'white' => 'WHT',
+          'matte white' => 'MWH', 'gold' => 'GLD', 'brushed gold' => 'BGD', 'stainless' => 'SST', 'stainless steel' => 'SST', 'bronze' => 'BRZ',
+          'oil rubbed bronze' => 'ORB', 'grey' => 'GRY', 'gray' => 'GRY', 'silver' => 'SLV', 'brass' => 'BRS', 'copper' => 'CPR'];
+  $k = strtolower(trim($colour));
+  $code = $map[$k] ?? (strtoupper(substr(preg_replace('/[^a-z]/i', '', $k), 0, 3)) ?: 'VAR');
+  $c = $code; for ($n = 2; in_array($c, $taken, true); $n++) $c = substr($code, 0, 2) . $n;
+  return $c;
+}
+/** Cleans the colours sent by the form and gives each a code + SKU (an SKU never changes once given). */
+function adm_clean_variants(array $list, string $baseSku, array $old): array {
+  $oldByCode = []; foreach ($old as $o) if (!empty($o['code'])) $oldByCode[$o['code']] = $o;
+  $out = []; $taken = [];
+  foreach (array_slice($list, 0, 12) as $v) {
+    $colour = trim(mb_substr(strip_tags((string) ($v['colour'] ?? '')), 0, 40));
+    $price = shop_num($v['price'] ?? null);
+    if ($colour === '' || $price === null) continue;
+    $code = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($v['code'] ?? '')));
+    if ($code === '' || in_array($code, $taken, true)) $code = adm_colour_code($colour, $taken);
+    $taken[] = $code;
+    $out[] = ['code' => $code, 'colour' => $colour, 'model' => trim(mb_substr(strip_tags((string) ($v['model'] ?? '')), 0, 40)),
+      'cost' => shop_num($v['cost'] ?? null), 'price' => $price,
+      'sku' => $oldByCode[$code]['sku'] ?? ($baseSku . '-' . $code),
+      'swatch' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($v['swatch'] ?? '')) ? $v['swatch'] : '#cbd5e1',
+      'photo' => preg_match('/^s[0-9a-f]{10}$/', (string) ($v['photo'] ?? '')) ? $v['photo'] : '',
+      'show' => ($v['show'] ?? true) ? true : false];
+  }
+  return $out;
+}
+
+// ---- Fill the form from a product page link ----
+/** Fetches a public web page (no local / private addresses), up to 3 MB. */
+function adm_fetch_page(string $url): string {
+  for ($hop = 0; $hop < 4; $hop++) {
+    $u = parse_url($url);
+    if (!in_array(strtolower($u['scheme'] ?? ''), ['http', 'https'], true) || empty($u['host'])) throw new RuntimeException('Use a full https:// link.');
+    $ip = gethostbyname($u['host']);
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) throw new RuntimeException('That link is not allowed.');
+    $ch = curl_init($url);
+    $body = '';
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => false, CURLOPT_HEADER => false, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false,
+      CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_ENCODING => '',
+      CURLOPT_RESOLVE => [$u['host'] . ':' . ($u['port'] ?? (($u['scheme'] === 'https') ? 443 : 80)) . ':' . $ip],
+      CURLOPT_HTTPHEADER => ['User-Agent: Mozilla/5.0 (compatible; FatehShopAdmin/1.0)', 'Accept: text/html,application/xhtml+xml', 'Accept-Language: en-CA,en'],
+      CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body) { $body .= $chunk; return strlen($body) > 3000000 ? 0 : strlen($chunk); }]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $next = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+    curl_close($ch);
+    if ($code >= 300 && $code < 400 && $next) { $url = $next; continue; }
+    if ($code >= 400 || $body === '') throw new RuntimeException($code === 403 ? 'That website blocks automatic reading. Fill the form by hand or ask Claude.' : "The page could not be opened (HTTP $code).");
+    return $body;
+  }
+  throw new RuntimeException('Too many redirects.');
+}
+/** Product facts from the page's structured data (schema.org Product) and meta tags. */
+function adm_page_facts(string $html): array {
+  $f = ['name' => '', 'brand' => '', 'model' => '', 'description' => '', 'colour' => ''];
+  if (preg_match_all('#<script[^>]+application/ld\+json[^>]*>(.*?)</script>#si', $html, $m)) {
+    foreach ($m[1] as $json) {
+      $d = json_decode(html_entity_decode(trim($json)), true);
+      if (!is_array($d)) continue;
+      $stack = [$d];
+      while ($stack) {
+        $x = array_pop($stack);
+        if (!is_array($x)) continue;
+        foreach ($x as $v) if (is_array($v)) $stack[] = $v;
+        $type = (array) ($x['@type'] ?? []);
+        if (!in_array('Product', $type, true)) continue;
+        $f['name'] = $f['name'] ?: (string) ($x['name'] ?? '');
+        $b = $x['brand'] ?? ''; $f['brand'] = $f['brand'] ?: (is_array($b) ? (string) ($b['name'] ?? '') : (string) $b);
+        $f['model'] = $f['model'] ?: (string) ($x['model'] ?? $x['mpn'] ?? $x['sku'] ?? '');
+        if (is_array($f['model'])) $f['model'] = '';
+        $f['description'] = $f['description'] ?: strip_tags((string) ($x['description'] ?? ''));
+        $f['colour'] = $f['colour'] ?: (is_string($x['color'] ?? null) ? $x['color'] : '');
+      }
+    }
+  }
+  $meta = function ($p) use ($html) { return preg_match('#<meta[^>]+(?:property|name)=["\']' . $p . '["\'][^>]+content=["\']([^"\']*)#i', $html, $mm) ? html_entity_decode($mm[1]) : ''; };
+  $f['name'] = $f['name'] ?: $meta('og:title');
+  $f['description'] = $f['description'] ?: ($meta('og:description') ?: $meta('description'));
+  return array_map(fn($v) => trim(preg_replace('/\s+/', ' ', html_entity_decode((string) $v))), $f);
+}
+/** Visible text of the page (for the AI), trimmed. */
+function adm_page_text(string $html): string {
+  $html = preg_replace('#<(script|style|noscript|svg|header|footer|nav)[^>]*>.*?</\1>#si', ' ', $html);
+  return mb_substr(trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', $html))))), 0, 14000);
+}
+/** Optional: rewrites the facts in the shop's own words with Claude. Needs booking-private/anthropic.json {"api_key": "..."}. */
+function adm_ai_fill(array $facts, string $text): ?array {
+  $key = adm_read('anthropic.json')['api_key'] ?? '';
+  if (!$key) return null;
+  $prompt = "You fill a product form for Fateh Plumbing & Electric, a licensed plumbing and electrical company in Brampton, Ontario that sells products WITH professional installation across the GTA.\n"
+    . "From the supplier page below, return ONLY a JSON object with these keys: type (short product type, e.g. \"Kitchen Faucet\"), brand, model, feature (main size/material in a few words, e.g. \"60 in, Acrylic\"), "
+    . "short (2-3 sentences in our own words – do not copy the supplier's sentences – plain Canadian English, may mention professional installation in Brampton & the GTA), "
+    . "features (array of up to 6 short key features), size, finish, warranty. Use \"\" for anything the page does not state. Never invent numbers.\n\n"
+    . "Structured data: " . json_encode($facts) . "\n\nPage text:\n" . $text;
+  try {
+    $r = bk_http('POST', 'https://api.anthropic.com/v1/messages', json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 900,
+      'messages' => [['role' => 'user', 'content' => $prompt]]]), ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json']);
+    $out = (string) ($r['content'][0]['text'] ?? '');
+    if (preg_match('/\{.*\}/s', $out, $m)) { $j = json_decode($m[0], true); if (is_array($j)) return $j; }
+  } catch (Throwable $e) { error_log('[shop-admin] ai: ' . $e->getMessage()); }
+  return null;
+}

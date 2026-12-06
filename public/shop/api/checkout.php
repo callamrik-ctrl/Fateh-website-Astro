@@ -33,7 +33,8 @@ try {
 } catch (Throwable $e) { $open = false; }
 if (!$open) bk_json(['ok' => false, 'error' => 'That time was just taken. Please pick another time.'], 409);
 
-try { $q = shop_quote($slug, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null); }
+$variant = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($in['variant'] ?? '')));
+try { $q = shop_quote($slug, $address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null, $variant); }
 catch (Throwable $e) { bk_json(['ok' => false, 'error' => "We couldn't work out the price. Please call " . BK_PHONE . '.'], 503); }
 if (!$q['ok']) bk_json($q, 400);
 
@@ -44,7 +45,7 @@ $orderId = 'FS-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
 $when = (new DateTimeImmutable($date, bk_tz()))->format('D M j') . ', ' . $label;
 $money = fn($c) => ['amount' => $c, 'currency' => 'CAD'];
 $lines = [
-  ['name' => $q['name'], 'quantity' => '1', 'base_price_money' => $money($q['product']), 'note' => $slug],
+  ['name' => $q['name'], 'quantity' => '1', 'base_price_money' => $money($q['product']), 'note' => $slug . ($q['sku'] ? ' · ' . $q['sku'] : '')],
   ['name' => 'Installation', 'quantity' => '1', 'base_price_money' => $money($q['install'])],
 ];
 if ($q['travel'] > 0) $lines[] = ['name' => 'Travel fee', 'quantity' => '1', 'base_price_money' => $money($q['travel'])];
@@ -79,7 +80,7 @@ $fmt = fn($c) => '$' . number_format($c / 100, 2);
 bk_mail(BK_NOTIFY_TO, "{$test}Shop order started – {$q['name']} – $name", implode("\n", [
   "A customer opened the payment page. Square emails you when the payment goes through.",
   '', "Order: $orderId" . ($test ? ' (Square sandbox test, no real money)' : ''),
-  "Product: {$q['name']} ($slug)", "Install time requested: $when",
+  "Product: {$q['name']} ($slug" . ($q['sku'] ? ", SKU {$q['sku']}" : '') . ")", "Install time requested: $when",
   "Customer: $name, $phone, $email", "Address: $address" . ($unit ? ", $unit" : ''), $notes ? "Notes: $notes" : '',
   '', 'Product ' . $fmt($q['product']) . ' + Installation ' . $fmt($q['install']) . ($q['travel'] ? ' + Travel ' . $fmt($q['travel']) : '')
     . ' + HST ' . $fmt($q['hst']) . ' = ' . $fmt($q['total']),
