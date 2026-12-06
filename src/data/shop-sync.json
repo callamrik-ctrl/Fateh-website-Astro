@@ -359,6 +359,40 @@
         }
       ],
       "sku": "FPE-BID-24804"
+    },
+    {
+      "slug": "pfister-lf-042-adlc-bathroom-faucet",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Pfister LF-042-ADLC Bathroom Faucet",
+      "brand": "Pfister",
+      "model": "LF-042-ADLC",
+      "short": "A clean, minimalist single-control bathroom faucet with simple, refined lines that suits modern bathrooms without overpowering the space. It includes a push-and-seal drain and a ceramic disc valve for reliable, drip-free operation. Fateh Plumbing & Electric offers professional installation across Brampton and the GTA.",
+      "features": [
+        "Push-and-seal drain included, no tools needed",
+        "TiteSeal mounting, no putty or silicone required",
+        "Ceramic disc valve with a never-leak guarantee",
+        "Meets or exceeds EPA WaterSense standards",
+        "Meets ADA/ANSI A117.1 accessibility requirements",
+        "1-hole or 3-hole installation with optional deck plate"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "",
+      "returns": "",
+      "price": 124.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pfister-lf-042-adlc-bathroom-faucet-sf1c941324.webp",
+          "md5": "39a9019c81963e57883121e92afebec1"
+        },
+        {
+          "file": "pfister-lf-042-adlc-bathroom-faucet-sf3787393c.webp",
+          "md5": "b802f7f8ce9f1bed00d5d5eb22d780cf"
+        }
+      ],
+      "sku": "FPE-BAT-24805"
     }
   ],
   "categories": [
