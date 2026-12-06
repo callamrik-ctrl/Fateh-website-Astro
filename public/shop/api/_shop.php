@@ -180,6 +180,14 @@ function shop_quote(string $slug, string $address, ?float $lat = null, ?float $l
 }
 
 // ---------------- Square ----------------
+/** Path of booking-private/square.json (or null). */
+function shop_square_file(): ?string {
+  $doc = rtrim($_SERVER['DOCUMENT_ROOT'] ?? dirname(__DIR__), '/');
+  $paths = [dirname($doc) . '/booking-private/square.json', dirname($doc, 2) . '/booking-private/square.json', dirname($doc, 3) . '/booking-private/square.json'];
+  if (getenv('HOME')) $paths[] = rtrim(getenv('HOME'), '/') . '/booking-private/square.json';
+  foreach (array_unique($paths) as $f) if (@is_readable($f)) return $f;
+  return null;
+}
 function shop_square_config(): ?array {
   $doc = rtrim($_SERVER['DOCUMENT_ROOT'] ?? dirname(__DIR__), '/');
   $paths = [dirname($doc) . '/booking-private/square.json', dirname($doc, 2) . '/booking-private/square.json',
@@ -386,7 +394,7 @@ function shop_cart_quote(array $items, string $address, ?float $lat = null, ?flo
 // ---------------- Orders (tab "Orders" in the product sheet) ----------------
 const SHOP_ORDER_HEAD = ['Order #', 'Created', 'Status', 'Paid at', 'Customer', 'Phone', 'Email', 'Address', 'Install time', 'Items',
   'Products $', 'Installation $', 'Travel $', 'Discount $', 'HST $', 'Total paid $', 'Square fee $ (2.8% + 30¢)', 'In your pocket $ (after fee & HST)',
-  'Square order ID', 'Stock updated', 'Items data (do not edit)', 'Notes'];
+  'Square order ID', 'Stock updated', 'Items data (do not edit)', 'Notes', 'Zoho invoice'];
 const SHOP_SQ_PCT = 0.028; const SHOP_SQ_FIXED = 30;   // cents
 
 function shop_sheet(string $method, string $path, ?array $body = null): array {
@@ -443,7 +451,7 @@ function shop_start_order(array $q, array $c): array {
       $orderId, date('Y-m-d H:i'), 'Waiting for payment', '', $c['name'], $c['phone'], $c['email'], $c['address'] . ($c['unit'] ? ", {$c['unit']}" : ''),
       $c['when'], $itemsText, $d($q['product'] + ($q['addons'] ?? 0)), $d($q['install']), $d($q['travel']), $d($q['discount'] + ($q['promo']['amount'] ?? 0)), $d($q['hst']), $d($q['total']),
       $d($fee), $d($q['total'] - $q['hst'] - $fee), $r['payment_link']['order_id'] ?? '', '',
-      json_encode(array_map(fn($l) => ['p' => $l['product'], 'v' => $l['variant'], 'q' => $l['qty']], $q['lines'])), $promoNote . $c['notes']]]]);
+      json_encode(array_map(fn($l) => ['p' => $l['product'], 'v' => $l['variant'], 'q' => $l['qty'], 'n' => $l['name'], 's' => $l['sku'], 'u' => $l['unit'], 'a' => array_map(fn($a) => ['n' => $a['name'], 'u' => $a['unit']], $l['addons'] ?? [])], $q['lines'])), $promoNote . $c['notes']]]]);
   } catch (Throwable $e) { error_log('[shop] order row: ' . $e->getMessage()); }
   $test = $sq['env'] === 'sandbox' ? '[TEST] ' : '';
   $m = fn($v) => '$' . number_format($v / 100, 2);
@@ -465,6 +473,9 @@ function shop_confirm_order(string $orderId): string {
   foreach ($rows as $i => $r) if ($i > 0 && ($r[0] ?? '') === $orderId) { $row = $i + 1; $data = $r; break; }
   if (!$row) return 'unknown';
   if (($data[2] ?? '') === 'Paid') return 'paid';
+  // One check at a time per order, so the invoice and thank-you email are never made twice
+  $lk = @fopen(sys_get_temp_dir() . '/shop_paid_' . md5($orderId) . '.lock', 'c');
+  if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) return 'waiting';
   $sqId = $data[18] ?? '';
   if ($sqId === '') return 'waiting';
   $o = shop_square('GET', '/v2/orders/' . rawurlencode($sqId))['order'] ?? [];
@@ -486,7 +497,8 @@ function shop_confirm_order(string $orderId): string {
   }
   shop_sheet('PUT', '/values/' . rawurlencode("Orders!T$row") . '?valueInputOption=RAW', ['values' => [[$stockNote ?: 'No stock items']]]);
   @unlink(sys_get_temp_dir() . '/shop_catalog6_' . md5(SHOP_SHEET_ID) . '.json');
-  bk_mail(BK_NOTIFY_TO, "Shop order PAID – $orderId – " . ($data[4] ?? ''), "Payment confirmed by Square.\n\nOrder: $orderId\nItems:\n" . ($data[9] ?? '')
+  $inv = shop_after_paid($orderId, $data, $paidTotal, $row);
+  bk_mail(BK_NOTIFY_TO, "Shop order PAID – $orderId – " . ($data[4] ?? '') . ($inv ? " – Invoice $inv" : ''), "Payment confirmed by Square.\n\nOrder: $orderId\nItems:\n" . ($data[9] ?? '')
     . "\nInstall time requested: " . ($data[8] ?? '') . "\nCustomer: " . ($data[4] ?? '') . ', ' . ($data[5] ?? '') . "\nAddress: " . ($data[7] ?? '')
     . "\n\nTotal paid: $" . number_format($paidTotal / 100, 2) . ($stockNote ? "\nStock: $stockNote" : '') . "\n\nConfirm the product with the supplier and the time with the customer.");
   return 'paid';
@@ -570,4 +582,93 @@ function shop_notify_waitlist(string $slug, string $name): int {
   }
   if ($data) bk_api('POST', 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchUpdate', ['valueInputOption' => 'RAW', 'data' => $data]);
   return $n;
+}
+
+
+// ---------------- After payment: Zoho Books invoice (marked paid) + ONE thank-you email from us ----------------
+function shop_private_file(string $name): ?string { foreach (bk_key_paths() as $p) if (@is_readable($p)) return dirname($p) . '/' . $name; return null; }
+function shop_zoho_cfg(): array { $f = shop_private_file('zoho.json'); return $f && @is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []; }
+function shop_zoho_http(string $method, string $url, $body = null, array $head = [], bool $raw = false) {
+  $ch = curl_init($url);
+  $opt = [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => $head];
+  if ($body !== null) $opt[CURLOPT_POSTFIELDS] = $body;
+  curl_setopt_array($ch, $opt);
+  $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  if ($raw) { if ($code !== 200) throw new RuntimeException("Zoho HTTP $code"); return (string) $out; }
+  $j = json_decode((string) $out, true) ?: [];
+  if ($code >= 300 || (isset($j['code']) && (int) $j['code'] !== 0 && !isset($j['access_token']))) throw new RuntimeException('Zoho: ' . ($j['message'] ?? $j['error'] ?? "HTTP $code"));
+  return $j;
+}
+function shop_zoho_token(array $c): string {
+  $j = shop_zoho_http('POST', $c['accounts'] . '/oauth/v2/token', http_build_query(['refresh_token' => $c['refresh_token'], 'client_id' => $c['client_id'],
+    'client_secret' => $c['client_secret'], 'grant_type' => 'refresh_token']));
+  if (empty($j['access_token'])) throw new RuntimeException('Zoho: could not sign in (' . ($j['error'] ?? '?') . ')');
+  return $j['access_token'];
+}
+function shop_zoho_api(array $c, string $tok, string $method, string $path, ?array $body = null, bool $raw = false) {
+  $url = $c['api_domain'] . '/books/v3' . $path . (str_contains($path, '?') ? '&' : '?') . 'organization_id=' . rawurlencode($c['org_id']);
+  $head = ['Authorization: Zoho-oauthtoken ' . $tok];
+  if ($body !== null) $head[] = 'Content-Type: application/json';
+  return shop_zoho_http($method, $url, $body !== null ? json_encode($body) : null, $head, $raw);
+}
+/** Creates the invoice (sent + paid, never emailed by Zoho). Returns [number, pdf bytes]. */
+function shop_zoho_invoice(string $orderId, array $d, int $paidCents): array {
+  $c = shop_zoho_cfg();
+  if (empty($c['refresh_token']) || empty($c['org_id'])) return ['', ''];
+  $tok = shop_zoho_token($c);
+  $name = trim((string) ($d[4] ?? '')) ?: 'Online customer'; $email = trim((string) ($d[6] ?? '')); $phone = (string) ($d[5] ?? '');
+  $cid = '';
+  if ($email !== '') foreach (shop_zoho_api($c, $tok, 'GET', '/contacts?email=' . rawurlencode($email))['contacts'] ?? [] as $ct) { $cid = $ct['contact_id']; break; }
+  if ($cid === '') {
+    $new = fn($cn) => shop_zoho_api($c, $tok, 'POST', '/contacts', ['contact_name' => $cn, 'contact_type' => 'customer',
+      'billing_address' => ['address' => (string) ($d[7] ?? '')], 'contact_persons' => [['first_name' => $name, 'email' => $email, 'phone' => $phone, 'is_primary_contact' => true]]])['contact']['contact_id'];
+    try { $cid = $new($name); } catch (Throwable $e) { $cid = $new($name . ' (' . ($email ?: $orderId) . ')'); }   // same name already in Zoho
+  }
+  $tax = $c['tax_id'] ?? ''; $line = fn($n, $desc, $rate, $qty = 1) => array_filter(['name' => mb_substr($n, 0, 100), 'description' => $desc, 'rate' => round($rate, 2), 'quantity' => $qty, 'tax_id' => $tax], fn($v) => $v !== '');
+  $items = [];
+  foreach ((array) json_decode((string) ($d[20] ?? ''), true) as $l) {
+    if (!isset($l['u'])) continue;
+    $items[] = $line($l['n'] ?? 'Product', ($l['s'] ?? '') ? 'SKU ' . $l['s'] : '', $l['u'] / 100, (int) ($l['q'] ?? 1));
+    foreach ($l['a'] ?? [] as $a) $items[] = $line('Add-on: ' . $a['n'], '', $a['u'] / 100, (int) ($l['q'] ?? 1));
+  }
+  if (!$items) $items[] = $line('Products', (string) ($d[9] ?? ''), (float) ($d[10] ?? 0));
+  $items[] = $line('Professional installation', 'Install time: ' . ($d[8] ?? '') . ' · ' . ($d[7] ?? ''), (float) ($d[11] ?? 0));
+  if ((float) ($d[12] ?? 0) > 0) $items[] = $line('Travel', '', (float) $d[12]);
+  $disc = (float) ($d[13] ?? 0);
+  $body = ['customer_id' => $cid, 'reference_number' => $orderId, 'date' => date('Y-m-d'), 'line_items' => $items,
+    'notes' => 'Thank you for your order. Paid online.', 'is_discount_before_tax' => true];
+  if ($disc > 0) { $body['discount'] = round($disc, 2); $body['discount_type'] = 'entity_level'; }
+  $inv = shop_zoho_api($c, $tok, 'POST', '/invoices', $body)['invoice'];
+  $iid = $inv['invoice_id']; $num = (string) $inv['invoice_number'];
+  try { shop_zoho_api($c, $tok, 'POST', "/invoices/$iid/status/sent"); } catch (Throwable $e) {}
+  $amt = min(round($paidCents / 100, 2), (float) ($inv['total'] ?? $paidCents / 100));
+  shop_zoho_api($c, $tok, 'POST', '/customerpayments', ['customer_id' => $cid, 'payment_mode' => 'Square', 'amount' => $amt, 'date' => date('Y-m-d'),
+    'reference_number' => $orderId, 'description' => 'Paid online (Square)', 'invoices' => [['invoice_id' => $iid, 'amount_applied' => $amt]]]);
+  $pdf = '';
+  try { $pdf = shop_zoho_api($c, $tok, 'GET', "/invoices/$iid?accept=pdf", null, true); } catch (Throwable $e) { error_log('[shop] zoho pdf: ' . $e->getMessage()); }
+  return [$num, $pdf];
+}
+/** Runs once per paid order. Returns the invoice number ('' if none). */
+function shop_after_paid(string $orderId, array $d, int $paidCents, int $row): string {
+  $num = ''; $pdf = '';
+  try { [$num, $pdf] = shop_zoho_invoice($orderId, $d, $paidCents); }
+  catch (Throwable $e) { error_log('[shop] zoho: ' . $e->getMessage()); bk_mail(BK_NOTIFY_TO, "Zoho invoice NOT made – $orderId", "The order is paid, but the Zoho invoice could not be made: " . $e->getMessage() . "\nPlease make it by hand."); }
+  try { shop_sheet('PUT', '/values/' . rawurlencode("Orders!W1") . '?valueInputOption=RAW', ['values' => [['Zoho invoice']]]);
+        shop_sheet('PUT', '/values/' . rawurlencode("Orders!W$row") . '?valueInputOption=RAW', ['values' => [[$num ?: '–']]]); } catch (Throwable $e) {}
+  $email = trim((string) ($d[6] ?? ''));
+  if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $first = trim(explode(' ', trim((string) ($d[4] ?? '')))[0] ?? '');
+    $items = preg_replace('/^/m', '  ', trim((string) ($d[9] ?? '')));
+    $body = implode("\n", [
+      'Hi ' . ($first ?: 'there') . ',', '',
+      'Thank you for your order. Your payment has been received.', '',
+      "Order: $orderId", "Items:\n$items", 'Installation address: ' . ($d[7] ?? ''), 'Requested time: ' . ($d[8] ?? ''), '',
+      "We'll call or text you within 1 business day to confirm your installation time." . ($pdf !== '' ? ' Your invoice is attached.' : ''), '',
+      'Questions? Call or WhatsApp ' . BK_PHONE . '.', '',
+      'Fateh Plumbing & Electric']);
+    $att = $pdf !== '' ? [['Invoice-' . preg_replace('/[^A-Za-z0-9-]/', '', $num ?: $orderId) . '.pdf', 'application/pdf', $pdf]] : [];
+    try { bk_mail($email, "Thank you for your order – Fateh Plumbing & Electric (Order $orderId)", $body, $att, BK_NOTIFY_TO); }
+    catch (Throwable $e) { error_log('[shop] thank-you mail: ' . $e->getMessage()); }
+  }
+  return $num;
 }

@@ -420,6 +420,23 @@ td:first-child,th:first-child{padding-left:18px}
                 <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="ai-key" type="password" placeholder="sk-ant-…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-aisave>Save key</button></div>
       </section>
 
+      <section class="card stack" data-show="settings" hidden style="gap:12px">
+        <div style="font-weight:600;font-size:16px">Payments</div>
+        <div class="note" id="sq-state">Checking…</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-sqmode="live">Switch to Live</button><button type="button" class="btn-line" data-sqmode="test">Switch to Test</button></div>
+      </section>
+
+      <section class="card stack" data-show="settings" hidden style="gap:12px">
+        <div style="font-weight:600;font-size:16px">Zoho Books invoices</div>
+        <div class="note" id="zo-state">Checking…</div>
+        <div class="grid2" id="zo-form">
+          <label class="field">Client ID<input class="inp" id="zo-id" autocomplete="off"></label>
+          <label class="field">Client Secret<input class="inp" id="zo-sec" type="password" autocomplete="off"></label>
+          <label class="field full">Code<input class="inp" id="zo-code" autocomplete="off" placeholder="1000.…"></label>
+          <div class="full"><button type="button" class="btn" data-zosave>Connect Zoho</button></div>
+        </div>
+      </section>
+
       <section class="card stack" data-show="settings" hidden>
         <div style="font-weight:600;font-size:16px">Labour &amp; travel rules</div>
         <form id="sf" class="form" style="gap:20px">
@@ -567,7 +584,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render(); loadPromos();
     });
-    loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus();
+    loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus(); sqStatus(); zoStatus();
   }
   $("#reload").addEventListener("click", load);
 
@@ -815,6 +832,21 @@ td:first-child,th:first-child{padding-left:18px}
     var v = $("#ai-key").value.trim(); if (!v) return;
     call("ai_save", { key: v }).then(function (d) { if (!d.ok) return toast(d.error, true); $("#ai-key").value = ""; toast("Claude key saved"); aiStatus(); });
   });
+  function sqStatus() { call("square_status").then(function (d) { if (!d.ok) return;
+    $("#sq-state").innerHTML = !d.found ? "<b class='warn'>Square not set up</b>" : d.mode === "live" ? "<b class='pos'>Live</b> – real card payments." : "<b class='warn'>Test</b> – no real money." + (d.live_ready ? "" : " Real key missing.");
+    document.querySelector("[data-sqmode=live]").hidden = d.mode === "live"; document.querySelector("[data-sqmode=test]").hidden = d.mode !== "live"; }); }
+  document.querySelectorAll("[data-sqmode]").forEach(function (b) { b.addEventListener("click", function () {
+    var live = b.dataset.sqmode === "live";
+    if (!confirm(live ? "Switch to LIVE? Customers will pay with real cards." : "Switch back to TEST? Real payments stop.")) return;
+    call("square_mode", { mode: b.dataset.sqmode }).then(function (d) { if (!d.ok) return toast(d.error, true); toast(live ? "Payments are LIVE" : "Payments in test mode"); sqStatus(); }); }); });
+  function zoStatus() { call("zoho_status").then(function (d) { if (!d.ok) return;
+    $("#zo-state").innerHTML = d.connected ? "<b class='pos'>Connected</b> – " + esc(d.org) + (d.tax ? " · " + esc(d.tax) : " · <span class='warn'>13% tax not found</span>") : "<b class='warn'>Not connected</b>";
+    $("#zo-form").hidden = !!d.connected; }); }
+  document.querySelector("[data-zosave]").addEventListener("click", function () {
+    var b = this; b.disabled = true; b.textContent = "Connecting…";
+    call("zoho_save", { client_id: $("#zo-id").value.trim(), client_secret: $("#zo-sec").value.trim(), code: $("#zo-code").value.trim() }).then(function (d) {
+      b.disabled = false; b.textContent = "Connect Zoho"; if (!d.ok) return toast(d.error, true);
+      $("#zo-id").value = $("#zo-sec").value = $("#zo-code").value = ""; toast("Zoho connected"); zoStatus(); }); });
   function ghStatus() { call("gh_status").then(function (d) { $("#gh-state").innerHTML = d.connected ? "<b class='pos'>Connected</b> – saves update the website in about 3–4 minutes." : "<b class='warn'>Not connected</b> – updates wait for GitHub's timer."; }); }
   document.querySelector("[data-ghsave]").addEventListener("click", function () {
     var v = $("#gh-key").value.trim(); if (!v) return;

@@ -393,6 +393,58 @@ switch ($action) {
     adm_log('read link ' . parse_url($url, PHP_URL_HOST));
     bk_json(['ok' => true, 'ai' => (bool) $ai, 'fields' => $ai ?: ['brand' => $facts['brand'], 'model' => $facts['model'], 'short' => $facts['description'], 'finish' => $facts['colour'], 'name_hint' => $facts['name']], 'link' => $url]);
 
+  // ---- Zoho Books (invoice for each paid online order) ----
+  case 'zoho_status':
+    $z = adm_read('zoho.json');
+    bk_json(['ok' => true, 'connected' => !empty($z['refresh_token']) && !empty($z['org_id']), 'org' => $z['org_name'] ?? '', 'tax' => $z['tax_name'] ?? '']);
+
+  case 'zoho_save':
+    $id = trim((string) ($in['client_id'] ?? '')); $sec = trim((string) ($in['client_secret'] ?? '')); $code = trim((string) ($in['code'] ?? ''));
+    if ($id === '' || $sec === '' || $code === '') bk_json(['ok' => false, 'error' => 'Fill Client ID, Client Secret and the code.'], 400);
+    $tok = null; $acc = '';
+    foreach (['https://accounts.zohocloud.ca', 'https://accounts.zoho.com', 'https://accounts.zoho.eu', 'https://accounts.zoho.in', 'https://accounts.zoho.com.au'] as $a) {
+      $ch = curl_init("$a/oauth/v2/token");
+      curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+        CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'authorization_code', 'client_id' => $id, 'client_secret' => $sec, 'code' => $code])]);
+      $j = json_decode((string) curl_exec($ch), true) ?: []; curl_close($ch);
+      if (!empty($j['refresh_token'])) { $tok = $j; $acc = $a; break; }
+    }
+    if (!$tok) bk_json(['ok' => false, 'error' => 'Zoho did not accept the code. Codes work for a few minutes only – make a new one and try again.'], 400);
+    $c = ['client_id' => $id, 'client_secret' => $sec, 'refresh_token' => $tok['refresh_token'], 'accounts' => $acc, 'api_domain' => rtrim($tok['api_domain'] ?? 'https://www.zohoapis.com', '/')];
+    try {
+      $orgs = shop_zoho_http('GET', $c['api_domain'] . '/books/v3/organizations', null, ['Authorization: Zoho-oauthtoken ' . $tok['access_token']])['organizations'] ?? [];
+      if (!$orgs) throw new RuntimeException('No Zoho Books organization found on this account.');
+      $org = $orgs[0]; foreach ($orgs as $o) if (stripos($o['name'] ?? '', 'fateh') !== false) { $org = $o; break; }
+      $c['org_id'] = (string) $org['organization_id']; $c['org_name'] = (string) ($org['name'] ?? '');
+      $taxes = shop_zoho_api($c, $tok['access_token'], 'GET', '/settings/taxes')['taxes'] ?? [];
+      foreach ($taxes as $t) if (abs((float) ($t['tax_percentage'] ?? 0) - 13) < 0.01) { $c['tax_id'] = (string) $t['tax_id']; $c['tax_name'] = (string) ($t['tax_name'] ?? 'HST'); break; }
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 400); }
+    if (!adm_write('zoho.json', $c)) bk_json(['ok' => false, 'error' => 'Could not save on the server.'], 500);
+    adm_log('connected Zoho Books (' . $c['org_name'] . ')');
+    bk_json(['ok' => true, 'org' => $c['org_name'], 'tax' => $c['tax_name'] ?? '']);
+
+  // ---- Payments: Test (Square sandbox) or Live (real cards) ----
+  case 'square_status':
+    $f = shop_square_file(); $c = $f ? (array) json_decode((string) file_get_contents($f), true) : [];
+    bk_json(['ok' => true, 'found' => (bool) $f, 'mode' => ($c['env'] ?? 'sandbox') === 'production' ? 'live' : 'test',
+      'live_ready' => !empty($c['production_token']) && !empty($c['production_location_id'] ?? $c['location_id'] ?? '')]);
+
+  case 'square_mode':
+    $f = shop_square_file(); if (!$f) bk_json(['ok' => false, 'error' => 'Square settings file not found on the server.'], 500);
+    $c = (array) json_decode((string) file_get_contents($f), true); $live = ($in['mode'] ?? '') === 'live';
+    if ($live) {
+      if (empty($c['production_token']) || empty($c['production_location_id'] ?? $c['location_id'] ?? '')) bk_json(['ok' => false, 'error' => 'The real (production) Square key is not on the server yet.'], 400);
+      $loc = $c['production_location_id'] ?? $c['location_id'];
+      $ch = curl_init('https://connect.squareup.com/v2/locations/' . rawurlencode($loc));
+      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c['production_token'], 'Square-Version: 2024-10-17']]);
+      $r = json_decode((string) curl_exec($ch), true) ?: []; $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+      if ($code !== 200) bk_json(['ok' => false, 'error' => 'The real Square key did not work: ' . ($r['errors'][0]['detail'] ?? "HTTP $code")], 400);
+    }
+    $c['env'] = $live ? 'production' : 'sandbox';
+    if (@file_put_contents($f, json_encode($c, JSON_PRETTY_PRINT), LOCK_EX) === false) bk_json(['ok' => false, 'error' => 'Could not save on the server.'], 500);
+    adm_log('payments switched to ' . ($live ? 'LIVE' : 'test'));
+    bk_json(['ok' => true, 'mode' => $live ? 'live' : 'test']);
+
   case 'add_category':
     $name = trim(mb_substr(strip_tags((string) ($in['name'] ?? '')), 0, 60)); $dept = trim(mb_substr(strip_tags((string) ($in['dept'] ?? '')), 0, 60));
     if ($name === '' || $dept === '') bk_json(['ok' => false, 'error' => 'Type the category name and department.'], 400);
