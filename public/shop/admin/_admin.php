@@ -238,16 +238,24 @@ function adm_ai_fill(array $facts, string $text, string $imgB64 = '', string $im
   $prompt = "You fill a product form for Fateh Plumbing & Electric, a licensed plumbing and electrical company in Brampton, Ontario that sells products WITH professional installation across the GTA.\n"
     . "From the supplier page below, return ONLY a JSON object with these keys: type (short product type, e.g. \"Kitchen Faucet\"), brand, model, feature (main size/material in a few words, e.g. \"60 in, Acrylic\"), "
     . "short (2-3 sentences in our own words – do not copy the supplier's sentences – plain Canadian English, may mention professional installation in Brampton & the GTA), "
-    . "features (array of up to 6 short key features), size, finish, warranty. Use \"\" for anything the page does not state. Never invent numbers.\n\n"
+    . "features (array of up to 6 short key features), size, finish, warranty. Use \"\" for anything the page does not state. Never invent numbers. The text may be a whole copied web page (menus, ads, other products, reviews): find the ONE main product and ignore the rest.\n\n"
     . "Structured data: " . json_encode($facts) . "\n\nPage text:\n" . $text
     . ($imgB64 !== '' ? "\n\nA screenshot of the product page is attached – read the product details from it." : '');
   $content = $imgB64 !== '' ? [['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $imgType, 'data' => $imgB64]], ['type' => 'text', 'text' => $prompt]] : $prompt;
-  try {
-    $r = bk_http('POST', 'https://api.anthropic.com/v1/messages', json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 900,
-      'messages' => [['role' => 'user', 'content' => $content]]]), ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json']);
-    $out = (string) ($r['content'][0]['text'] ?? '');
-    if (preg_match('/\{.*\}/s', $out, $m)) { $j = json_decode($m[0], true); if (is_array($j)) return $j; }
-  } catch (Throwable $e) { error_log('[shop-admin] ai: ' . $e->getMessage()); }
+  $ch = curl_init('https://api.anthropic.com/v1/messages');
+  curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 90,
+    CURLOPT_HTTPHEADER => ['x-api-key: ' . $key, 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => 1200, 'messages' => [['role' => 'user', 'content' => $content]]], JSON_INVALID_UTF8_SUBSTITUTE)]);
+  $raw = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
+  $r = json_decode((string) $raw, true);
+  if ($code !== 200) {
+    $GLOBALS['ADM_AI_ERR'] = 'Claude: ' . ($r['error']['message'] ?? ($cerr ?: "HTTP $code"));
+    error_log('[shop-admin] ai: ' . $GLOBALS['ADM_AI_ERR']);
+    return null;
+  }
+  $out = (string) ($r['content'][0]['text'] ?? '');
+  if (preg_match('/\{.*\}/s', $out, $m)) { $j = json_decode($m[0], true); if (is_array($j)) return $j; }
+  $GLOBALS['ADM_AI_ERR'] = 'Claude did not return product details.';
   return null;
 }
 

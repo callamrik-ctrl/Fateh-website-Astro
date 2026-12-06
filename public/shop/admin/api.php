@@ -371,7 +371,7 @@ switch ($action) {
   // Reads a supplier / brand product page and fills the form (Claude rewrites the wording when an API key is set).
   case 'fetch_link':
     // Link, or (when a site blocks reading) the page text pasted by hand and/or a screenshot
-    $url = trim((string) ($in['url'] ?? '')); $pasted = mb_substr(trim((string) ($in['text'] ?? '')), 0, 20000);
+    $url = trim((string) ($in['url'] ?? '')); $pasted = mb_substr(trim((string) ($in['text'] ?? '')), 0, 80000);
     $img = (string) ($in['image'] ?? ''); $imgType = 'image/jpeg';
     if ($img !== '' && preg_match('#^data:(image/(?:jpeg|png|webp));base64,(.+)$#s', $img, $im)) { $imgType = $im[1]; $img = $im[2]; } elseif ($img !== '') $img = '';
     if (strlen($img) > 6_000_000) bk_json(['ok' => false, 'error' => 'Screenshot is too big.'], 400);
@@ -379,7 +379,7 @@ switch ($action) {
       if (!(adm_read('anthropic.json')['api_key'] ?? '')) bk_json(['ok' => false, 'error' => 'Reading pasted text or a screenshot needs the Claude key in Settings.'], 400);
       $facts = ['name' => '', 'brand' => '', 'model' => '', 'description' => '', 'colour' => ''];
       $ai = adm_ai_fill($facts, $pasted, $img, $imgType);
-      if (!$ai || !array_filter(array_map(fn($v) => is_array($v) ? count($v) : trim((string) $v), $ai))) bk_json(['ok' => false, 'error' => 'No product details found in that text or screenshot.'], 404);
+      if (!$ai || !array_filter(array_map(fn($v) => is_array($v) ? count($v) : trim((string) $v), $ai))) bk_json(['ok' => false, 'error' => $GLOBALS['ADM_AI_ERR'] ?? 'No product details found in that text or screenshot.'], 404);
       adm_log('read pasted product details');
       bk_json(['ok' => true, 'ai' => true, 'fields' => $ai, 'link' => $url]);
     }
