@@ -272,7 +272,16 @@
       "returns": "",
       "price": 69.99,
       "install": 99.99,
-      "photos": [],
+      "photos": [
+        {
+          "file": "delta-in2ition-2-in-1-handheld-shower-head-s3be4a474d.webp",
+          "md5": "c973379f968ab1774f945687ef99003a"
+        },
+        {
+          "file": "delta-in2ition-2-in-1-handheld-shower-head-s5e5d0269b.webp",
+          "md5": "ce89801edf44f632a0ba26a3d04450c1"
+        }
+      ],
       "sku": "FPE-SHO-24801"
     }
   ],
