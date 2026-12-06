@@ -402,8 +402,16 @@ td:first-child,th:first-child{padding-left:18px}
         <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="gh-key" type="password" placeholder="github_pat_…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-ghsave>Save key</button><button type="button" class="btn-line" data-ghrun>Update website now</button></div>
       </section>
 
+      <section class="card stack" data-show="settings" hidden style="gap:12px">
+        <div style="font-weight:600;font-size:16px">AI for "Fill from a link"</div>
+        <div class="note" id="ai-state">Checking…</div>
+        <div class="note" style="line-height:1.6">With a Claude API key, "Get data" also rewrites the description and features in your own words (SEO-friendly, no copying). Each product costs a few cents.
+          Get it at console.anthropic.com → API keys → Create key (add a small credit, e.g. $5, under Billing). It is stored on the server, outside the website.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="ai-key" type="password" placeholder="sk-ant-…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-aisave>Save key</button></div>
+      </section>
+
       <section class="card stack" data-show="settings" hidden>
-        <div><div style="font-weight:600;font-size:16px">Labour rules</div><div class="note">Saved in the Settings tab of your product sheet. The cart and checkout use these right away.</div></div>
+        <div><div style="font-weight:600;font-size:16px">Labour &amp; travel rules</div><div class="note">Saved in the Settings tab of your product sheet. The cart and checkout use these right away.</div></div>
         <form id="sf" class="form" style="gap:20px">
           <div class="col" style="gap:14px">
             <div class="grid2">
@@ -420,13 +428,20 @@ td:first-child,th:first-child{padding-left:18px}
                 <label class="field" style="flex:0 1 200px"><span id="mix-amt-lbl">Dollars off cheaper labour</span><input class="inp" name="mix_amount" type="number" step="1" min="0"></label>
               </div>
             </div>
+            <div style="border:1px solid var(--line);border-radius:10px;padding:14px" class="grid2">
+              <div class="full sec-t">Travel fee (charged once per order, worked out from the customer's address – not shown to customers)</div>
+              <label class="field">Free drive time up to (minutes)<input name="free_minutes" type="number" step="1" min="0"></label>
+              <label class="field">Each extra 15 minutes ($)<input name="fee_per_15" type="number" step="1" min="0"></label>
+              <label class="field">No online orders beyond (minutes)<input name="max_minutes" type="number" step="1" min="5"></label>
+              <label class="field">No online orders beyond (km)<input name="max_km" type="number" step="1" min="1"></label>
+            </div>
             <div><button type="submit" class="btn">Save rules</button></div>
           </div>
           <aside class="note" style="background:#f8fafc;border-radius:10px;padding:14px;line-height:1.6;position:static">
             <div style="font-weight:600;color:#0f172a;margin-bottom:6px">How the labour discounts work</div>
             <p style="margin:0 0 8px"><b>Same product, extra unit:</b> first full, each extra less by the %, rounded. 2 toilet seats: $120 + $100 ($102 rounded). Every extra after that is also $100.</p>
             <p style="margin:0 0 8px"><b>Different products (when On):</b> most expensive labour always full; the 2nd and 3rd products get the discount; 4th onward full again. At 15%: Shower $240 → $240 · Toilet $120 → $100 · Faucet $120 → $100 · 4th $120 → $120.</p>
-            <p style="margin:0">Travel fee is charged once per order.</p>
+            <p style="margin:0">Travel fee: free up to the free drive time, then the set amount for every extra 15 minutes – charged once per order. Farther than the limit: the customer is asked to call or WhatsApp for a quote.</p>
           </aside>
         </form>
       </section>
@@ -544,7 +559,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render();
     });
-    loadOrders(); loadSettings(); loadPromos(); loadAddons(); ghStatus();
+    loadOrders(); loadSettings(); loadPromos(); loadAddons(); ghStatus(); aiStatus();
   }
   $("#reload").addEventListener("click", load);
 
@@ -597,7 +612,7 @@ td:first-child,th:first-child{padding-left:18px}
     $("#count").textContent = (c || d || "All products") + ": " + list.length + " (" + l + " live, " + (list.length - l) + " off)";
     $("#rows").innerHTML = list.length ? list.map(function (p) {
       var low = p.margin != null && p.cost != null && p.margin <= p.cost * 0.1;
-      return "<tr><td><div class='pname'>" + esc(p.name) + (p.sample ? "<span class='tag'>Sample</span>" : "") + "</div>" +
+      return "<tr><td><div class='pname'><button type='button' class='link' data-pview='" + esc(p.id) + "' title='Preview' style='font-size:14px;text-align:left'>" + esc(p.name) + "</button>" + (p.sample ? "<span class='tag'>Sample</span>" : "") + "</div>" +
         "<div class='psub'>" + esc([p.brand, p.model, p.sku].filter(Boolean).join(" · ")) + "</div><div class='psub'>" + esc(p.category) + " · " + esc(p.id) + "</div>" +
         (p.variants && p.variants.length ? "<div class='psub' style='color:var(--blue);font-weight:600'>" + p.variants.length + " colours: " + esc(p.variants.map(function (v) { return v.colour; }).join(", ")) + "</div>" : "") +
         (p.scheduled ? "<div class='psub warn'>Goes live " + esc(p.golive) + "</div>" : "") +
@@ -611,7 +626,7 @@ td:first-child,th:first-child{padding-left:18px}
         "<td><div class='st3' role='group' aria-label='Status of " + esc(p.name) + "'>" + [["yes", "Live"], ["oos", "Out of stock"], ["no", "Off"]].map(function (o) {
           return "<button type='button' class='" + o[0] + (p.status === o[0] ? " on" : "") + "' data-state='" + o[0] + "' data-key='" + esc(p.id) + "' aria-pressed='" + (p.status === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div>" +
         (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
-        "<td><div style='display:flex;flex-direction:column;gap:6px;align-items:stretch'><button type='button' class='btn' data-pview='" + esc(p.id) + "' style='padding:8px 12px'>Preview</button>" +
+        "<td><div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center'><button type='button' class='btn' data-pview='" + esc(p.id) + "' style='padding:8px 12px'>Preview</button>" +
         "<button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button>" +
         (/^https?:\/\//.test(p.link || "") ? "<a class='btn-line' href='" + esc(p.link) + "' target='_blank' rel='noopener noreferrer' style='text-align:center;text-decoration:none;color:#0f172a'>Supplier ↗</a>" : "") + "</div></td></tr>";
     }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
@@ -654,11 +669,12 @@ td:first-child,th:first-child{padding-left:18px}
   SF.mix_type.addEventListener("change", function () { $("#mix-amt-lbl").textContent = SF.mix_type.value === "%" ? "Percent off cheaper labour" : "Dollars off cheaper labour"; });
   function loadSettings() {
     call("settings").then(function (d) { if (!d.ok) return; var s = d.settings; window.ADM_SET = s;
-      ["default_install", "extra_pct", "round_to", "mix_amount"].forEach(function (k) { SF[k].value = s[k]; });
+      ["default_install", "extra_pct", "round_to", "mix_amount", "free_minutes", "fee_per_15", "max_minutes", "max_km"].forEach(function (k) { SF[k].value = s[k]; });
       SF.mix_type.value = s.mix_type; SF.mix_type.dispatchEvent(new Event("change")); setMix(!!s.mix_on); });
   }
   SF.addEventListener("submit", function (e) { e.preventDefault();
-    var v = { default_install: SF.default_install.value, extra_pct: SF.extra_pct.value, round_to: SF.round_to.value, mix_on: mixOn, mix_type: SF.mix_type.value, mix_amount: SF.mix_amount.value };
+    var v = { default_install: SF.default_install.value, extra_pct: SF.extra_pct.value, round_to: SF.round_to.value, mix_on: mixOn, mix_type: SF.mix_type.value, mix_amount: SF.mix_amount.value,
+      free_minutes: SF.free_minutes.value, fee_per_15: SF.fee_per_15.value, max_minutes: SF.max_minutes.value, max_km: SF.max_km.value };
     call("settings_save", { settings: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Labour rules saved"); loadSettings(); }); });
 
   // ---- Departments & categories ----
@@ -754,6 +770,11 @@ td:first-child,th:first-child{padding-left:18px}
     call("addon_save", { addon: v }).then(function (d) { if (!d.ok) return toast(d.error, true); toast("Add-on saved · shows on the products within 5 minutes"); ADF.hidden = true; loadAddons(); });
   });
 
+  function aiStatus() { call("ai_status").then(function (d) { $("#ai-state").innerHTML = d.connected ? "<b class='pos'>Connected</b> – Get data rewrites the wording." : "<b class='warn'>Not connected</b> – Get data fills the facts only."; }); }
+  document.querySelector("[data-aisave]").addEventListener("click", function () {
+    var v = $("#ai-key").value.trim(); if (!v) return;
+    call("ai_save", { key: v }).then(function (d) { if (!d.ok) return toast(d.error, true); $("#ai-key").value = ""; toast("Claude key saved"); aiStatus(); });
+  });
   function ghStatus() { call("gh_status").then(function (d) { $("#gh-state").innerHTML = d.connected ? "<b class='pos'>Connected</b> – saves update the website in about 3–4 minutes." : "<b class='warn'>Not connected</b> – updates wait for GitHub's timer."; }); }
   document.querySelector("[data-ghsave]").addEventListener("click", function () {
     var v = $("#gh-key").value.trim(); if (!v) return;

@@ -313,6 +313,17 @@ switch ($action) {
     adm_log('website update started by hand');
     bk_json(['ok' => true]);
 
+  // Claude API key for "Fill from a link" (rewrites wording in your own words)
+  case 'ai_status':
+    bk_json(['ok' => true, 'connected' => (adm_read('anthropic.json')['api_key'] ?? '') !== '']);
+
+  case 'ai_save':
+    $k = trim((string) ($in['key'] ?? ''));
+    if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $k)) bk_json(['ok' => false, 'error' => 'That does not look like a Claude API key (it starts with sk-ant-).'], 400);
+    if (!adm_write('anthropic.json', ['api_key' => $k, 'saved' => date('c')])) bk_json(['ok' => false, 'error' => 'Could not save.'], 500);
+    adm_log('Claude API key saved');
+    bk_json(['ok' => true]);
+
   // Labour rules (Settings tab rows 13–18)
   case 'settings':
     $s = shop_catalog()['settings'];
@@ -329,7 +340,14 @@ switch ($action) {
       ['Different-products discount type ($ or %)', ($v['mix_type'] ?? '$') === '%' ? '%' : '$', ''],
       ['Different-products discount amount', $n('mix_amount', 0, 1000, 10), ''],
     ];
-    try { shop_sheet('PUT', '/values/' . rawurlencode('Settings!A13:C18') . '?valueInputOption=RAW', ['values' => $rows]); }
+    try {
+      shop_sheet('PUT', '/values/' . rawurlencode('Settings!A13:C18') . '?valueInputOption=RAW', ['values' => $rows]);
+      // Travel rules (rows 2–4 and 12 of the Settings tab)
+      if (isset($v['free_minutes'])) {
+        shop_sheet('PUT', '/values/' . rawurlencode('Settings!B2:B4') . '?valueInputOption=RAW', ['values' => [[$n('free_minutes', 0, 240, 30)], [$n('fee_per_15', 0, 500, 25)], [$n('max_minutes', 5, 480, 60)]]]);
+        shop_sheet('PUT', '/values/' . rawurlencode('Settings!B12') . '?valueInputOption=RAW', ['values' => [[$n('max_km', 1, 500, 50)]]]);
+      }
+    }
     catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
     adm_clear_cache(); adm_log('labour settings saved');
     bk_json(['ok' => true]);

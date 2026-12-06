@@ -39,10 +39,13 @@ const products = [];
 for (const p of data.products) {
   const old = prevBySlug[p.slug];
   let photos = old?.photos ?? [];
-  if (photosOk) {
+  // Photos uploaded in the admin panel (id s + 10 hex) are handled even when Google Drive can't be read.
+  const fromPanel = (id) => /^s[0-9a-f]{10}$/.test(String(id));
+  const list = photosOk ? p.photos : p.photos.filter((f) => fromPanel(f.id));
+  if (photosOk || list.length) {
     photos = [];
     const dir = path.join(ASSETS, p.slug);
-    for (const f of p.photos) {
+    for (const f of list) {
       const file = `${p.slug}-${String(f.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toLowerCase()}.webp`;
       const was = old?.photos?.find((x) => x.file === file);
       if (!fs.existsSync(path.join(dir, file)) || (was && f.md5 && was.md5 !== f.md5)) {
@@ -57,9 +60,14 @@ for (const p of data.products) {
       }
       photos.push({ file, md5: f.md5 || "" });
     }
-    // Remove photos this sync added earlier that are no longer in Drive (hand-placed files are left alone).
-    for (const o of old?.photos ?? []) {
-      if (!photos.some((x) => x.file === o.file) && fs.existsSync(path.join(dir, o.file))) { fs.unlinkSync(path.join(dir, o.file)); console.log("photo removed:", o.file); }
+    if (!photosOk) {
+      // Drive not readable: keep the Drive photos from last time, after the panel photos.
+      for (const o of old?.photos ?? []) if (!photos.some((x) => x.file === o.file) && !o.file.startsWith(`${p.slug}-s`)) photos.push(o);
+    } else {
+      // Remove photos this sync added earlier that are no longer in Drive or the panel (hand-placed files are left alone).
+      for (const o of old?.photos ?? []) {
+        if (!photos.some((x) => x.file === o.file) && fs.existsSync(path.join(dir, o.file))) { fs.unlinkSync(path.join(dir, o.file)); console.log("photo removed:", o.file); }
+      }
     }
   }
   products.push({

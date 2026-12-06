@@ -487,11 +487,12 @@
   }
   function showOutOfStock(pm) {
     ["[data-add-cart]", "[data-buy]", "[data-quote]", "[data-checkout]"].forEach(function (sel) { var el = pm.querySelector(sel); if (el) el.hidden = true; });
+    var pa = pm.querySelector(".pd-actions"); if (pa) pa.style.display = "none";
     var buy = pm.querySelector("[data-buy]"); if (!buy || pm.querySelector("[data-oos]")) return;
     var box = document.createElement("div"); box.className = "pd-oos"; box.setAttribute("data-oos", "");
     box.innerHTML = "<p class='pd-oos-t'>Currently out of stock</p><p>Enter your email and we'll let you know as soon as it's available.</p>" +
       "<form class='pd-oos-f'><input type='email' name='email' required placeholder='you@email.com' aria-label='Your email'><input name='website' class='pd-co-hp' tabindex='-1' autocomplete='off' aria-hidden='true'><button type='submit'>Notify me</button></form><p class='pd-oos-m' role='status'></p>";
-    buy.parentNode.insertBefore(box, buy);
+    var anchor = pm.querySelector(".pd-actions") || buy; anchor.parentNode.insertBefore(box, anchor);
     box.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault(); var m = box.querySelector(".pd-oos-m"), fm = this;
       fetch(API + "notify.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ product: pm.dataset.product, email: fm.email.value.trim(), website: fm.website.value }) })
@@ -499,4 +500,11 @@
         .catch(function () { m.textContent = "Please try again."; });
     });
   }
+
+  // No "Check" button: the total is worked out as soon as an address is picked, or when a typed address is finished.
+  ["[data-quote-form]", "[data-cart-addr]"].forEach(function (sel) {
+    var f = document.querySelector(sel), inp = f && f.querySelector("input[name=address]");
+    if (!inp) return;
+    inp.addEventListener("change", function () { if (inp.type !== "hidden" && inp.value.trim().length > 5) { if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit", { cancelable: true })); } });
+  });
 })();

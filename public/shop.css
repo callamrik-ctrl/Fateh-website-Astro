@@ -446,3 +446,16 @@
 .pd-oos-f{display:flex;flex-wrap:wrap;gap:8px}.pd-oos-f input[type=email]{flex:1 1 200px;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}
 .pd-oos-f button{background:#0f2a4a;color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
 .cart-promo{margin:14px 0 0}.cart-promo label{font-weight:600;display:block;margin-bottom:6px}
+
+/* Add to cart + Buy side by side; on phones a bar fixed at the bottom (like big-box shops). Buy keeps its full colour. */
+.pd-actions{display:flex;gap:10px;align-items:stretch;margin:0 0 10px}
+.pd-actions .pd-cart,.pd-actions .pd-buy{flex:1 1 0;margin:0;display:flex;flex-direction:column;justify-content:center}
+.pd-buy.is-dim{background:#f00612;color:#fff!important}
+@media (max-width:720px){
+  .pd-actions{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -6px 18px rgba(15,23,42,.14)}
+  .pd-actions .pd-cart,.pd-actions .pd-buy{padding:12px 8px;font-size:15px;border-radius:10px}
+  .pd-actions small{display:none}
+  body:has(.pd-actions){padding-bottom:84px}
+  body:has(.pd-actions) .cart-pill{bottom:88px}
+  .theme-dark .pd-actions{background:#0b1220}
+}
