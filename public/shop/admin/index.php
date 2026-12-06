@@ -396,22 +396,17 @@ td:first-child,th:first-child{padding-left:18px}
       <section class="card stack" data-show="settings" hidden style="gap:12px">
         <div style="font-weight:600;font-size:16px">Faster website updates</div>
         <div class="note" id="gh-state">Checking…</div>
-        <div class="note" style="line-height:1.6">Without a key, new or switched-on products wait for GitHub's timer, which can take from 5 minutes to a few hours.
-          With the key, every save starts the update at once (about 3–4 minutes).<br>
-          Make it at github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository = <b>Fateh-website-Astro</b> only, Permission <b>Actions: Read and write</b>. Paste it below. It is stored on the server, outside the website.</div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="gh-key" type="password" placeholder="github_pat_…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-ghsave>Save key</button><button type="button" class="btn-line" data-ghrun>Update website now</button></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="gh-key" type="password" placeholder="github_pat_…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-ghsave>Save key</button><button type="button" class="btn-line" data-ghrun>Update website now</button></div>
       </section>
 
       <section class="card stack" data-show="settings" hidden style="gap:12px">
         <div style="font-weight:600;font-size:16px">AI for "Fill from a link"</div>
         <div class="note" id="ai-state">Checking…</div>
-        <div class="note" style="line-height:1.6">With a Claude API key, "Get data" also rewrites the description and features in your own words (SEO-friendly, no copying). Each product costs a few cents.
-          Get it at console.anthropic.com → API keys → Create key (add a small credit, e.g. $5, under Billing). It is stored on the server, outside the website.</div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="ai-key" type="password" placeholder="sk-ant-…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-aisave>Save key</button></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px"><input class="inp" id="ai-key" type="password" placeholder="sk-ant-…" style="flex:1 1 280px" autocomplete="off"><button type="button" class="btn" data-aisave>Save key</button></div>
       </section>
 
       <section class="card stack" data-show="settings" hidden>
-        <div><div style="font-weight:600;font-size:16px">Labour &amp; travel rules</div><div class="note">Saved in the Settings tab of your product sheet. The cart and checkout use these right away.</div></div>
+        <div style="font-weight:600;font-size:16px">Labour &amp; travel rules</div>
         <form id="sf" class="form" style="gap:20px">
           <div class="col" style="gap:14px">
             <div class="grid2">
@@ -429,7 +424,7 @@ td:first-child,th:first-child{padding-left:18px}
               </div>
             </div>
             <div style="border:1px solid var(--line);border-radius:10px;padding:14px" class="grid2">
-              <div class="full sec-t">Travel fee (charged once per order, worked out from the customer's address – not shown to customers)</div>
+              <div class="full sec-t">Travel fee (once per order)</div>
               <label class="field">Free drive time up to (minutes)<input name="free_minutes" type="number" step="1" min="0"></label>
               <label class="field">Each extra 15 minutes ($)<input name="fee_per_15" type="number" step="1" min="0"></label>
               <label class="field">No online orders beyond (minutes)<input name="max_minutes" type="number" step="1" min="5"></label>
@@ -438,10 +433,8 @@ td:first-child,th:first-child{padding-left:18px}
             <div><button type="submit" class="btn">Save rules</button></div>
           </div>
           <aside class="note" style="background:#f8fafc;border-radius:10px;padding:14px;line-height:1.6;position:static">
-            <div style="font-weight:600;color:#0f172a;margin-bottom:6px">How the labour discounts work</div>
-            <p style="margin:0 0 8px"><b>Same product, extra unit:</b> first full, each extra less by the %, rounded. 2 toilet seats: $120 + $100 ($102 rounded). Every extra after that is also $100.</p>
-            <p style="margin:0 0 8px"><b>Different products (when On):</b> most expensive labour always full; the 2nd and 3rd products get the discount; 4th onward full again. At 15%: Shower $240 → $240 · Toilet $120 → $100 · Faucet $120 → $100 · 4th $120 → $120.</p>
-            <p style="margin:0">Travel fee: free up to the free drive time, then the set amount for every extra 15 minutes – charged once per order. Farther than the limit: the customer is asked to call or WhatsApp for a quote.</p>
+            <p style="margin:0 0 6px"><b>Extra unit:</b> 2nd seat $120 → $100</p>
+            <p style="margin:0"><b>Different products:</b> highest full, 2nd–3rd discounted, 4th+ full</p>
           </aside>
         </form>
       </section>
@@ -626,7 +619,7 @@ td:first-child,th:first-child{padding-left:18px}
         "<td><div class='st3' role='group' aria-label='Status of " + esc(p.name) + "'>" + [["yes", "Live"], ["oos", "Out of stock"], ["no", "Off"]].map(function (o) {
           return "<button type='button' class='" + o[0] + (p.status === o[0] ? " on" : "") + "' data-state='" + o[0] + "' data-key='" + esc(p.id) + "' aria-pressed='" + (p.status === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div>" +
         (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
-        "<td><div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center'><button type='button' class='btn' data-pview='" + esc(p.id) + "' style='padding:8px 12px'>Preview</button>" +
+        "<td><div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center'>" +
         "<button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button>" +
         (/^https?:\/\//.test(p.link || "") ? "<a class='btn-line' href='" + esc(p.link) + "' target='_blank' rel='noopener noreferrer' style='text-align:center;text-decoration:none;color:#0f172a'>Supplier ↗</a>" : "") + "</div></td></tr>";
     }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
