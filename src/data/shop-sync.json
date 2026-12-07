@@ -530,6 +530,40 @@
         }
       ],
       "sku": "FPE-TOI-24810"
+    },
+    {
+      "slug": "american-standard-cosette-dual-flush-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "American Standard Cosette Dual Flush Toilet (FPE-TOI-24811)",
+      "brand": "American Standard",
+      "model": "Cosette",
+      "short": "This one-piece dual flush toilet has a clean, contemporary look that suits most bathroom styles. Its smooth, concealed trapway removes the hard-to-reach curves where dirt collects, which makes cleaning simpler. Fateh Plumbing & Electric provides professional installation for this toilet across Brampton and the GTA.",
+      "features": [
+        "Dual flush: 4.8 Lpf for full flush, 3.5 Lpf for light flush",
+        "Seamless one-piece design",
+        "Smooth-sided concealed trapway for easier cleaning",
+        "Chrome-plated top mount push button actuator",
+        "Includes colour-matched concealed slow-close toilet seat",
+        "Meets EPA WaterSense criteria and MaP Premium"
+      ],
+      "finish": "White",
+      "size": "",
+      "warranty": "",
+      "returns": "",
+      "price": 549,
+      "install": 119,
+      "photos": [
+        {
+          "file": "american-standard-cosette-dual-flush-toilet-s55d4d75c1.webp",
+          "md5": "2d501a1f2273226a18e74b8ac9d8d93f"
+        },
+        {
+          "file": "american-standard-cosette-dual-flush-toilet-sa05ee4e2c.webp",
+          "md5": "749c5c53377275f09467dbf0783faa18"
+        }
+      ],
+      "sku": "FPE-TOI-24811"
     }
   ],
   "categories": [
