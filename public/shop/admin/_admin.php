@@ -236,7 +236,7 @@ function adm_ai_fill(array $facts, string $text, string $imgB64 = '', string $im
   $key = adm_read('anthropic.json')['api_key'] ?? '';
   if (!$key) return null;
   $prompt = "You fill a product form for Fateh Plumbing & Electric, a licensed plumbing and electrical company in Brampton, Ontario that sells products WITH professional installation across the GTA.\n"
-    . "From the supplier page below, return ONLY a JSON object with these keys: type (short product type, e.g. \"Kitchen Faucet\"), brand, model, feature (main size/material in a few words, e.g. \"60 in, Acrylic\"), "
+    . "From the supplier page below, return ONLY a JSON object with these keys: type (short product type, e.g. \"Kitchen Faucet\"), brand (ONLY a well-known manufacturer such as Delta, Moen, Pfister, American Standard, Kohler, Grohe, TOTO, InSinkErator, Leviton, Lutron – NEVER a store, supplier, distributor or online-seller name such as AAR, Home Depot, Canadian Tire, Amazon or small Amazon-only brands; otherwise \"\"), model (only when brand is filled, else \"\"), feature (main size/material in a few words, e.g. \"60 in, Acrylic\"), "
     . "short (2-3 sentences in our own words – do not copy the supplier's sentences – plain Canadian English, may mention professional installation in Brampton & the GTA), "
     . "features (array of up to 6 short key features), size, finish, warranty. Use \"\" for anything the page does not state. Never invent numbers. The text may be a whole copied web page (menus, ads, other products, reviews): find the ONE main product and ignore the rest.\n\n"
     . "Structured data: " . json_encode($facts) . "\n\nPage text:\n" . $text

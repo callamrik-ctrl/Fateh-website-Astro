@@ -114,6 +114,7 @@ td:first-child,th:first-child{padding-left:18px}
 .stk.low{background:#fef3c7;color:#78350f}
 .stk button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 7px;font-weight:700}
 .setup code{background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:2px 6px;word-break:break-all}
+#p-head [data-sort]{cursor:pointer;user-select:none;white-space:nowrap}#p-head [data-sort]:hover{color:var(--blue)}#p-head [data-sort]::after{content:attr(data-arrow);font-size:11px}
 </style>
 </head>
 <body>
@@ -208,11 +209,12 @@ td:first-child,th:first-child{padding-left:18px}
           <input class="inp search" id="q" placeholder="Search name, brand, model or ID" aria-label="Search products">
           <select class="inp" id="f-dept" aria-label="Department filter"><option value="">All departments</option></select>
           <select class="inp" id="f-cat" aria-label="Category filter"><option value="">All categories</option></select>
+          <select class="inp" id="f-st" aria-label="Status filter"><option value="">All status</option><option value="yes">Live</option><option value="no">Off</option><option value="oos">Out of stock</option><option value="sample">Samples</option></select>
           <div class="count" id="count"></div>
         </div>
         <div class="tablebox">
           <table>
-            <thead><tr><th>Product</th><th>Your cost → Price</th><th>Margin</th><th>Installation</th><th>Square cut</th><th>In your pocket</th><th>Stock</th><th>Live / Off</th><th></th></tr></thead>
+            <thead id="p-head"><tr><th data-sort="name">Product</th><th data-sort="price">Your cost → Price</th><th data-sort="margin">Margin</th><th data-sort="install">Installation</th><th data-sort="fee">Square cut</th><th data-sort="net">In your pocket</th><th data-sort="stock">Stock</th><th>Live / Off</th><th></th></tr></thead>
             <tbody id="rows"><tr><td colspan="9">Loading…</td></tr></tbody>
           </table>
         </div>
@@ -251,7 +253,7 @@ td:first-child,th:first-child{padding-left:18px}
               <label class="field">Model # (optional)<input name="model"></label>
               <label class="field full">Main feature (size, material – e.g. 60 in, Acrylic)<input name="feature"></label>
               <div class="full heading"><span class="note">Heading on the website (made automatically)</span><b id="heading">–</b>
-                <div class="note">Brand + Model + Type. No brand? Type + Main feature.</div></div>
+                <div class="note">Known brand: Brand + Model + Type. Other brands: Type – Main feature. Our SKU is added at the end.</div></div>
               <div class="full msg err" id="name-err"></div>
             </div>
 
@@ -609,8 +611,16 @@ td:first-child,th:first-child{padding-left:18px}
   }
   $("#f-dept").addEventListener("change", function () { fillCats(""); render(); });
   $("#f-cat").addEventListener("change", render);
+  $("#f-st").addEventListener("change", render);
+  $("#p-head").addEventListener("click", function (e) {
+    var th = e.target.closest("[data-sort]"); if (!th) return;
+    var k = th.dataset.sort;
+    if (SORT.k === k) SORT.dir = -SORT.dir; else { SORT.k = k; SORT.dir = k === "name" ? 1 : -1; }   // numbers: high → low first
+    render();
+  });
   $("#q").addEventListener("input", render);
 
+  var SORT = { k: "", dir: 1 };
   function render() {
     if (!DATA) return;
     var P = DATA.products, live = P.filter(function (p) { return p.status === "yes"; }).length, oos = P.filter(function (p) { return p.status === "oos"; });
@@ -629,10 +639,17 @@ td:first-child,th:first-child{padding-left:18px}
     $("#upcoming-sec").dataset.has = up.length ? "1" : "";
     if (TAB === "overview") $("#upcoming-sec").hidden = !up.length;
 
-    var q = $("#q").value.trim().toLowerCase(), d = $("#f-dept").value, c = $("#f-cat").value;
+    var q = $("#q").value.trim().toLowerCase(), d = $("#f-dept").value, c = $("#f-cat").value, st = $("#f-st").value;
     var list = P.filter(function (p) {
-      return (!d || p.dept === d) && (!c || p.category === c) && (!q || [p.name, p.brand, p.model, p.id].join(" ").toLowerCase().indexOf(q) >= 0);
+      return (!d || p.dept === d) && (!c || p.category === c) && (!st || (st === "sample" ? p.sample : p.status === st && !p.sample)) && (!q || [p.name, p.brand, p.model, p.id, p.sku].join(" ").toLowerCase().indexOf(q) >= 0);
     });
+    if (SORT.k) list.sort(function (a, b) {
+      var x = a[SORT.k], y = b[SORT.k];
+      if (SORT.k === "name") return SORT.dir * String(x || "").localeCompare(String(y || ""));
+      x = x == null || x === "" ? -Infinity : +x; y = y == null || y === "" ? -Infinity : +y;
+      return SORT.dir * (x - y);
+    });
+    document.querySelectorAll("#p-head [data-sort]").forEach(function (th) { th.dataset.arrow = th.dataset.sort === SORT.k ? (SORT.dir > 0 ? " ▲" : " ▼") : ""; });
     var l = list.filter(function (p) { return p.status === "yes"; }).length;
     $("#count").textContent = (c || d || "All products") + ": " + list.length + " (" + l + " live, " + (list.length - l) + " off)";
     $("#rows").innerHTML = list.length ? list.map(function (p) {
@@ -897,9 +914,14 @@ td:first-child,th:first-child{padding-left:18px}
   var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false, fromList = false;
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
   function pid() { return cur ? cur.id : draft; }
+  // Known manufacturers keep their name in the heading. Store / seller / unknown brands never show:
+  // the heading is then Type – Main feature. Our SKU is added at the end, e.g. "(FPE-KIT-24806)".
+  var KNOWN = ["delta","moen","pfister","price pfister","american standard","kohler","grohe","hansgrohe","toto","brizo","rohl","riobel","danze","gerber","glacier bay","peerless","vigo","kraus","blanco","franke","elkay","insinkerator","waste king","moen","fluidmaster","korky","sharkbite","zurn","sloan","watts","uponor","rheem","a.o. smith","bradford white","giant","navien","rinnai","culligan","leviton","lutron","eaton","schneider","legrand","philips","lithonia","halo","commercial electric","ecobee","google nest","ring","brondell","bio bidet","swash","tushy","ove","woodbridge","mirabelle","bemis","church","swiss madison","duravit","geberit","jacuzzi","maax","mirolin","aquabrass","kingston brass","bosch","whirlpool","ge"];
+  function knownBrand(b) { return KNOWN.indexOf(String(b || "").trim().toLowerCase()) >= 0; }
+  function tcase(x) { return String(x || "").replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); }); }
   function heading() {
-    var b = F.brand.value.trim(), m = F.model.value.trim(), t = F.type.value.trim(), f = F.feature.value.trim();
-    return b ? [b, m, t].filter(Boolean).join(" ") : (t + (f ? " – " + f : ""));
+    var b = F.brand.value.trim(), m = F.model.value.trim(), t = F.type.value.trim(), f = F.feature.value.trim(), sku = cur && cur.sku ? " (" + cur.sku + ")" : "";
+    return (b && knownBrand(b) ? [b, m, t].filter(Boolean).join(" ") : (t + (f ? " – " + tcase(f) : ""))) + sku;
   }
   function fillCats(sel) {
     var D = A.data();
@@ -1029,6 +1051,10 @@ td:first-child,th:first-child{padding-left:18px}
     ["type", "brand", "model", "feature", "short", "size", "finish", "warranty"].forEach(function (k) { put(k, f[k]); });
     if (f.features && f.features.length) F.features.value = [].concat(f.features).join("\n");
     if (!F.link.value && d.link) F.link.value = d.link;
+    if (F.brand.value && !knownBrand(F.brand.value)) {   // seller / unknown brand: keep it private, off the website
+      F.notes.value = (F.notes.value ? F.notes.value + "\n" : "") + "Seller brand (not shown on site): " + F.brand.value + (F.model.value ? " " + F.model.value : "");
+      F.brand.value = ""; F.model.value = "";
+    }
     $("#fetch-note").textContent = d.ai ? "Filled and reworded in our own words. Check every field before saving." :
       "Filled from the page" + (f.name_hint ? " (\u201c" + f.name_hint + "\u201d)" : "") + ". The description is the supplier's own text – reword it before saving.";
     update();

@@ -168,6 +168,8 @@ switch ($action) {
       if (isset($f['stock'])) $f['stock'] = ($n = shop_num($f['stock'])) === null ? '' : max(0, (int) $n);
       // Colours: each gets a code + SKU; the first colour sets the price shown in lists.
       $oldV = (!$isNew && $col['variants'] !== null) ? (json_decode((string) ($sh['rows'][$rowNo - 2][$col['variants']] ?? ''), true) ?: []) : [];
+      // Our SKU always ends the product name, e.g. "Pull-Down Kitchen Faucet – Brushed Nickel (FPE-KIT-24806)"
+      if (!empty($f['sku'])) $f['name'] = trim(preg_replace('/\s*\(FPE-[A-Z]+-\d+\)\s*$/', '', (string) $f['name'])) . ' (' . $f['sku'] . ')';
       $vars = adm_clean_variants((array) ($in['variants'] ?? []), (string) $f['sku'], $oldV);
       $f['variants'] = $vars ? json_encode($vars, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
       if ($vars) { $f['price'] = $vars[0]['price']; if ($vars[0]['cost'] !== null) $f['cost'] = $vars[0]['cost']; }
