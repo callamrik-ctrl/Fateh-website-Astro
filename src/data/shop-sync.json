@@ -496,6 +496,40 @@
         }
       ],
       "sku": "FPE-VAN-24809"
+    },
+    {
+      "slug": "american-standard-729ca101-020-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "American Standard 729CA101.020 Toilet (FPE-TOI-24810)",
+      "brand": "American Standard",
+      "model": "729CA101.020",
+      "short": "This two-piece elongated toilet from American Standard's Mainstream line is a water-saving option for everyday bathrooms. It uses a PowerWash rim that rinses the bowl under pressure on every flush, and it is WaterSense certified. Fateh Plumbing & Electric installs it professionally across Brampton and the GTA.",
+      "features": [
+        "PowerWash rim technology for pressurized bowl cleaning on every flush",
+        "Ultra-low-flow design at 4.8 L (1.28 gpf), WaterSense certified",
+        "Uses 20% less water than a standard toilet",
+        "Slow-close seat included",
+        "3 in flush valve and 2 in fully glazed trapway",
+        "15 in bowl height, standard height"
+      ],
+      "finish": "Glazed white",
+      "size": "12 in rough-in; 18.0 in W x 29.75 in D x 28.37 in H assembled",
+      "warranty": "Lifetime on porcelain, 2 years on mechanical parts, 1 year on seat",
+      "returns": "",
+      "price": 239,
+      "install": 119,
+      "photos": [
+        {
+          "file": "american-standard-729ca101-020-toilet-sf988c9bbc.webp",
+          "md5": "cffff2e94eb943a95d7ea6379b0cefdd"
+        },
+        {
+          "file": "american-standard-729ca101-020-toilet-s51f44bf46.webp",
+          "md5": "76cda8350f6e00d7017cd0906524f8ad"
+        }
+      ],
+      "sku": "FPE-TOI-24810"
     }
   ],
   "categories": [
