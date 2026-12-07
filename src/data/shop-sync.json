@@ -564,6 +564,40 @@
         }
       ],
       "sku": "FPE-TOI-24811"
+    },
+    {
+      "slug": "brondell-canps-65-bidet-toilet-attachment",
+      "show": true,
+      "category": "bidets",
+      "name": "Brondell CANPS-65 Bidet Toilet Attachment (FPE-BID-24812)",
+      "brand": "Brondell",
+      "model": "CANPS-65",
+      "short": "This Brondell bidet attachment turns an existing toilet into a bidet without a full replacement, so it's a quick and affordable upgrade. Water pressure is easy to adjust, and the nozzle can be repositioned for comfortable coverage. Fateh Plumbing & Electric offers professional installation across Brampton and the GTA.",
+      "features": [
+        "Adjustable water pressure controls",
+        "Positionable nozzle with self-cleaning and retracting action",
+        "Ceramic core internal valve",
+        "Patented unibody design",
+        "All-metal 7/8 inch T-valve and braided metal cold water hose",
+        "Easy installation instructions included"
+      ],
+      "finish": "",
+      "size": "19.0 in D x 7.0 in W x 4.0 in H (assembled)",
+      "warranty": "100% coverage of all parts and labour for the first year from original date of purchase",
+      "returns": "",
+      "price": 59.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "brondell-canps-65-bidet-toilet-attachment-s254f9f077.webp",
+          "md5": "5143a4d529252243b0975799097c0e80"
+        },
+        {
+          "file": "brondell-canps-65-bidet-toilet-attachment-sd28dfb71d.webp",
+          "md5": "3368af7a814c7f46e87415fdfd724f23"
+        }
+      ],
+      "sku": "FPE-BID-24812"
     }
   ],
   "categories": [
