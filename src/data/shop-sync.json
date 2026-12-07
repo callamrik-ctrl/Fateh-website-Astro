@@ -598,6 +598,36 @@
         }
       ],
       "sku": "FPE-BID-24812"
+    },
+    {
+      "slug": "kitchen-sink-31-in-x-20-in-stainless-steel",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kitchen Sink – 31 In X 20 In, Stainless Steel (FPE-KIT-24813)",
+      "brand": "",
+      "model": "",
+      "short": "This double-bowl stainless steel kitchen sink suits drop-in or top-mount installs and has deep bowls that help keep water from splashing out. Fateh Plumbing & Electric can professionally install it throughout Brampton and the GTA.",
+      "features": [
+        "304 stainless steel (18/10) construction",
+        "Double bowl with deep basins to reduce splashing",
+        "Sound-dampening pads to reduce running-water noise",
+        "Offset drain for more space under the sink",
+        "Strainer, mounting hardware and cut-out template included",
+        "Drop-in, over-mount or top-mount installation"
+      ],
+      "finish": "",
+      "size": "31 in x 20 in x 8 in deep",
+      "warranty": "",
+      "returns": "",
+      "price": 189.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kitchen-sink-31-in-x-20-in-stainless-steel-s899327083.webp",
+          "md5": "979916e89ebefaf76641d8e30a492b8a"
+        }
+      ],
+      "sku": "FPE-KIT-24813"
     }
   ],
   "categories": [
