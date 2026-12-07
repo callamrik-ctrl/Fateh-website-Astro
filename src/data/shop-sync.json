@@ -24,7 +24,7 @@
     },
     {
       "slug": "pull-down-kitchen-faucet-black",
-      "show": true,
+      "show": false,
       "category": "kitchen-faucets",
       "name": "Example brand EX-2000 Kitchen Faucet",
       "brand": "Example brand",
@@ -47,7 +47,7 @@
     },
     {
       "slug": "shower-panel-rain-massage",
-      "show": true,
+      "show": false,
       "category": "shower-panels",
       "name": "Shower panel with rain head and body jets",
       "brand": "Example brand",
@@ -91,7 +91,7 @@
     },
     {
       "slug": "single-handle-bathroom-faucet-chrome",
-      "show": true,
+      "show": false,
       "category": "bathroom-faucets",
       "name": "Single-handle bathroom faucet, chrome",
       "brand": "[Brand]",
@@ -112,7 +112,7 @@
     },
     {
       "slug": "bathroom-vanity-30-inch-white",
-      "show": true,
+      "show": false,
       "category": "vanities",
       "name": "30 in bathroom vanity with top, white",
       "brand": "[Brand]",
@@ -142,7 +142,7 @@
     },
     {
       "slug": "double-bowl-kitchen-sink-stainless",
-      "show": true,
+      "show": false,
       "category": "kitchen-sinks",
       "name": "Double-bowl kitchen sink, stainless steel",
       "brand": "[Brand]",
