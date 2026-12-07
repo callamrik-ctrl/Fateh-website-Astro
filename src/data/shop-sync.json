@@ -696,6 +696,24 @@
         }
       ],
       "sku": "FPE-BID-24815"
+    },
+    {
+      "slug": "test-iteam-do-not-buy",
+      "show": true,
+      "category": "vanities",
+      "name": "Test Iteam – Do Not Buy (FPE-VAN-24816)",
+      "brand": "",
+      "model": "",
+      "short": "",
+      "features": [],
+      "finish": "",
+      "size": "",
+      "warranty": "",
+      "returns": "",
+      "price": 1,
+      "install": 0,
+      "photos": [],
+      "sku": "FPE-VAN-24816"
     }
   ],
   "categories": [
