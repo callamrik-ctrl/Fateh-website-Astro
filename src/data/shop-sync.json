@@ -662,6 +662,40 @@
         }
       ],
       "sku": "FPE-BID-24814"
+    },
+    {
+      "slug": "bidet-450s",
+      "show": true,
+      "category": "bidets",
+      "name": "Bidet – 450s (FPE-BID-24815)",
+      "brand": "",
+      "model": "",
+      "short": "This bidet has a self-cleaning, positionable nozzle that washes the front and rear, with adjustable water pressure. A side-arm control panel with a control knob and nozzle position switch makes it easy to adjust. Fateh Plumbing & Electric can professionally install it across Brampton and the GTA.",
+      "features": [
+        "Self-cleaning nozzle",
+        "Positionable nozzle",
+        "Front and rear wash",
+        "Adjustable water pressure",
+        "Side-arm control panel",
+        "Control knob and nozzle position switch"
+      ],
+      "finish": "",
+      "size": "",
+      "warranty": "",
+      "returns": "",
+      "price": 49.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "bidet-450s-s2d4bafb8a.webp",
+          "md5": "dc14abdb8aac6fb8e2ca9bf81f6dbc09"
+        },
+        {
+          "file": "bidet-450s-sb0faf61d9.webp",
+          "md5": "6d60a681685a08baeada5474cd3d0c15"
+        }
+      ],
+      "sku": "FPE-BID-24815"
     }
   ],
   "categories": [
