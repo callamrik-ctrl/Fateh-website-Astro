@@ -432,6 +432,40 @@
         }
       ],
       "sku": "FPE-KIT-24806"
+    },
+    {
+      "slug": "bathroom-vanity-36-in-solid-wood",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 36 In, Solid Wood (FPE-VAN-24808)",
+      "brand": "",
+      "model": "",
+      "short": "This 36-inch solid wood bathroom vanity in Bermuda White comes with a quartz top and sink, so it's ready to go once it's installed. Choose a left- or right-hand configuration and a two-door or one-door, two-drawer layout to suit your space. Fateh Plumbing & Electric provides professional installation across Brampton and the GTA.",
+      "features": [
+        "Solid wood construction",
+        "Quartz top and sink included",
+        "Quartz top colour selectable at pickup",
+        "Available as 2-door or 1-door with 2 drawers",
+        "Left- or right-hand configuration available",
+        "Faucet sold separately"
+      ],
+      "finish": "",
+      "size": "36 in W x 21 in D x 34.5 in H",
+      "warranty": "",
+      "returns": "",
+      "price": 599,
+      "install": 357,
+      "photos": [
+        {
+          "file": "bathroom-vanity-36-in-solid-wood-s25839c148.webp",
+          "md5": "b825658545c4098856e0c31c0c33f28f"
+        },
+        {
+          "file": "bathroom-vanity-36-in-solid-wood-sbe4eff0f3.webp",
+          "md5": "8be2e887b649df488f51bd67e553679e"
+        }
+      ],
+      "sku": "FPE-VAN-24808"
     }
   ],
   "categories": [
