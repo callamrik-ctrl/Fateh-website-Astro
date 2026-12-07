@@ -423,6 +423,11 @@ td:first-child,th:first-child{padding-left:18px}
       </section>
 
       <section class="card stack" data-show="settings" hidden style="gap:12px">
+        <div style="font-weight:600;font-size:16px">Earliest installation</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" id="lead-days" type="number" min="0" max="14" style="width:90px"><span class="note">days after the order</span><button type="button" class="btn" data-leadsave>Save</button></div>
+      </section>
+
+      <section class="card stack" data-show="settings" hidden style="gap:12px">
         <div style="font-weight:600;font-size:16px">Payments</div>
         <div class="note" id="sq-state">Checking…</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-sqmode="live">Switch to Live</button><button type="button" class="btn-line" data-sqmode="test">Switch to Test</button></div>
@@ -586,7 +591,7 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render(); loadPromos();
     });
-    loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus(); sqStatus(); zoStatus();
+    loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus(); sqStatus(); zoStatus(); leadLoad();
   }
   $("#reload").addEventListener("click", load);
 
@@ -849,6 +854,9 @@ td:first-child,th:first-child{padding-left:18px}
     var v = $("#ai-key").value.trim(); if (!v) return;
     call("ai_save", { key: v }).then(function (d) { if (!d.ok) return toast(d.error, true); $("#ai-key").value = ""; toast("Claude key saved"); aiStatus(); });
   });
+  function leadLoad() { call("lead_get").then(function (d) { if (d.ok) $("#lead-days").value = d.days; }); }
+  document.querySelector("[data-leadsave]").addEventListener("click", function () {
+    call("lead_save", { days: $("#lead-days").value }).then(function (d) { if (!d.ok) return toast(d.error, true); $("#lead-days").value = d.days; toast("Saved – customers can book from " + d.days + " day(s) after ordering"); }); });
   function sqStatus() { call("square_status").then(function (d) { if (!d.ok) return;
     $("#sq-state").innerHTML = !d.found ? "<b class='warn'>Square not set up</b>" : d.mode === "live" ? "<b class='pos'>Live</b> – real card payments." : "<b class='warn'>Test</b> – no real money." + (d.live_ready ? "" : " Real key missing.");
     document.querySelector("[data-sqmode=live]").hidden = d.mode === "live"; document.querySelector("[data-sqmode=test]").hidden = d.mode !== "live"; }); }

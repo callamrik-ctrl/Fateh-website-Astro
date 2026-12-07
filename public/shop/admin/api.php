@@ -447,6 +447,12 @@ switch ($action) {
     adm_log('payments switched to ' . ($live ? 'LIVE' : 'test'));
     bk_json(['ok' => true, 'mode' => $live ? 'live' : 'test']);
 
+  case 'lead_get': bk_json(['ok' => true, 'days' => shop_lead_days()]);
+  case 'lead_save':
+    $n = max(0, min(14, (int) ($in['days'] ?? 2)));
+    if (!adm_write('shop-lead.json', ['days' => $n])) bk_json(['ok' => false, 'error' => 'Could not save on the server.'], 500);
+    adm_log("earliest install set to $n days"); bk_json(['ok' => true, 'days' => $n]);
+
   case 'add_category':
     $name = trim(mb_substr(strip_tags((string) ($in['name'] ?? '')), 0, 60)); $dept = trim(mb_substr(strip_tags((string) ($in['dept'] ?? '')), 0, 60));
     if ($name === '' || $dept === '') bk_json(['ok' => false, 'error' => 'Type the category name and department.'], 400);

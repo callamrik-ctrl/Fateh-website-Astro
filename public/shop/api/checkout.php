@@ -29,7 +29,7 @@ if ($err) bk_json(['ok' => false, 'error' => 'Please add ' . implode(', ', $err)
 // The chosen window must still be open.
 $open = false; $label = '';
 try {
-  foreach (bk_slots() as $d) if ($d['date'] === $date) foreach ($d['windows'] as $w) if ($w['start'] === $window && $w['available']) { $open = true; $label = $w['label']; }
+  foreach (shop_slots() as $d) if ($d['date'] === $date) foreach ($d['windows'] as $w) if ($w['start'] === $window && $w['available']) { $open = true; $label = $w['label']; }
 } catch (Throwable $e) { $open = false; }
 if (!$open) bk_json(['ok' => false, 'error' => 'That time was just taken. Please pick another time.'], 409);
 

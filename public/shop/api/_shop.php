@@ -672,3 +672,10 @@ function shop_after_paid(string $orderId, array $d, int $paidCents, int $row): s
   }
   return $num;
 }
+
+/** Installation days a shop customer can pick: never sooner than N days after today (Settings, default 2). */
+function shop_lead_days(): int { $f = shop_private_file('shop-lead.json'); $c = $f && @is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []; return max(0, min(14, (int) ($c['days'] ?? 2))); }
+function shop_slots(): array {
+  $first = (new DateTimeImmutable('today', bk_tz()))->modify('+' . shop_lead_days() . ' days')->format('Y-m-d');
+  return array_values(array_filter(bk_slots(), fn($d) => $d['date'] >= $first));
+}
