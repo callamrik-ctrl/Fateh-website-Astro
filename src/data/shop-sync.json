@@ -651,7 +651,16 @@
       "returns": "",
       "price": 34.99,
       "install": 99,
-      "photos": [],
+      "photos": [
+        {
+          "file": "bidet-with-self-cleaning-function-s22f0c51b8.webp",
+          "md5": "b2828dec783b51a94d7751a2389de933"
+        },
+        {
+          "file": "bidet-with-self-cleaning-function-s645423557.webp",
+          "md5": "0c8c5c5bdd8b5f0568b17c4ffe186a0a"
+        }
+      ],
       "sku": "FPE-BID-24814"
     }
   ],
