@@ -489,7 +489,12 @@
       "returns": "",
       "price": 999.99,
       "install": 476,
-      "photos": [],
+      "photos": [
+        {
+          "file": "bathroom-vanity-48-in-solid-wood-se03920a3f.webp",
+          "md5": "560bb5cd796e976a1196fc3480c5f519"
+        }
+      ],
       "sku": "FPE-VAN-24809"
     }
   ],
