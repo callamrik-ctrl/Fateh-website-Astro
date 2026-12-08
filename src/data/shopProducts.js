@@ -1,7 +1,7 @@
 // Shop catalogue. Source of truth: Google Sheet "Fateh Shop – Product Catalogue (Website)".
 // SHOP_LIVE = false keeps every shop page out of Google (noindex), out of the sitemap and out of the menu.
 // Flip to true only after Fateh approves the shop and real products are in.
-export const SHOP_LIVE = false;
+export const SHOP_LIVE = true;
 
 export const SITE = "https://fatehplumelec.com";
 // The shop lives at fatehplumelec.com/shop/ (pages built into dist/shop/).

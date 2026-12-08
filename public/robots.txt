@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://fatehplumelec.com/sitemap.xml
+Sitemap: https://fatehplumelec.com/shop-sitemap.xml
