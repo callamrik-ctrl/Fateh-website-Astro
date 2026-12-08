@@ -638,7 +638,7 @@ function shop_zoho_invoice(string $orderId, array $d, int $paidCents): array {
   $body = ['customer_id' => $cid, 'reference_number' => $orderId, 'date' => date('Y-m-d'), 'line_items' => $items,
     'notes' => 'Thank you for your order. Paid online.', 'is_discount_before_tax' => true];
   if ($disc > 0) { $body['discount'] = round($disc, 2); $body['discount_type'] = 'entity_level'; }
-  $body['terms'] = 'Paid online. Sold with installation. Cancelling before the visit: $95 trip charge + 15% restocking fee. Installed products can\'t be returned; manufacturer warranty applies.';
+  $body['terms'] = "Paid online. Price includes standard installation of the item listed. If the site needs anything extra (fittings, parts, repairs or more labour), we explain the cost before starting and only go ahead with your OK. Your old item stays at the property. Cancelling before the visit: $95 trip charge + 15% restocking fee. Installed products can't be returned; manufacturer warranty applies.";
   try { foreach (shop_zoho_api($c, $tok, 'GET', '/invoices/templates')['templates'] ?? [] as $t) if (stripos($t['template_name'] ?? '', 'online shop') !== false) { $body['template_id'] = $t['template_id']; break; } } catch (Throwable $e) {}
   $inv = shop_zoho_api($c, $tok, 'POST', '/invoices', $body)['invoice'];
   $iid = $inv['invoice_id']; $num = (string) $inv['invoice_number'];
