@@ -5,6 +5,7 @@ import ShopRibbon from "../../components/ShopRibbon.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ShopFooter from "../../components/ShopFooter.astro";
 import ShopHeader from "../../components/ShopHeader.astro";
+import ShopSlider from "../../components/ShopSlider.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import ShopBanner from "../../components/ShopBanner.astro";
 import {
@@ -84,7 +85,7 @@ const firstPhoto = p ? (p.photos.length ? photoUrl(p, p.photos[0]) : NO_PHOTO) :
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261208b`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261208c`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -97,6 +98,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         </div>
       </section>
       <main class="shop-in shop-main">
+        <ShopSlider />
         <section aria-labelledby="cat-h">
           <div class="shop-row-head">
             <h2 id="cat-h">Shop by category</h2>
@@ -122,7 +124,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             </div>
           </div>
           <p class="shop-empty" hidden>No products match your search. <a href={`${SITE}/contact.html`}>Ask us for a quote</a>.</p>
-          <div class="shop-grid">{shopProducts.map((x) => <ProductCard p={x} />)}</div>
+          <div class="shop-grid" data-shuffle>{shopProducts.map((x) => <ProductCard p={x} />)}</div>
         </section>
 
         <section id="departments" aria-labelledby="dept-h">
@@ -332,5 +334,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261208b`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261208c`}></script>
 </BaseLayout>

@@ -99,22 +99,22 @@ const ADM_FIELDS = [
   'install' => 'installation price', 'total' => 'total installed', 'profit' => 'profit on product', 'cheaper' => 'cheaper than',
   'folder' => 'photos folder', 'main' => 'main photo', 'warranty' => 'warranty', 'returns' => 'returns', 'hours' => 'install time',
   'link' => 'supplier product link', 'notes' => 'notes', 'type' => 'product type', 'feature' => 'main feature', 'sku' => 'our sku',
-  'sale' => 'sale price', 'sale_ends' => 'sale ends', 'stock' => 'stock', 'golive' => 'go live on', 'variants' => 'colours',
+  'sale' => 'sale price', 'sale_ends' => 'sale ends', 'stock' => 'stock', 'golive' => 'go live on', 'variants' => 'colours', 'featured' => 'featured',
 ];
 // Columns the panel adds at the end of the sheet the first time it saves a product.
 const ADM_NEW_HEADERS = ['type' => 'Product type', 'feature' => 'Main feature', 'sku' => 'Our SKU (shown to customers)',
   'sale' => 'Sale price $ (optional)', 'sale_ends' => 'Sale ends (date)', 'stock' => 'Stock on hand (blank = pick up from supplier)',
-  'golive' => 'Go live on (date, optional)', 'variants' => 'Colours / variants (set in admin panel)'];
+  'golive' => 'Go live on (date, optional)', 'variants' => 'Colours / variants (set in admin panel)', 'featured' => 'Featured in top slider (Yes/No)'];
 // Filled by the panel from the form (formula / link columns are left alone when editing).
 const ADM_EDITABLE = ['show', 'category', 'name', 'brand', 'model', 'supplier_sku', 'short', 'features', 'finish', 'size', 'cost', 'hd',
-  'price', 'install', 'warranty', 'returns', 'hours', 'link', 'notes', 'type', 'feature', 'sku', 'sale', 'sale_ends', 'stock', 'golive', 'variants'];
+  'price', 'install', 'warranty', 'returns', 'hours', 'link', 'notes', 'type', 'feature', 'sku', 'sale', 'sale_ends', 'stock', 'golive', 'variants', 'featured'];
 const ADM_NUMBERS = ['cost', 'hd', 'price', 'install', 'hours', 'sale', 'stock'];
 
 function adm_col_letter(int $i): string { $s = ''; for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s; return $s; }
 
 /** Reads the Products tab: ['head' => [...], 'col' => field => index|null, 'rows' => [[...]]] (rows without the header). */
 function adm_products_sheet(): array {
-  $r = bk_api('GET', adm_sheet_url('/values/' . rawurlencode('Products!A1:AH600'), ['valueRenderOption' => 'UNFORMATTED_VALUE']));
+  $r = bk_api('GET', adm_sheet_url('/values/' . rawurlencode('Products!A1:AZ600'), ['valueRenderOption' => 'UNFORMATTED_VALUE']));
   $rows = $r['values'] ?? [];
   $head = array_shift($rows) ?? [];
   $low = array_map(fn($h) => strtolower(trim((string) $h)), $head);

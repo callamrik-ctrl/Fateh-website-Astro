@@ -203,7 +203,7 @@ export const shopProducts = syncProducts.length
   ? syncProducts.filter((p) => p.show).map((p) => {
       const b = baseProducts.find((x) => x.slug === p.slug) || { sample: false, installIncludes: [] };
       const out = { ...b, slug: p.slug };   // products added in the admin panel have no base entry
-      for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes", "sku", "variants"]) if (filled(p[k])) out[k] = p[k];
+      for (const k of ["category", "name", "brand", "model", "short", "features", "finish", "size", "warranty", "returns", "price", "install", "installIncludes", "sku", "variants", "featured"]) if (filled(p[k])) out[k] = p[k];
       out.photos = p.photos?.length ? p.photos.map((f) => f.file) : (b.photos || []);
       out.features = out.features || [];
       out.installIncludes = out.installIncludes?.length ? out.installIncludes

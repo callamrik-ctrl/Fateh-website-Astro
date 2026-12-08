@@ -1,0 +1,33 @@
+---
+// Top slider on the shop home page: products ticked "Show in the top slider" in the admin panel.
+import { money, catOf, photoUrl, shopLink, NO_PHOTO, shopProducts } from "../data/shopProducts.js";
+let items = shopProducts.filter((p) => p.featured);
+if (!items.length) items = shopProducts.filter((p) => p.photos.length).slice(0, 8);
+items = items.slice(0, 12);
+const clean = (n) => String(n).replace(/\s*\(FPE-[^)]+\)\s*$/, "");
+---
+{items.length > 0 && (
+  <section class="sx" aria-roledescription="carousel" aria-label="Featured products" data-slider>
+    <div class="sx-head">
+      <h2>Featured <span>with installation</span></h2>
+      <div class="sx-nav">
+        <button type="button" class="sx-arrow" data-sx-prev aria-label="Previous product">‹</button>
+        <button type="button" class="sx-arrow" data-sx-next aria-label="Next product">›</button>
+      </div>
+    </div>
+    <div class="sx-track" data-sx-track>
+      {items.map((p, i) => (
+        <a class="sx-slide" href={shopLink(p.slug)} aria-roledescription="slide" aria-label={`${i + 1} of ${items.length}`}>
+          <span class="sx-img"><img src={p.photos[0] ? photoUrl(p, p.photos[0]) : NO_PHOTO} alt={clean(p.name)} loading={i < 2 ? "eager" : "lazy"} decoding="async" width="400" height="400" /></span>
+          <span class="sx-body">
+            <span class="sx-cat">{catOf(p.category)?.name}</span>
+            <span class="sx-name">{clean(p.name)}</span>
+            <span class="sx-price"><strong data-live-price={p.slug}>{money(p.price)}</strong> <small>+ installation</small></span>
+            <span class="sx-btn">View &amp; book →</span>
+          </span>
+        </a>
+      ))}
+    </div>
+    <div class="sx-dots" data-sx-dots>{items.map((_, i) => <button type="button" aria-label={`Go to product ${i + 1}`} class={i === 0 ? "is-on" : ""}></button>)}</div>
+  </section>
+)}

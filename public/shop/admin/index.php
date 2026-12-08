@@ -209,7 +209,7 @@ td:first-child,th:first-child{padding-left:18px}
           <input class="inp search" id="q" placeholder="Search name, brand, model or ID" aria-label="Search products">
           <select class="inp" id="f-dept" aria-label="Department filter"><option value="">All departments</option></select>
           <select class="inp" id="f-cat" aria-label="Category filter"><option value="">All categories</option></select>
-          <select class="inp" id="f-st" aria-label="Status filter"><option value="">All status</option><option value="yes">Live</option><option value="no">Off</option><option value="oos">Out of stock</option><option value="sample">Samples</option></select>
+          <select class="inp" id="f-st" aria-label="Status filter"><option value="">All status</option><option value="yes">Live</option><option value="no">Off</option><option value="oos">Out of stock</option><option value="featured">In top slider</option><option value="sample">Samples</option></select>
           <div class="count" id="count"></div>
         </div>
         <div class="tablebox">
@@ -321,6 +321,7 @@ td:first-child,th:first-child{padding-left:18px}
               <div class="seg" id="seg-show"><button type="button" data-v="yes">Live</button><button type="button" data-v="oos">Out of stock (shown)</button><button type="button" data-v="no" class="on">Off (hidden)</button></div>
               <div class="note">Out of stock: the page stays up, the buy buttons are off and customers can leave their email – they get one automatically when you set it back to Live.</div>
               <label class="field" style="max-width:260px">Go live on (optional – leave empty for now)<input name="golive" type="date"></label>
+              <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="featured" style="width:18px;height:18px"> Show in the top slider on the shop page</label>
               <div class="note">With a date and "Live", the product appears by itself on that day.</div>
             </div>
 
@@ -646,7 +647,7 @@ td:first-child,th:first-child{padding-left:18px}
 
     var q = $("#q").value.trim().toLowerCase(), d = $("#f-dept").value, c = $("#f-cat").value, st = $("#f-st").value;
     var list = P.filter(function (p) {
-      return (!d || p.dept === d) && (!c || p.category === c) && (!st || (st === "sample" ? p.sample : p.status === st && !p.sample)) && (!q || [p.name, p.brand, p.model, p.id, p.sku].join(" ").toLowerCase().indexOf(q) >= 0);
+      return (!d || p.dept === d) && (!c || p.category === c) && (!st || (st === "sample" ? p.sample : st === "featured" ? p.featured : p.status === st && !p.sample)) && (!q || [p.name, p.brand, p.model, p.id, p.sku].join(" ").toLowerCase().indexOf(q) >= 0);
     });
     if (SORT.k) list.sort(function (a, b) {
       var x = a[SORT.k], y = b[SORT.k];
@@ -974,7 +975,7 @@ td:first-child,th:first-child{padding-left:18px}
     if (p) F.features.value = String(p.features || "").split("|").map(function (x) { return x.trim(); }).filter(Boolean).join("\n");
     if (p && !p.type) F.type.value = "";
     if (!p) F.install.value = A.data().default_install || 120;
-    F.sale.value = p && p.sale != null ? p.sale : ""; F.sale_ends.value = p ? p.sale_ends || "" : ""; F.golive.value = p ? p.golive || "" : "";
+    F.sale.value = p && p.sale != null ? p.sale : ""; F.sale_ends.value = p ? p.sale_ends || "" : ""; F.golive.value = p ? p.golive || "" : ""; F.featured.checked = !!(p && p.featured);
     vars = p && p.variants ? p.variants.map(function (v) { return Object.assign({}, v, { cost: v.cost == null ? "" : v.cost }); }) : [];
     setStock(p ? p.stock != null : false); F.stock.value = p && p.stock != null ? p.stock : "";
     $("#fetch-note").textContent = "Fills brand, model, description and specs from the page. Always check before saving – some websites block this.";
@@ -1140,7 +1141,7 @@ td:first-child,th:first-child{padding-left:18px}
       .forEach(function (k) { f[k] = F[k].value.trim(); });
     f.features = F.features.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).join(" | ");
     f.name = heading(); f.show = show === "oos" ? "oos" : show === "yes";
-    f.sale = vars.length ? "" : F.sale.value; f.sale_ends = vars.length ? "" : F.sale_ends.value; f.golive = F.golive.value;
+    f.sale = vars.length ? "" : F.sale.value; f.sale_ends = vars.length ? "" : F.sale_ends.value; f.golive = F.golive.value; f.featured = F.featured.checked ? "Yes" : "";
     f.stock = stockOn ? F.stock.value : "";
     if (vars.length) { f.price = vars[0].price; if (vars[0].cost !== "") f.cost = vars[0].cost; }
     return f;

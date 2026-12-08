@@ -118,6 +118,7 @@ switch ($action) {
       $products[$i2]['sale_ends'] = shop_date($f['sale_ends']); $products[$i2]['golive'] = shop_date($f['golive']);
       $products[$i2]['variants'] = json_decode((string) $f['variants'], true) ?: [];
       $products[$i2]['stock'] = shop_num($f['stock']);
+      $products[$i2]['featured'] = strtolower(trim((string) ($f['featured'] ?? ''))) === 'yes';
       $products[$i2]['scheduled'] = $products[$i2]['show'] && $products[$i2]['golive'] > shop_today();
     }
     bk_json(['ok' => true, 'products' => $products, 'categories' => $cats, 'at' => date('g:i A'), 'today' => shop_today(),

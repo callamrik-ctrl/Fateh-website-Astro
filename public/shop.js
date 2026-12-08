@@ -238,7 +238,7 @@
     var slotFail = function () { daySel.innerHTML = '<option value="">Times not loading, please call 647-980-9211</option>'; };
     var loadSlots = function () {
       var done = false; setTimeout(function () { if (!done) slotFail(); }, 15000);
-      fetch("/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      fetch("/shop/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
         done = true;
         if (!d.ok) { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; return; }
         days = d.days.filter(function (x) { return x.windows.some(function (w) { return w.available; }); });
@@ -434,7 +434,7 @@
     }
     var days = [], daySel = co.querySelector("select[name=date]"), winSel = co.querySelector("select[name=window]");
     function loadSlots() {
-      fetch("/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      fetch("/shop/api/slots.php", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
         if (!d.ok) { daySel.innerHTML = '<option value="">Call 647-980-9211 to book</option>'; return; }
         days = d.days.filter(function (x) { return x.windows.some(function (w) { return w.available; }); });
         daySel.innerHTML = '<option value="">Choose a day</option>' + days.map(function (x) {
@@ -519,3 +519,28 @@ function needAddress() {
   t.classList.add("is-on"); clearTimeout(needAddress.t); needAddress.t = setTimeout(function () { t.classList.remove("is-on"); }, 3500);
   if (pl) { pl.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { try { pl.focus(); } catch (e) {} }, 400); }
 }
+
+// Shop home: products in a new order on every visit
+(function () {
+  var g = document.querySelector(".shop-grid[data-shuffle]"); if (!g) return;
+  var a = Array.prototype.slice.call(g.children);
+  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+  a.forEach(function (el) { g.appendChild(el); });
+})();
+
+// Featured slider: arrows, dots, swipe, auto-play (pauses while touched / hovered)
+(function () {
+  var s = document.querySelector("[data-slider]"); if (!s) return;
+  var tr = s.querySelector("[data-sx-track]"), slides = tr.children, dots = s.querySelectorAll("[data-sx-dots] button"), hold = false, timer;
+  function step() { return slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : tr.clientWidth; }
+  function idx() { return Math.round(tr.scrollLeft / step()); }
+  function go(i) { var max = tr.scrollWidth - tr.clientWidth; var x = Math.min(i * step(), max); if (i < 0 || (i * step() > max + 5 && tr.scrollLeft >= max - 5)) x = i < 0 ? max : 0; tr.scrollTo({ left: x, behavior: "smooth" }); }
+  s.querySelector("[data-sx-prev]").addEventListener("click", function () { go(idx() - 1); });
+  s.querySelector("[data-sx-next]").addEventListener("click", function () { go(idx() + 1); });
+  dots.forEach(function (d, i) { d.addEventListener("click", function () { go(i); }); });
+  tr.addEventListener("scroll", function () { var k = idx(); dots.forEach(function (d, i) { d.classList.toggle("is-on", i === k); }); }, { passive: true });
+  ["mouseenter", "touchstart", "focusin"].forEach(function (e) { s.addEventListener(e, function () { hold = true; }, { passive: true }); });
+  ["mouseleave", "touchend", "focusout"].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { hold = false; }, 2500); }, { passive: true }); });
+  if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches))
+    timer = setInterval(function () { if (!hold && !document.hidden) go(idx() + 1); }, 4500);
+})();

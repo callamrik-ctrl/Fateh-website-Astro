@@ -15,7 +15,7 @@ try {
     'finish' => $col('finish'), 'size' => $col('size'), 'price' => $col('our product price'), 'install' => $col('installation price'),
     'main' => $col('main photo'), 'warranty' => $col('warranty'), 'returns' => $col('returns'), 'hours' => $col('install time'),
     'includes' => $col('installation includes'),
-    'golive' => $col('go live on'), 'variants' => $col('colours'), 'sku' => $col('our sku'), 'links' => $col('photo links'),
+    'golive' => $col('go live on'), 'variants' => $col('colours'), 'sku' => $col('our sku'), 'links' => $col('photo links'), 'featured' => $col('featured'),
   ];
   $get = fn($row, $k) => ($c[$k] === null) ? '' : trim((string) ($row[$c[$k]] ?? ''));
   $folders = [];
@@ -37,7 +37,7 @@ try {
     $products[] = [
       'slug' => $slug, 'show' => shop_is_live($get($row, 'show'), $c['golive'] === null ? '' : ($row[$c['golive']] ?? '')), 'sku' => $get($row, 'sku'),
       'variants' => array_map(fn($v) => array_intersect_key($v, array_flip(['code', 'colour', 'model', 'price', 'sku', 'swatch', 'photo'])), shop_variants($get($row, 'variants'))), 'category' => $get($row, 'cat'), 'name' => $get($row, 'name'),
-      'brand' => $get($row, 'brand'), 'model' => $get($row, 'model'), 'short' => $get($row, 'short'),
+      'brand' => $get($row, 'brand'), 'model' => $get($row, 'model'), 'short' => $get($row, 'short'), 'featured' => strtolower($get($row, 'featured')) === 'yes',
       'features' => array_values(array_filter(array_map('trim', explode('|', $get($row, 'features'))))),
       'finish' => $get($row, 'finish'), 'size' => $get($row, 'size'), 'warranty' => $get($row, 'warranty'), 'returns' => $get($row, 'returns'),
       'price' => shop_num($get($row, 'price')), 'install' => shop_num($get($row, 'install')),

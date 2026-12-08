@@ -74,7 +74,7 @@ for (const p of data.products) {
   products.push({
     slug: p.slug, show: !!p.show, category: slugify(p.category), name: p.name, brand: p.brand, model: p.model,
     short: p.short, features: p.features, finish: p.finish, size: p.size, warranty: p.warranty, returns: p.returns,
-    price: p.price, install: p.install, ...(p.installIncludes?.length ? { installIncludes: p.installIncludes } : {}), photos,
+    price: p.price, install: p.install, ...(p.featured ? { featured: true } : {}), ...(p.installIncludes?.length ? { installIncludes: p.installIncludes } : {}), photos,
     ...(p.sku ? { sku: p.sku } : {}),
     // Colours: each may point at one of the product's photos (by its id) – turned into that photo's file name here.
     ...(p.variants?.length ? { variants: p.variants.map((v) => ({ ...v, photo: v.photo ? `${p.slug}-${String(v.photo).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10).toLowerCase()}.webp` : "" })) } : {}),
