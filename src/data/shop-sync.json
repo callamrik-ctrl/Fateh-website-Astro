@@ -714,6 +714,457 @@
       "install": 0,
       "photos": [],
       "sku": "FPE-VAN-24816"
+    },
+    {
+      "slug": "pfister-pfirst-modern-pull-down-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Pfirst Modern Pull-Down Kitchen Faucet – Chrome (FPE-KIT-24817)",
+      "brand": "Pfister",
+      "model": "Pfirst Modern",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 193.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-pfirst-modern-pull-down-kitchen-faucet-chrome-uc6870faf7.webp",
+          "md5": "c6870faf7b02a5f244fbbf281021e25c"
+        }
+      ],
+      "sku": "FPE-KIT-24817"
+    },
+    {
+      "slug": "pfister-corvo-pull-out-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Corvo Pull-Out Kitchen Faucet – Chrome (FPE-KIT-24818)",
+      "brand": "Pfister",
+      "model": "Corvo",
+      "short": "A single-handle pull-out kitchen faucet in a chrome finish. The spray head pulls out toward you for rinsing dishes and cleaning the sink. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-out spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 102.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-corvo-pull-out-kitchen-faucet-chrome-u076a58479.webp",
+          "md5": "076a584794a7ab8d37f35ab0d1096032"
+        },
+        {
+          "file": "pfister-corvo-pull-out-kitchen-faucet-chrome-u6d0b06902.webp",
+          "md5": "6d0b06902a90fc850949274965a95d1d"
+        }
+      ],
+      "sku": "FPE-KIT-24818"
+    },
+    {
+      "slug": "peerless-parkwood-pull-down-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Peerless Parkwood Pull-Down Kitchen Faucet – Chrome (FPE-KIT-24819)",
+      "brand": "Peerless",
+      "model": "Parkwood",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 141.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "peerless-parkwood-pull-down-kitchen-faucet-chrome-ub74158b62.webp",
+          "md5": "b74158b62d051a50b103f41a66d9e313"
+        },
+        {
+          "file": "peerless-parkwood-pull-down-kitchen-faucet-chrome-uffcc1e773.webp",
+          "md5": "ffcc1e77355bd7e2938f4186b984a528"
+        }
+      ],
+      "sku": "FPE-KIT-24819"
+    },
+    {
+      "slug": "pfister-brislin-pull-down-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Brislin Pull-Down Kitchen Faucet – Chrome (FPE-KIT-24820)",
+      "brand": "Pfister",
+      "model": "Brislin",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 206.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-brislin-pull-down-kitchen-faucet-chrome-ue9b551288.webp",
+          "md5": "e9b5512884865405dcf0a3fa91cf0f19"
+        },
+        {
+          "file": "pfister-brislin-pull-down-kitchen-faucet-chrome-ue13421421.webp",
+          "md5": "e134214214a9d5a7fb3f9544b96d8400"
+        }
+      ],
+      "sku": "FPE-KIT-24820"
+    },
+    {
+      "slug": "moen-adler-high-arc-pulldown-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Moen Adler High-Arc Pulldown Kitchen Faucet – Chrome (FPE-KIT-24821)",
+      "brand": "Moen",
+      "model": "Adler",
+      "short": "A single-handle high-arc pulldown kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 258.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "moen-adler-high-arc-pulldown-kitchen-faucet-chrome-u96c98498d.webp",
+          "md5": "96c98498dd9fce8f720861b21158ae82"
+        },
+        {
+          "file": "moen-adler-high-arc-pulldown-kitchen-faucet-chrome-ue1c43cedf.webp",
+          "md5": "e1c43cedf4d6b4c6cab10913323d93ce"
+        }
+      ],
+      "sku": "FPE-KIT-24821"
+    },
+    {
+      "slug": "pfister-shelton-pull-out-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Shelton Pull-Out Kitchen Faucet – Chrome (FPE-KIT-24822)",
+      "brand": "Pfister",
+      "model": "Shelton",
+      "short": "A single-handle pull-out kitchen faucet in a chrome finish. The spray head pulls out toward you for rinsing dishes and cleaning the sink. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-out spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 128.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-shelton-pull-out-kitchen-faucet-chrome-u3366e115c.webp",
+          "md5": "3366e115cf8294cd4f9001070e27b2b4"
+        },
+        {
+          "file": "pfister-shelton-pull-out-kitchen-faucet-chrome-u2187bff42.webp",
+          "md5": "2187bff427430eb9f21e867247aa2b92"
+        }
+      ],
+      "sku": "FPE-KIT-24822"
+    },
+    {
+      "slug": "peerless-flute-pulldown-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Peerless Flute Pulldown Kitchen Faucet – Chrome (FPE-KIT-24823)",
+      "brand": "Peerless",
+      "model": "Flute",
+      "short": "A single-handle pulldown kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 141.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "peerless-flute-pulldown-kitchen-faucet-chrome-u8d76491d7.webp",
+          "md5": "8d76491d7ecbe2ca33fb825f701bf1d9"
+        },
+        {
+          "file": "peerless-flute-pulldown-kitchen-faucet-chrome-u756f62187.webp",
+          "md5": "756f62187bcb4154308519f03f7f7471"
+        }
+      ],
+      "sku": "FPE-KIT-24823"
+    },
+    {
+      "slug": "pfister-ceylon-pull-down-kitchen-faucet-soap-dispenser-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Ceylon Pull-Down Kitchen Faucet with Soap Dispenser – Chrome (FPE-KIT-24824)",
+      "brand": "Pfister",
+      "model": "Ceylon",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish, with a matching soap dispenser. The pull-down spray head makes rinsing and filling pots easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Matching soap dispenser included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 271.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-ceylon-pull-down-kitchen-faucet-soap-dispenser-chrome-u6268fea18.webp",
+          "md5": "6268fea186f0e4d50d1b49afb470e6e1"
+        },
+        {
+          "file": "pfister-ceylon-pull-down-kitchen-faucet-soap-dispenser-chrome-ub07ca0eb0.webp",
+          "md5": "b07ca0eb0435cf1cde6fe5f9958bc16a"
+        }
+      ],
+      "sku": "FPE-KIT-24824"
+    },
+    {
+      "slug": "pfister-neera-pull-down-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Neera Pull-Down Kitchen Faucet – Chrome (FPE-KIT-24825)",
+      "brand": "Pfister",
+      "model": "Neera",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 245.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-neera-pull-down-kitchen-faucet-chrome-ud30f03ea5.webp",
+          "md5": "d30f03ea556d2dd40b17bc369d8b89e9"
+        },
+        {
+          "file": "pfister-neera-pull-down-kitchen-faucet-chrome-ued2c645f2.webp",
+          "md5": "ed2c645f2e2023d084f7e605566baca2"
+        }
+      ],
+      "sku": "FPE-KIT-24825"
+    },
+    {
+      "slug": "pfister-pfirst-series-pull-down-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pfister Pfirst Series Pull-Down Kitchen Faucet – Chrome (FPE-KIT-24826)",
+      "brand": "Pfister",
+      "model": "Pfirst Series",
+      "short": "A single-handle pull-down kitchen faucet in a chrome finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 180.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "pfister-pfirst-series-pull-down-kitchen-faucet-chrome-u9fb396f3f.webp",
+          "md5": "9fb396f3fae14b0bb8055e1e640c266a"
+        }
+      ],
+      "sku": "FPE-KIT-24826"
+    },
+    {
+      "slug": "moen-adler-single-handle-kitchen-faucet-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Moen Adler Single-Handle Kitchen Faucet – Chrome (FPE-KIT-24827)",
+      "brand": "Moen",
+      "model": "Adler",
+      "short": "A simple, reliable single-handle kitchen faucet in a chrome finish, a good choice for everyday use. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Chrome finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Chrome",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 110.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "moen-adler-single-handle-kitchen-faucet-chrome-u519ab03ce.webp",
+          "md5": "519ab03ce29c59df2a6f724b7ab3fb14"
+        }
+      ],
+      "sku": "FPE-KIT-24827"
+    },
+    {
+      "slug": "moen-joric-high-arc-pulldown-kitchen-faucet-matte-black",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Moen Joric High-Arc Pulldown Kitchen Faucet – Matte Black (FPE-KIT-24828)",
+      "brand": "Moen",
+      "model": "Joric",
+      "short": "A single-handle high-arc pulldown kitchen faucet in a matte black finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Matte Black finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Matte Black",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 388.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "moen-joric-high-arc-pulldown-kitchen-faucet-matte-black-ub57f11907.webp",
+          "md5": "b57f119079a87f6c8680363b1abb5d48"
+        }
+      ],
+      "sku": "FPE-KIT-24828"
+    },
+    {
+      "slug": "moen-mikah-high-arc-pulldown-kitchen-faucet-matte-black",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Moen Mikah High-Arc Pulldown Kitchen Faucet – Matte Black (FPE-KIT-24829)",
+      "brand": "Moen",
+      "model": "Mikah",
+      "short": "A single-handle high-arc pulldown kitchen faucet in a matte black finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Matte Black finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Matte Black",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 427.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "moen-mikah-high-arc-pulldown-kitchen-faucet-matte-black-ud2e5214f9.webp",
+          "md5": "d2e5214f949f57d0fd9bade549951c9e"
+        }
+      ],
+      "sku": "FPE-KIT-24829"
+    },
+    {
+      "slug": "moen-durani-pulldown-kitchen-faucet-matte-black",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Moen Durani Pulldown Kitchen Faucet – Matte Black (FPE-KIT-24830)",
+      "brand": "Moen",
+      "model": "Durani",
+      "short": "A single-handle pulldown kitchen faucet in a matte black finish. The pull-down spray head reaches every corner of the sink, so rinsing dishes and filling pots is easy. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-down spray head",
+        "Matte Black finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Matte Black",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 518.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "moen-durani-pulldown-kitchen-faucet-matte-black-ud4e38bbf0.webp",
+          "md5": "d4e38bbf0b2414f9e345478bfc3aa9db"
+        }
+      ],
+      "sku": "FPE-KIT-24830"
+    },
+    {
+      "slug": "peerless-xander-pull-out-kitchen-faucet-matte-black",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Peerless Xander Pull-Out Kitchen Faucet – Matte Black (FPE-KIT-24831)",
+      "brand": "Peerless",
+      "model": "Xander",
+      "short": "A single-handle pull-out kitchen faucet in a matte black finish. The spray head pulls out toward you for rinsing dishes and cleaning the sink. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Pull-out spray head",
+        "Matte Black finish",
+        "Installed by our licensed plumbers"
+      ],
+      "finish": "Matte Black",
+      "size": "",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 180.99,
+      "install": 120,
+      "photos": [
+        {
+          "file": "peerless-xander-pull-out-kitchen-faucet-matte-black-u26412c845.webp",
+          "md5": "26412c845735837b4e1ca98f35bda256"
+        }
+      ],
+      "sku": "FPE-KIT-24831"
     }
   ],
   "categories": [
