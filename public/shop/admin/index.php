@@ -424,7 +424,7 @@ td:first-child,th:first-child{padding-left:18px}
 
       <section class="card stack" data-show="settings" hidden style="gap:12px">
         <div style="font-weight:600;font-size:16px">Earliest installation</div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" id="lead-days" type="number" min="0" max="14" style="width:90px"><span class="note">days after the order</span><button type="button" class="btn" data-leadsave>Save</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" id="lead-days" type="number" min="0" max="14" style="width:90px"><span class="note">business days after the order (Mon–Fri installs)</span><button type="button" class="btn" data-leadsave>Save</button></div>
       </section>
 
       <section class="card stack" data-show="settings" hidden style="gap:12px">

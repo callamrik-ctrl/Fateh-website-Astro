@@ -678,8 +678,12 @@ function shop_after_paid(string $orderId, array $d, int $paidCents, int $row): s
 /** Installation days a shop customer can pick: never sooner than N days after today (Settings, default 2). */
 function shop_lead_days(): int { $f = shop_private_file('shop-lead.json'); $c = $f && @is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []; return max(0, min(14, (int) ($c['days'] ?? 2))); }
 function shop_slots(): array {
-  $first = (new DateTimeImmutable('today', bk_tz()))->modify('+' . shop_lead_days() . ' days')->format('Y-m-d');
-  return array_values(array_filter(bk_slots(), fn($d) => $d['date'] >= $first));
+  // N business days after today (weekends don't count – no supplier pickups), and shop installs Monday to Friday only.
+  // e.g. 2 days: ordered Wednesday -> Friday; ordered Friday -> Tuesday.
+  $d = new DateTimeImmutable('today', bk_tz()); $n = shop_lead_days();
+  while ($n > 0) { $d = $d->modify('+1 day'); if ((int) $d->format('N') <= 5) $n--; }
+  $first = $d->format('Y-m-d');
+  return array_values(array_filter(bk_slots(), fn($x) => $x['date'] >= $first && (int) (new DateTimeImmutable($x['date'], bk_tz()))->format('N') <= 5));
 }
 
 /** The 13% HST tax in Zoho – never one renamed "Don't use" or "old". */
