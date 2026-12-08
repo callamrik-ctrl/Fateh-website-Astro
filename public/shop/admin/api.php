@@ -419,7 +419,8 @@ switch ($action) {
       $org = $orgs[0]; foreach ($orgs as $o) if (stripos($o['name'] ?? '', 'fateh') !== false) { $org = $o; break; }
       $c['org_id'] = (string) $org['organization_id']; $c['org_name'] = (string) ($org['name'] ?? '');
       $taxes = shop_zoho_api($c, $tok['access_token'], 'GET', '/settings/taxes')['taxes'] ?? [];
-      foreach ($taxes as $t) if (abs((float) ($t['tax_percentage'] ?? 0) - 13) < 0.01) { $c['tax_id'] = (string) $t['tax_id']; $c['tax_name'] = (string) ($t['tax_name'] ?? 'HST'); break; }
+      $c['tax_id'] = shop_zoho_pick_tax($taxes);
+      foreach ($taxes as $t) if ((string) $t['tax_id'] === $c['tax_id']) $c['tax_name'] = (string) ($t['tax_name'] ?? 'HST');
     } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 400); }
     if (!adm_write('zoho.json', $c)) bk_json(['ok' => false, 'error' => 'Could not save on the server.'], 500);
     adm_log('connected Zoho Books (' . $c['org_name'] . ')');

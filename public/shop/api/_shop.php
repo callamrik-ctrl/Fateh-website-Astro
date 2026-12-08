@@ -624,7 +624,7 @@ function shop_zoho_invoice(string $orderId, array $d, int $paidCents): array {
       'billing_address' => ['address' => (string) ($d[7] ?? '')], 'contact_persons' => [['first_name' => $name, 'email' => $email, 'phone' => $phone, 'is_primary_contact' => true]]])['contact']['contact_id'];
     try { $cid = $new($name); } catch (Throwable $e) { $cid = $new($name . ' (' . ($email ?: $orderId) . ')'); }   // same name already in Zoho
   }
-  $tax = $c['tax_id'] ?? ''; $line = fn($n, $desc, $rate, $qty = 1) => array_filter(['name' => mb_substr($n, 0, 100), 'description' => $desc, 'rate' => round($rate, 2), 'quantity' => $qty, 'tax_id' => $tax], fn($v) => $v !== '');
+  $tax = shop_zoho_tax($c, $tok); $line = fn($n, $desc, $rate, $qty = 1) => array_filter(['name' => mb_substr($n, 0, 100), 'description' => $desc, 'rate' => round($rate, 2), 'quantity' => $qty, 'tax_id' => $tax], fn($v) => $v !== '');
   $items = [];
   foreach ((array) json_decode((string) ($d[20] ?? ''), true) as $l) {
     if (!isset($l['u'])) continue;
@@ -638,6 +638,8 @@ function shop_zoho_invoice(string $orderId, array $d, int $paidCents): array {
   $body = ['customer_id' => $cid, 'reference_number' => $orderId, 'date' => date('Y-m-d'), 'line_items' => $items,
     'notes' => 'Thank you for your order. Paid online.', 'is_discount_before_tax' => true];
   if ($disc > 0) { $body['discount'] = round($disc, 2); $body['discount_type'] = 'entity_level'; }
+  $body['terms'] = 'Paid online. Sold with installation. Cancelling before the visit: $95 trip charge + 15% restocking fee. Installed products can\'t be returned; manufacturer warranty applies.';
+  try { foreach (shop_zoho_api($c, $tok, 'GET', '/invoices/templates')['templates'] ?? [] as $t) if (stripos($t['template_name'] ?? '', 'online shop') !== false) { $body['template_id'] = $t['template_id']; break; } } catch (Throwable $e) {}
   $inv = shop_zoho_api($c, $tok, 'POST', '/invoices', $body)['invoice'];
   $iid = $inv['invoice_id']; $num = (string) $inv['invoice_number'];
   try { shop_zoho_api($c, $tok, 'POST', "/invoices/$iid/status/sent"); } catch (Throwable $e) {}
@@ -678,4 +680,21 @@ function shop_lead_days(): int { $f = shop_private_file('shop-lead.json'); $c = 
 function shop_slots(): array {
   $first = (new DateTimeImmutable('today', bk_tz()))->modify('+' . shop_lead_days() . ' days')->format('Y-m-d');
   return array_values(array_filter(bk_slots(), fn($d) => $d['date'] >= $first));
+}
+
+/** The 13% HST tax in Zoho – never one renamed "Don't use" or "old". */
+function shop_zoho_tax(array $c, string $tok): string {
+  try { return shop_zoho_pick_tax(shop_zoho_api($c, $tok, 'GET', '/settings/taxes')['taxes'] ?? []) ?: ($c['tax_id'] ?? ''); }
+  catch (Throwable $e) { return $c['tax_id'] ?? ''; }
+}
+function shop_zoho_pick_tax(array $taxes): string {
+  $best = ''; $score = -1;
+  foreach ($taxes as $t) {
+    if (abs((float) ($t['tax_percentage'] ?? 0) - 13) > 0.01) continue;
+    $n = strtolower((string) ($t['tax_name'] ?? ''));
+    if (preg_match("/don.?t|do not|old|inactive|unused/", $n)) continue;
+    $sc = (str_contains($n, 'hst') ? 2 : 0) + (str_contains($n, 'on') ? 1 : 0);
+    if ($sc > $score) { $score = $sc; $best = (string) $t['tax_id']; }
+  }
+  return $best;
 }
