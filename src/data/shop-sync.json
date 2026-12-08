@@ -699,7 +699,7 @@
     },
     {
       "slug": "test-iteam-do-not-buy",
-      "show": true,
+      "show": false,
       "category": "vanities",
       "name": "Test Iteam – Do Not Buy (FPE-VAN-24816)",
       "brand": "",
