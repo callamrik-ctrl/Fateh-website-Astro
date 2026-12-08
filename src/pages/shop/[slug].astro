@@ -84,7 +84,7 @@ const firstPhoto = p ? (p.photos.length ? photoUrl(p, p.photos[0]) : NO_PHOTO) :
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261206d`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261208a`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -216,6 +216,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <span><strong>Installation by our licensed {p.electrical ? "electricians" : "plumbers"}</strong> <em>(required)</em><br /><small>This product is sold with installation only.</small></span>
               <span class="pd-inst-price" data-live-install={p.slug}>{money(p.install)}</span>
             </label>
+            <ul class="pd-badges">
+              <li><span class="pd-badge-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span><strong>6-month warranty</strong><small>on our workmanship</small></span></li>
+              <li><span class="pd-badge-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/></svg></span><span><strong>Licensed {p.electrical ? "electricians" : "plumbers"}</strong><small>Red Seal certified</small></span></li>
+              <li><span class="pd-badge-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><strong>One visit</strong><small>supplied &amp; installed</small></span></li>
+              <li><span class="pd-badge-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0118 0z"/><path d="M12 12v7a2 2 0 01-4 0"/></svg></span><span><strong>Fully insured</strong><small>$5M liability</small></span></li>
+            </ul>
 
             <form class="pd-addr" data-quote-form data-maps-key={MAPS_KEY}>
               <label for="pd-address">Installation address</label>
@@ -260,6 +266,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <label>Day<select name="date" required><option value="">Loading…</option></select></label>
               <label>Arrival window<select name="window" required><option value="">Pick a day first</option></select></label>
             </fieldset>
+            <label class="pd-co-wide">Promo code (optional)<input name="promo" autocomplete="off" style="text-transform:uppercase" /></label>
             <label class="pd-co-wide">Anything we should know? (optional)<textarea name="notes" rows="2"></textarea></label>
             <input class="pd-co-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <label class="pd-co-agree"><input type="checkbox" name="agree" required /> <span>I agree to the <a href={shopLink("help", "#returns")} target="_blank" rel="noopener">cancellation &amp; refund policy</a>.</span></label>
@@ -325,5 +332,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261206d`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261208a`}></script>
 </BaseLayout>

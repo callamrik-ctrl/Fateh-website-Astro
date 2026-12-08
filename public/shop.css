@@ -486,3 +486,11 @@
 .shop-banner-text h1{text-shadow:0 2px 10px rgba(0,0,0,.35)}
 .shop-banner img{object-position:center}
 @media (max-width:720px){.shop-banner::after{background:linear-gradient(0deg,rgba(1,26,58,.55) 0%,rgba(1,26,58,0) 60%)}}
+
+/* 2026-12-08: trust badges under the installation line */
+.pd-badges{list-style:none;margin:12px 0 4px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pd-badges li{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #e3e8ef;border-radius:10px;background:#fbfcfe}
+.pd-badge-ic{flex:0 0 38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#8a5a00;background:radial-gradient(circle at 35% 30%,#fff4cc,#f3c74f 70%,#d9a21f);box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #e0b33a}
+.pd-badges strong{display:block;font-size:13.5px;line-height:1.2;color:#012f66}
+.pd-badges small{display:block;font-size:12px;color:#5b6675;line-height:1.25}
+.theme-dark .pd-badges li{background:#0f1a2b;border-color:#24344d}.theme-dark .pd-badges strong{color:#e6eef8}

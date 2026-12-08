@@ -16,7 +16,7 @@
           if (!was) { was = document.createElement("s"); was.setAttribute("data-was", ""); el.parentNode.insertBefore(was, el.nextSibling); el.parentNode.insertBefore(document.createTextNode(" "), was); }
           was.textContent = dollars(p.regular); was.hidden = false;
           var note = document.querySelector("[data-sale-note]");
-          if (note && el.closest("[data-product]") && p.sale_ends) {
+          if (note && el.closest(".pd-bigprice") && p.sale_ends) {   // only the main product price, not related products further down
             note.textContent = "Sale ends " + new Date(p.sale_ends + "T12:00:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" });
             note.hidden = false;
           }

@@ -20,7 +20,8 @@ async function getJson() {
   if (!r.ok) throw new Error(`export.php HTTP ${r.status}`);
   return r.json();
 }
-async function getPhoto(id) {
+async function getPhoto(id, url) {
+  if (url) { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 fateh-shop-sync" } }); if (!r.ok) throw new Error(`link ${url}: HTTP ${r.status}`); return Buffer.from(await r.arrayBuffer()); }
   const dir = arg("--photos");
   if (dir && fs.existsSync(path.join(dir, id))) return fs.readFileSync(path.join(dir, id));
   const r = await fetch(`${API}/photo.php?id=${encodeURIComponent(id)}`, { headers: { "User-Agent": "fateh-shop-sync" } });
@@ -40,7 +41,7 @@ for (const p of data.products) {
   const old = prevBySlug[p.slug];
   let photos = old?.photos ?? [];
   // Photos uploaded in the admin panel (id s + 10 hex) are handled even when Google Drive can't be read.
-  const fromPanel = (id) => /^s[0-9a-f]{10}$/.test(String(id));
+  const fromPanel = (id) => /^[su][0-9a-f]{10}$/.test(String(id));   // s = admin panel upload, u = "Photo links" column
   const list = photosOk ? p.photos : p.photos.filter((f) => fromPanel(f.id));
   if (photosOk || list.length) {
     photos = [];
@@ -50,7 +51,7 @@ for (const p of data.products) {
       const was = old?.photos?.find((x) => x.file === file);
       if (!fs.existsSync(path.join(dir, file)) || (was && f.md5 && was.md5 !== f.md5)) {
         try {
-          const buf = await sharp(await getPhoto(f.id)).rotate()
+          const buf = await sharp(await getPhoto(f.id, f.url)).rotate()
             .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
             .flatten({ background: "#ffffff" }).webp({ quality: 82 }).toBuffer();
           fs.mkdirSync(dir, { recursive: true });
@@ -62,7 +63,7 @@ for (const p of data.products) {
     }
     if (!photosOk) {
       // Drive not readable: keep the Drive photos from last time, after the panel photos.
-      for (const o of old?.photos ?? []) if (!photos.some((x) => x.file === o.file) && !o.file.startsWith(`${p.slug}-s`)) photos.push(o);
+      for (const o of old?.photos ?? []) if (!photos.some((x) => x.file === o.file) && !o.file.startsWith(`${p.slug}-s`) && !o.file.startsWith(`${p.slug}-u`)) photos.push(o);
     } else {
       // Remove photos this sync added earlier that are no longer in Drive or the panel (hand-placed files are left alone).
       for (const o of old?.photos ?? []) {

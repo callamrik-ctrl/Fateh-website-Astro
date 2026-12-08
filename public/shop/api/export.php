@@ -5,7 +5,7 @@ require __DIR__ . '/_shop.php';
 header('Cache-Control: no-store');
 try {
   $r = bk_api('GET', 'https://sheets.googleapis.com/v4/spreadsheets/' . SHOP_SHEET_ID . '/values:batchGet?'
-    . 'ranges=' . rawurlencode('Products!A1:AH600') . '&ranges=' . rawurlencode('Categories!A2:F100') . '&valueRenderOption=UNFORMATTED_VALUE');
+    . 'ranges=' . rawurlencode('Products!A1:AZ600') . '&ranges=' . rawurlencode('Categories!A2:F100') . '&valueRenderOption=UNFORMATTED_VALUE');
   $rows = $r['valueRanges'][0]['values'] ?? [];
   $head = array_map(fn($h) => strtolower(trim((string) $h)), array_shift($rows) ?? []);
   $col = function (string $start) use ($head) { foreach ($head as $i => $h) if (str_starts_with($h, $start)) return $i; return null; };
@@ -15,7 +15,7 @@ try {
     'finish' => $col('finish'), 'size' => $col('size'), 'price' => $col('our product price'), 'install' => $col('installation price'),
     'main' => $col('main photo'), 'warranty' => $col('warranty'), 'returns' => $col('returns'), 'hours' => $col('install time'),
     'includes' => $col('installation includes'),
-    'golive' => $col('go live on'), 'variants' => $col('colours'), 'sku' => $col('our sku'),
+    'golive' => $col('go live on'), 'variants' => $col('colours'), 'sku' => $col('our sku'), 'links' => $col('photo links'),
   ];
   $get = fn($row, $k) => ($c[$k] === null) ? '' : trim((string) ($row[$c[$k]] ?? ''));
   $folders = [];
@@ -29,6 +29,9 @@ try {
     // Photos uploaded in the admin panel come first, in the order set there (first = main photo).
     $up = shop_server_photos($slug);
     if ($up) { $main = ''; $files = array_merge(array_map(fn($f) => ['id' => $f['id'], 'name' => $f['name'], 'md5Checksum' => $f['md5']], $up), $files); }
+    // "Photo links" column: image web addresses (separate with |). The website build downloads them (allowed suppliers only).
+    foreach (array_filter(array_map('trim', explode('|', $get($row, 'links')))) as $u)
+      if (preg_match('#^https://(cdn\.shopify\.com|www\.aarplumbing\.ca)/#i', $u)) $files[] = ['id' => 'u' . substr(md5($u), 0, 10), 'name' => basename(parse_url($u, PHP_URL_PATH)), 'md5Checksum' => md5($u), 'url' => $u];
     $main = $up ? '' : $get($row, 'main');
     if ($main !== '') usort($files, fn($a, $b) => ($b['name'] === $main) <=> ($a['name'] === $main));
     $products[] = [
@@ -39,7 +42,7 @@ try {
       'finish' => $get($row, 'finish'), 'size' => $get($row, 'size'), 'warranty' => $get($row, 'warranty'), 'returns' => $get($row, 'returns'),
       'price' => shop_num($get($row, 'price')), 'install' => shop_num($get($row, 'install')),
       'installIncludes' => array_values(array_filter(array_map('trim', explode('|', $get($row, 'includes'))))),
-      'photos' => array_map(fn($f) => ['id' => $f['id'], 'name' => $f['name'], 'md5' => $f['md5Checksum'] ?? $f['modifiedTime'] ?? ''], $files),
+      'photos' => array_map(fn($f) => ['id' => $f['id'], 'name' => $f['name'], 'md5' => $f['md5Checksum'] ?? $f['modifiedTime'] ?? ''] + (isset($f['url']) ? ['url' => $f['url']] : []), $files),
     ];
   }
   $cats = [];
