@@ -276,7 +276,8 @@
       "warranty": "Delta manufacturer warranty",
       "returns": "",
       "price": 69.99,
-      "install": 99.99,
+      "install": 99,
+      "featured": true,
       "photos": [
         {
           "file": "delta-in2ition-2-in-1-handheld-shower-head-s3be4a474d.webp",
@@ -455,6 +456,7 @@
       "returns": "",
       "price": 689.99,
       "install": 357,
+      "featured": true,
       "photos": [
         {
           "file": "bathroom-vanity-36-in-solid-wood-s25839c148.webp",
@@ -553,6 +555,7 @@
       "returns": "",
       "price": 549,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "american-standard-cosette-dual-flush-toilet-s55d4d75c1.webp",
@@ -587,6 +590,7 @@
       "returns": "",
       "price": 59.99,
       "install": 99,
+      "featured": true,
       "photos": [
         {
           "file": "brondell-canps-65-bidet-toilet-attachment-s254f9f077.webp",
@@ -735,6 +739,7 @@
       "returns": "",
       "price": 194.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "pfister-pfirst-modern-pull-down-kitchen-faucet-chrome-uc6870faf7.webp",
@@ -851,6 +856,7 @@
       "returns": "",
       "price": 259.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "moen-adler-high-arc-pulldown-kitchen-faucet-chrome-u96c98498d.webp",
@@ -943,6 +949,7 @@
       "returns": "",
       "price": 274.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "pfister-ceylon-pull-down-kitchen-faucet-soap-dispenser-chrome-u6268fea18.webp",
@@ -1082,6 +1089,7 @@
       "returns": "",
       "price": 429.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "moen-mikah-high-arc-pulldown-kitchen-faucet-matte-black-ud2e5214f9.webp",
@@ -1110,6 +1118,7 @@
       "returns": "",
       "price": 519.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "moen-durani-pulldown-kitchen-faucet-matte-black-ud4e38bbf0.webp",
@@ -1138,6 +1147,7 @@
       "returns": "",
       "price": 184.99,
       "install": 119,
+      "featured": true,
       "photos": [
         {
           "file": "peerless-xander-pull-out-kitchen-faucet-matte-black-u26412c845.webp",
