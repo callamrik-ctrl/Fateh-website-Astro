@@ -79,7 +79,8 @@ export const emergencyRepairPages = {
     eyebrow: "Emergency plumber",
     h1: "24/7 Emergency Plumber in Brampton",
     heroText: "Water moving fast, sewage backing up, a toilet overflowing, or a pipe leaking behind a wall? Fateh Plumbing & Electric helps with urgent plumbing problems in Brampton and nearby GTA communities.",
-    heroAlt: "Emergency plumber checking urgent pipe repair",
+    heroImage: "/assets/service-photos/emergency-plumber-sump-pump-flooded-basement-brampton.webp",
+    heroAlt: "Emergency plumber checking a sump pump in a flooded Brampton basement",
     proof: ["Emergency plumber", "Same day plumber", "24 hour plumber"],
     intro: {
       eyebrow: "Urgent plumbing help",

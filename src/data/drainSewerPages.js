@@ -295,7 +295,8 @@ export const drainSewerPages = {
     eyebrow: "Basement plumbing",
     h1: "Basement Plumbing Brampton",
     heroText: "Basement plumbing needs careful planning because bathrooms, floor drains, laundry, sump pumps, backwater valves, and leak risks all connect below the main living space.",
-    heroAlt: "Basement bathroom plumbing rough-in and drain service",
+    heroImage: "/assets/service-photos/basement-plumbing-rough-in-brampton.webp",
+    heroAlt: "Basement bathroom and laundry plumbing rough-in with drain lines in Brampton",
     proof: ["Basement bathroom plumbing", "Rough-in planning", "Drain and leak help"],
     intro: {
       eyebrow: "Lower-level plumbing",
