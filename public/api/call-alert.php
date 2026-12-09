@@ -50,6 +50,7 @@ $trans   = ca_pick($flat, ['transcript_url']);
 $secs    = ca_pick($flat, ['duration', 'call_duration_seconds']);
 $status  = ca_pick($flat, ['status', 'call_disposition', 'call_status']);
 $when    = ca_pick($flat, ['call_time']);
+$caller  = ca_pick($flat, ['caller', 'caller_number', 'from_number']);   // number the call came from
 
 $t = strtotime($when ?: 'now') ?: time();
 $id = $run !== '' ? preg_replace('/[^A-Za-z0-9_-]/', '', $run) : 'x' . $t . bin2hex(random_bytes(3));
@@ -63,6 +64,7 @@ $already = ac_find($id);   // Dograh retry: don't text twice
 try {
   ac_save([
     'id' => $id, 'time' => gmdate('c', $t), 'name' => $name, 'phone' => $phone ? ac_e164($phone) : '',
+    'caller' => $caller ? ac_e164($caller) : '',
     'address' => $address, 'problem' => $problem, 'recording' => $okUrl($rec), 'transcript' => $okUrl($trans),
     'seconds' => is_numeric($secs) ? (int) round((float) $secs) : null, 'status' => $status, 'lead' => $isLead,
   ]);
@@ -70,19 +72,41 @@ try {
   error_log('[call-alert] log: ' . $e->getMessage());
 }
 
+/** Answer Dograh right away, then save a copy of the recording + transcript on this server. */
+function ca_done(array $out, string $id, int $code = 200): void {
+  http_response_code($code);
+  header('Content-Type: application/json');
+  echo json_encode($out);
+  if (function_exists('litespeed_finish_request')) litespeed_finish_request();
+  elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+  else { @ob_end_flush(); @flush(); }
+  ignore_user_abort(true);
+  @set_time_limit(90);
+  sleep(5);   // give Dograh a moment to finish uploading the recording
+  try {
+    $c = ac_find($id);
+    if ($c) { ac_get_recording($c); ac_get_transcript($c); }
+  } catch (Throwable $e) {
+    error_log('[call-alert] media: ' . $e->getMessage());
+  }
+  exit;
+}
+
 // 2) SMS only for real leads (name + full number), once per call
-if (!$isLead) bk_json(['ok' => true, 'skipped' => 'no name or phone', 'logged' => $id]);
-if ($already) bk_json(['ok' => true, 'skipped' => 'already sent', 'logged' => $id]);
+if (!$isLead) ca_done(['ok' => true, 'skipped' => 'no name or phone', 'logged' => $id], $id);
+if ($already) ca_done(['ok' => true, 'skipped' => 'already sent', 'logged' => $id], $id);
 
 $rl = sys_get_temp_dir() . '/ca_rate_' . md5(__DIR__) . '.json';
 $hits = array_filter(json_decode((string) @file_get_contents($rl), true) ?: [], fn($x) => $x > time() - 3600);
-if (count($hits) >= CA_RATE_LIMIT) bk_json(['ok' => false, 'error' => 'Rate limit'], 429);
+if (count($hits) >= CA_RATE_LIMIT) ca_done(['ok' => false, 'error' => 'Rate limit'], $id, 429);
 $hits[] = time();
 @file_put_contents($rl, json_encode(array_values($hits)));
 
 $lines = ['New call - AI receptionist'];
 $lines[] = 'Name: '    . $name;
 $lines[] = 'Phone: '   . ac_e164($phone);
+$from = ac_caller(['caller' => $caller]);
+if ($from !== '' && $from !== ac_e164($phone)) $lines[] = 'Called from: ' . $from;
 $lines[] = 'Address: ' . ($address ?: '-');
 $lines[] = 'Problem: ' . ($problem ?: '-');
 $lines[] = 'Listen: ' . AC_PAGE . '#c' . $id;
@@ -90,8 +114,8 @@ $text = mb_substr(implode("\n", $lines), 0, 600);
 
 try {
   $sid = bk_sms(CA_TO, $text);
-  bk_json(['ok' => true, 'sid' => $sid, 'logged' => $id]);
+  ca_done(['ok' => true, 'sid' => $sid, 'logged' => $id], $id);
 } catch (Throwable $e) {
   error_log('[call-alert] ' . $e->getMessage());
-  bk_json(['ok' => false, 'error' => 'Send failed'], 502);
+  ca_done(['ok' => false, 'error' => 'Send failed'], $id, 502);
 }

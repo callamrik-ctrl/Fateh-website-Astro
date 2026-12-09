@@ -86,6 +86,87 @@ function ac_login_cookie(): void {
   ]);
 }
 
+/** Folder for saved recordings / transcripts (outside the website folder). */
+function ac_media_dir(): string {
+  $d = ac_dir() . '/media';
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  return $d;
+}
+
+/** Saved recording file for a call, or '' */
+function ac_rec_file(string $id): string {
+  foreach (glob(ac_media_dir() . '/' . $id . '.rec.*') ?: [] as $f) return $f;
+  return '';
+}
+
+function ac_tr_file(string $id): string {
+  $f = ac_media_dir() . '/' . $id . '.transcript';
+  return is_file($f) ? $f : '';
+}
+
+/** Our own numbers: never show these as the caller (calls forwarded by TELUS can carry them). */
+const AC_OWN_NUMBERS = ['+16479809211', '+13435120411', '+16478121111'];
+
+/** Only files from our own Dograh (through the ngrok link) are ever downloaded. */
+const AC_DOGRAH_HOST = 'overblown-jogger-enforced.ngrok-free.dev';
+const AC_MAX_MEDIA   = 40 * 1024 * 1024;
+
+/** Download a Dograh file. Returns ['body' => ..., 'type' => ...] or null. */
+function ac_fetch(string $url): ?array {
+  $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+  if ($host !== AC_DOGRAH_HOST || strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') return null;
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8,
+    CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    CURLOPT_HTTPHEADER => ['ngrok-skip-browser-warning: 1'], CURLOPT_USERAGENT => 'fpe-ai-calls/1',
+  ]);
+  $body = curl_exec($ch);
+  $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $type = strtolower((string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE));
+  $final = strtolower((string) parse_url((string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL), PHP_URL_HOST));
+  curl_close($ch);
+  if ($body === false || $code !== 200 || $body === '' || strlen($body) > AC_MAX_MEDIA) return null;
+  if ($final !== AC_DOGRAH_HOST) return null;
+  if (str_contains($type, 'text/html')) return null;   // ngrok / error page, not the file
+  return ['body' => $body, 'type' => $type];
+}
+
+/** Recording saved on this server for the call (downloads it the first time). */
+function ac_get_recording(array $c): string {
+  $id = (string) $c['id'];
+  if ($f = ac_rec_file($id)) return $f;
+  if (empty($c['recording'])) return '';
+  $r = ac_fetch((string) $c['recording']);
+  if (!$r) return '';
+  $path = strtolower((string) parse_url((string) $c['recording'], PHP_URL_PATH));
+  $ext = 'wav';
+  if (str_contains($r['type'], 'mpeg') || str_ends_with($path, '.mp3')) $ext = 'mp3';
+  elseif (str_contains($r['type'], 'ogg') || str_ends_with($path, '.ogg')) $ext = 'ogg';
+  elseif (str_contains($r['type'], 'webm') || str_ends_with($path, '.webm')) $ext = 'webm';
+  elseif (str_contains($r['type'], 'mp4') || str_ends_with($path, '.m4a')) $ext = 'm4a';
+  $f = ac_media_dir() . '/' . $id . '.rec.' . $ext;
+  return @file_put_contents($f, $r['body'], LOCK_EX) ? $f : '';
+}
+
+/** Transcript text saved on this server for the call (downloads it the first time). */
+function ac_get_transcript(array $c): string {
+  $id = (string) $c['id'];
+  if ($f = ac_tr_file($id)) return (string) file_get_contents($f);
+  if (empty($c['transcript'])) return '';
+  $r = ac_fetch((string) $c['transcript']);
+  if (!$r) return '';
+  @file_put_contents(ac_media_dir() . '/' . $id . '.transcript', $r['body'], LOCK_EX);
+  return $r['body'];
+}
+
+/** Real caller number (E.164) if known and not one of our own numbers. */
+function ac_caller(array $c): string {
+  $n = ac_e164((string) ($c['caller'] ?? ''));
+  return (preg_match('/^\+\d{10,15}$/', $n) && !in_array($n, AC_OWN_NUMBERS, true)) ? $n : '';
+}
+
 /** 10-digit numbers -> +1XXXXXXXXXX */
 function ac_e164(string $p): string {
   $d = preg_replace('/\D+/', '', $p);
