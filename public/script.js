@@ -764,6 +764,7 @@ if (form) {
     let synced = false;
     try { synced = await submitWebsiteLead(request); } catch (error) { console.warn("Contact sync failed", error); }
     if (success) success.hidden = false;
+    if (typeof window.fatehAdsLead === "function") window.fatehAdsLead();
     if (synced) {
       form.reset();
       return;
