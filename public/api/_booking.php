@@ -18,7 +18,8 @@ const BK_SAT_WINDOWS = ['09:00', '11:00'];
 const BK_WINDOW_HOURS = 2;
 const BK_LEAD_HOURS   = 12;   // same as the Google booking page
 const BK_DAYS_AHEAD   = 14;
-const BK_AREA_CODES   = ['416', '647', '437', '942', '905', '289', '365', '742'];
+// All Canadian area codes (a customer staying in Ontario may have an out-of-province number)
+const BK_AREA_CODES   = ['204', '226', '236', '249', '250', '257', '263', '289', '306', '343', '354', '365', '367', '368', '382', '403', '416', '418', '428', '431', '437', '438', '450', '468', '474', '506', '514', '519', '548', '579', '581', '584', '587', '604', '613', '639', '647', '672', '683', '705', '709', '742', '753', '778', '780', '782', '807', '819', '825', '867', '873', '879', '902', '905', '942'];
 const BK_CITIES       = ['Brampton', 'Mississauga', 'Caledon', 'Vaughan', 'Etobicoke', 'Toronto', 'Other'];
 const BK_SERVICES     = ['Faucet / tap install or repair', 'Clogged drain or toilet', 'Toilet repair or install', 'Water heater', 'Leak',
                          'Sump pump / backwater valve', 'Water softener / RO system', 'Electrical', 'Other'];
@@ -373,7 +374,7 @@ function bk_validate(array $in): array {
   $err = [];
   foreach (['firstName', 'lastName'] as $f) if (!preg_match("/^[\p{L}' .-]{2,60}$/u", $b[$f])) $err[$f] = 'Letters only, at least 2.';
   if (strlen($b['phone']) !== 10) $err['phone'] = 'Enter a 10-digit phone number.';
-  elseif (!in_array(substr($b['phone'], 0, 3), BK_AREA_CODES, true)) $err['phone'] = 'Please use a local GTA number.';
+  elseif (!in_array(substr($b['phone'], 0, 3), BK_AREA_CODES, true)) $err['phone'] = 'Please use a Canadian phone number.';
   elseif (preg_match('/^(\d)\1{6}$/', substr($b['phone'], 3)) || substr($b['phone'], 3) === '5551234') $err['phone'] = 'Please enter a real phone number.';
   if (!filter_var($b['email'], FILTER_VALIDATE_EMAIL)) $err['email'] = 'Enter a valid email.';
   if (mb_strlen($b['address']) < 5) $err['address'] = 'Enter your street address.';
