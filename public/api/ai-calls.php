@@ -59,33 +59,6 @@ exit;
 
 // =====================================================================
 
-/** Turns a transcript (JSON or plain text) into [['who' => 'ai'|'caller', 'text' => ...]] */
-function ac_parse_transcript(string $raw): array {
-  $out = [];
-  $j = json_decode($raw, true);
-  if (is_array($j)) {
-    $items = $j['transcript'] ?? $j['messages'] ?? $j['turns'] ?? $j;
-    if (is_array($items)) foreach ($items as $m) {
-      if (!is_array($m)) continue;
-      $role = strtolower((string) ($m['role'] ?? $m['speaker'] ?? $m['from'] ?? ''));
-      $text = trim((string) ($m['content'] ?? $m['text'] ?? $m['message'] ?? ''));
-      if ($text === '' || $role === 'system' || $role === 'tool') continue;
-      $out[] = ['who' => in_array($role, ['assistant', 'agent', 'bot', 'ai'], true) ? 'ai' : 'caller', 'text' => $text];
-    }
-    if ($out) return $out;
-  }
-  foreach (preg_split('/\r?\n/', $raw) as $line) {
-    $line = trim($line);
-    if ($line === '') continue;
-    if (preg_match('/^\[?[^\]]*\]?\s*(assistant|agent|bot|ai|user|caller|customer|human)\s*:\s*(.+)$/i', $line, $m)) {
-      $out[] = ['who' => in_array(strtolower($m[1]), ['assistant', 'agent', 'bot', 'ai'], true) ? 'ai' : 'caller', 'text' => $m[2]];
-    } else {
-      $out[] = ['who' => 'caller', 'text' => $line];
-    }
-  }
-  return $out;
-}
-
 function ac_e(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
 /** Send an audio file with HTTP Range support (iPhone needs it to play). */
@@ -191,6 +164,12 @@ function ac_page_login(string $err): void {
 function ac_page_list(): void {
   $tz = bk_tz();
   $calls = ac_calls();
+  // Calls where the caller hung up early: take name / number from the saved transcript
+  foreach ($calls as $i => $c) {
+    if ((trim((string) ($c['name'] ?? '')) === '' || trim((string) ($c['phone'] ?? '')) === '') && ac_tr_file((string) $c['id']) !== '') {
+      try { $calls[$i] = ac_fill_from_transcript($c); } catch (Throwable $e) {}
+    }
+  }
   $seen = ac_seen();
   $now = new DateTimeImmutable('now', $tz);
   $today = $now->format('Y-m-d');

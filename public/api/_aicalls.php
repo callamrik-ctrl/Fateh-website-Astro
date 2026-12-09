@@ -105,7 +105,7 @@ function ac_tr_file(string $id): string {
 }
 
 /** Our own numbers: never show these as the caller (calls forwarded by TELUS can carry them). */
-const AC_OWN_NUMBERS = ['+16479809211', '+13435120411', '+16478121111'];
+const AC_OWN_NUMBERS = ['+16479809211', '+13435120411'];   // TELUS main line + Twilio AI line
 
 /** Only files from our own Dograh (through the ngrok link) are ever downloaded. */
 const AC_DOGRAH_HOST = 'overblown-jogger-enforced.ngrok-free.dev';
@@ -174,3 +174,82 @@ function ac_e164(string $p): string {
   if (strlen($d) === 11 && $d[0] === '1') return '+' . $d;
   return $p;
 }
+
+/** Turns a transcript (JSON or plain text) into [['who' => 'ai'|'caller', 'text' => ...]] */
+function ac_parse_transcript(string $raw): array {
+  $out = [];
+  $j = json_decode($raw, true);
+  if (is_array($j)) {
+    $items = $j['transcript'] ?? $j['messages'] ?? $j['turns'] ?? $j;
+    if (is_array($items)) foreach ($items as $m) {
+      if (!is_array($m)) continue;
+      $role = strtolower((string) ($m['role'] ?? $m['speaker'] ?? $m['from'] ?? ''));
+      $text = trim((string) ($m['content'] ?? $m['text'] ?? $m['message'] ?? ''));
+      if ($text === '' || $role === 'system' || $role === 'tool') continue;
+      $out[] = ['who' => in_array($role, ['assistant', 'agent', 'bot', 'ai'], true) ? 'ai' : 'caller', 'text' => $text];
+    }
+    if ($out) return $out;
+  }
+  foreach (preg_split('/\r?\n/', $raw) as $line) {
+    $line = trim($line);
+    if ($line === '') continue;
+    if (preg_match('/^\[?[^\]]*\]?\s*(assistant|agent|bot|ai|user|caller|customer|human)\s*:\s*(.+)$/i', $line, $m)) {
+      $out[] = ['who' => in_array(strtolower($m[1]), ['assistant', 'agent', 'bot', 'ai'], true) ? 'ai' : 'caller', 'text' => $m[2]];
+    } else {
+      $out[] = ['who' => 'caller', 'text' => $line];
+    }
+  }
+  return $out;
+}
+
+/**
+ * Backup when the call ended before Dograh finished collecting details:
+ * read name / phone / address / problem from the transcript.
+ */
+function ac_guess(array $lines): array {
+  $g = ['name' => '', 'phone' => '', 'address' => '', 'problem' => ''];
+  $ask = '';
+  foreach ($lines as $l) {
+    $t = trim((string) $l['text']);
+    if ($l['who'] === 'ai') {
+      $low = strtolower($t);
+      if (preg_match('/\byour (full )?name\b/', $low)) $ask = 'name';
+      elseif (preg_match('/address|city|postal/', $low)) $ask = 'address';
+      elseif (preg_match('/phone|number|reach you/', $low)) $ask = 'phone';
+      elseif ($g['problem'] === '' && preg_match('/help/', $low)) $ask = 'problem';
+      else $ask = '';
+      continue;
+    }
+    // caller line
+    $d = preg_replace('/\D+/', '', $t);
+    if (strlen($d) === 10 || (strlen($d) === 11 && $d[0] === '1')) $g['phone'] = ac_e164($d);  // last number said wins
+    if ($ask === 'name' && $g['name'] === '') {
+      $n = preg_replace('/^(it\'?s|it is|this is|my name is|name is|i am|i\'m)\s+/iu', '', $t);
+      $n = trim(preg_replace('/[.,!?]+$/u', '', $n));
+      if (mb_strlen($n) >= 2 && mb_strlen($n) <= 40 && !preg_match('/\d/', $n)) $g['name'] = $n;
+    } elseif ($ask === 'address' && !preg_match('/^(actually|no|sorry)\b/i', $t) && strlen($d) < 10) {
+      $a = trim(preg_replace('/^(it\'?s|it is|my address is|address is)\s+/i', '', $t));
+      $a = trim(preg_replace('/\s*\b(right|okay|ok)\s*\?*\s*$/i', '', $a), " .,?");
+      if ($a !== '') $g['address'] = $g['address'] === '' ? $a : $g['address'] . ', ' . $a;
+    } elseif ($ask === 'problem' && $g['problem'] === '' && str_word_count(preg_replace('/[^\x20-\x7e]/', ' x ', $t)) >= 3) {
+      $g['problem'] = mb_substr($t, 0, 160);
+    }
+  }
+  return $g;
+}
+
+/** Fill empty fields of a call from its transcript (saved to the log). Returns the updated call. */
+function ac_fill_from_transcript(array $c): array {
+  if (trim((string) ($c['name'] ?? '')) !== '' && trim((string) ($c['phone'] ?? '')) !== '') return $c;
+  $raw = ac_get_transcript($c);
+  if ($raw === '') return $c;
+  $g = ac_guess(ac_parse_transcript($raw));
+  $upd = [];
+  foreach ($g as $k => $v) if ($v !== '' && trim((string) ($c[$k] ?? '')) === '') $upd[$k] = $v;
+  if (!$upd) return $c;
+  $c = array_merge($c, $upd);
+  $c['lead'] = strlen(preg_replace('/\D+/', '', (string) ($c['phone'] ?? ''))) >= 10 && mb_strlen(trim((string) ($c['name'] ?? ''))) >= 2;
+  ac_save(['id' => $c['id']] + $upd + ['lead' => $c['lead'], 'guessed' => true]);
+  return $c;
+}
+
