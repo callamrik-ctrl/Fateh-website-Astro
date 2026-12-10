@@ -7,7 +7,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 
 // ---------------- Settings ----------------
 const BK_TZ          = 'America/Toronto';
-const BK_CALENDAR_ID = 'fatehplumelec@gmail.com';
+const BK_CALENDAR_ID = 'info@fatehplumelec.com'; // same company calendar (fatehplumelec@gmail.com is now an alias of this account)
 const BK_NOTIFY_TO   = 'info@fatehplumelec.com';   // where new-booking emails go
 const BK_FROM        = 'info@fatehplumelec.com';
 const BK_BUSINESS    = 'Fateh Plumbing & Electric';
