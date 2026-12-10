@@ -97,8 +97,9 @@ bk_mail(BK_NOTIFY_TO, 'New online booking: ' . $when . ' – ' . $b['firstName']
   ['', 'Details:', $b['details'], '', $photos ? count($photos) . ' photo(s) attached.' : 'No photos.']
 )), $photos, $b['email'], $ownerHtml);
 
-// Confirmation to the customer
-bk_mail($b['email'], 'We received your request (not confirmed yet) – ' . BK_BUSINESS, implode("\n", [
+// Confirmation email to the customer: turned off (Dec 2026). The customer sees the "request received" message
+// on the website and gets the WhatsApp confirmation when the owner presses Confirm. Set to true to turn it back on.
+if (false) bk_mail($b['email'], 'We received your request (not confirmed yet) – ' . BK_BUSINESS, implode("\n", [
   'Hi ' . $b['firstName'] . ',',
   '',
   'Thanks for choosing ' . BK_BUSINESS . '. We received your service request. It is not confirmed yet.',
