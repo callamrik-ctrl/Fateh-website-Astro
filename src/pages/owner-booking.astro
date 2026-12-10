@@ -1,86 +1,79 @@
 ---
 // Owner-only booking page → /owner-booking.html (noindex, not linked anywhere on the site).
-// Same look as /book-online.html. Saves through /api/owner-book.php, which needs the owner key
-// (kept on this device after the first use). The owner can book any time: busy times and
-// custom times are allowed with "Override".
-import BaseLayout from "../layouts/BaseLayout.astro";
-
+// Simple, phone-friendly form. Follows the phone's light/dark setting. Saves through
+// /api/owner-book.php, which needs the owner key (kept on this device after first use).
+// The owner can pick any window, even a busy one (sent with force=1).
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
-const title = "Owner booking | Fateh Plumbing & Electric";
 ---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Owner booking | Fateh Plumbing & Electric</title>
+</head>
+<body>
+  <main class="ob">
+    <header class="ob-head">
+      <h1>New booking</h1>
+      <p>Saved in yellow. The customer gets nothing until you press Confirm.</p>
+    </header>
 
-<BaseLayout title={title} description="Owner booking" canonical="https://fatehplumelec.com/owner-booking.html" noindex={true}>
-  <main class="bk-wrap ob-wrap">
-    <p class="eyebrow">Owner only</p>
-    <h1 class="bk-title">🟡 Owner booking</h1>
-    <p class="bk-lead">Adds a yellow NEW booking to the company calendar. The customer gets nothing until you press Confirm.</p>
-
-    <form id="ob-form" class="bk-card" novalidate autocomplete="off">
-      <!-- Owner key -->
-      <fieldset class="bk-step" id="ob-key-step">
-        <legend><span>🔑</span> Owner key</legend>
-        <div id="ob-key-saved" class="bk-hint" hidden>✅ Key saved on this device · <a href="#" id="ob-key-change">change</a></div>
-        <label id="ob-key-wrap">Paste the owner key (saved on this device after the first booking)
-          <input type="password" id="ob-key" autocomplete="off">
+    <form id="ob-form" novalidate autocomplete="off">
+      <section class="ob-card" id="ob-key-card">
+        <div id="ob-key-saved" class="ob-keyline" hidden>🔑 Key saved on this phone · <a href="#" id="ob-key-change">change</a></div>
+        <label id="ob-key-wrap" class="ob-field"><span>Owner key</span>
+          <input type="password" id="ob-key" autocomplete="off" placeholder="Paste the owner key">
         </label>
-      </fieldset>
+      </section>
 
-      <!-- 1. Time -->
-      <fieldset class="bk-step">
-        <legend><span>1</span> Day and time</legend>
-        <div class="bk-days" id="ob-days" role="radiogroup" aria-label="Day"></div>
-        <div class="bk-slots" id="ob-slots" role="radiogroup" aria-label="Arrival window"></div>
-        <p class="bk-hint" id="ob-slot-note"></p>
-        <label class="ob-check"><input type="checkbox" id="ob-custom-on"> Custom time (any day, any time)</label>
-        <div class="bk-row" id="ob-custom" hidden>
-          <label>From <input type="time" id="ob-cs" value="09:00"></label>
-          <label>To <input type="time" id="ob-ce" value="11:00"></label>
-        </div>
-        <label class="ob-check"><input type="checkbox" id="ob-force"> Override: book even if that time is busy</label>
-      </fieldset>
+      <section class="ob-card">
+        <h2>📅 When</h2>
+        <label class="ob-field"><span>Date</span>
+          <input type="date" id="ob-date">
+        </label>
+        <div class="ob-slots" id="ob-slots"></div>
+        <p class="ob-note" id="ob-note">Pick a date to see the time slots.</p>
+      </section>
 
-      <!-- 2. Customer -->
-      <fieldset class="bk-step">
-        <legend><span>2</span> Customer</legend>
-        <label>Name <input id="ob-name" autocomplete="off"></label>
-        <div class="bk-row">
-          <label>Phone <input id="ob-phone" inputmode="tel" placeholder="647-555-1234"></label>
-          <label>Email (optional) <input id="ob-email" type="email" inputmode="email"></label>
-        </div>
-      </fieldset>
+      <section class="ob-card">
+        <h2>👤 Customer</h2>
+        <label class="ob-field"><span>Name</span><input id="ob-name"></label>
+        <label class="ob-field"><span>Phone</span><input id="ob-phone" inputmode="tel" placeholder="647-555-1234"></label>
+        <label class="ob-field"><span>Email <em>(optional)</em></span><input id="ob-email" type="email" inputmode="email"></label>
+      </section>
 
-      <!-- 3. Address -->
-      <fieldset class="bk-step">
-        <legend><span>3</span> Address</legend>
-        <label>Start typing the address
+      <section class="ob-card">
+        <h2>📍 Address</h2>
+        <label class="ob-field"><span>Start typing the address</span>
           <div id="ob-place-slot"></div>
           <input id="ob-address" placeholder="123 Main St">
         </label>
-        <div class="bk-row">
-          <label>City <input id="ob-city" placeholder="Brampton"></label>
-          <label>Postal code <input id="ob-postal" placeholder="L6P 1A1" maxlength="7"></label>
+        <div class="ob-two">
+          <label class="ob-field"><span>City</span><input id="ob-city" placeholder="Brampton"></label>
+          <label class="ob-field"><span>Postal code</span><input id="ob-postal" placeholder="L6P 1A1" maxlength="7"></label>
         </div>
-        <label>Unit / Apt (optional) <input id="ob-unit" placeholder="Basement, Unit 2"></label>
-      </fieldset>
+        <label class="ob-field"><span>Unit / Apt <em>(optional)</em></span><input id="ob-unit" placeholder="Basement, Unit 2"></label>
+      </section>
 
-      <!-- 4. Job -->
-      <fieldset class="bk-step">
-        <legend><span>4</span> Job <small class="ob-muted">(not shown to customer)</small></legend>
-        <label>Service
+      <section class="ob-card">
+        <h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>
+        <label class="ob-field"><span>Service</span>
           <input id="ob-service" list="ob-services" placeholder="e.g. Toilet seat replace">
           <datalist id="ob-services">
             <option>Faucet / tap install or repair</option><option>Clogged drain or toilet</option><option>Toilet repair or install</option>
             <option>Water heater</option><option>Leak</option><option>Sump pump / backwater valve</option>
-            <option>Water softener / RO system</option><option>Bidet install</option><option>Electrical</option><option>Other</option>
+            <option>Water softener / RO system</option><option>Bidet install</option><option>Shut-off valve replace</option><option>Electrical</option><option>Other</option>
           </datalist>
         </label>
-        <label>Details <textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
-      </fieldset>
+        <label class="ob-field"><span>Details</span><textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
+      </section>
 
-      <label class="ob-check" style="margin-top:16px"><input type="checkbox" id="ob-alert" checked> Send me the WhatsApp "Open booking" alert</label>
-      <p class="bk-error bk-form-error" id="ob-error" role="alert"></p>
-      <button class="button bk-submit" type="submit" id="ob-go">Book it (yellow, not confirmed)</button>
-      <div class="bk-done" id="ob-done" hidden></div>
+      <p class="ob-error" id="ob-error" role="alert"></p>
+      <button class="ob-btn" type="submit" id="ob-go">Book it</button>
+      <div class="ob-done" id="ob-done" hidden></div>
     </form>
   </main>
 
@@ -89,18 +82,15 @@ const title = "Owner booking | Fateh Plumbing & Electric";
     var API = "/api/owner-book.php";
     var $ = function (id) { return document.getElementById(id); };
     var form = $("ob-form"), err = $("ob-error"), done = $("ob-done");
-    var picked = { date: "", start: "" };
+    var picked = { date: "", start: "", busy: false };
 
-    // ---------- Owner key (remembered on this device; can also come from the link #k=...) ----------
+    // ---------- Owner key (remembered on this phone; can also come from a link #k=...) ----------
     var keyIn = $("ob-key");
     function getKey() { try { return localStorage.getItem("ownerBookKey") || ""; } catch (e) { return ""; } }
     function saveKey(k) { try { localStorage.setItem("ownerBookKey", k); } catch (e) {} }
     var hk = (location.hash.match(/[#&]k=([^&]+)/) || [])[1];
     if (hk) { saveKey(decodeURIComponent(hk)); history.replaceState(null, "", location.pathname); }
-    function showKey() {
-      var k = getKey();
-      $("ob-key-saved").hidden = !k; $("ob-key-wrap").hidden = !!k; keyIn.value = k;
-    }
+    function showKey() { var k = getKey(); $("ob-key-saved").hidden = !k; $("ob-key-wrap").hidden = !!k; keyIn.value = k; }
     showKey();
     $("ob-key-change").addEventListener("click", function (e) { e.preventDefault(); $("ob-key-saved").hidden = true; $("ob-key-wrap").hidden = false; keyIn.focus(); });
     function key() { return keyIn.value.trim() || getKey(); }
@@ -110,53 +100,37 @@ const title = "Owner booking | Fateh Plumbing & Electric";
       return fetch(API, { method: "POST", body: fd }).then(function (r) { return r.json(); });
     }
 
-    // ---------- Days (next 30 days, Sunday included for custom times) ----------
-    var daysEl = $("ob-days"), slotsEl = $("ob-slots"), note = $("ob-slot-note");
-    var names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-    var today = new Date(); today.setHours(0, 0, 0, 0);
-    for (var i = 0; i < 30; i++) {
-      var d = new Date(today); d.setDate(today.getDate() + i);
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "bk-day"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.dataset.date = iso(d);
-      b.innerHTML = "<small>" + (i === 0 ? "Today" : names[d.getDay()]) + "</small><strong>" + d.getDate() + "</strong><small>" + d.toLocaleString("en", { month: "short" }) + "</small>";
-      daysEl.appendChild(b);
-    }
-    daysEl.addEventListener("click", function (e) {
-      var b = e.target.closest(".bk-day"); if (!b) return;
-      daysEl.querySelectorAll(".bk-day").forEach(function (x) { x.setAttribute("aria-checked", x === b ? "true" : "false"); });
-      picked.date = b.dataset.date; picked.start = "";
-      loadSlots();
-    });
-    function loadSlots() {
-      slotsEl.innerHTML = ""; note.textContent = "Checking calendar…";
+    // ---------- Date (phone calendar) → time slots ----------
+    var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
+    var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+    dateIn.addEventListener("change", function () {
+      picked.date = dateIn.value; picked.start = ""; slotsEl.innerHTML = "";
+      if (!picked.date) return;
       if (!key()) { note.textContent = "Enter the owner key first."; return; }
+      note.textContent = "Checking the calendar…";
       post({ mode: "day", date: picked.date }).then(function (j) {
         if (!j.ok) { note.textContent = j.error || "Could not load times."; return; }
-        if (!j.windows.length) { note.textContent = "No regular windows this day. Use a custom time."; return; }
-        note.textContent = "Grey = busy or passed. Tick Override to book it anyway.";
+        if (!j.windows.length) { note.textContent = "No time slots on this day (closed)."; return; }
+        note.textContent = "Tap a slot. Busy ones can still be booked.";
         j.windows.forEach(function (w) {
           var s = document.createElement("button");
-          s.type = "button"; s.className = "bk-slot" + (w.free ? "" : " ob-busy"); s.dataset.start = w.start;
-          s.setAttribute("role", "radio"); s.setAttribute("aria-checked", "false");
-          s.textContent = w.label + (w.free ? "" : (w.past ? " · passed" : " · busy"));
+          s.type = "button"; s.className = "ob-slot" + (w.free ? "" : " is-busy");
+          s.dataset.start = w.start; s.dataset.busy = w.free ? "" : "1";
+          s.innerHTML = w.label + (w.free ? "" : "<small>" + (w.past ? "passed" : "busy") + "</small>");
           slotsEl.appendChild(s);
         });
       }).catch(function () { note.textContent = "Network error."; });
-    }
-    slotsEl.addEventListener("click", function (e) {
-      var s = e.target.closest(".bk-slot"); if (!s) return;
-      slotsEl.querySelectorAll(".bk-slot").forEach(function (x) { x.setAttribute("aria-checked", x === s ? "true" : "false"); });
-      picked.start = s.dataset.start;
-      if (s.classList.contains("ob-busy")) $("ob-force").checked = true;
-      $("ob-custom-on").checked = false; $("ob-custom").hidden = true;
     });
-    $("ob-custom-on").addEventListener("change", function () { $("ob-custom").hidden = !this.checked; });
+    slotsEl.addEventListener("click", function (e) {
+      var s = e.target.closest(".ob-slot"); if (!s) return;
+      slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", x === s); });
+      picked.start = s.dataset.start; picked.busy = !!s.dataset.busy;
+    });
 
-    // ---------- Address autocomplete (Google Places, same as the booking page) ----------
+    // ---------- Address autocomplete (Google Places) ----------
     function fillFromPlace(place) {
       var comps = place.addressComponents || [];
-      function get(t) { var c = comps.find(function (x) { return x.types.indexOf(t) !== -1; }); return c ? c.shortText || c.longText : ""; }
+      function get(ty) { var c = comps.find(function (x) { return x.types.indexOf(ty) !== -1; }); return c ? c.shortText || c.longText : ""; }
       $("ob-address").value = [get("street_number"), get("route")].filter(Boolean).join(" ") || place.formattedAddress || "";
       $("ob-city").value = get("locality") || get("sublocality") || get("administrative_area_level_3") || "";
       var pc = get("postal_code"); if (pc) $("ob-postal").value = pc.toUpperCase();
@@ -170,7 +144,7 @@ const title = "Owner booking | Fateh Plumbing & Electric";
           var lib = await google.maps.importLibrary("places");
           var el = new lib.PlaceAutocompleteElement({ includedRegionCodes: ["ca"], locationRestriction: { north: 44.4, south: 43.0, east: -78.6, west: -80.5 } });
           el.setAttribute("placeholder", "Start typing, e.g. 123 Main St");
-          el.className = "bk-place";
+          el.className = "ob-place";
           $("ob-place-slot").appendChild(el);
           $("ob-address").type = "hidden";
           el.addEventListener("gmp-select", async function (e) {
@@ -188,78 +162,84 @@ const title = "Owner booking | Fateh Plumbing & Electric";
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       err.textContent = ""; done.hidden = true;
-      var custom = $("ob-custom-on").checked;
       if (!key()) { err.textContent = "Enter the owner key."; return; }
-      if (!picked.date) { err.textContent = "Pick a day."; return; }
-      if (!custom && !picked.start) { err.textContent = "Pick a time window, or tick Custom time."; return; }
+      if (!picked.date || !picked.start) { err.textContent = "Pick a date and a time slot."; return; }
       var f = {
         by: "owner", name: $("ob-name").value, phone: $("ob-phone").value, email: $("ob-email").value,
         address: $("ob-address").value, unit: $("ob-unit").value, city: $("ob-city").value, postal: $("ob-postal").value,
-        service: $("ob-service").value, details: $("ob-details").value, date: picked.date,
-        window: custom ? "" : picked.start, custom_start: custom ? $("ob-cs").value : "", custom_end: custom ? $("ob-ce").value : "",
-        force: $("ob-force").checked ? "1" : "", alert: $("ob-alert").checked ? "1" : ""
+        service: $("ob-service").value, details: $("ob-details").value, date: picked.date, window: picked.start,
+        force: picked.busy ? "1" : "", alert: "1"
       };
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
           saveKey(key()); showKey();
           done.hidden = false;
-          done.innerHTML = "<strong>✅ Booked (yellow, waiting for you)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking: Confirm / Change time / Decline</a></p>";
+          done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
           err.textContent = "❌ " + (j.error || "Error") + (j.fields ? " " + Object.values(j.fields).join(" · ") : "");
         }
       }).catch(function () { err.textContent = "❌ Network error."; })
-        .finally(function () { btn.disabled = false; btn.textContent = "Book it (yellow, not confirmed)"; });
+        .finally(function () { btn.disabled = false; btn.textContent = "Book it"; });
     });
   })();
   </script>
-</BaseLayout>
 
-<style is:global>
-  /* Same look as /book-online.html */
-  .bk-card [hidden], .ob-wrap [hidden] { display: none !important; }
-  .bk-wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-  .bk-title { margin: 0 0 8px; font-size: clamp(1.8rem, 4.5vw, 2.6rem); line-height: 1.1; }
-  .bk-lead { margin: 0 0 20px; color: var(--muted); font-size: 1.02rem; }
-  .bk-card { padding: 8px 24px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); box-shadow: var(--shadow); }
-  .bk-step { border: 0; border-bottom: 1px solid var(--line); margin: 0; padding: 20px 0; min-width: 0; }
-  .bk-step legend { display: flex; align-items: center; gap: 10px; padding: 0; margin-bottom: 14px; font-weight: 800; font-size: 1.1rem; color: var(--ink); }
-  .bk-step legend span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: #fff; font-size: .9rem; }
-  .bk-card label { display: grid; gap: 6px; margin-bottom: 14px; font-weight: 700; font-size: .95rem; color: var(--ink); min-width: 0; }
-  /* All boxes the same size; iPhone date/time inputs otherwise stick out of the card */
-  .bk-card input:not([type="checkbox"]), .bk-card select, .bk-card textarea { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--ink); font: inherit; font-weight: 400; -webkit-appearance: none; appearance: none; }
-  .bk-card input:not([type="checkbox"]) { height: 50px; margin: 0; }
-  .bk-card input:focus, .bk-card textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
-  .bk-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
-  .bk-hint { color: var(--muted); font-weight: 400; font-size: .88rem; margin: 0 0 10px; }
-  .bk-hint a { color: #2563eb; }
-  .bk-error { color: var(--accent); font-weight: 600; font-size: .92rem; margin: 0; }
-  .bk-error:empty { display: none; }
-  .bk-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
-  .bk-day { flex: 0 0 auto; display: grid; justify-items: center; min-width: 62px; padding: 8px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); color: var(--ink); cursor: pointer; font: inherit; }
-  .bk-day strong { font-size: 1.25rem; line-height: 1.2; }
-  .bk-day small { color: var(--muted); font-size: .75rem; }
-  .bk-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
-  .bk-slot { padding: 12px 8px; border: 1px solid var(--brand); border-radius: var(--radius); background: var(--white); color: var(--brand); font: inherit; font-weight: 700; cursor: pointer; }
-  .bk-slot.ob-busy { border-color: var(--line); color: var(--muted); background: #f3f4f6; }
-  .bk-day[aria-checked="true"], .bk-slot[aria-checked="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
-  .bk-day[aria-checked="true"] small { color: #fff; }
-  .ob-check { display: flex !important; align-items: center; gap: 10px; font-weight: 600 !important; }
-  .ob-check input { width: 20px; height: 20px; flex: 0 0 auto; }
-  .ob-muted { font-weight: 400; color: #9ca3af; font-size: .85rem; }
-  #ob-place-slot { min-width: 0; max-width: 100%; }
-  .bk-place { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; color-scheme: light; background-color: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
-  body.theme-dark .bk-place { color-scheme: dark; background-color: var(--white); }
-  .bk-form-error { margin-top: 14px; text-align: center; }
-  .bk-submit { width: 100%; margin-top: 18px; padding: 14px; font-size: 1.05rem; cursor: pointer; }
-  .bk-submit:disabled { opacity: .7; cursor: wait; }
-  .bk-done { margin-top: 18px; padding: 16px; border-radius: var(--radius); background: #ecfdf3; color: #065f46; border: 1px solid #a7f3d0; }
-  .bk-done p { margin: 6px 0 0; }
-  .bk-done a { color: #2563eb; font-weight: 700; }
-  @media (max-width: 640px) {
-    .bk-card { padding: 4px 16px 18px; }
-    .bk-row { grid-template-columns: minmax(0, 1fr); }
-    .bk-slots { grid-template-columns: 1fr 1fr; }
-  }
-</style>
+  <style is:global>
+    /* Follows the phone's light / dark setting */
+    :root {
+      --bg: #f4f6fb; --card: #ffffff; --ink: #111827; --muted: #6b7280; --line: #e5e7eb;
+      --brand: #2563eb; --busy: #f3f4f6; --busy-ink: #9ca3af;
+      --ok-bg: #ecfdf3; --ok-ink: #065f46; --ok-line: #a7f3d0; --err: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1020; --card: #151b2e; --ink: #f3f4f6; --muted: #9ca3af; --line: #273049;
+        --brand: #5b8cff; --busy: #1b2236; --busy-ink: #6b7280;
+        --ok-bg: #0f2a1f; --ok-ink: #a7f3d0; --ok-line: #1f5a40; --err: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+    [hidden] { display: none !important; }
+    .ob { max-width: 520px; margin: 0 auto; padding: 20px 14px 48px; }
+    .ob-head h1 { margin: 6px 0 4px; font-size: 1.7rem; }
+    .ob-head p { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
+    .ob-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+    .ob-card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .ob-muted { font-style: normal; font-weight: 400; color: var(--muted); font-size: .85rem; }
+    .ob-field { display: block; margin-bottom: 12px; min-width: 0; }
+    .ob-field > span { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    .ob-field em { font-style: normal; font-weight: 400; }
+    .ob-field input, .ob-field textarea {
+      display: block; width: 100%; max-width: 100%; min-width: 0; height: 48px; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink);
+      font: inherit; -webkit-appearance: none; appearance: none;
+    }
+    .ob-field textarea { height: auto; min-height: 84px; resize: vertical; }
+    .ob-field input::-webkit-date-and-time-value { text-align: left; }
+    .ob-field input:focus, .ob-field textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+    .ob-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .ob-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ob-slot { min-height: 52px; padding: 8px; border: 1.5px solid var(--brand); border-radius: 12px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; line-height: 1.15; }
+    .ob-slot small { font-weight: 500; font-size: .75rem; }
+    .ob-slot.is-busy { border-color: var(--line); background: var(--busy); color: var(--busy-ink); }
+    .ob-slot.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .ob-note { margin: 10px 0 0; color: var(--muted); font-size: .85rem; }
+    .ob-keyline { color: var(--muted); font-size: .9rem; }
+    .ob-keyline a { color: var(--brand); }
+    #ob-key-card { padding: 12px 16px; }
+    #ob-key-card .ob-field { margin-bottom: 0; }
+    #ob-place-slot { min-width: 0; max-width: 100%; }
+    .ob-place { display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background-color: var(--card); color-scheme: light dark; }
+    .ob-error { color: var(--err); font-weight: 600; text-align: center; margin: 4px 0 0; }
+    .ob-error:empty { display: none; }
+    .ob-btn { width: 100%; margin-top: 10px; height: 54px; border: 0; border-radius: 14px; background: var(--brand); color: #fff; font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+    .ob-btn:disabled { opacity: .7; }
+    .ob-done { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+    .ob-done p { margin: 6px 0 0; }
+    .ob-done a { color: var(--brand); font-weight: 700; }
+  </style>
+</body>
+</html>
