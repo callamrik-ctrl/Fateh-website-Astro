@@ -73,6 +73,12 @@ function ob_day(string $date): array {
 }
 
 // ---------------- Form page ----------------
+// The main owner form is now the site-styled page /owner-booking.html (address autocomplete, day picker).
+// This simple form stays as a fallback at /api/owner-book.php?old=1.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' && empty($_GET['old'])) {
+  header('Location: /owner-booking.html', true, 302);
+  exit;
+}
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
   $services = implode('', array_map(fn($s) => '<option>' . htmlspecialchars($s) . '</option>', BK_SERVICES));
   $windows = implode('', array_map(fn($w) => '<option value="' . $w[0] . '">' . htmlspecialchars($w[1]) . '</option>', BK_WINDOWS));
@@ -167,9 +173,21 @@ if (mb_strlen($b['address']) < 5) $err['address'] = 'Enter the street address.';
 if (!preg_match("/^[\p{L}' .-]{2,40}$/u", $b['city'])) $err['city'] = 'Enter the city.';
 if (!preg_match('/^[A-Z]\d[A-Z]\d[A-Z]\d$/', $postal)) $err['postal'] = 'Postal code looks wrong (like L6X 1A1).';
 if ($b['service'] === '') $err['service'] = 'Enter the service.';
-$win = $startHm !== '' ? bk_window($date, $startHm) : null;
-if (!$win) $err['window'] = 'Pick a real window for that day (Mon–Fri 9–11, 11–1, 1–3, 3–5, 5–7; Sat 9–11, 11–1; Sunday closed).';
-elseif ($win[0] <= new DateTimeImmutable('now', bk_tz())) $err['window'] = 'That window has already started.';
+// Owner override: force=1 books even if the time is busy or already started.
+// Custom time: custom_start + custom_end (HH:MM) for any time on any day, outside the normal windows.
+$force = !empty($_POST['force']);
+$cs = $t('custom_start', 5); $ce = $t('custom_end', 5);
+if ($cs !== '' && $ce !== '') {
+  $s0 = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $date . ' ' . $cs, bk_tz());
+  $e0 = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $date . ' ' . $ce, bk_tz());
+  $win = ($s0 && $e0 && $e0 > $s0) ? [$s0, $e0, $s0->format('g:i A') . '–' . $e0->format('g:i A')] : null;
+  if (!$win) $err['window'] = 'Custom time: end must be after start.';
+} else {
+  $win = $startHm !== '' ? bk_window($date, $startHm) : null;
+  if (!$win) $err['window'] = 'Pick a window, or use a custom time (Sunday and other times need a custom time).';
+}
+if (!$win) {}
+elseif (!$force && $win[0] <= new DateTimeImmutable('now', bk_tz())) $err['window'] = 'That time has already started (tick "Override" to book it anyway).';
 elseif ($win[0] > (new DateTimeImmutable('today', bk_tz()))->modify('+' . OB_DAYS_AHEAD . ' days')) $err['window'] = 'Too far ahead (max ' . OB_DAYS_AHEAD . ' days).';
 if ($err) bk_json(['ok' => false, 'error' => 'Please fix these:', 'fields' => $err], 422);
 
@@ -179,7 +197,7 @@ $b['postal'] = substr($postal, 0, 3) . ' ' . substr($postal, 3);
 
 try {
   $day = $start->setTime(0, 0);
-  if (bk_overlaps($start, $end, bk_busy($day, $day->modify('+1 day')))) {
+  if (!$force && bk_overlaps($start, $end, bk_busy($day, $day->modify('+1 day')))) {
     $free = array_column(array_filter(ob_day($date), fn($w) => $w['free']), 'label');
     bk_json(['ok' => false, 'error' => 'That window is already taken in the calendar.', 'fields' => ['free' => 'Free that day: ' . ($free ? implode(', ', $free) : 'none')]], 409);
   }
