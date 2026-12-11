@@ -30,7 +30,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       </section>
 
       <div class="ob-cols"><div class="ob-col">
-      <section class="ob-card">
+      <section class="ob-card ob-c-when">
         <h2>📅 When</h2>
         <label class="ob-field"><span>Date</span>
           <input type="date" id="ob-date">
@@ -38,14 +38,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <div class="ob-cal" id="ob-cal" hidden></div>
         <div class="ob-slots" id="ob-slots"></div>
         <div class="ob-custom" id="ob-custom" hidden>
-          <label class="ob-field"><span>Custom 2-hour window — start time</span>
-            <select id="ob-custom-start"></select>
-          </label>
+          <span id="ob-custom-text"></span> <button type="button" class="ob-linkbtn" id="ob-custom-edit">Change</button>
         </div>
         <p class="ob-note" id="ob-note">Pick a date to see the time slots.</p>
       </section>
 
-      <section class="ob-card">
+      <section class="ob-card ob-c-cust">
         <h2>👤 Customer</h2>
         <div class="ob-cust"><label class="ob-field"><span>Name</span><input id="ob-name"></label>
         <label class="ob-field"><span>Phone</span><input id="ob-phone" inputmode="tel" placeholder="647-555-1234"></label>
@@ -53,7 +51,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       </section>
       </div><div class="ob-col">
 
-      <section class="ob-card">
+      <section class="ob-card ob-c-addr">
         <h2>📍 Address</h2>
         <label class="ob-field"><span>Start typing the address</span>
           <div id="ob-place-slot"></div>
@@ -66,18 +64,18 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <label class="ob-field"><span>Unit / Apt <em>(optional)</em></span><input id="ob-unit" placeholder="Basement, Unit 2"></label>
       </section>
 
-      <section class="ob-card">
+      <section class="ob-card ob-c-job">
         <h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>
         <label class="ob-field"><span>Service</span>
           <select id="ob-service-pick">
             <option value="">Choose a service…</option>
             <option>Faucet / tap install or repair</option><option>Clogged drain or toilet</option><option>Toilet repair or install</option>
             <option>Water heater</option><option>Leak diagnosis</option><option>Sump pump / backwater valve</option>
-            <option>Water softener / RO system</option><option>Bidet install</option><option>Shut-off valve replace</option><option>Electrical</option><option value="other">Other (type below)</option>
+            <option>Water softener / RO system</option><option>Bidet install</option><option>Shut-off valve replace</option><option>Electrical</option><option value="other">Other…</option>
           </select>
         </label>
-        <label class="ob-field"><span>Service wording <em>(edit if needed)</em></span>
-          <input id="ob-service" placeholder="e.g. Toilet seat replace">
+        <label class="ob-field" id="ob-service-other-wrap" hidden><span>Type the service</span>
+          <input id="ob-service-other" placeholder="e.g. Toilet seat replace">
         </label>
         <label class="ob-field"><span>Details</span><textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
       </section>
@@ -87,6 +85,18 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       <button class="ob-btn" type="submit" id="ob-go">Book it</button>
       <div class="ob-done" id="ob-done" hidden></div>
     </form>
+
+    <div class="ob-pop" id="ob-pop" hidden>
+      <div class="ob-pop-box" role="dialog" aria-modal="true" aria-label="Pick a custom time">
+        <h3>Custom time</h3>
+        <div class="ob-wheels">
+          <div class="ob-wcol"><span>Start</span><div class="ob-wheel" id="ob-w-start"></div></div>
+          <div class="ob-wcol"><span>End</span><div class="ob-wheel" id="ob-w-end"></div></div>
+        </div>
+        <p class="ob-dur" id="ob-dur"></p>
+        <div class="ob-pop-btns"><button type="button" class="ob-pop-cancel" id="ob-pop-cancel">Cancel</button><button type="button" class="ob-pop-ok" id="ob-pop-ok">Done</button></div>
+      </div>
+    </div>
   </main>
 
   <script is:inline define:vars={{ MAPS_KEY }}>
@@ -122,40 +132,106 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
     dateIn.addEventListener("change", function () {
-      picked.date = dateIn.value; picked.start = ""; picked.custom = false; $("ob-custom").hidden = true; slotsEl.innerHTML = "";
+      picked.date = dateIn.value; picked.start = ""; picked.custom = false; $("ob-custom").hidden = true; slotsEl.innerHTML = ""; cust = null;
       if (!picked.date) return;
       if (!key()) { note.textContent = "Enter the owner key first."; return; }
       note.textContent = "Checking the calendar…";
       post({ mode: "day", date: picked.date }).then(function (j) {
         if (!j.ok) { note.textContent = /owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not load times."); return; }
-        note.textContent = j.windows.length ? "Tap a slot. Busy ones can still be booked." : "No standard slots this day — use Custom.";
-        j.windows.forEach(function (w) {
+        var wins = j.windows.filter(function (w) { return !w.past; });
+        note.textContent = wins.length ? "Tap a slot (busy ones can still be booked). Tap Custom again to change its time." : "No standard slots left this day — use Custom.";
+        wins.forEach(function (w) {
           var s = document.createElement("button");
           s.type = "button"; s.className = "ob-slot" + (w.free ? "" : " is-busy");
           s.dataset.start = w.start; s.dataset.busy = w.free ? "" : "1";
-          s.innerHTML = w.label + (w.free ? "" : "<small>" + (w.past ? "passed" : "busy") + "</small>");
+          s.innerHTML = w.label + (w.free ? "" : "<small>busy</small>");
           slotsEl.appendChild(s);
         });
         var c = document.createElement("button");
-        c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>any 2 hours</small>";
+        c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>pick any time</small>";
         slotsEl.appendChild(c);
       }).catch(function () { note.textContent = "Network error."; });
     });
     slotsEl.addEventListener("click", function (e) {
       var s = e.target.closest(".ob-slot"); if (!s) return;
+      if (s.dataset.custom) { openPop(); return; }
       slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", x === s); });
-      picked.custom = !!s.dataset.custom; $("ob-custom").hidden = !picked.custom;
-      picked.start = picked.custom ? "custom" : s.dataset.start; picked.busy = !!s.dataset.busy;
+      picked.custom = false; $("ob-custom").hidden = true;
+      picked.start = s.dataset.start; picked.busy = !!s.dataset.busy;
     });
     function fmt(m) { var h = Math.floor(m / 60) % 24, mm = m % 60, ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12; return h12 + (mm ? ":" + String(mm).padStart(2, "0") : "") + " " + ap; }
     function hm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
-    (function () {
-      var sel = $("ob-custom-start");
-      for (var m = 6 * 60; m <= 20 * 60; m += 30) {
-        var o = document.createElement("option"); o.value = hm(m); o.textContent = fmt(m) + " – " + fmt(m + 120);
-        if (m === 16 * 60) o.selected = true; sel.appendChild(o);
-      }
-    })();
+    function dur(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + (h === 1 ? " hr" : " hrs") : "") + (r ? (h ? " " : "") + r + " min" : ""); }
+
+    // ---------- Custom time: scroll-wheel popup (same on phone and computer) ----------
+    var STEP = 15, ROW = 40, DAY_START = 6 * 60, DAY_END = 23 * 60;
+    var cust = null;            // chosen {s, e} in minutes, kept when the popup is reopened
+    var pop = $("ob-pop"), wS = $("ob-w-start"), wE = $("ob-w-end"), durEl = $("ob-dur"), okBtn = $("ob-pop-ok");
+    var draft = null, endTouched = false, quiet = false;
+    function earliest() {
+      var first = DAY_START;
+      if (picked.date === iso(new Date())) { var n = new Date(), m = n.getHours() * 60 + n.getMinutes(); first = Math.max(first, Math.ceil((m + 1) / STEP) * STEP); }
+      return first;
+    }
+    function fill(el, from, to) {
+      var h = '<div class="ob-wpad"></div>';
+      for (var m = from; m <= to; m += STEP) h += '<div class="ob-witem" data-m="' + m + '">' + fmt(m) + "</div>";
+      el.innerHTML = h + '<div class="ob-wpad"></div>'; el.dataset.from = from; el.dataset.to = to;
+    }
+    function valOf(el) { var i = Math.round(el.scrollTop / ROW), m = Number(el.dataset.from) + i * STEP; return Math.min(m, Number(el.dataset.to)); }
+    function goTo(el, m, smooth) {
+      quiet = true; el.scrollTo({ top: ((m - Number(el.dataset.from)) / STEP) * ROW, behavior: smooth ? "smooth" : "auto" });
+      setTimeout(function () { quiet = false; }, smooth ? 400 : 50);
+    }
+    function mark(el, m) { el.querySelectorAll(".ob-witem").forEach(function (x) { x.classList.toggle("is-on", Number(x.dataset.m) === m); }); }
+    function showDur() {
+      mark(wS, draft.s); mark(wE, draft.e);
+      var ok = draft.e > draft.s;
+      durEl.textContent = ok ? fmt(draft.s) + " – " + fmt(draft.e) + " · " + dur(draft.e - draft.s) : "End must be after start";
+      durEl.classList.toggle("is-bad", !ok); okBtn.disabled = !ok;
+    }
+    function onScroll(el, isEnd) {
+      var timer;
+      el.addEventListener("scroll", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          var m = valOf(el);
+          if (isEnd) { if (!quiet) endTouched = true; draft.e = m; }
+          else {
+            draft.s = m;
+            if (!endTouched) { draft.e = Math.min(m + 120, DAY_END + 45); goTo(wE, draft.e, true); }
+          }
+          showDur();
+        }, 90);
+      });
+      el.addEventListener("click", function (e) {
+        var it = e.target.closest(".ob-witem"); if (!it) return;
+        if (isEnd) endTouched = true;
+        el.scrollTo({ top: ((Number(it.dataset.m) - Number(el.dataset.from)) / STEP) * ROW, behavior: "smooth" });
+      });
+    }
+    onScroll(wS, false); onScroll(wE, true);
+    function openPop() {
+      var first = earliest();
+      if (first > DAY_END) { note.textContent = "Too late today — pick another date."; return; }
+      fill(wS, first, DAY_END); fill(wE, first + STEP, DAY_END + 45);
+      draft = cust && cust.s >= first ? { s: cust.s, e: cust.e } : { s: Math.max(first, Math.min(16 * 60, DAY_END)), e: 0 };
+      if (!draft.e) draft.e = Math.min(draft.s + 120, DAY_END + 45);
+      endTouched = !!(cust && cust.e - cust.s !== 120);
+      pop.hidden = false; document.body.classList.add("ob-noscroll");
+      requestAnimationFrame(function () { goTo(wS, draft.s); goTo(wE, draft.e); showDur(); });
+    }
+    function closePop() { pop.hidden = true; document.body.classList.remove("ob-noscroll"); }
+    $("ob-pop-cancel").addEventListener("click", closePop);
+    pop.addEventListener("click", function (e) { if (e.target === pop) closePop(); });
+    okBtn.addEventListener("click", function () {
+      cust = { s: draft.s, e: draft.e }; closePop();
+      picked.custom = true; picked.start = "custom"; picked.busy = false;
+      slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", !!x.dataset.custom); });
+      var c = slotsEl.querySelector(".ob-slot-custom"); if (c) c.innerHTML = fmt(cust.s) + " – " + fmt(cust.e) + "<small>custom · " + dur(cust.e - cust.s) + "</small>";
+      $("ob-custom-text").textContent = "⏱ " + fmt(cust.s) + " – " + fmt(cust.e) + " (" + dur(cust.e - cust.s) + ")";
+    });
+    $("ob-custom-edit").addEventListener("click", openPop);
 
     // ---------- Big month calendar on computers (phones keep their own date picker) ----------
     var cal = $("ob-cal"), wide = window.matchMedia("(min-width: 900px)");
@@ -183,7 +259,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     // ---------- Service dropdown fills the wording box ----------
     $("ob-service-pick").addEventListener("change", function () {
-      var v = this.value; if (v === "other") { $("ob-service").value = ""; $("ob-service").focus(); } else if (v) $("ob-service").value = v;
+      var other = this.value === "other"; $("ob-service-other-wrap").hidden = !other; if (other) $("ob-service-other").focus();
     });
 
     // ---------- Address autocomplete (Google Places) ----------
@@ -224,11 +300,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (!key()) { err.textContent = "Enter the owner key."; return; }
       if (!picked.date || !picked.start) { err.textContent = "Pick a date and a time slot."; return; }
       var cs = "", ce = "";
-      if (picked.custom) { cs = $("ob-custom-start").value; var p = cs.split(":"), m = Number(p[0]) * 60 + Number(p[1]) + 120; ce = hm(Math.min(m, 23 * 60 + 59)); }
+      if (picked.custom) { if (!cust) { err.textContent = "Pick the custom time."; return; } cs = hm(cust.s); ce = hm(Math.min(cust.e, 23 * 60 + 59)); }
+      var sp = $("ob-service-pick").value, service = sp === "other" ? $("ob-service-other").value.trim() : sp;
       var f = {
         by: "owner", name: $("ob-name").value, phone: $("ob-phone").value, email: $("ob-email").value,
         address: $("ob-address").value, unit: $("ob-unit").value, city: $("ob-city").value, postal: $("ob-postal").value,
-        service: $("ob-service").value, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
+        service: service, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
         custom_start: cs, custom_end: ce, force: (picked.busy || picked.custom) ? "1" : "", alert: "1"
       };
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
@@ -279,6 +356,58 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     .ob-cal-grid button:disabled { opacity: .35; cursor: default; }
     .ob-cal-grid button.is-today { border-color: var(--brand); color: var(--brand); }
     .ob-cal-grid button.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    /* ---- Soft colour per card ---- */
+    :root {
+      --t-when: #e8f0ff; --h-when: #2563eb; --t-cust: #e6f7ee; --h-cust: #15803d;
+      --t-addr: #fff0e6; --h-addr: #c2410c; --t-job: #f1ebff; --h-job: #7c3aed;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --t-when: rgba(91,140,255,.16); --h-when: #93b4ff; --t-cust: rgba(52,211,153,.13); --h-cust: #6ee7b7;
+        --t-addr: rgba(251,146,60,.13); --h-addr: #fdba74; --t-job: rgba(167,139,250,.15); --h-job: #c4b5fd;
+      }
+    }
+    body { background:
+      radial-gradient(900px 500px at 0% 0%, var(--t-when), transparent 60%),
+      radial-gradient(900px 500px at 100% 100%, var(--t-job), transparent 60%), var(--bg); min-height: 100vh; }
+    .ob-c-when { --tint: var(--t-when); --head: var(--h-when); }
+    .ob-c-cust { --tint: var(--t-cust); --head: var(--h-cust); }
+    .ob-c-addr { --tint: var(--t-addr); --head: var(--h-addr); }
+    .ob-c-job  { --tint: var(--t-job);  --head: var(--h-job); }
+    form section.ob-c-when, form section.ob-c-cust, form section.ob-c-addr, form section.ob-c-job {
+      background: linear-gradient(160deg, var(--tint) 0%, var(--card) 70%);
+      border-color: color-mix(in srgb, var(--head) 22%, var(--line)); border-top: 4px solid var(--head);
+      box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--head) 60%, transparent);
+    }
+    .ob-c-when h2, .ob-c-cust h2, .ob-c-addr h2, .ob-c-job h2 { color: var(--head); }
+    form #ob-key-card { box-shadow: 0 4px 14px -12px rgba(0,0,0,.4); }
+    form button.ob-btn { background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 8px 20px -10px #4f46e5; }
+
+    /* ---- Custom-time popup with scroll wheels ---- */
+    .ob-custom { margin-top: 10px; font-weight: 700; color: var(--brand); }
+    .ob-linkbtn { border: 0; background: none; color: var(--brand); text-decoration: underline; font: inherit; font-weight: 500; cursor: pointer; padding: 0 4px; }
+    .ob-noscroll { overflow: hidden; }
+    .ob-pop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+    .ob-pop-box { width: 100%; max-width: 440px; background: var(--card); color: var(--ink); border-radius: 22px 22px 0 0; padding: 18px 18px 22px; box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
+    @media (min-width: 600px) { .ob-pop { align-items: center; } .ob-pop-box { border-radius: 22px; } }
+    .ob-pop-box h3 { margin: 0 0 10px; text-align: center; font-size: 1.1rem; }
+    .ob-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .ob-wcol > span { display: block; text-align: center; font-size: .85rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    .ob-wheel { position: relative; height: 200px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: 14px;
+      background: linear-gradient(var(--card), transparent 30%, transparent 70%, var(--card)), linear-gradient(transparent 80px, var(--t-when) 80px, var(--t-when) 120px, transparent 120px), var(--bg);
+      background-attachment: local, scroll, scroll; overscroll-behavior: contain; }
+    .ob-wheel::-webkit-scrollbar { display: none; }
+    .ob-wpad { height: 80px; }
+    .ob-witem { height: 40px; line-height: 40px; text-align: center; scroll-snap-align: center; color: var(--muted); font-size: 1.05rem; cursor: pointer; user-select: none; }
+    .ob-witem.is-on { color: var(--ink); font-weight: 800; font-size: 1.2rem; }
+    .ob-dur { text-align: center; margin: 12px 0 14px; font-weight: 700; font-size: 1.05rem; color: var(--brand); }
+    .ob-dur.is-bad { color: var(--err); }
+    .ob-pop-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ob-pop-btns button { height: 48px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+    .ob-pop-cancel { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+    .ob-pop-ok { border: 0; background: var(--brand); color: #fff; }
+    .ob-pop-ok:disabled { opacity: .5; }
+
     @media (min-width: 900px) {
       main.ob { max-width: 1120px; padding: 24px 24px 48px; }
       .ob-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
