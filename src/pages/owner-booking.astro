@@ -23,27 +23,35 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     <form id="ob-form" novalidate autocomplete="off">
       <section class="ob-card" id="ob-key-card">
-        <div id="ob-key-saved" class="ob-keyline" hidden>🔑 Key saved on this phone · <a href="#" id="ob-key-change">change</a></div>
+        <div id="ob-key-saved" class="ob-keyline" hidden>🔑 Key saved on this device · <a href="#" id="ob-key-change">change</a></div>
         <label id="ob-key-wrap" class="ob-field"><span>Owner key</span>
-          <input type="password" id="ob-key" autocomplete="off" placeholder="Paste the owner key">
+          <input type="text" id="ob-key" class="ob-secret" name="ob-owner-code" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Paste the owner key">
         </label>
       </section>
 
+      <div class="ob-cols"><div class="ob-col">
       <section class="ob-card">
         <h2>📅 When</h2>
         <label class="ob-field"><span>Date</span>
           <input type="date" id="ob-date">
         </label>
+        <div class="ob-cal" id="ob-cal" hidden></div>
         <div class="ob-slots" id="ob-slots"></div>
+        <div class="ob-custom" id="ob-custom" hidden>
+          <label class="ob-field"><span>Custom 2-hour window — start time</span>
+            <select id="ob-custom-start"></select>
+          </label>
+        </div>
         <p class="ob-note" id="ob-note">Pick a date to see the time slots.</p>
       </section>
 
       <section class="ob-card">
         <h2>👤 Customer</h2>
-        <label class="ob-field"><span>Name</span><input id="ob-name"></label>
+        <div class="ob-cust"><label class="ob-field"><span>Name</span><input id="ob-name"></label>
         <label class="ob-field"><span>Phone</span><input id="ob-phone" inputmode="tel" placeholder="647-555-1234"></label>
-        <label class="ob-field"><span>Email <em>(optional)</em></span><input id="ob-email" type="email" inputmode="email"></label>
+        <label class="ob-field"><span>Email <em>(optional)</em></span><input id="ob-email" type="email" inputmode="email"></label></div>
       </section>
+      </div><div class="ob-col">
 
       <section class="ob-card">
         <h2>📍 Address</h2>
@@ -61,15 +69,19 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       <section class="ob-card">
         <h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>
         <label class="ob-field"><span>Service</span>
-          <input id="ob-service" list="ob-services" placeholder="e.g. Toilet seat replace">
-          <datalist id="ob-services">
+          <select id="ob-service-pick">
+            <option value="">Choose a service…</option>
             <option>Faucet / tap install or repair</option><option>Clogged drain or toilet</option><option>Toilet repair or install</option>
-            <option>Water heater</option><option>Leak</option><option>Sump pump / backwater valve</option>
-            <option>Water softener / RO system</option><option>Bidet install</option><option>Shut-off valve replace</option><option>Electrical</option><option>Other</option>
-          </datalist>
+            <option>Water heater</option><option>Leak diagnosis</option><option>Sump pump / backwater valve</option>
+            <option>Water softener / RO system</option><option>Bidet install</option><option>Shut-off valve replace</option><option>Electrical</option><option value="other">Other (type below)</option>
+          </select>
+        </label>
+        <label class="ob-field"><span>Service wording <em>(edit if needed)</em></span>
+          <input id="ob-service" placeholder="e.g. Toilet seat replace">
         </label>
         <label class="ob-field"><span>Details</span><textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
       </section>
+      </div></div>
 
       <p class="ob-error" id="ob-error" role="alert"></p>
       <button class="ob-btn" type="submit" id="ob-go">Book it</button>
@@ -93,7 +105,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     function showKey() { var k = getKey(); $("ob-key-saved").hidden = !k; $("ob-key-wrap").hidden = !!k; keyIn.value = k; }
     showKey();
     $("ob-key-change").addEventListener("click", function (e) { e.preventDefault(); $("ob-key-saved").hidden = true; $("ob-key-wrap").hidden = false; keyIn.focus(); });
-    function key() { return keyIn.value.trim() || getKey(); }
+    // Saved key wins; the box is only used when it is open (stops browser autofill sending a wrong value).
+    function key() { return $("ob-key-wrap").hidden ? getKey() : (keyIn.value.trim() || getKey()); }
+    function badKey(msg) {
+      try { localStorage.removeItem("ownerBookKey"); } catch (e) {}
+      keyIn.value = ""; $("ob-key-saved").hidden = true; $("ob-key-wrap").hidden = false;
+      return msg + " Paste the key again in the box at the top.";
+    }
     function post(fields) {
       var fd = new FormData(); fd.set("key", key());
       Object.keys(fields).forEach(function (k) { fd.set(k, fields[k]); });
@@ -104,14 +122,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
     dateIn.addEventListener("change", function () {
-      picked.date = dateIn.value; picked.start = ""; slotsEl.innerHTML = "";
+      picked.date = dateIn.value; picked.start = ""; picked.custom = false; $("ob-custom").hidden = true; slotsEl.innerHTML = "";
       if (!picked.date) return;
       if (!key()) { note.textContent = "Enter the owner key first."; return; }
       note.textContent = "Checking the calendar…";
       post({ mode: "day", date: picked.date }).then(function (j) {
-        if (!j.ok) { note.textContent = j.error || "Could not load times."; return; }
-        if (!j.windows.length) { note.textContent = "No time slots on this day (closed)."; return; }
-        note.textContent = "Tap a slot. Busy ones can still be booked.";
+        if (!j.ok) { note.textContent = /owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not load times."); return; }
+        note.textContent = j.windows.length ? "Tap a slot. Busy ones can still be booked." : "No standard slots this day — use Custom.";
         j.windows.forEach(function (w) {
           var s = document.createElement("button");
           s.type = "button"; s.className = "ob-slot" + (w.free ? "" : " is-busy");
@@ -119,12 +136,54 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           s.innerHTML = w.label + (w.free ? "" : "<small>" + (w.past ? "passed" : "busy") + "</small>");
           slotsEl.appendChild(s);
         });
+        var c = document.createElement("button");
+        c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>any 2 hours</small>";
+        slotsEl.appendChild(c);
       }).catch(function () { note.textContent = "Network error."; });
     });
     slotsEl.addEventListener("click", function (e) {
       var s = e.target.closest(".ob-slot"); if (!s) return;
       slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", x === s); });
-      picked.start = s.dataset.start; picked.busy = !!s.dataset.busy;
+      picked.custom = !!s.dataset.custom; $("ob-custom").hidden = !picked.custom;
+      picked.start = picked.custom ? "custom" : s.dataset.start; picked.busy = !!s.dataset.busy;
+    });
+    function fmt(m) { var h = Math.floor(m / 60) % 24, mm = m % 60, ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12; return h12 + (mm ? ":" + String(mm).padStart(2, "0") : "") + " " + ap; }
+    function hm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+    (function () {
+      var sel = $("ob-custom-start");
+      for (var m = 6 * 60; m <= 20 * 60; m += 30) {
+        var o = document.createElement("option"); o.value = hm(m); o.textContent = fmt(m) + " – " + fmt(m + 120);
+        if (m === 16 * 60) o.selected = true; sel.appendChild(o);
+      }
+    })();
+
+    // ---------- Big month calendar on computers (phones keep their own date picker) ----------
+    var cal = $("ob-cal"), wide = window.matchMedia("(min-width: 900px)");
+    var view = new Date(t.getFullYear(), t.getMonth(), 1);
+    function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+    function drawCal() {
+      var first = new Date(view.getFullYear(), view.getMonth(), 1), days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+      var today = iso(t), h = '<div class="ob-cal-head"><button type="button" data-nav="-1" aria-label="Previous month">‹</button><strong>' +
+        first.toLocaleString("en-CA", { month: "long", year: "numeric" }) + '</strong><button type="button" data-nav="1" aria-label="Next month">›</button></div><div class="ob-cal-grid">';
+      ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (d) { h += '<span class="ob-cal-dow">' + d + "</span>"; });
+      for (var i = 0; i < first.getDay(); i++) h += "<span></span>";
+      for (var d = 1; d <= days; d++) {
+        var v = iso(new Date(view.getFullYear(), view.getMonth(), d));
+        h += '<button type="button" data-day="' + v + '"' + (v < today ? " disabled" : "") + ' class="' + (v === today ? "is-today " : "") + (v === dateIn.value ? "is-on" : "") + '">' + d + "</button>";
+      }
+      cal.innerHTML = h + "</div>";
+    }
+    cal.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || b.disabled) return;
+      if (b.dataset.nav) { view.setMonth(view.getMonth() + Number(b.dataset.nav)); drawCal(); return; }
+      dateIn.value = b.dataset.day; drawCal(); dateIn.dispatchEvent(new Event("change"));
+    });
+    function applyWide() { cal.hidden = !wide.matches; dateIn.closest(".ob-field").hidden = wide.matches; if (wide.matches) drawCal(); }
+    (wide.addEventListener ? wide.addEventListener("change", applyWide) : wide.addListener(applyWide)); applyWide();
+
+    // ---------- Service dropdown fills the wording box ----------
+    $("ob-service-pick").addEventListener("change", function () {
+      var v = this.value; if (v === "other") { $("ob-service").value = ""; $("ob-service").focus(); } else if (v) $("ob-service").value = v;
     });
 
     // ---------- Address autocomplete (Google Places) ----------
@@ -164,11 +223,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       err.textContent = ""; done.hidden = true;
       if (!key()) { err.textContent = "Enter the owner key."; return; }
       if (!picked.date || !picked.start) { err.textContent = "Pick a date and a time slot."; return; }
+      var cs = "", ce = "";
+      if (picked.custom) { cs = $("ob-custom-start").value; var p = cs.split(":"), m = Number(p[0]) * 60 + Number(p[1]) + 120; ce = hm(Math.min(m, 23 * 60 + 59)); }
       var f = {
         by: "owner", name: $("ob-name").value, phone: $("ob-phone").value, email: $("ob-email").value,
         address: $("ob-address").value, unit: $("ob-unit").value, city: $("ob-city").value, postal: $("ob-postal").value,
-        service: $("ob-service").value, details: $("ob-details").value, date: picked.date, window: picked.start,
-        force: picked.busy ? "1" : "", alert: "1"
+        service: $("ob-service").value, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
+        custom_start: cs, custom_end: ce, force: (picked.busy || picked.custom) ? "1" : "", alert: "1"
       };
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
@@ -178,6 +239,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
+          if (/owner key/i.test(j.error || "")) { err.textContent = "❌ " + badKey(j.error); return; }
           err.textContent = "❌ " + (j.error || "Error") + (j.fields ? " " + Object.values(j.fields).join(" · ") : "");
         }
       }).catch(function () { err.textContent = "❌ Network error."; })
@@ -203,6 +265,47 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
     [hidden] { display: none !important; }
+    .ob-secret { -webkit-text-security: disc; }
+    .ob-field select { display: block; width: 100%; height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+    .ob-slot-custom { border-style: dashed; }
+    .ob-custom { margin-top: 10px; }
+    .ob-cal { margin-bottom: 12px; }
+    .ob-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 1.05rem; }
+    .ob-cal-head button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 1.4rem; cursor: pointer; }
+    .ob-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .ob-cal-dow { text-align: center; font-size: .8rem; font-weight: 600; color: var(--muted); }
+    .ob-cal-grid button { height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+    .ob-cal-grid button:hover:not(:disabled) { border-color: var(--brand); }
+    .ob-cal-grid button:disabled { opacity: .35; cursor: default; }
+    .ob-cal-grid button.is-today { border-color: var(--brand); color: var(--brand); }
+    .ob-cal-grid button.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    @media (min-width: 900px) {
+      main.ob { max-width: 1120px; padding: 24px 24px 48px; }
+      .ob-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+      .ob-card .ob-slots { grid-template-columns: repeat(3, 1fr); }
+      form .ob-btn { display: block; width: 360px; margin: 10px auto 0; }
+      main.ob { padding-top: 14px; }
+      main.ob .ob-head { display: flex; align-items: baseline; gap: 14px; }
+      main.ob .ob-head h1 { font-size: 1.4rem; margin: 0 0 8px; }
+      main.ob .ob-head p { margin: 0 0 8px; }
+      form #ob-key-card { padding: 8px 16px; }
+      .ob-cust { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+      .ob-cust .ob-field:last-child { grid-column: 1 / -1; }
+      form .ob-card { padding: 12px 16px; margin-bottom: 12px; }
+      form .ob-card h2 { margin-bottom: 8px; }
+      form .ob-field { margin-bottom: 8px; }
+      form .ob-field input, form .ob-field select { height: 40px; padding: 7px 12px; }
+      form .ob-field textarea { min-height: 64px; }
+      .ob-cal { margin-bottom: 8px; }
+      .ob-cal-head { margin-bottom: 4px; }
+      .ob-cal-head button { width: 32px; height: 32px; font-size: 1.2rem; }
+      .ob-cal-grid { gap: 4px; }
+      .ob-cal-grid button { height: 32px; }
+      form .ob-slot { min-height: 40px; padding: 4px; }
+      .ob-custom { margin-top: 8px; }
+      .ob-note { margin-top: 6px; }
+      form .ob-done { max-width: 520px; margin-left: auto; margin-right: auto; }
+    }
     .ob { max-width: 520px; margin: 0 auto; padding: 20px 14px 48px; }
     .ob-head h1 { margin: 6px 0 4px; font-size: 1.7rem; }
     .ob-head p { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
