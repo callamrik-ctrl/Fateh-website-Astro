@@ -780,3 +780,26 @@ if (form) {
     window.location.href = "mailto:info@fatehplumelec.com?subject=" + subject + "&body=" + body;
   });
 }
+
+// Live Google rating, review count and newest 5-star reviews (from the Google Reviews Tracker sheet via
+// /api/google-reviews.php). The numbers written in the page stay as a fallback if the call fails.
+(function () {
+  const cards = document.querySelectorAll(".review-score-card");
+  if (!cards.length) return;
+  fetch("/api/google-reviews.php", { credentials: "omit" }).then((r) => r.json()).then((d) => {
+    if (!d || !d.ok) return;
+    cards.forEach((c) => {
+      const s = c.querySelector("strong"); if (s) s.textContent = d.rating.toFixed(1) + "/5";
+      const sm = c.querySelector("small"); if (sm) sm.textContent = "Based on " + d.count + " Google reviews";
+    });
+    const list = (d.reviews || []).slice();
+    if (!list.length) return;
+    document.querySelectorAll(".review-showcase .review-card").forEach((card, i) => {
+      if (i >= list.length) return;
+      const r = list[i];
+      const n = card.querySelector(".review-card-head strong"); if (n) n.textContent = r.name;
+      const p = card.querySelector("p"); if (p) p.textContent = r.text;
+      const sm = card.querySelector("small"); if (sm) sm.textContent = "Google review";
+    });
+  }).catch(() => {});
+})();

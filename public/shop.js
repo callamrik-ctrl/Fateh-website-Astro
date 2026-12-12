@@ -635,3 +635,19 @@ function needAddress() {
   if (n > 1 && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches))
     setInterval(function () { if (!hold && !document.hidden) go(cur + 1); }, 3000);
 })();
+
+// Shop home: live Google rating, count and newest 5-star reviews (same source as the main site).
+(function () {
+  var box = document.querySelector(".rv"); if (!box || !window.fetch) return;
+  fetch("/api/google-reviews.php", { credentials: "omit" }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.ok) return;
+    var st = box.querySelector(".rv-score strong"); if (st && st.firstChild) st.firstChild.nodeValue = d.rating.toFixed(1) + " ";
+    var sm = box.querySelector(".rv-score small"); if (sm) sm.textContent = d.count + " Google reviews for Fateh Plumbing & Electric";
+    var list = d.reviews || [];
+    box.querySelectorAll(".rv-card").forEach(function (c, i) {
+      if (i >= list.length) return;
+      c.querySelector("blockquote").textContent = list[i].text;
+      c.querySelector("figcaption").innerHTML = "<b></b> · Google review"; c.querySelector("figcaption b").textContent = list[i].name;
+    });
+  }).catch(function () {});
+})();
