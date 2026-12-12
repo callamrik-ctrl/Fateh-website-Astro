@@ -11,6 +11,7 @@
       document.querySelectorAll("[data-live-price]").forEach(function (el) {
         var p = d.products[el.dataset.livePrice]; if (!p || p.price == null) return;
         el.textContent = dollars(p.price);
+        var card = el.closest(".shop-card"); if (card) card.dataset.price = p.price;
         if (p.regular) {   // on sale: show the regular price crossed out
           var was = el.parentNode.querySelector("[data-was]");
           if (!was) { was = document.createElement("s"); was.setAttribute("data-was", ""); el.parentNode.insertBefore(was, el.nextSibling); el.parentNode.insertBefore(document.createTextNode(" "), was); }
@@ -67,34 +68,92 @@
     form.addEventListener("submit", function () { close(); });
   })();
 
-  // Filters + search on the shop home page
-  var grid = document.querySelector(".shop-grid");
-  var filters = document.querySelectorAll(".shop-filters button");
-  var empty = document.querySelector(".shop-empty[hidden], .shop-empty");
+  // Listing pages (shop home, departments, categories): filter & sort panel + search on the shop home page
+  var grid = document.querySelector("[data-sf-grid]");
   var heading = document.getElementById("prod-h");
   var input = document.getElementById("shop-q");
+  var empty = document.querySelector(".sf-main .shop-empty");
+  var panel = document.querySelector("[data-sf]");
   var q = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
-  function apply(cat) {
-    if (!grid || !heading) return;
-    var shown = 0;
-    grid.querySelectorAll(".shop-card").forEach(function (c) {
-      var ok = (cat === "all" || c.dataset.dept === cat) && (!q || (c.dataset.name || "").indexOf(q) > -1);
-      c.hidden = !ok; if (ok) shown++;
+  var cards = grid ? Array.prototype.slice.call(grid.querySelectorAll(".shop-card")) : [];
+  var mixOrder = null;
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function price(c) { return parseFloat(c.dataset.price) || 0; }
+  // "Best deals first": lower-priced products lead (new random order on every visit), pricier ones mixed in a bit further down.
+  function buildMix() {
+    var t = [[], [], []];
+    cards.forEach(function (c) { var p = price(c); t[p < 100 ? 0 : p < 250 ? 1 : 2].push(c); });
+    t.forEach(shuffle);
+    var out = [], pattern = [0, 0, 1, 0, 1, 2], k = 0;
+    for (var i = 0; i < 6 && t[0].length; i++) out.push(t[0].shift());
+    while (t[0].length || t[1].length || t[2].length) {
+      var want = pattern[k++ % pattern.length], pick = t[want].length ? want : t[0].length ? 0 : t[1].length ? 1 : 2;
+      out.push(t[pick].shift());
+    }
+    return out;
+  }
+  function sortCards(mode) {
+    if (!grid) return;
+    var list;
+    if (mode === "mix") list = mixOrder || (mixOrder = buildMix());
+    else list = cards.slice().sort(function (x, y) {
+      if (mode === "new") return (+y.dataset.order || 0) - (+x.dataset.order || 0);
+      return mode === "high" ? price(y) - price(x) : price(x) - price(y);
+    });
+    list.forEach(function (c) { grid.appendChild(c); });
+  }
+  function picked(key) {
+    if (!panel) return [];
+    return Array.prototype.map.call(panel.querySelectorAll('input[data-sf-key="' + key + '"]:checked'), function (i) { return i.value; });
+  }
+  function apply() {
+    if (!grid) return;
+    var g = picked("dept"), c = picked("cat"), pr = picked("price"), br = picked("brand"), fi = picked("finish"), shown = 0;
+    cards.forEach(function (el) {
+      var p = price(el), ok = (!q || (el.dataset.name || "").indexOf(q) > -1)
+        && (!g.length || g.indexOf(el.dataset.dept) > -1)
+        && (!c.length || c.indexOf(el.dataset.cat) > -1)
+        && (!br.length || br.indexOf(el.dataset.brand || "") > -1)
+        && (!fi.length || fi.indexOf(el.dataset.finish || "") > -1)
+        && (!pr.length || pr.some(function (band) { var r = band.split("-"); return p >= +r[0] && (r[1] === "" || p < +r[1]); }));
+      el.hidden = !ok; if (ok) shown++;
     });
     if (empty) empty.hidden = shown > 0;
+    var n = g.length + c.length + pr.length + br.length + fi.length;
+    document.querySelectorAll("[data-sf-count]").forEach(function (x) { x.textContent = shown + (shown === 1 ? " product" : " products"); });
+    document.querySelectorAll("[data-sf-n]").forEach(function (x) { x.textContent = shown; });
+    document.querySelectorAll("[data-sf-badge]").forEach(function (x) { x.textContent = n; x.hidden = !n; });
+  }
+  function setSort(v) {
+    document.querySelectorAll("[data-sf-sort]").forEach(function (s) { s.value = v; });
+    document.querySelectorAll('input[name="sf-sort"]').forEach(function (r) { r.checked = r.value === v; });
+    sortCards(v);
+  }
+  if (grid) {
+    var sel = document.querySelector("[data-sf-sort]");
+    setSort(sel ? sel.value : "low");
+    document.querySelectorAll("[data-sf-sort]").forEach(function (s) { s.addEventListener("change", function () { setSort(s.value); }); });
+    document.querySelectorAll('input[name="sf-sort"]').forEach(function (r) { r.addEventListener("change", function () { if (r.checked) setSort(r.value); }); });
+    if (panel) panel.addEventListener("change", function (e) { if (e.target.matches("[data-sf-key]")) apply(); });
+    var clear = document.querySelector("[data-sf-clear]");
+    if (clear) clear.addEventListener("click", function () { panel.querySelectorAll("[data-sf-key]").forEach(function (i) { i.checked = false; }); apply(); });
+    var openBtn = document.querySelector("[data-sf-open]"), shade = document.querySelector(".sf-shade");
+    var openSheet = function (on) {
+      if (!panel) return;
+      panel.classList.toggle("is-open", on); if (shade) shade.hidden = !on;
+      if (openBtn) openBtn.setAttribute("aria-expanded", on ? "true" : "false");
+      document.body.style.overflow = on ? "hidden" : "";
+    };
+    if (openBtn) openBtn.addEventListener("click", function () { openSheet(true); });
+    document.querySelectorAll("[data-sf-close]").forEach(function (x) { x.addEventListener("click", function () { openSheet(false); }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") openSheet(false); });
+    apply();
   }
   function setQ(v) {
     q = (v || "").trim().toLowerCase();
     if (heading) heading.textContent = q ? 'Results for "' + v.trim() + '"' : heading.dataset.default;
-    var on = document.querySelector(".shop-filters .is-on");
-    apply(on ? on.dataset.filter : "all");
+    apply();
   }
-  filters.forEach(function (b) {
-    b.addEventListener("click", function () {
-      filters.forEach(function (x) { x.classList.toggle("is-on", x === b); });
-      apply(b.dataset.filter);
-    });
-  });
   if (input) input.value = new URLSearchParams(location.search).get("q") || "";
   if (heading && grid && input) {
     input.addEventListener("input", function () { setQ(input.value); });
@@ -520,27 +579,44 @@ function needAddress() {
   if (pl) { pl.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { try { pl.focus(); } catch (e) {} }, 400); }
 }
 
-// Shop home: products in a new order on every visit
-(function () {
-  var g = document.querySelector(".shop-grid[data-shuffle]"); if (!g) return;
-  var a = Array.prototype.slice.call(g.children);
-  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
-  a.forEach(function (el) { g.appendChild(el); });
-})();
-
-// Featured slider: arrows, dots, swipe, auto-play (pauses while touched / hovered)
+// Top slider: random order on every visit with the categories mixed, slides right-to-left on its own,
+// arrows, dots and swipe (pauses while touched / hovered).
 (function () {
   var s = document.querySelector("[data-slider]"); if (!s) return;
-  var tr = s.querySelector("[data-sx-track]"), slides = tr.children, dots = s.querySelectorAll("[data-sx-dots] button"), hold = false, timer;
-  function step() { return slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : tr.clientWidth; }
-  function idx() { return Math.round(tr.scrollLeft / step()); }
-  function go(i) { var max = tr.scrollWidth - tr.clientWidth; var x = Math.min(i * step(), max); if (i < 0 || (i * step() > max + 5 && tr.scrollLeft >= max - 5)) x = i < 0 ? max : 0; tr.scrollTo({ left: x, behavior: "smooth" }); }
-  s.querySelector("[data-sx-prev]").addEventListener("click", function () { go(idx() - 1); });
-  s.querySelector("[data-sx-next]").addEventListener("click", function () { go(idx() + 1); });
-  dots.forEach(function (d, i) { d.addEventListener("click", function () { go(i); }); });
-  tr.addEventListener("scroll", function () { var k = idx(); dots.forEach(function (d, i) { d.classList.toggle("is-on", i === k); }); }, { passive: true });
+  var tr = s.querySelector("[data-sx-track]"), dotsBox = s.querySelector("[data-sx-dots]"), hold = false, cur = 0;
+  var all = Array.prototype.slice.call(tr.children), byCat = {}, keys = [];
+  all.forEach(function (el) { var k = el.dataset.cat || ""; if (!byCat[k]) { byCat[k] = []; keys.push(k); } byCat[k].push(el); });
+  function mix(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  keys.forEach(function (k) { mix(byCat[k]); }); mix(keys);
+  var order = [], last = null;
+  while (order.length < all.length) {   // round-robin over categories so two of the same type rarely sit together
+    keys.sort(function (a, b) { return byCat[b].length - byCat[a].length; });
+    var k = keys.find(function (x) { return byCat[x].length && x !== last; }) || keys.find(function (x) { return byCat[x].length; });
+    order.push(byCat[k].shift()); last = k;
+  }
+  order.forEach(function (el, i) { tr.appendChild(el); var img = el.querySelector("img"); if (img && i < 2) img.loading = "eager"; });
+  var n = order.length;
+  order.forEach(function (_, i) {
+    var d = document.createElement("button"); d.type = "button"; d.setAttribute("aria-label", "Go to product " + (i + 1));
+    d.addEventListener("click", function () { go(i); }); dotsBox.appendChild(d);
+  });
+  var dots = dotsBox.children;
+  function go(i) {
+    cur = (i + n) % n;
+    tr.style.transform = "translateX(" + (-100 * cur) + "%)";
+    for (var j = 0; j < dots.length; j++) dots[j].classList.toggle("is-on", j === cur);
+    order.forEach(function (el, j) { el.setAttribute("aria-hidden", j === cur ? "false" : "true"); el.tabIndex = j === cur ? 0 : -1; });
+  }
+  s.querySelector("[data-sx-prev]").addEventListener("click", function () { go(cur - 1); });
+  s.querySelector("[data-sx-next]").addEventListener("click", function () { go(cur + 1); });
+  var x0 = null, moved = false;
+  tr.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; moved = false; }, { passive: true });
+  tr.addEventListener("touchmove", function (e) { if (x0 !== null && Math.abs(e.touches[0].clientX - x0) > 10) moved = true; }, { passive: true });
+  tr.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); });
+  tr.addEventListener("click", function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
   ["mouseenter", "touchstart", "focusin"].forEach(function (e) { s.addEventListener(e, function () { hold = true; }, { passive: true }); });
-  ["mouseleave", "touchend", "focusout"].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { hold = false; }, 2500); }, { passive: true }); });
-  if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches))
-    timer = setInterval(function () { if (!hold && !document.hidden) go(idx() + 1); }, 4500);
+  ["mouseleave", "touchend", "focusout"].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { hold = false; }, 3000); }, { passive: true }); });
+  go(0);
+  if (n > 1 && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches))
+    setInterval(function () { if (!hold && !document.hidden) go(cur + 1); }, 5000);
 })();

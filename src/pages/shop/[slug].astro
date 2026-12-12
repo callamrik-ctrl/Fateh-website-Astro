@@ -8,6 +8,7 @@ import ShopHeader from "../../components/ShopHeader.astro";
 import ShopSlider from "../../components/ShopSlider.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import ShopBanner from "../../components/ShopBanner.astro";
+import ShopFilters from "../../components/ShopFilters.astro";
 import {
   SHOP_LIVE, SITE, shopDepartments, shopCategories, shopProducts, productsIn, productsInDept,
   catOf, deptOf, catsIn, money, photoUrl, shopLink, catIconSvg, catThumb, NO_PHOTO,
@@ -85,7 +86,7 @@ const firstPhoto = p ? (p.photos.length ? photoUrl(p, p.photos[0]) : NO_PHOTO) :
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261208c`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261212a`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -97,8 +98,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <p>Pick a product, choose your installation time and pay online. We bring it and install it. Brampton &amp; the GTA.</p>
         </div>
       </section>
+      <ShopSlider />
       <main class="shop-in shop-main">
-        <ShopSlider />
         <section aria-labelledby="cat-h">
           <div class="shop-row-head">
             <h2 id="cat-h">Shop by category</h2>
@@ -118,13 +119,14 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <section aria-labelledby="prod-h">
           <div class="shop-head">
             <h2 id="prod-h" data-default="All products">All products</h2>
-            <div class="shop-filters" role="group" aria-label="Filter by department">
-              <button type="button" class="is-on" data-filter="all">All</button>
-              {shopDepartments.filter((d) => productsInDept(d.slug).length).map((d) => <button type="button" data-filter={d.slug}>{d.name}</button>)}
+          </div>
+          <div class="sf-layout">
+            <ShopFilters items={shopProducts} group="dept" home />
+            <div class="sf-main">
+              <p class="shop-empty" hidden>No products match. <a href={`${SITE}/contact.html`}>Ask us for a quote</a>.</p>
+              <div class="shop-grid" data-shuffle data-sf-grid>{shopProducts.map((x) => <ProductCard p={x} />)}</div>
             </div>
           </div>
-          <p class="shop-empty" hidden>No products match your search. <a href={`${SITE}/contact.html`}>Ask us for a quote</a>.</p>
-          <div class="shop-grid" data-shuffle>{shopProducts.map((x) => <ProductCard p={x} />)}</div>
         </section>
 
         <section id="departments" aria-labelledby="dept-h">
@@ -159,7 +161,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       />
       <main class="shop-in shop-main">
         {items.length ? (
-          <div class="shop-grid">{items.map((x) => <ProductCard p={x} />)}</div>
+          <div class="sf-layout">
+            <ShopFilters items={items} group={cat ? null : "cat"} />
+            <div class="sf-main">
+              <p class="shop-empty" hidden>No products match these filters.</p>
+              <div class="shop-grid" data-sf-grid>{[...items].sort((a, b) => a.price - b.price).map((x) => <ProductCard p={x} />)}</div>
+            </div>
+          </div>
         ) : (
           <p class="shop-empty">Products for this section are coming soon. Call <a href="tel:+16479809211">647-980-9211</a> and we'll quote supply and installation for any model.</p>
         )}
@@ -334,5 +342,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261208c`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261212a`}></script>
 </BaseLayout>

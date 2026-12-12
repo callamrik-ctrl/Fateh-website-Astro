@@ -1,0 +1,78 @@
+---
+// Filter & sort panel for shop listing pages (all products, departments, categories).
+// Left column on computers; a "Filter & Sort" button opens it as a bottom sheet on phones.
+// The filtering itself runs in public/shop.js on the product cards' data-* attributes.
+import { catOf, deptOf, finishGroup, brandLabel } from "../data/shopProducts.js";
+const { items = [], group = null, home = false } = Astro.props;   // group: "dept" | "cat" | null
+const count = (list) => {
+  const m = new Map();
+  for (const k of list) if (k) m.set(k, (m.get(k) || 0) + 1);
+  return [...m.entries()];
+};
+const groups = group === "dept"
+  ? count(items.map((p) => catOf(p.category)?.dept)).map(([k, n]) => [k, deptOf(k)?.name ?? k, n])
+  : group === "cat" ? count(items.map((p) => p.category)).map(([k, n]) => [k, catOf(k)?.name ?? k, n]) : [];
+const named = count(items.map(brandLabel)).sort((a, b) => a[0].localeCompare(b[0]));
+const other = items.filter((p) => !brandLabel(p)).length;
+const finishes = count(items.map((p) => finishGroup(p.finish))).sort((a, b) => b[1] - a[1]);
+const bands = [["0-100", "Under $100"], ["100-200", "$100 – $200"], ["200-400", "$200 – $400"], ["400-", "$400 & up"]]
+  .map(([k, l]) => { const [lo, hi] = k.split("-").map((x) => (x === "" ? Infinity : +x)); return [k, l, items.filter((p) => p.price >= lo && p.price < hi).length]; })
+  .filter((b) => b[2] > 0);
+---
+<div class="sf-bar">
+  <button type="button" class="sf-open" data-sf-open aria-controls="sf-panel" aria-expanded="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+    Filter &amp; Sort <span class="sf-badge" data-sf-badge hidden></span>
+  </button>
+  <label class="sf-sort-top">Sort
+    <select data-sf-sort aria-label="Sort products">
+      {home && <option value="mix" selected>Best deals first</option>}
+      <option value="low" selected={!home}>Price: low to high</option>
+      <option value="high">Price: high to low</option>
+      <option value="new">Newest</option>
+    </select>
+  </label>
+  <span class="sf-count" data-sf-count aria-live="polite"></span>
+</div>
+<aside class="sf" id="sf-panel" data-sf aria-label="Filter products">
+  <div class="sf-sheet-head"><strong>Filter &amp; Sort</strong><button type="button" class="sf-x" data-sf-close aria-label="Close filters">✕</button></div>
+  <div class="sf-body">
+    <fieldset class="sf-group sf-sort-side">
+      <legend>Sort by</legend>
+      {home && <label><input type="radio" name="sf-sort" value="mix" checked /> Best deals first</label>}
+      <label><input type="radio" name="sf-sort" value="low" checked={!home} /> Price: low to high</label>
+      <label><input type="radio" name="sf-sort" value="high" /> Price: high to low</label>
+      <label><input type="radio" name="sf-sort" value="new" /> Newest</label>
+    </fieldset>
+    {groups.length > 1 && (
+      <fieldset class="sf-group">
+        <legend>{group === "dept" ? "Department" : "Category"}</legend>
+        {groups.map(([k, l, n]) => <label><input type="checkbox" data-sf-key={group} value={k} /> {l} <span>({n})</span></label>)}
+      </fieldset>
+    )}
+    {bands.length > 1 && (
+      <fieldset class="sf-group">
+        <legend>Price</legend>
+        {bands.map(([k, l, n]) => <label><input type="checkbox" data-sf-key="price" value={k} /> {l} <span>({n})</span></label>)}
+      </fieldset>
+    )}
+    {(named.length > 1 || (named.length && other)) && (
+      <fieldset class="sf-group">
+        <legend>Brand</legend>
+        {named.map(([k, n]) => <label><input type="checkbox" data-sf-key="brand" value={k} /> {k} <span>({n})</span></label>)}
+        {other > 0 && <label><input type="checkbox" data-sf-key="brand" value="" /> Other brands <span>({other})</span></label>}
+      </fieldset>
+    )}
+    {finishes.length > 1 && (
+      <fieldset class="sf-group">
+        <legend>Finish / colour</legend>
+        {finishes.map(([k, n]) => <label><input type="checkbox" data-sf-key="finish" value={k} /> {k} <span>({n})</span></label>)}
+      </fieldset>
+    )}
+  </div>
+  <div class="sf-foot">
+    <button type="button" class="sf-clear" data-sf-clear>Clear all</button>
+    <button type="button" class="sf-done" data-sf-close>Show <span data-sf-n></span> products</button>
+  </div>
+</aside>
+<div class="sf-shade" data-sf-close hidden></div>

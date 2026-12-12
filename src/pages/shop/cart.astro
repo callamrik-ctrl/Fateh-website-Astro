@@ -6,7 +6,7 @@ import ShopFooter from "../../components/ShopFooter.astro";
 import { SHOP_LIVE, SITE, shopLink } from "../../data/shopProducts.js";
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261208c`]}>
+<BaseLayout bodyClass="shop-body" title="Your cart | Fateh Plumbing & Electric Shop" description="Your cart at the Fateh Plumbing & Electric shop." canonical={shopLink("cart")} noindex={true} baseHref={`${SITE}/`} stylesheets={[`${SITE}/shop.css?v=20261212a`]}>
   <ShopHeader />
   <div class="shop-page">
     <main class="shop-in shop-main cart" data-cart-page data-live={SHOP_LIVE ? "1" : "0"}>
@@ -72,5 +72,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </main>
   </div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261208c`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261212a`}></script>
 </BaseLayout>

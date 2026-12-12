@@ -238,3 +238,18 @@ const ICONS = {
 };
 export const catIconSvg = (slug) => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0072ce" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[slug] ?? '<rect x="4" y="4" width="16" height="16" rx="3"/>'}</svg>`;
 export const catThumb = (catSlug) => { const x = productsIn(catSlug).find((q) => q.photos.length); return x ? photoUrl(x, x.photos[0]) : null; };
+
+// Filters on listing pages: finish groups and brand label (unknown brands are hidden on the site).
+export const finishGroup = (f) => {
+  const s = String(f || "").toLowerCase();
+  if (/black/.test(s) && /white/.test(s)) return "White";
+  if (/black/.test(s)) return "Black";
+  if (/gold|brass/.test(s)) return "Gold";
+  if (/nickel/.test(s)) return "Brushed Nickel";
+  if (/stainless/.test(s)) return "Stainless Steel";
+  if (/chrome/.test(s)) return "Chrome";
+  if (/white/.test(s)) return "White";
+  if (/grey|gray|wood/.test(s)) return "Wood / Grey";
+  return "";
+};
+export const brandLabel = (p) => (p.brand && !/^\[|example/i.test(p.brand) ? p.brand : "");
