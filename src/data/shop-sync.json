@@ -519,7 +519,7 @@
       "size": "12 in rough-in; 18.0 in W x 29.75 in D x 28.37 in H assembled",
       "warranty": "Lifetime on porcelain, 2 years on mechanical parts, 1 year on seat",
       "returns": "",
-      "price": 239,
+      "price": 189.99,
       "install": 119,
       "photos": [
         {
@@ -1031,7 +1031,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 94.99,
+      "price": 84.99,
       "install": 119,
       "photos": [
         {
@@ -1499,7 +1499,7 @@
       "size": "Elongated",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 369.99,
+      "price": 339.99,
       "install": 119,
       "photos": [
         {
@@ -2022,6 +2022,1219 @@
         }
       ],
       "sku": "FPE-KIT-24858"
+    },
+    {
+      "slug": "shower-panel-rain-head-body-jets-brushed-nickel",
+      "show": true,
+      "category": "shower-panels",
+      "name": "Shower Panel – Rain Head & Body Jets, Brushed Nickel (FPE-SHP-24859)",
+      "brand": "",
+      "model": "",
+      "short": "A stainless shower panel that turns a plain shower into a spa-style one, with an overhead rain head, a hand shower and massage body jets in one tower. It connects to your existing shower supply. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Overhead rain shower",
+        "Handheld shower on a hose",
+        "Massage body jets",
+        "Brushed nickel finish",
+        "Mounts on the wall over existing shower supply"
+      ],
+      "finish": "Brushed Nickel",
+      "size": "Shower tower",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 244.99,
+      "install": 360,
+      "featured": true,
+      "photos": [
+        {
+          "file": "shower-panel-rain-head-body-jets-brushed-nickel-ua743720f2.webp",
+          "md5": "a743720f2794103e2e049e591b9caeb0"
+        }
+      ],
+      "sku": "FPE-SHP-24859"
+    },
+    {
+      "slug": "shower-panel-multi-function-brushed-nickel",
+      "show": true,
+      "category": "shower-panels",
+      "name": "Shower Panel – Multi-Function, Brushed Nickel (FPE-SHP-24860)",
+      "brand": "",
+      "model": "",
+      "short": "A slim multi-function shower panel in brushed nickel with a rain head, hand shower and body jets, so everyone can pick the spray they like. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Rain head, hand shower and body jets",
+        "Multi-function diverter",
+        "Brushed nickel finish",
+        "Wall-mounted tower"
+      ],
+      "finish": "Brushed Nickel",
+      "size": "Shower tower",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 244.99,
+      "install": 360,
+      "photos": [
+        {
+          "file": "shower-panel-multi-function-brushed-nickel-ub9d903f43.webp",
+          "md5": "b9d903f43710fb847322fef056cf1139"
+        }
+      ],
+      "sku": "FPE-SHP-24860"
+    },
+    {
+      "slug": "shower-panel-multi-function-matte-black",
+      "show": true,
+      "category": "shower-panels",
+      "name": "Shower Panel – Multi-Function, Matte Black (FPE-SHP-24861)",
+      "brand": "",
+      "model": "",
+      "short": "A bold matte black shower panel that makes a modern statement in any bathroom. Rain head, hand shower and massage jets are built into one tall tower. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Rain head, hand shower and body jets",
+        "Matte black finish",
+        "Multi-function diverter",
+        "Wall-mounted tower"
+      ],
+      "finish": "Matte Black",
+      "size": "Shower tower",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 244.99,
+      "install": 360,
+      "photos": [
+        {
+          "file": "shower-panel-multi-function-matte-black-u6efecc2c2.webp",
+          "md5": "6efecc2c2bd90a5455c21a388ed44af2"
+        }
+      ],
+      "sku": "FPE-SHP-24861"
+    },
+    {
+      "slug": "shower-panel-brushed-gold",
+      "show": true,
+      "category": "shower-panels",
+      "name": "Shower Panel – Brushed Gold (FPE-SHP-24862)",
+      "brand": "",
+      "model": "",
+      "short": "A brushed gold shower panel for a warm, upscale look. It combines a rain head, a hand shower and body jets in a single wall-mounted tower. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Rain head, hand shower and body jets",
+        "Brushed gold finish",
+        "Multi-function diverter",
+        "Wall-mounted tower"
+      ],
+      "finish": "Brushed Gold",
+      "size": "Shower tower",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 319.99,
+      "install": 360,
+      "photos": [
+        {
+          "file": "shower-panel-brushed-gold-u799737e23.webp",
+          "md5": "799737e23c6b1d16788eb83768c9d55f"
+        },
+        {
+          "file": "shower-panel-brushed-gold-u2bcdbc84e.webp",
+          "md5": "2bcdbc84ee5e647e52b10fb3e5912add"
+        }
+      ],
+      "sku": "FPE-SHP-24862"
+    },
+    {
+      "slug": "kitchen-sink-20-in-x-20-in-single-bowl-top-mount",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kitchen Sink – 20 in x 20 in Single Bowl, Top Mount (FPE-SNK-24863)",
+      "brand": "",
+      "model": "",
+      "short": "A compact single-bowl stainless steel sink that drops into the counter from above. A great budget pick for small kitchens, basements and rental units. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single bowl",
+        "Top-mount (drop-in)",
+        "Stainless steel",
+        "8 in faucet centre"
+      ],
+      "finish": "Stainless Steel",
+      "size": "20 in x 20 in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 69.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kitchen-sink-20-in-x-20-in-single-bowl-top-mount-u534a22294.webp",
+          "md5": "534a2229499ba1e609e2aac6ab804afa"
+        },
+        {
+          "file": "kitchen-sink-20-in-x-20-in-single-bowl-top-mount-ue1f3b0536.webp",
+          "md5": "e1f3b0536d6650c2621848becc7aea34"
+        }
+      ],
+      "sku": "FPE-SNK-24863"
+    },
+    {
+      "slug": "kitchen-sink-32-5-in-double-bowl-undermount",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kitchen Sink – 32.5 in Double Bowl, Undermount (FPE-SNK-24864)",
+      "brand": "",
+      "model": "",
+      "short": "A double-bowl undermount sink made from 18-gauge stainless steel. Mounted under the counter, it gives a clean edge that is easy to wipe down, and the deep 9.25-inch bowls hold big pots. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Double bowl",
+        "Undermount",
+        "18-gauge stainless steel",
+        "9.25 in deep bowls"
+      ],
+      "finish": "Stainless Steel",
+      "size": "32.5 in x 18.25 in x 9.25 in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 94.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kitchen-sink-32-5-in-double-bowl-undermount-udaedbf782.webp",
+          "md5": "daedbf7827462aabb19dad69e3d54e0c"
+        },
+        {
+          "file": "kitchen-sink-32-5-in-double-bowl-undermount-u0b79a02a9.webp",
+          "md5": "0b79a02a9f2bca2508fb6a3b6f4b1a1a"
+        }
+      ],
+      "sku": "FPE-SNK-24864"
+    },
+    {
+      "slug": "kitchen-sink-23-in-x-18-in-single-bowl-undermount",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kitchen Sink – 23 in x 18 in Single Bowl, Undermount (FPE-SNK-24865)",
+      "brand": "",
+      "model": "",
+      "short": "A modern square single-bowl undermount sink in 18-gauge stainless steel, with a large open basin for washing trays and pots. Strainer included. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single large bowl",
+        "Undermount",
+        "18-gauge stainless steel",
+        "Strainer included"
+      ],
+      "finish": "Stainless Steel",
+      "size": "23 in x 18 in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 109.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kitchen-sink-23-in-x-18-in-single-bowl-undermount-u98ac30fce.webp",
+          "md5": "98ac30fce3839e4c66479d30c0a93c5e"
+        },
+        {
+          "file": "kitchen-sink-23-in-x-18-in-single-bowl-undermount-u8aca647c8.webp",
+          "md5": "8aca647c886c14e36048faa60dac7040"
+        }
+      ],
+      "sku": "FPE-SNK-24865"
+    },
+    {
+      "slug": "kitchen-sink-31-in-double-bowl-top-mount",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kitchen Sink – 31 in Double Bowl, Top Mount (FPE-SNK-24866)",
+      "brand": "",
+      "model": "",
+      "short": "A classic 50/50 double-bowl drop-in sink with three faucet holes, made for a standard 33-inch cabinet. Wash on one side and rinse on the other. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Double bowl, 50/50 split",
+        "Top-mount (drop-in)",
+        "3 faucet holes",
+        "Fits 33 in cabinet",
+        "Strainer included"
+      ],
+      "finish": "Stainless Steel",
+      "size": "31.25 in x 20.5 in x 7 in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 109.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kitchen-sink-31-in-double-bowl-top-mount-ud26163cd7.webp",
+          "md5": "d26163cd73fe9381e28c185bd84b45ad"
+        }
+      ],
+      "sku": "FPE-SNK-24866"
+    },
+    {
+      "slug": "blanco-horizon-u-1-undermount-single-bowl-kitchen-sink",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Blanco Horizon U 1 Undermount Single Bowl Kitchen Sink (FPE-SNK-24867)",
+      "brand": "Blanco",
+      "model": "Horizon U 1",
+      "short": "The BLANCO Horizon is a seamless one-piece stainless steel sink with a refined brushed finish. Its rear drain frees up storage space in the cabinet below. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single bowl undermount",
+        "One-piece seamless stainless steel",
+        "Rear drain for more cabinet space",
+        "Fits 24 in cabinet"
+      ],
+      "finish": "Stainless Steel",
+      "size": "20 in x 18 in",
+      "warranty": "BLANCO manufacturer warranty",
+      "returns": "",
+      "price": 119.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "blanco-horizon-u-1-undermount-single-bowl-kitchen-sink-u5730449fb.webp",
+          "md5": "5730449fbe99f5c1b38f0cc5c469a18b"
+        }
+      ],
+      "sku": "FPE-SNK-24867"
+    },
+    {
+      "slug": "kindred-qdl5279-double-bowl-top-mount-kitchen-sink",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Kindred QDL5279 Double Bowl Top Mount Kitchen Sink (FPE-SNK-24868)",
+      "brand": "Kindred",
+      "model": "QDL5279",
+      "short": "A tough 31-inch double sink from Kindred with a spillway between the bowls to keep water off the counter, a faucet ledge and rear drains for extra storage below. Waste fittings included. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Double bowl top mount",
+        "Spillway divider",
+        "Rear drains",
+        "3 faucet holes",
+        "Waste fittings included"
+      ],
+      "finish": "Stainless Steel",
+      "size": "31.25 in x 20.5 in",
+      "warranty": "Kindred limited lifetime",
+      "returns": "",
+      "price": 149.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "kindred-qdl5279-double-bowl-top-mount-kitchen-sink-u158d033c6.webp",
+          "md5": "158d033c645c59485e0766e8b3a43c14"
+        },
+        {
+          "file": "kindred-qdl5279-double-bowl-top-mount-kitchen-sink-ua7a387715.webp",
+          "md5": "a7a3877157ac5c087f11da9a34f3efdf"
+        }
+      ],
+      "sku": "FPE-SNK-24868"
+    },
+    {
+      "slug": "blanco-horizon-double-bowl-drop-in-kitchen-sink",
+      "show": true,
+      "category": "kitchen-sinks",
+      "name": "Blanco Horizon Double Bowl Drop-In Kitchen Sink (FPE-SNK-24869)",
+      "brand": "Blanco",
+      "model": "Horizon",
+      "short": "A BLANCO Horizon double-bowl drop-in sink in durable 18-gauge brushed stainless steel. Two bowls let you wash and rinse at the same time, and the rear drains leave more room underneath. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Double bowl drop-in",
+        "18-gauge brushed stainless steel",
+        "Rear drains",
+        "1 faucet hole"
+      ],
+      "finish": "Stainless Steel",
+      "size": "Drop-in",
+      "warranty": "BLANCO manufacturer warranty",
+      "returns": "",
+      "price": 159.99,
+      "install": 297,
+      "photos": [
+        {
+          "file": "blanco-horizon-double-bowl-drop-in-kitchen-sink-ucd9bf80ad.webp",
+          "md5": "cd9bf80ad2867ca4cd80da1e5ae4f8f9"
+        },
+        {
+          "file": "blanco-horizon-double-bowl-drop-in-kitchen-sink-uddec5a87b.webp",
+          "md5": "ddec5a87b6accbdad74b4a8062c54ff9"
+        }
+      ],
+      "sku": "FPE-SNK-24869"
+    },
+    {
+      "slug": "kindred-kwd50-1-2-hp-garbage-disposal",
+      "show": true,
+      "category": "garbage-disposals",
+      "name": "Kindred KWD50 1/2 HP Garbage Disposal (FPE-GAR-24870)",
+      "brand": "Kindred",
+      "model": "KWD50",
+      "short": "A 1/2 HP continuous-feed garbage disposal with a quiet balanced grinding system and an odour-fighting chamber. The EZ-mount system and pre-installed cord make replacement quick. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "1/2 HP, continuous feed",
+        "Quiet balanced grinding",
+        "Antimicrobial chamber",
+        "Power cord pre-installed",
+        "5-year in-home service warranty"
+      ],
+      "finish": "Red / Black",
+      "size": "Standard EZ mount",
+      "warranty": "5-year in-home service warranty",
+      "returns": "",
+      "price": 224.99,
+      "install": 179,
+      "featured": true,
+      "photos": [
+        {
+          "file": "kindred-kwd50-1-2-hp-garbage-disposal-uf203369d4.webp",
+          "md5": "f203369d448a119643bbe931042c12a2"
+        },
+        {
+          "file": "kindred-kwd50-1-2-hp-garbage-disposal-u3f9703564.webp",
+          "md5": "3f970356435b30984e71f5cac6f65ad3"
+        }
+      ],
+      "sku": "FPE-GAR-24870"
+    },
+    {
+      "slug": "kindred-kwd75-3-4-hp-garbage-disposal",
+      "show": true,
+      "category": "garbage-disposals",
+      "name": "Kindred KWD75 3/4 HP Garbage Disposal (FPE-GAR-24871)",
+      "brand": "Kindred",
+      "model": "KWD75",
+      "short": "A stronger 3/4 HP continuous-feed disposal with a sound-insulated shell for quieter grinding, backed by an 8-year in-home service warranty. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "3/4 HP, continuous feed",
+        "Sound-insulated shell",
+        "EZ mount installation",
+        "8-year in-home service warranty"
+      ],
+      "finish": "Red / Black",
+      "size": "Standard EZ mount",
+      "warranty": "8-year in-home service warranty",
+      "returns": "",
+      "price": 364.99,
+      "install": 179,
+      "photos": [
+        {
+          "file": "kindred-kwd75-3-4-hp-garbage-disposal-u5cf70cabb.webp",
+          "md5": "5cf70cabb8f269e815b69489385b16ca"
+        },
+        {
+          "file": "kindred-kwd75-3-4-hp-garbage-disposal-ua7c80a595.webp",
+          "md5": "a7c80a595142fa988f251d68cbb28f3a"
+        }
+      ],
+      "sku": "FPE-GAR-24871"
+    },
+    {
+      "slug": "flush-mount-ceiling-light-2-light-brushed-nickel",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "Flush Mount Ceiling Light – 2-Light, Brushed Nickel (FPE-LIG-24872)",
+      "brand": "",
+      "model": "",
+      "short": "A 2-light flush mount in brushed nickel with a clear seeded glass shade. A simple, good-looking upgrade for hallways, bedrooms and closets. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "2-light fixture",
+        "Clear seeded glass shade",
+        "Brushed nickel finish",
+        "Flush to the ceiling"
+      ],
+      "finish": "Brushed Nickel",
+      "size": "12.25 in W x 5.5 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 44.99,
+      "install": 129,
+      "featured": true,
+      "photos": [
+        {
+          "file": "flush-mount-ceiling-light-2-light-brushed-nickel-uf1d533b4c.webp",
+          "md5": "f1d533b4cc4aebf86c468a3eee30ab5a"
+        }
+      ],
+      "sku": "FPE-LIG-24872"
+    },
+    {
+      "slug": "canarm-tilly-led-crystal-flush-mount-light-chrome",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "Canarm Tilly LED Crystal Flush Mount Light – Chrome (FPE-LIG-24873)",
+      "brand": "Canarm",
+      "model": "Tilly",
+      "short": "A sparkling crystal LED flush mount from Canarm with built-in LED, so there are no bulbs to change. It is dimmable and gives a warm 3000K light. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Integrated 19W LED, 1150 lumens",
+        "Dimmable",
+        "Crystal shade",
+        "Warm 3000K",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "12 in W x 7.6 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 49.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "canarm-tilly-led-crystal-flush-mount-light-chrome-uba863f0b4.webp",
+          "md5": "ba863f0b4dd902d24da720531f443a72"
+        },
+        {
+          "file": "canarm-tilly-led-crystal-flush-mount-light-chrome-ua4fe0ddf7.webp",
+          "md5": "a4fe0ddf7f4d3a2ee8f5f9f3d4162473"
+        }
+      ],
+      "sku": "FPE-LIG-24873"
+    },
+    {
+      "slug": "canarm-gilda-led-flush-mount-light-16-in-matte-black",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "Canarm Gilda LED Flush Mount Light – 16 in, Matte Black (FPE-LIG-24874)",
+      "brand": "Canarm",
+      "model": "Gilda",
+      "short": "A modern 16-inch LED flush mount with a matte black ring and a soft acrylic lens. Bright, dimmable and rated for 36,000 hours. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Integrated 29W LED, 1800 lumens",
+        "Dimmable",
+        "Warm 3000K",
+        "Rated 36,000 hours",
+        "Matte black"
+      ],
+      "finish": "Matte Black",
+      "size": "16 in W x 4.25 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 94.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "canarm-gilda-led-flush-mount-light-16-in-matte-black-u163ac19f6.webp",
+          "md5": "163ac19f64de5ab51126335e5610a398"
+        }
+      ],
+      "sku": "FPE-LIG-24874"
+    },
+    {
+      "slug": "led-vanity-light-20-in-3-colour-settings-chrome",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "LED Vanity Light – 20 in, 3 Colour Settings, Chrome (FPE-LIG-24875)",
+      "brand": "",
+      "model": "",
+      "short": "A sleek 20-inch LED vanity light that sits above the mirror and gives even, shadow-free light. Pick from three colour temperatures to suit your bathroom. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "20 in linear LED",
+        "3 colour temperature settings",
+        "Metal frame",
+        "Chrome finish",
+        "Above-mirror mount"
+      ],
+      "finish": "Chrome",
+      "size": "20 in wide",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 54.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "led-vanity-light-20-in-3-colour-settings-chrome-u9d7fc14ec.webp",
+          "md5": "9d7fc14ec4aef774db2de3d906be0fdc"
+        },
+        {
+          "file": "led-vanity-light-20-in-3-colour-settings-chrome-uf56fa79fb.webp",
+          "md5": "f56fa79fbc0d166100c574a3fc10f5cf"
+        }
+      ],
+      "sku": "FPE-LIG-24875"
+    },
+    {
+      "slug": "led-vanity-light-24-in-3-colour-settings-chrome",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "LED Vanity Light – 24 in, 3 Colour Settings, Chrome (FPE-LIG-24876)",
+      "brand": "",
+      "model": "",
+      "short": "A slim 24-inch LED vanity light with clean modern lines and bright, even light for grooming. Three colour temperatures in one fixture. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "24 in linear LED",
+        "3 colour temperature settings",
+        "Slim metal body",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "24 in wide",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 54.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "led-vanity-light-24-in-3-colour-settings-chrome-uca8fa6513.webp",
+          "md5": "ca8fa6513bdcfa5ac800079a91008f8d"
+        },
+        {
+          "file": "led-vanity-light-24-in-3-colour-settings-chrome-ua2aea4ea9.webp",
+          "md5": "a2aea4ea9232cfd86cddf28e14c7d3a1"
+        }
+      ],
+      "sku": "FPE-LIG-24876"
+    },
+    {
+      "slug": "led-vanity-light-black-bright-white",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "LED Vanity Light – Black, Bright White (FPE-LIG-24877)",
+      "brand": "",
+      "model": "",
+      "short": "A modern black LED vanity bar that gives a crisp, bright white light over the bathroom mirror. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Integrated LED",
+        "Bright white 6000K",
+        "Black finish",
+        "Above-mirror mount"
+      ],
+      "finish": "Black",
+      "size": "Vanity bar",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 64.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "led-vanity-light-black-bright-white-u67a22471a.webp",
+          "md5": "67a22471a5d7ccfe8da7181059012e2d"
+        },
+        {
+          "file": "led-vanity-light-black-bright-white-ue71b0bb6c.webp",
+          "md5": "e71b0bb6cbec1f588ba3c2e1ee34871d"
+        }
+      ],
+      "sku": "FPE-LIG-24877"
+    },
+    {
+      "slug": "canarm-bram-3-light-vanity-light-matte-black",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "Canarm Bram 3-Light Vanity Light – Matte Black (FPE-LIG-24878)",
+      "brand": "Canarm",
+      "model": "Bram",
+      "short": "The Canarm Bram 3-light vanity light has ribbed opal glass shades that spread a soft, warm glow. At 21 inches wide it suits single-sink vanities and powder rooms. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "3 lights",
+        "Ribbed opal glass shades",
+        "Matte black finish",
+        "21 in wide"
+      ],
+      "finish": "Matte Black",
+      "size": "21 in wide",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 84.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "canarm-bram-3-light-vanity-light-matte-black-u79a1e4b04.webp",
+          "md5": "79a1e4b0485bac805cceef78011f0b0e"
+        }
+      ],
+      "sku": "FPE-LIG-24878"
+    },
+    {
+      "slug": "canarm-tay-2-light-outdoor-wall-light-black",
+      "show": true,
+      "category": "light-fixtures",
+      "name": "Canarm Tay 2-Light Outdoor Wall Light – Black (FPE-LIG-24879)",
+      "brand": "Canarm",
+      "model": "Tay",
+      "short": "A clean, modern outdoor lantern with frosted glass that shines light both up and down, great for front doors, patios and garages. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Up and down light",
+        "Frosted glass panels",
+        "Matte black finish",
+        "Outdoor rated"
+      ],
+      "finish": "Black",
+      "size": "Outdoor wall lantern",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 54.99,
+      "install": 129,
+      "photos": [
+        {
+          "file": "canarm-tay-2-light-outdoor-wall-light-black-uc2c50b5fc.webp",
+          "md5": "c2c50b5fc3dc55931b1cf225ba49a3af"
+        },
+        {
+          "file": "canarm-tay-2-light-outdoor-wall-light-black-ufa8452f61.webp",
+          "md5": "fa8452f6186d56c551559f58c3b88ee6"
+        }
+      ],
+      "sku": "FPE-LIG-24879"
+    },
+    {
+      "slug": "leviton-decora-dos02-motion-sensor-light-switch-white",
+      "show": true,
+      "category": "switches-outlets",
+      "name": "Leviton Decora DOS02 Motion Sensor Light Switch – White (FPE-SWI-24880)",
+      "brand": "Leviton",
+      "model": "Decora DOS02",
+      "short": "Lights turn on when you walk in and off when you leave. This Leviton motion sensor switch covers up to 900 sq. ft. and helps cut your hydro bill. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Auto-on or manual-on",
+        "180-degree view, up to 900 sq. ft.",
+        "Replaces a standard single-pole switch",
+        "White"
+      ],
+      "finish": "White",
+      "size": "Single pole",
+      "warranty": "Leviton limited warranty",
+      "returns": "",
+      "price": 29.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "leviton-decora-dos02-motion-sensor-light-switch-white-u16e21e49a.webp",
+          "md5": "16e21e49a1352222c295f686153dbe3c"
+        },
+        {
+          "file": "leviton-decora-dos02-motion-sensor-light-switch-white-uf132b7724.webp",
+          "md5": "f132b77245031d1d8b8b14987a66cb8f"
+        }
+      ],
+      "sku": "FPE-SWI-24880"
+    },
+    {
+      "slug": "leviton-decora-vpt24-24-hour-programmable-timer-switch-white",
+      "show": true,
+      "category": "switches-outlets",
+      "name": "Leviton Decora VPT24 24-Hour Programmable Timer Switch – White (FPE-SWI-24881)",
+      "brand": "Leviton",
+      "model": "Decora VPT24",
+      "short": "Set your outdoor lights, fans or pool pump to run on a schedule. The built-in astronomical clock follows sunrise and sunset automatically. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "Programmable weekday and weekend schedules",
+        "Astronomical clock for sunrise and sunset",
+        "Backlit display",
+        "White"
+      ],
+      "finish": "White",
+      "size": "Single pole",
+      "warranty": "Leviton limited warranty",
+      "returns": "",
+      "price": 29.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "leviton-decora-vpt24-24-hour-programmable-timer-switch-white-u8aea2249c.webp",
+          "md5": "8aea2249c7377e3f78281ee0cf730889"
+        },
+        {
+          "file": "leviton-decora-vpt24-24-hour-programmable-timer-switch-white-u865b93650.webp",
+          "md5": "865b936504c7a8eb810c4885ea822be8"
+        }
+      ],
+      "sku": "FPE-SWI-24881"
+    },
+    {
+      "slug": "leviton-decora-dt130-30-minute-countdown-timer-switch-white",
+      "show": true,
+      "category": "switches-outlets",
+      "name": "Leviton Decora DT130 30-Minute Countdown Timer Switch – White (FPE-SWI-24882)",
+      "brand": "Leviton",
+      "model": "Decora DT130",
+      "short": "Perfect for bathroom exhaust fans: press 5, 10, 15 or 30 minutes and it turns off by itself. Works with or without a neutral wire. Supplied and installed by our licensed team in Brampton and across the GTA.",
+      "features": [
+        "5, 10, 15 and 30 minute buttons",
+        "Manual off button",
+        "Works with or without neutral",
+        "15A",
+        "White"
+      ],
+      "finish": "White",
+      "size": "Single pole",
+      "warranty": "Leviton limited warranty",
+      "returns": "",
+      "price": 34.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "leviton-decora-dt130-30-minute-countdown-timer-switch-white-ueb6f08119.webp",
+          "md5": "eb6f081192d77feb37bcb4b8fd504e46"
+        },
+        {
+          "file": "leviton-decora-dt130-30-minute-countdown-timer-switch-white-u7816c018f.webp",
+          "md5": "7816c018f202e38774e6516decc2ec01"
+        }
+      ],
+      "sku": "FPE-SWI-24882"
+    },
+    {
+      "slug": "delta-everly-4-setting-hand-shower-chrome",
+      "show": true,
+      "category": "shower-heads",
+      "name": "Delta Everly 4-Setting Hand Shower – Chrome (FPE-SHO-24883)",
+      "brand": "Delta",
+      "model": "Everly",
+      "short": "A Delta hand shower with four spray settings and a SpotShield finish that resists water spots. Easy for rinsing, kids, pets and cleaning the tub. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "4 spray settings",
+        "SpotShield finish resists spots",
+        "Hose and holder included",
+        "Chrome"
+      ],
+      "finish": "Chrome",
+      "size": "Fits standard shower arm",
+      "warranty": "Delta limited lifetime",
+      "returns": "",
+      "price": 24.99,
+      "install": 99,
+      "featured": true,
+      "photos": [
+        {
+          "file": "delta-everly-4-setting-hand-shower-chrome-u7fb87a06c.webp",
+          "md5": "7fb87a06c4402fb04b1fcaae57ac30e1"
+        },
+        {
+          "file": "delta-everly-4-setting-hand-shower-chrome-uf06c2c1ed.webp",
+          "md5": "f06c2c1edb5f5d63ee408500df852608"
+        }
+      ],
+      "sku": "FPE-SHO-24883"
+    },
+    {
+      "slug": "delta-75704-7-setting-hand-shower-chrome",
+      "show": true,
+      "category": "shower-heads",
+      "name": "Delta 75704 7-Setting Hand Shower – Chrome (FPE-SHO-24884)",
+      "brand": "Delta",
+      "model": "75704",
+      "short": "A seven-setting Delta hand shower with soft rubber Touch-Clean spray holes, so mineral build-up wipes away with a finger. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "7 spray settings",
+        "Touch-Clean spray holes",
+        "Hose and holder included",
+        "Chrome"
+      ],
+      "finish": "Chrome",
+      "size": "Fits standard shower arm",
+      "warranty": "Delta limited lifetime",
+      "returns": "",
+      "price": 29.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "delta-75704-7-setting-hand-shower-chrome-uef7ced2e5.webp",
+          "md5": "ef7ced2e59d6f936d24a35b55f54cbfd"
+        },
+        {
+          "file": "delta-75704-7-setting-hand-shower-chrome-u68e914780.webp",
+          "md5": "68e91478014a192eaa0b24f281ce5e93"
+        }
+      ],
+      "sku": "FPE-SHO-24884"
+    },
+    {
+      "slug": "pfister-015-s3oc-handheld-shower-square-chrome",
+      "show": true,
+      "category": "shower-heads",
+      "name": "Pfister 015-S3OC Handheld Shower – Square, Chrome (FPE-SHO-24885)",
+      "brand": "Pfister",
+      "model": "015-S3OC",
+      "short": "A modern square handheld shower from Pfister with a full-coverage spray and a pulsating massage setting to ease tired muscles. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Full spray and pulsating massage",
+        "Square modern head",
+        "Hose and holder included",
+        "Chrome"
+      ],
+      "finish": "Chrome",
+      "size": "Fits standard shower arm",
+      "warranty": "Pfister lifetime warranty",
+      "returns": "",
+      "price": 54.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "pfister-015-s3oc-handheld-shower-square-chrome-u5c8ed30b9.webp",
+          "md5": "5c8ed30b943d2a4744ef66e1cc9c07fc"
+        },
+        {
+          "file": "pfister-015-s3oc-handheld-shower-square-chrome-u661249642.webp",
+          "md5": "6612496427a13528abba988b4dd2f5b9"
+        }
+      ],
+      "sku": "FPE-SHO-24885"
+    },
+    {
+      "slug": "moen-ignite-handheld-shower-chrome",
+      "show": true,
+      "category": "shower-heads",
+      "name": "Moen Ignite Handheld Shower – Chrome (FPE-SHO-24886)",
+      "brand": "Moen",
+      "model": "Ignite",
+      "short": "The Moen Ignite handheld shower has five spray functions and a 3.75-inch head in a mirror-like chrome finish. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "5 spray functions",
+        "3.75 in spray head",
+        "Hose included",
+        "Chrome"
+      ],
+      "finish": "Chrome",
+      "size": "Fits standard shower arm",
+      "warranty": "Moen limited lifetime",
+      "returns": "",
+      "price": 54.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "moen-ignite-handheld-shower-chrome-ubdb38ed37.webp",
+          "md5": "bdb38ed379894e2581a00878f277715a"
+        },
+        {
+          "file": "moen-ignite-handheld-shower-chrome-ud1af83ec2.webp",
+          "md5": "d1af83ec27be587211fd6317b17bb4db"
+        }
+      ],
+      "sku": "FPE-SHO-24886"
+    },
+    {
+      "slug": "handheld-bidet-sprayer-chrome-stainless-head",
+      "show": true,
+      "category": "bidets",
+      "name": "Handheld Bidet Sprayer – Chrome, Stainless Head (FPE-BID-24887)",
+      "brand": "",
+      "model": "",
+      "short": "A simple handheld bidet sprayer that hooks onto your existing toilet. Its stainless steel spray head and long hose make cleaning easy and save on toilet paper. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Stainless steel spray head",
+        "Flexible hose",
+        "Wall or tank holder",
+        "Connects to toilet water supply"
+      ],
+      "finish": "Chrome",
+      "size": "Hose sprayer",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 39.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "handheld-bidet-sprayer-chrome-stainless-head-uc1cd31753.webp",
+          "md5": "c1cd31753fa03b20acea318f217f4e70"
+        },
+        {
+          "file": "handheld-bidet-sprayer-chrome-stainless-head-u216271309.webp",
+          "md5": "21627130928e31d0f45ab9c38f7c2bac"
+        }
+      ],
+      "sku": "FPE-BID-24887"
+    },
+    {
+      "slug": "bidet-attachment-self-cleaning-nozzle-ts-91",
+      "show": true,
+      "category": "bidets",
+      "name": "Bidet Attachment – Self-Cleaning Nozzle, TS-91 (FPE-BID-24888)",
+      "brand": "",
+      "model": "",
+      "short": "A non-electric bidet attachment that fits under your existing toilet seat. The self-cleaning nozzle gives a front and rear wash, and pressure is set with a side knob. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Front and rear wash",
+        "Self-cleaning nozzle",
+        "Adjustable water pressure",
+        "Side-arm control knob",
+        "No power needed"
+      ],
+      "finish": "White",
+      "size": "Fits most toilets",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 39.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-91-ue5f0a3562.webp",
+          "md5": "e5f0a3562be71483f5a8594f8e602786"
+        },
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-91-ueab777137.webp",
+          "md5": "eab777137b14b2d1aa481bcdd3dabfa4"
+        }
+      ],
+      "sku": "FPE-BID-24888"
+    },
+    {
+      "slug": "bidet-attachment-self-cleaning-nozzle-ts-89",
+      "show": true,
+      "category": "bidets",
+      "name": "Bidet Attachment – Self-Cleaning Nozzle, TS-89 (FPE-BID-24889)",
+      "brand": "",
+      "model": "",
+      "short": "A slim bidet attachment with a positionable, self-cleaning nozzle for a full front and rear wash. It runs on water pressure only, no outlet needed. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Front and rear wash",
+        "Positionable self-cleaning nozzle",
+        "Adjustable pressure",
+        "No power needed"
+      ],
+      "finish": "White",
+      "size": "Fits most toilets",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 39.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-89-ubc6c7525d.webp",
+          "md5": "bc6c7525d4a881cac3387f45343ec1cd"
+        },
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-89-u133b4e845.webp",
+          "md5": "133b4e8453eb1b4514642976b9d0e513"
+        }
+      ],
+      "sku": "FPE-BID-24889"
+    },
+    {
+      "slug": "bidet-attachment-self-cleaning-nozzle-ts-92",
+      "show": true,
+      "category": "bidets",
+      "name": "Bidet Attachment – Self-Cleaning Nozzle, TS-92 (FPE-BID-24890)",
+      "brand": "",
+      "model": "",
+      "short": "An upgraded bidet attachment with a side control panel, a self-cleaning nozzle and adjustable water pressure for a comfortable wash. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Front and rear wash",
+        "Self-cleaning nozzle",
+        "Side control panel",
+        "Adjustable pressure",
+        "No power needed"
+      ],
+      "finish": "White",
+      "size": "Fits most toilets",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 49.99,
+      "install": 99,
+      "photos": [
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-92-ufe2de24ec.webp",
+          "md5": "fe2de24ec7cb6b9f3816485d85ad6ad8"
+        },
+        {
+          "file": "bidet-attachment-self-cleaning-nozzle-ts-92-ua6d2e0799.webp",
+          "md5": "a6d2e0799000fc3c5e2d2c8e28675641"
+        }
+      ],
+      "sku": "FPE-BID-24890"
+    },
+    {
+      "slug": "bathroom-vanity-24-in-raised-panel-white-quartz-top",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 24 in, Raised Panel, White, Quartz Top (FPE-VAN-24891)",
+      "brand": "",
+      "model": "",
+      "short": "A budget-friendly 24-inch vanity with classic raised-panel doors and a quartz countertop included. Ideal for powder rooms and small bathrooms. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 doors, hardware included",
+        "Quartz countertop included",
+        "Raised panel style",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "24 in W x 21 in D x 32 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 179.99,
+      "install": 299,
+      "featured": true,
+      "photos": [
+        {
+          "file": "bathroom-vanity-24-in-raised-panel-white-quartz-top-u2f13973ba.webp",
+          "md5": "2f13973ba2aeb975d900dbd21776b22a"
+        }
+      ],
+      "sku": "FPE-VAN-24891"
+    },
+    {
+      "slug": "bathroom-vanity-30-in-raised-panel-white-quartz-top",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 30 in, Raised Panel, White, Quartz Top (FPE-VAN-24892)",
+      "brand": "",
+      "model": "",
+      "short": "A 30-inch vanity with raised-panel doors and a quartz countertop, a classic look at a low price. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 doors, hardware included",
+        "Quartz countertop included",
+        "Raised panel style",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "30 in W x 21 in D x 32 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 214.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-30-in-raised-panel-white-quartz-top-u0a7e77384.webp",
+          "md5": "0a7e77384b146af37f4b709d6136d26b"
+        }
+      ],
+      "sku": "FPE-VAN-24892"
+    },
+    {
+      "slug": "bathroom-vanity-24-in-shaker-white-quartz-top",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 24 in, Shaker, White, Quartz Top (FPE-VAN-24893)",
+      "brand": "",
+      "model": "",
+      "short": "A clean shaker-style 24-inch vanity with a quartz top, a timeless look that suits most bathrooms. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 shaker doors",
+        "Quartz countertop included",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "24 in W x 21 in D x 32 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 214.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-24-in-shaker-white-quartz-top-u685fda801.webp",
+          "md5": "685fda80173a815cf814151d0766a03f"
+        },
+        {
+          "file": "bathroom-vanity-24-in-shaker-white-quartz-top-u8115da187.webp",
+          "md5": "8115da18707c0aac6ac4b51e27b667c9"
+        }
+      ],
+      "sku": "FPE-VAN-24893"
+    },
+    {
+      "slug": "bathroom-vanity-24-in-shaker-grey-soft-close",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 24 in, Shaker, Grey, Soft-Close (FPE-VAN-24894)",
+      "brand": "",
+      "model": "",
+      "short": "A grey shaker-style 24-inch vanity with soft-closing doors and a countertop included. Sturdy MDF build with a modern colour. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 soft-close doors",
+        "Countertop included",
+        "Shaker style",
+        "Faucet and mirror sold separately"
+      ],
+      "finish": "Grey",
+      "size": "24 in W x 22 in D x 34 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 234.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-24-in-shaker-grey-soft-close-ue514d00fb.webp",
+          "md5": "e514d00fb5205bd0ac51dade1001eec2"
+        }
+      ],
+      "sku": "FPE-VAN-24894"
+    },
+    {
+      "slug": "bathroom-vanity-30-in-shaker-white-quartz-top",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 30 in, Shaker, White, Quartz Top (FPE-VAN-24895)",
+      "brand": "",
+      "model": "",
+      "short": "A 30-inch shaker-style vanity in white with a quartz countertop, simple and clean for family bathrooms. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 shaker doors",
+        "Quartz countertop included",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "30 in W x 21 in D x 32 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 244.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-30-in-shaker-white-quartz-top-u1223298ca.webp",
+          "md5": "1223298cab58bf98b9d09eb8e151e3a3"
+        }
+      ],
+      "sku": "FPE-VAN-24895"
+    },
+    {
+      "slug": "bathroom-vanity-30-in-shaker-white-with-drawer",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 30 in, Shaker, White, With Drawer (FPE-VAN-24896)",
+      "brand": "",
+      "model": "",
+      "short": "A 30-inch white shaker vanity with a drawer, soft-closing doors and a quartz countertop, giving you extra storage for everyday items. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Soft-close doors and drawer",
+        "Quartz countertop included",
+        "Shaker style",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "30 in W x 22 in D x 34 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 309.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-30-in-shaker-white-with-drawer-ud00a9ca52.webp",
+          "md5": "d00a9ca52546951793eaf17fe849d625"
+        },
+        {
+          "file": "bathroom-vanity-30-in-shaker-white-with-drawer-u86065eaa0.webp",
+          "md5": "86065eaa076e49297d4e64ad9c25b2cb"
+        }
+      ],
+      "sku": "FPE-VAN-24896"
+    },
+    {
+      "slug": "bathroom-vanity-36-in-shaker-white-doors-drawers",
+      "show": true,
+      "category": "vanities",
+      "name": "Bathroom Vanity – 36 in, Shaker, White, Doors & Drawers (FPE-VAN-24897)",
+      "brand": "",
+      "model": "",
+      "short": "A roomy 36-inch white shaker vanity with two soft-close doors, two drawers and a countertop included, plenty of storage for a main bathroom. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "2 soft-close doors + 2 drawers",
+        "Countertop included",
+        "Shaker style",
+        "Faucet sold separately"
+      ],
+      "finish": "White",
+      "size": "36 in W x 22 in D x 34 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 349.99,
+      "install": 299,
+      "photos": [
+        {
+          "file": "bathroom-vanity-36-in-shaker-white-doors-drawers-ud48930d3f.webp",
+          "md5": "d48930d3f4f6063f47d89236ab94597c"
+        },
+        {
+          "file": "bathroom-vanity-36-in-shaker-white-doors-drawers-ud0eea07e8.webp",
+          "md5": "d0eea07e8a9e106bdf02f52a7506a7fe"
+        }
+      ],
+      "sku": "FPE-VAN-24897"
     }
   ],
   "categories": [
