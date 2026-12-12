@@ -382,7 +382,7 @@
       "size": "",
       "warranty": "",
       "returns": "",
-      "price": 124.99,
+      "price": 109.99,
       "install": 119,
       "photos": [
         {
@@ -454,7 +454,7 @@
       "size": "36 in W x 21 in D x 34.5 in H",
       "warranty": "",
       "returns": "",
-      "price": 689.99,
+      "price": 614.99,
       "install": 357,
       "featured": true,
       "photos": [
@@ -489,7 +489,7 @@
       "size": "48 in W x 21 in D x 34.5 in H",
       "warranty": "",
       "returns": "",
-      "price": 999.99,
+      "price": 904.99,
       "install": 476,
       "photos": [
         {
@@ -553,7 +553,7 @@
       "size": "",
       "warranty": "",
       "returns": "",
-      "price": 549,
+      "price": 564.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -687,7 +687,7 @@
       "size": "",
       "warranty": "",
       "returns": "",
-      "price": 49.99,
+      "price": 44.99,
       "install": 99,
       "photos": [
         {
@@ -737,7 +737,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 194.99,
+      "price": 159.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -766,7 +766,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 104.99,
+      "price": 84.99,
       "install": 119,
       "photos": [
         {
@@ -798,7 +798,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 144.99,
+      "price": 119.99,
       "install": 119,
       "photos": [
         {
@@ -826,7 +826,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 209.99,
+      "price": 169.99,
       "install": 119,
       "photos": [
         {
@@ -854,7 +854,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 259.99,
+      "price": 214.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -883,7 +883,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 129.99,
+      "price": 109.99,
       "install": 119,
       "photos": [
         {
@@ -915,7 +915,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 144.99,
+      "price": 119.99,
       "install": 119,
       "photos": [
         {
@@ -947,7 +947,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 274.99,
+      "price": 224.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -976,7 +976,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 249.99,
+      "price": 204.99,
       "install": 119,
       "photos": [
         {
@@ -1004,7 +1004,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 184.99,
+      "price": 149.99,
       "install": 119,
       "photos": [
         {
@@ -1031,7 +1031,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 114.99,
+      "price": 94.99,
       "install": 119,
       "photos": [
         {
@@ -1059,7 +1059,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 389.99,
+      "price": 319.99,
       "install": 119,
       "photos": [
         {
@@ -1087,7 +1087,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 429.99,
+      "price": 349.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -1116,7 +1116,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 519.99,
+      "price": 424.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -1145,7 +1145,7 @@
       "size": "",
       "warranty": "Manufacturer warranty",
       "returns": "",
-      "price": 184.99,
+      "price": 149.99,
       "install": 119,
       "featured": true,
       "photos": [
@@ -1155,6 +1155,873 @@
         }
       ],
       "sku": "FPE-KIT-24831"
+    },
+    {
+      "slug": "two-piece-elongated-toilet-dual-flush-seat-included",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Two-Piece Elongated Toilet – Dual Flush, Seat Included (FPE-TOI-24832)",
+      "brand": "",
+      "model": "",
+      "short": "A budget-friendly two-piece toilet with an elongated bowl and a dual flush button, so you can pick a light or full flush. It comes with a white seat, an insulated tank that helps stop tank sweating, plus the wax ring, bolts and supply line. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Dual flush: 3.5 L light / 6 L full",
+        "Elongated bowl, standard height",
+        "Insulated tank helps prevent condensation",
+        "White seat included",
+        "Wax ring, bolts and supply line included"
+      ],
+      "finish": "White",
+      "size": "Elongated, standard height",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 149.99,
+      "install": 119,
+      "featured": true,
+      "photos": [
+        {
+          "file": "two-piece-elongated-toilet-dual-flush-seat-included-uc8befaa0c.webp",
+          "md5": "c8befaa0c5eb6917dd8185fe102b43ce"
+        }
+      ],
+      "sku": "FPE-TOI-24832"
+    },
+    {
+      "slug": "two-piece-elongated-toilet-chair-height-12-in-rough-in",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Two-Piece Elongated Toilet – Chair Height, 12 in Rough-In (FPE-TOI-24833)",
+      "brand": "",
+      "model": "",
+      "short": "A two-piece chair-height toilet with a 17-inch rim, which makes sitting down and standing up easier. The siphon-jet flush uses 6 litres per flush, and it fits the most common 12-inch rough-in. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "17 in chair-height rim, ADA compliant",
+        "Siphon-jet flush, 6.0 L (1.6 gpf)",
+        "Elongated vitreous china bowl",
+        "Fits 12 in rough-in",
+        "Closet bolts, bolt caps and wax ring included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in; 31.1 in H x 17.3 in W x 29.6 in D",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 169.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "two-piece-elongated-toilet-chair-height-12-in-rough-in-uc4aa185ec.webp",
+          "md5": "c4aa185ec0ac1540cd6dd0294e69da89"
+        },
+        {
+          "file": "two-piece-elongated-toilet-chair-height-12-in-rough-in-udbbbab48c.webp",
+          "md5": "dbbbab48cefdf2f718116e5d0bdbbdb7"
+        }
+      ],
+      "sku": "FPE-TOI-24833"
+    },
+    {
+      "slug": "two-piece-elongated-toilet-chair-height-10-in-rough-in",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Two-Piece Elongated Toilet – Chair Height, 10 in Rough-In (FPE-TOI-24834)",
+      "brand": "",
+      "model": "",
+      "short": "Made for bathrooms with a 10-inch rough-in, where most standard toilets will not fit. This two-piece model has a 17-inch chair-height bowl and an elongated shape for everyday comfort. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Fits 10 in rough-in",
+        "17 in chair-height bowl, ADA compliant",
+        "Siphon-jet flush, 6.0 L (1.6 gpf)",
+        "Elongated vitreous china bowl",
+        "Closet bolts, bolt caps and wax ring included"
+      ],
+      "finish": "White",
+      "size": "10 in rough-in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 194.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "two-piece-elongated-toilet-chair-height-10-in-rough-in-u415f9a862.webp",
+          "md5": "415f9a862015786480a8f5c85f93a52f"
+        }
+      ],
+      "sku": "FPE-TOI-24834"
+    },
+    {
+      "slug": "crane-sandhill-chair-height-elongated-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Crane Sandhill Chair Height Elongated Toilet (FPE-TOI-24835)",
+      "brand": "Crane",
+      "model": "Sandhill",
+      "short": "The Crane Sandhill is a water-saving chair-height toilet that uses just 4.8 litres per flush. A large 3-inch flush valve and a fully glazed 2-inch trapway give it a strong, dependable flush. Note: the seat is sold separately. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "High-efficiency 4.8 L (1.28 gpf) flush",
+        "3 in flush valve, 2 in fully glazed trapway",
+        "16.5 in chair-height elongated bowl",
+        "ADA compliant",
+        "Seat not included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in",
+      "warranty": "Limited lifetime on china, 2 years on mechanical parts",
+      "returns": "",
+      "price": 194.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "crane-sandhill-chair-height-elongated-toilet-u507a9b75e.webp",
+          "md5": "507a9b75e66b7e6f774acaace5e7a8c6"
+        },
+        {
+          "file": "crane-sandhill-chair-height-elongated-toilet-ue2a7c1eb2.webp",
+          "md5": "e2a7c1eb2f6a3ad85678f7cd6712bd7d"
+        }
+      ],
+      "sku": "FPE-TOI-24835"
+    },
+    {
+      "slug": "one-piece-skirted-toilet-elongated-soft-close-seat",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "One-Piece Skirted Toilet – Elongated, Soft-Close Seat (FPE-TOI-24836)",
+      "brand": "",
+      "model": "",
+      "short": "A modern one-piece toilet with smooth skirted sides that are quick to wipe clean. It uses only 4.8 litres per flush and comes with a soft-close seat. Its comfortable ADA height suits most adults. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "One-piece skirted design, easy to clean",
+        "WaterSense 4.8 L (1.28 gpf)",
+        "Soft-close seat included",
+        "ADA height, 16.5 in",
+        "Fully glazed trapway",
+        "Fits 12 in rough-in"
+      ],
+      "finish": "White",
+      "size": "27.5 in L x 14.5 in W x 29 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 194.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "one-piece-skirted-toilet-elongated-soft-close-seat-u29fb5cace.webp",
+          "md5": "29fb5cace4477592569bb2273cd8ef17"
+        },
+        {
+          "file": "one-piece-skirted-toilet-elongated-soft-close-seat-u7ffefb2c4.webp",
+          "md5": "7ffefb2c4c1b89354d34c1936fce6f78"
+        }
+      ],
+      "sku": "FPE-TOI-24836"
+    },
+    {
+      "slug": "one-piece-skirted-toilet-dual-flush-elongated",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "One-Piece Skirted Toilet – Dual Flush, Elongated (FPE-TOI-24837)",
+      "brand": "",
+      "model": "",
+      "short": "A one-piece dual flush toilet with a top push button, so you choose a light or full flush and save water every day. The skirted sides and fully glazed trapway make cleaning simple. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Dual flush top button",
+        "WaterSense 1.28 gpf, MaP 1000 g",
+        "Skirted, fully glazed trapway",
+        "Elongated bowl, ADA height",
+        "Fits 12 in rough-in"
+      ],
+      "finish": "White",
+      "size": "27.5 in L x 14.5 in W x 29 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 194.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "one-piece-skirted-toilet-dual-flush-elongated-u001fe5185.webp",
+          "md5": "001fe518508b87af885779bc7ec026a1"
+        },
+        {
+          "file": "one-piece-skirted-toilet-dual-flush-elongated-ub704f72ce.webp",
+          "md5": "b704f72ce53249cb41a4f6b75b93d9bc"
+        }
+      ],
+      "sku": "FPE-TOI-24837"
+    },
+    {
+      "slug": "one-piece-skirted-toilet-dual-flush-quiet-close-seat",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "One-Piece Skirted Toilet – Dual Flush, Quiet-Close Seat (FPE-TOI-24838)",
+      "brand": "",
+      "model": "",
+      "short": "A clean, rounded one-piece toilet with a dual flush button and a quiet-close seat that lowers gently. The skirted design hides the trapway for a tidy look and easy cleaning. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Dual flush top button",
+        "Quiet-close seat included",
+        "WaterSense 1.28 gpf, MaP 1000 g",
+        "Skirted, fully glazed trapway",
+        "ADA height 16.5 in, elongated bowl",
+        "Fits 12 in rough-in"
+      ],
+      "finish": "White",
+      "size": "26.8 in L x 14.6 in W x 29.5 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 214.99,
+      "install": 119,
+      "featured": true,
+      "photos": [
+        {
+          "file": "one-piece-skirted-toilet-dual-flush-quiet-close-seat-u434009d19.webp",
+          "md5": "434009d192b1454542df4309d52f793d"
+        },
+        {
+          "file": "one-piece-skirted-toilet-dual-flush-quiet-close-seat-u5affdf676.webp",
+          "md5": "5affdf6764053facae87a740f72221be"
+        }
+      ],
+      "sku": "FPE-TOI-24838"
+    },
+    {
+      "slug": "one-piece-skirted-toilet-white-black-dual-flush",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "One-Piece Skirted Toilet – White & Black, Dual Flush (FPE-TOI-24839)",
+      "brand": "",
+      "model": "",
+      "short": "A stylish white one-piece toilet with black trim lines that stands out in a modern bathroom. It has a dual flush button, a quiet-close seat and a skirted base that is easy to keep clean. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "White with black accent trim",
+        "Dual flush top button",
+        "Quiet-close seat included",
+        "WaterSense 1.28 gpf, MaP 1000 g",
+        "ADA height 16.5 in, elongated bowl",
+        "Fits 12 in rough-in"
+      ],
+      "finish": "White & Black",
+      "size": "27.6 in L x 15.4 in W x 30 in H",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 214.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "one-piece-skirted-toilet-white-black-dual-flush-u45ed0bae2.webp",
+          "md5": "45ed0bae244beda0be83294c9055ca74"
+        },
+        {
+          "file": "one-piece-skirted-toilet-white-black-dual-flush-uc35bfb728.webp",
+          "md5": "c35bfb7281cfbeb4fa9ffe8fbcc45d0c"
+        }
+      ],
+      "sku": "FPE-TOI-24839"
+    },
+    {
+      "slug": "american-standard-reliant-chair-height-elongated-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "American Standard Reliant Chair Height Elongated Toilet (FPE-TOI-24840)",
+      "brand": "American Standard",
+      "model": "Reliant",
+      "short": "The American Standard Reliant is a dependable two-piece toilet with a comfortable chair-height bowl and a slow-close seat. It uses 20% less water than a regular toilet and still scores top marks for flushing power. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "WaterSense 4.8 L (1.28 gpf), MaP 1000 g",
+        "3 in flush valve",
+        "Chair-height elongated bowl",
+        "Slow-close seat included",
+        "Chrome trip lever, wax ring and bolts included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in",
+      "warranty": "Limited lifetime on china",
+      "returns": "",
+      "price": 264.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "american-standard-reliant-chair-height-elongated-toilet-uc94bec5c5.webp",
+          "md5": "c94bec5c51378b8a3984aa7a982ea1cf"
+        },
+        {
+          "file": "american-standard-reliant-chair-height-elongated-toilet-uecf50ee39.webp",
+          "md5": "ecf50ee394682e8926708f477acc48cc"
+        }
+      ],
+      "sku": "FPE-TOI-24840"
+    },
+    {
+      "slug": "american-standard-ravenna-3-chair-height-elongated-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "American Standard Ravenna 3 Chair Height Elongated Toilet (FPE-TOI-24841)",
+      "brand": "American Standard",
+      "model": "Ravenna 3",
+      "short": "A complete two-piece toilet from American Standard with everything needed in the box, including a slow-close seat. The PowerWash rim scrubs the bowl with pressurized water on every flush, and a tank liner helps stop sweating. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "PowerWash rim cleans the bowl every flush",
+        "EverClean antimicrobial surface",
+        "Lined tank helps prevent condensation",
+        "16.5 in chair height, elongated bowl",
+        "Slow-close seat, wax ring and bolts included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in",
+      "warranty": "5 year warranty",
+      "returns": "",
+      "price": 264.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "american-standard-ravenna-3-chair-height-elongated-toilet-u804ab72af.webp",
+          "md5": "804ab72af4b5980ee2301be6952e28a9"
+        }
+      ],
+      "sku": "FPE-TOI-24841"
+    },
+    {
+      "slug": "american-standard-tofino-one-piece-dual-flush-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "American Standard Tofino One-Piece Dual Flush Toilet (FPE-TOI-24842)",
+      "brand": "American Standard",
+      "model": "Tofino",
+      "short": "A sleek one-piece toilet with smooth concealed sides and a chrome push-button dual flush. The PowerWash rim and oversized 3-inch flush valve give a strong, clean flush while saving water. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "One-piece, concealed trapway",
+        "Dual flush 4.1 L / 6.0 L",
+        "PowerWash rim",
+        "3 in flush valve",
+        "Slow-close seat included",
+        "WaterSense certified"
+      ],
+      "finish": "White",
+      "size": "Elongated",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 369.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "american-standard-tofino-one-piece-dual-flush-toilet-uf4dda013d.webp",
+          "md5": "f4dda013db383638a2f21f9858115dfa"
+        },
+        {
+          "file": "american-standard-tofino-one-piece-dual-flush-toilet-u3eb818058.webp",
+          "md5": "3eb81805838f379b39d8985df70fc46e"
+        }
+      ],
+      "sku": "FPE-TOI-24842"
+    },
+    {
+      "slug": "toto-drake-two-piece-round-front-toilet",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "TOTO Drake Two-Piece Round Front Toilet (FPE-TOI-24843)",
+      "brand": "TOTO",
+      "model": "Drake",
+      "short": "TOTO Drake is a premium two-piece toilet known for its powerful Tornado Flush, which swirls water around the whole bowl. Its CeFiONtect glaze helps stop dirt and mould from sticking, so the bowl stays cleaner for longer. Note: the seat is sold separately. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Tornado Flush 360-degree bowl cleaning",
+        "CeFiONtect glaze resists stains",
+        "Round front bowl",
+        "Ready for a TOTO WASHLET seat",
+        "Chrome trip lever",
+        "Seat not included"
+      ],
+      "finish": "White",
+      "size": "12 in rough-in",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 384.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "toto-drake-two-piece-round-front-toilet-ubf8ae96f8.webp",
+          "md5": "bf8ae96f8c015879668cde7c8428d6e5"
+        },
+        {
+          "file": "toto-drake-two-piece-round-front-toilet-u11c85f24a.webp",
+          "md5": "11c85f24a8a4936d0ead2bdb3800a046"
+        }
+      ],
+      "sku": "FPE-TOI-24843"
+    },
+    {
+      "slug": "bathroom-faucet-single-handle-arc-spout-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Bathroom Faucet – Single Handle, Arc Spout, Chrome (FPE-BAT-24844)",
+      "brand": "",
+      "model": "",
+      "short": "A slim single-handle bathroom faucet with a round body and a gentle arc spout. Simple to use, easy to clean and a great low-cost upgrade for any vanity. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "Round modern design",
+        "Single-hole mount",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 49.99,
+      "install": 119,
+      "featured": true,
+      "photos": [
+        {
+          "file": "bathroom-faucet-single-handle-arc-spout-chrome-uf70cc6bfa.webp",
+          "md5": "f70cc6bfaa04bd19fccda36f4a24c5c4"
+        }
+      ],
+      "sku": "FPE-BAT-24844"
+    },
+    {
+      "slug": "pfister-classic-2-handle-4-in-centerset-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Pfister Classic 2-Handle 4 in Centerset Bathroom Faucet – Chrome (FPE-BAT-24845)",
+      "brand": "Pfister",
+      "model": "Classic",
+      "short": "A classic two-handle faucet from Pfister for 3-hole sinks with 4-inch spacing. It is WaterSense rated to save water and mounts without putty or silicone. A simple, reliable choice at a very good price. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Two lever handles",
+        "Fits 3-hole, 4 in centerset sinks",
+        "WaterSense rated",
+        "TiteSeal mounting, no putty needed",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "4 in centerset",
+      "warranty": "Pfister manufacturer warranty",
+      "returns": "",
+      "price": 54.99,
+      "install": 119,
+      "featured": true,
+      "photos": [
+        {
+          "file": "pfister-classic-2-handle-4-in-centerset-bathroom-faucet-chrome-u6b386162a.webp",
+          "md5": "6b386162a32426f8befc15fa6e6bc059"
+        },
+        {
+          "file": "pfister-classic-2-handle-4-in-centerset-bathroom-faucet-chrome-u3de1bf856.webp",
+          "md5": "3de1bf8563f336cb39ec5be554ca8c2a"
+        }
+      ],
+      "sku": "FPE-BAT-24845"
+    },
+    {
+      "slug": "pfister-sonterra-2-handle-4-in-centerset-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Pfister Sonterra 2-Handle 4 in Centerset Bathroom Faucet – Chrome (FPE-BAT-24846)",
+      "brand": "Pfister",
+      "model": "Sonterra",
+      "short": "Pfister Sonterra adds a classic look with a decorative high-arc spout and curved handles. It fits 3-hole sinks with 4-inch spacing and comes with a push-and-seal drain. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Decorative high-arc spout",
+        "Two handles, classic style",
+        "Fits 3-hole, 4 in centerset sinks",
+        "WaterSense rated",
+        "Push & Seal drain included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "4 in centerset",
+      "warranty": "Pfister manufacturer warranty",
+      "returns": "",
+      "price": 64.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pfister-sonterra-2-handle-4-in-centerset-bathroom-faucet-chrome-u38234b9db.webp",
+          "md5": "38234b9db552fb5724eb973e7ea94b1d"
+        },
+        {
+          "file": "pfister-sonterra-2-handle-4-in-centerset-bathroom-faucet-chrome-u7b4099359.webp",
+          "md5": "7b4099359f4753d2ac4103c9efb60cfc"
+        }
+      ],
+      "sku": "FPE-BAT-24846"
+    },
+    {
+      "slug": "bathroom-faucet-single-hole-lead-free-brass-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Bathroom Faucet – Single Hole, Lead-Free Brass, Chrome (FPE-BAT-24847)",
+      "brand": "",
+      "model": "",
+      "short": "A modern single-hole bathroom faucet made from solid lead-free brass. One lever controls both water flow and temperature, and the ceramic valve is tested for 500,000 uses. Mounting hardware and water lines come in the box. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Solid lead-free brass",
+        "Single lever for flow and temperature",
+        "Ceramic disc valve",
+        "1.5 GPM flow",
+        "Supply lines and hardware included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "7.25 in tall, 4.6 in spout reach",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "",
+      "price": 64.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "bathroom-faucet-single-hole-lead-free-brass-chrome-u4ee3132e8.webp",
+          "md5": "4ee3132e84d1bc6330b096284c2a40a5"
+        }
+      ],
+      "sku": "FPE-BAT-24847"
+    },
+    {
+      "slug": "bathroom-faucet-single-handle-square-design-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Bathroom Faucet – Single Handle, Square Design, Chrome (FPE-BAT-24848)",
+      "brand": "",
+      "model": "",
+      "short": "A square, modern single-handle faucet that gives your vanity a clean contemporary look. One lever for water and temperature keeps it simple for the whole family. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Square modern design",
+        "Single-handle control",
+        "Single-hole mount",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 64.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "bathroom-faucet-single-handle-square-design-chrome-u8bea37a67.webp",
+          "md5": "8bea37a67bd223b0ba66209071f0211a"
+        }
+      ],
+      "sku": "FPE-BAT-24848"
+    },
+    {
+      "slug": "pfister-masey-2-handle-4-in-centerset-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Pfister Masey 2-Handle 4 in Centerset Bathroom Faucet – Chrome (FPE-BAT-24849)",
+      "brand": "Pfister",
+      "model": "Masey",
+      "short": "Pfister Masey has clean, balanced lines that suit both classic and modern bathrooms. It fits 3-hole sinks with 4-inch spacing and is WaterSense rated to cut water use. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Two lever handles",
+        "Fits 3-hole, 4 in centerset sinks",
+        "WaterSense rated",
+        "Polished chrome finish"
+      ],
+      "finish": "Polished Chrome",
+      "size": "4 in centerset",
+      "warranty": "Pfister manufacturer warranty",
+      "returns": "",
+      "price": 84.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pfister-masey-2-handle-4-in-centerset-bathroom-faucet-chrome-ub108a2dc9.webp",
+          "md5": "b108a2dc94e4c38a17bd301122726ef5"
+        },
+        {
+          "file": "pfister-masey-2-handle-4-in-centerset-bathroom-faucet-chrome-ua12a6a85e.webp",
+          "md5": "a12a6a85eb9545b7141abff25e098e87"
+        }
+      ],
+      "sku": "FPE-BAT-24849"
+    },
+    {
+      "slug": "peerless-dulcet-8-in-widespread-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Peerless Dulcet 8 in Widespread Bathroom Faucet – Chrome (FPE-BAT-24850)",
+      "brand": "Peerless",
+      "model": "Dulcet",
+      "short": "A widespread two-handle faucet from Peerless for sinks with separate hot, cold and spout holes. It fits spacing from 6 to 16 inches and uses only 1.2 gallons per minute. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Widespread 3-hole, 6 to 16 in spacing",
+        "Two lever handles",
+        "WaterSense, 1.2 GPM",
+        "Pop-up drain included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "8 in widespread",
+      "warranty": "Peerless limited lifetime",
+      "returns": "",
+      "price": 84.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "peerless-dulcet-8-in-widespread-bathroom-faucet-chrome-ub94f448eb.webp",
+          "md5": "b94f448eb70d584c50893d9764b63af5"
+        },
+        {
+          "file": "peerless-dulcet-8-in-widespread-bathroom-faucet-chrome-ua25a0d639.webp",
+          "md5": "a25a0d6396d8e6b0438a4cc5a3ad2504"
+        }
+      ],
+      "sku": "FPE-BAT-24850"
+    },
+    {
+      "slug": "pfister-selia-single-control-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Pfister Selia Single Control Bathroom Faucet – Chrome (FPE-BAT-24851)",
+      "brand": "Pfister",
+      "model": "Selia",
+      "short": "Pfister Selia is a stylish single-handle faucet with a curved spout. It installs with or without the included deck plate, and its ceramic valve comes with a never-leak guarantee. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "1-hole or 3-hole install, deck plate included",
+        "Push & Seal drain included",
+        "Ceramic disc valve, never-leak guarantee",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole or 4 in centerset",
+      "warranty": "Pfister lifetime warranty",
+      "returns": "",
+      "price": 94.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pfister-selia-single-control-bathroom-faucet-chrome-ub9b405846.webp",
+          "md5": "b9b4058465c36f53e48da6809edfb86d"
+        },
+        {
+          "file": "pfister-selia-single-control-bathroom-faucet-chrome-u7bb3d5f2d.webp",
+          "md5": "7bb3d5f2d15a3b44507d72bc0d415d24"
+        }
+      ],
+      "sku": "FPE-BAT-24851"
+    },
+    {
+      "slug": "delta-struct-single-handle-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Delta Struct Single Handle Bathroom Faucet – Chrome (FPE-BAT-24852)",
+      "brand": "Delta",
+      "model": "Struct",
+      "short": "Delta Struct has bold, straight lines for a sharp contemporary look. It fits 1-hole or 3-hole sinks and comes with a matching drain and supply lines. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "1-hole or 3-hole 4 in install",
+        "Matching drain and supply lines included",
+        "Optional deck plate included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole or 4 in centerset",
+      "warranty": "Delta limited lifetime",
+      "returns": "",
+      "price": 99.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "delta-struct-single-handle-bathroom-faucet-chrome-uf03fe9e7b.webp",
+          "md5": "f03fe9e7bd89c5d259edcbd34683dc73"
+        },
+        {
+          "file": "delta-struct-single-handle-bathroom-faucet-chrome-u599d679e9.webp",
+          "md5": "599d679e95bd50f1b7902c7eda5b2ab0"
+        }
+      ],
+      "sku": "FPE-BAT-24852"
+    },
+    {
+      "slug": "delta-dallace-single-handle-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Delta Dallace Single Handle Bathroom Faucet – Chrome (FPE-BAT-24853)",
+      "brand": "Delta",
+      "model": "Dallace",
+      "short": "Delta Dallace blends classic and modern styling with a soft, rounded spout. It is WaterSense labelled to use at least 20% less water and includes a push pop-up drain. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single-handle control",
+        "1-hole or 3-hole 4 in install",
+        "Push pop-up drain included",
+        "WaterSense labelled",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole or 4 in centerset",
+      "warranty": "Delta limited lifetime",
+      "returns": "",
+      "price": 109.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "delta-dallace-single-handle-bathroom-faucet-chrome-u0df012ed8.webp",
+          "md5": "0df012ed811db95c8feb2893385d5f9a"
+        },
+        {
+          "file": "delta-dallace-single-handle-bathroom-faucet-chrome-u9c67df46e.webp",
+          "md5": "9c67df46e74594eb465683d46bae3ba3"
+        }
+      ],
+      "sku": "FPE-BAT-24853"
+    },
+    {
+      "slug": "moen-revyl-single-handle-bathroom-faucet-chrome",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Moen Revyl Single Handle Bathroom Faucet – Chrome (FPE-BAT-24854)",
+      "brand": "Moen",
+      "model": "Revyl",
+      "short": "Moen Revyl has a relaxed, timeless shape with a mirror-like chrome finish that suits almost any bathroom. One lever controls water and temperature, and it fits 1-hole or 3-hole sinks. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Single lever handle",
+        "1-hole or 3-hole 4 in install",
+        "5 in spout reach",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "Single hole or 4 in centerset",
+      "warranty": "Moen limited lifetime",
+      "returns": "",
+      "price": 149.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "moen-revyl-single-handle-bathroom-faucet-chrome-u12dd41bfe.webp",
+          "md5": "12dd41bfe65cd85e8920543d00f3d38e"
+        },
+        {
+          "file": "moen-revyl-single-handle-bathroom-faucet-chrome-u85d28d037.webp",
+          "md5": "85d28d037a22001be17837a70a89215f"
+        }
+      ],
+      "sku": "FPE-BAT-24854"
+    },
+    {
+      "slug": "pull-down-kitchen-faucet-dual-spray-18-5-in-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pull-Down Kitchen Faucet – Dual Spray, 18.5 in, Chrome (FPE-KIT-24855)",
+      "brand": "",
+      "model": "",
+      "short": "A tall pull-down kitchen faucet in chrome with a two-function spray head that reaches up to 30 inches. The 360-degree swivel spout and solid lead-free brass body make it a strong everyday faucet at a low price. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Pull-down spray head, 2 spray modes",
+        "360-degree swivel spout",
+        "Solid lead-free brass",
+        "Ceramic disc valve",
+        "Supply lines and hardware included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "18.5 in tall, 9 in spout reach",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "",
+      "price": 139.99,
+      "install": 119,
+      "featured": true,
+      "photos": [
+        {
+          "file": "pull-down-kitchen-faucet-dual-spray-18-5-in-chrome-u7ab743981.webp",
+          "md5": "7ab743981cfd20bf3be773f432d70df9"
+        }
+      ],
+      "sku": "FPE-KIT-24855"
+    },
+    {
+      "slug": "pull-out-kitchen-faucet-dual-spray-9-5-in-reach-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pull-Out Kitchen Faucet – Dual Spray, 9.5 in Reach, Chrome (FPE-KIT-24856)",
+      "brand": "",
+      "model": "",
+      "short": "A chrome kitchen faucet with a pull-out two-function spray head and a 9.5-inch spout reach that covers the whole sink. Built from solid lead-free brass with a ceramic valve for smooth, drip-free use. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Pull-out spray head, 2 spray modes",
+        "360-degree swivel spout",
+        "Solid lead-free brass",
+        "Ceramic disc valve",
+        "Supply lines and hardware included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "18.5 in tall, 9.5 in spout reach",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "",
+      "price": 154.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pull-out-kitchen-faucet-dual-spray-9-5-in-reach-chrome-ufc23be61c.webp",
+          "md5": "fc23be61c1fb71411264a806ddb4ad01"
+        }
+      ],
+      "sku": "FPE-KIT-24856"
+    },
+    {
+      "slug": "pull-down-kitchen-faucet-high-arc-chrome",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pull-Down Kitchen Faucet – High Arc, Chrome (FPE-KIT-24857)",
+      "brand": "",
+      "model": "",
+      "short": "A high-arc chrome kitchen faucet that leaves plenty of room for big pots. The pull-down spray head has two modes and stretches up to 30 inches for easy rinsing. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "High-arc spout, 17.25 in tall",
+        "Pull-down spray head, 2 spray modes",
+        "360-degree swivel",
+        "Solid lead-free brass",
+        "Supply lines and hardware included",
+        "Chrome finish"
+      ],
+      "finish": "Chrome",
+      "size": "17.25 in tall, 8.25 in spout reach",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "",
+      "price": 159.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pull-down-kitchen-faucet-high-arc-chrome-u6abc36adc.webp",
+          "md5": "6abc36adc56047e6efdac7e35bbb1806"
+        }
+      ],
+      "sku": "FPE-KIT-24857"
+    },
+    {
+      "slug": "pull-down-kitchen-faucet-single-handle-matte-black",
+      "show": true,
+      "category": "kitchen-faucets",
+      "name": "Pull-Down Kitchen Faucet – Single Handle, Matte Black (FPE-KIT-24858)",
+      "brand": "",
+      "model": "",
+      "short": "A modern matte black pull-down kitchen faucet that gives the sink area a bold, clean look. One lever controls water and temperature, and the swivel spout turns a full 360 degrees. Supplied and installed by our licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Pull-down spray head",
+        "360-degree swivel spout",
+        "Single lever control",
+        "Solid lead-free brass",
+        "Supply lines and hardware included",
+        "Matte black finish"
+      ],
+      "finish": "Matte Black",
+      "size": "Single hole",
+      "warranty": "Limited lifetime manufacturer",
+      "returns": "",
+      "price": 159.99,
+      "install": 119,
+      "photos": [
+        {
+          "file": "pull-down-kitchen-faucet-single-handle-matte-black-ud29e3d902.webp",
+          "md5": "d29e3d902eeb522d62df9c0fe27f7def"
+        },
+        {
+          "file": "pull-down-kitchen-faucet-single-handle-matte-black-ucc2d20dce.webp",
+          "md5": "cc2d20dced069783dec3b756c4a86fbb"
+        }
+      ],
+      "sku": "FPE-KIT-24858"
     }
   ],
   "categories": [
