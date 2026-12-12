@@ -1,0 +1,61 @@
+---
+// Shop home "shelves" (Dec 12, 2026): rows of small cards that scroll sideways, like big-box store sites –
+// Under $100, toilets, kitchen faucets – plus Shop by brand and a Google reviews strip.
+import { money, catOf, photoUrl, shopLink, shopProducts, brandLabel, SITE } from "../data/shopProducts.js";
+const clean = (n) => String(n).replace(/\s*\(FPE-[^)]+\)\s*$/, "");
+const withPhoto = shopProducts.filter((p) => p.photos.length);
+const cheapest = (list, n) => [...list].sort((a, b) => a.price - b.price).slice(0, n);
+const rows = [
+  { id: "under-100", title: "Under $100", sub: "Supplied and installed", items: cheapest(withPhoto.filter((p) => p.price < 100), 14), more: `${SITE}/shop/?price=0-100#prod-h` },
+  { id: "toilets", title: "Toilets", sub: `From ${money(Math.min(...withPhoto.filter((p) => p.category === "toilets-toilet-seats").map((p) => p.price)))}`, items: cheapest(withPhoto.filter((p) => p.category === "toilets-toilet-seats"), 12), more: shopLink("toilets-toilet-seats") },
+  { id: "kitchen-faucets", title: "Kitchen faucets", sub: "Popular picks", items: [...withPhoto.filter((p) => p.category === "kitchen-faucets" && p.featured), ...cheapest(withPhoto.filter((p) => p.category === "kitchen-faucets" && !p.featured), 8)].slice(0, 12), more: shopLink("kitchen-faucets") },
+].filter((r) => r.items.length >= 3);
+const brands = Object.entries(shopProducts.reduce((m, p) => { const b = brandLabel(p); if (b) m[b] = (m[b] || 0) + 1; return m; }, {}))
+  .filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
+const reviews = [
+  ["Dipesh S", "Arrived on time, explained the installation, finished carefully and left the workspace clean.", "Faucet installation"],
+  ["Ama A", "After our countertop upgrade they connected and tested the sink and faucet quickly so we could use the kitchen again.", "Kitchen sink connection"],
+  ["Jennifer M", "Late-night faucet trouble handled quickly and professionally when it felt stressful.", "Faucet repair"],
+  ["Massagical C", "Fit us into a busy schedule, cleared the drain, helped with a faucet and gave detailed answers.", "Drain and faucet help"],
+];
+const GMAPS = "https://www.google.com/maps/search/?api=1&query=Fateh+Plumbing+%26+Electric%2C+5+Loomis+Rd%2C+Brampton%2C+ON+L7A+4X9";
+---
+<section class="rv" aria-labelledby="rv-h">
+  <div class="rv-score">
+    <span class="rv-g" aria-hidden="true">G</span>
+    <div><strong id="rv-h">4.8 <span class="rv-stars" aria-label="out of 5 stars">★★★★★</span></strong><small>182 Google reviews for Fateh Plumbing &amp; Electric</small></div>
+    <a href={GMAPS} target="_blank" rel="noopener">See all on Google →</a>
+  </div>
+  <div class="rv-list">
+    {reviews.map(([n, t, s]) => (
+      <figure class="rv-card"><span class="rv-stars" aria-hidden="true">★★★★★</span><blockquote>{t}</blockquote><figcaption><b>{n}</b> · {s}</figcaption></figure>
+    ))}
+  </div>
+</section>
+
+{rows.map((r) => (
+  <section class="shelf" aria-labelledby={`shelf-${r.id}`}>
+    <div class="shop-row-head">
+      <h2 id={`shelf-${r.id}`}>{r.title} <small>{r.sub}</small></h2>
+      <a href={r.more}>See all →</a>
+    </div>
+    <div class="shelf-strip">
+      {r.items.map((p) => (
+        <a class="mc" href={shopLink(p.slug)}>
+          <span class="mc-img"><img src={photoUrl(p, p.photos[0])} alt={clean(p.name)} loading="lazy" decoding="async" width="200" height="200" /></span>
+          <span class="mc-name">{clean(p.name)}</span>
+          <span class="mc-price"><strong data-live-price={p.slug}>{money(p.price)}</strong> <small>+ install</small></span>
+        </a>
+      ))}
+    </div>
+  </section>
+))}
+
+{brands.length > 2 && (
+  <section class="shelf" aria-labelledby="shelf-brands">
+    <div class="shop-row-head"><h2 id="shelf-brands">Shop by brand</h2></div>
+    <div class="brand-chips">
+      {brands.map(([b, n]) => <a class="brand-chip" href={`${SITE}/shop/?brand=${encodeURIComponent(b)}#prod-h`}>{b} <span>{n}</span></a>)}
+    </div>
+  </section>
+)}

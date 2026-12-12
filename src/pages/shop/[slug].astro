@@ -9,6 +9,7 @@ import ShopSlider from "../../components/ShopSlider.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import ShopBanner from "../../components/ShopBanner.astro";
 import ShopFilters from "../../components/ShopFilters.astro";
+import ShopRows from "../../components/ShopRows.astro";
 import {
   SHOP_LIVE, SITE, shopDepartments, shopCategories, shopProducts, productsIn, productsInDept,
   catOf, deptOf, catsIn, money, photoUrl, shopLink, catIconSvg, catThumb, NO_PHOTO,
@@ -103,7 +104,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <section aria-labelledby="cat-h">
           <div class="shop-row-head">
             <h2 id="cat-h">Shop by category</h2>
-            <a href="#departments">All categories →</a>
+            <a href={`${SITE}/shop/#departments`}>All categories →</a>
           </div>
           <div class="shop-strip shop-catstrip">
             {shopCategories.map((c) => (
@@ -112,9 +113,11 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
                 <span class="shop-chip-name">{c.name}</span>
               </a>
             ))}
-            <a class="shop-chip shop-chip-more" href="#departments"><span class="shop-chip-img"><span aria-hidden="true">→</span></span><span class="shop-chip-name">More</span></a>
+            <a class="shop-chip shop-chip-more" href={`${SITE}/shop/?price=0-100#prod-h`}><span class="shop-chip-img"><span aria-hidden="true">$</span></span><span class="shop-chip-name">Under $100 deals</span></a>
           </div>
         </section>
+
+        <ShopRows />
 
         <section aria-labelledby="prod-h">
           <div class="shop-head">

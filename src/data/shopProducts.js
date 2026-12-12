@@ -237,7 +237,7 @@ const ICONS = {
   "switches-outlets": '<rect x="6" y="3" width="12" height="18" rx="2"/><rect x="10" y="7" width="4" height="10" rx="1"/>',
 };
 export const catIconSvg = (slug) => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0072ce" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[slug] ?? '<rect x="4" y="4" width="16" height="16" rx="3"/>'}</svg>`;
-export const catThumb = (catSlug) => { const x = productsIn(catSlug).find((q) => q.photos.length); return x ? photoUrl(x, x.photos[0]) : null; };
+export const catThumb = (catSlug) => { const list = productsIn(catSlug).filter((q) => q.photos.length); const x = list.find((q) => q.featured) || list[0]; return x ? photoUrl(x, x.photos[0]) : null; };
 
 // Filters on listing pages: finish groups and brand label (unknown brands are hidden on the site).
 export const finishGroup = (f) => {

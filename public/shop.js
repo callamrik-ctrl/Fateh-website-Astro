@@ -147,6 +147,13 @@
     if (openBtn) openBtn.addEventListener("click", function () { openSheet(true); });
     document.querySelectorAll("[data-sf-close]").forEach(function (x) { x.addEventListener("click", function () { openSheet(false); }); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") openSheet(false); });
+    // Links like /shop/?price=0-100 or /shop/?brand=Moen (Under $100, Shop by brand) open with that filter ticked
+    var sp = new URLSearchParams(location.search);
+    ["price", "brand", "finish", "dept", "cat"].forEach(function (key) {
+      var v = sp.get(key); if (v === null || !panel) return;
+      panel.querySelectorAll('input[data-sf-key="' + key + '"]').forEach(function (i) { if (i.value.toLowerCase() === v.toLowerCase()) i.checked = true; });
+    });
+    if (sp.get("price") === "0-100") setSort("low");
     apply();
   }
   function setQ(v) {
@@ -579,8 +586,8 @@ function needAddress() {
   if (pl) { pl.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { try { pl.focus(); } catch (e) {} }, 400); }
 }
 
-// Top slider: random order on every visit with the categories mixed, slides right-to-left on its own,
-// arrows, dots and swipe (pauses while touched / hovered).
+// Top slider (coverflow): random order on every visit with the categories mixed; the middle card is big,
+// two smaller tilted cards on each side. Moves every 3 s; arrows, dots, swipe; clicking a side card brings it to the middle.
 (function () {
   var s = document.querySelector("[data-slider]"); if (!s) return;
   var tr = s.querySelector("[data-sx-track]"), dotsBox = s.querySelector("[data-sx-dots]"), hold = false, cur = 0;
@@ -589,12 +596,12 @@ function needAddress() {
   function mix(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   keys.forEach(function (k) { mix(byCat[k]); }); mix(keys);
   var order = [], last = null;
-  while (order.length < all.length) {   // round-robin over categories so two of the same type rarely sit together
+  while (order.length < all.length) {
     keys.sort(function (a, b) { return byCat[b].length - byCat[a].length; });
     var k = keys.find(function (x) { return byCat[x].length && x !== last; }) || keys.find(function (x) { return byCat[x].length; });
     order.push(byCat[k].shift()); last = k;
   }
-  order.forEach(function (el, i) { tr.appendChild(el); var img = el.querySelector("img"); if (img && i < 2) img.loading = "eager"; });
+  order.forEach(function (el) { tr.appendChild(el); });
   var n = order.length;
   order.forEach(function (_, i) {
     var d = document.createElement("button"); d.type = "button"; d.setAttribute("aria-label", "Go to product " + (i + 1));
@@ -603,20 +610,28 @@ function needAddress() {
   var dots = dotsBox.children;
   function go(i) {
     cur = (i + n) % n;
-    tr.style.transform = "translateX(" + (-100 * cur) + "%)";
+    order.forEach(function (el, j) {
+      var d = j - cur; if (d > n / 2) d -= n; if (d < -n / 2) d += n;
+      if (Math.abs(d) <= 2) el.setAttribute("data-pos", d); else el.removeAttribute("data-pos");
+      el.setAttribute("aria-hidden", d === 0 ? "false" : "true"); el.tabIndex = d === 0 ? 0 : -1;
+      var img = el.querySelector("img"); if (img && Math.abs(d) <= 3) img.loading = "eager";
+    });
     for (var j = 0; j < dots.length; j++) dots[j].classList.toggle("is-on", j === cur);
-    order.forEach(function (el, j) { el.setAttribute("aria-hidden", j === cur ? "false" : "true"); el.tabIndex = j === cur ? 0 : -1; });
   }
   s.querySelector("[data-sx-prev]").addEventListener("click", function () { go(cur - 1); });
   s.querySelector("[data-sx-next]").addEventListener("click", function () { go(cur + 1); });
+  tr.addEventListener("click", function (e) {
+    var card = e.target.closest(".sx-card"); if (!card) return;
+    if (moved) { e.preventDefault(); moved = false; return; }
+    var p = +card.getAttribute("data-pos"); if (p) { e.preventDefault(); go(cur + p); }
+  }, true);
   var x0 = null, moved = false;
   tr.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; moved = false; }, { passive: true });
   tr.addEventListener("touchmove", function (e) { if (x0 !== null && Math.abs(e.touches[0].clientX - x0) > 10) moved = true; }, { passive: true });
   tr.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); });
-  tr.addEventListener("click", function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
   ["mouseenter", "touchstart", "focusin"].forEach(function (e) { s.addEventListener(e, function () { hold = true; }, { passive: true }); });
-  ["mouseleave", "touchend", "focusout"].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { hold = false; }, 3000); }, { passive: true }); });
+  ["mouseleave", "touchend", "focusout"].forEach(function (e) { s.addEventListener(e, function () { setTimeout(function () { hold = false; }, 2500); }, { passive: true }); });
   go(0);
   if (n > 1 && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches))
-    setInterval(function () { if (!hold && !document.hidden) go(cur + 1); }, 5000);
+    setInterval(function () { if (!hold && !document.hidden) go(cur + 1); }, 3000);
 })();

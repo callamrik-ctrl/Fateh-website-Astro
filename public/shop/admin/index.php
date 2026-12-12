@@ -665,7 +665,7 @@ td:first-child,th:first-child{padding-left:18px}
         (p.variants && p.variants.length ? "<div class='psub' style='color:var(--blue);font-weight:600'>" + p.variants.length + " colours: " + esc(p.variants.map(function (v) { return v.colour; }).join(", ")) + "</div>" : "") +
         (p.scheduled ? "<div class='psub warn'>Goes live " + esc(p.golive) + "</div>" : "") +
         (p.sale && p.sale_ends >= DATA.today ? "<div class='psub warn'>Sale " + money(p.sale) + " until " + esc(p.sale_ends) + "</div>" : "") + "</td>" +
-        "<td>" + money(p.cost) + " → <b>" + money(p.price) + "</b></td>" +
+        "<td>" + money(p.cost) + " → <b>" + money(p.price) + "</b>" + (function () { var hd = parseFloat(String(p.hd || "").replace(/[$,]/g, "")), pr = parseFloat(String(p.price || "").replace(/[$,]/g, "")); return hd > 0 && pr > hd ? "<div class='psub warn' title='Home Depot sells this for less'>⚠️ Home Depot " + money(hd) + "</div>" : ""; })() + "</td>" +
         "<td class='" + (low ? "warn" : "pos") + "'>" + money(p.margin) + (low ? "<div class='psub warn'>Low margin – no promo</div>" : "") + "</td>" +
         "<td>" + money(p.install) + "</td>" +
         "<td class='fee'>" + (p.fee == null ? "—" : money(p.fee) + " <span class='psub'>(" + ((p.fee / (p.price + p.install)) * 100).toFixed(1) + "%)</span>") + "</td>" +

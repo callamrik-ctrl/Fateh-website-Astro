@@ -1,32 +1,32 @@
 ---
-// Big top slider on the shop home page: products ticked "Featured in top slider" in the sheet / admin panel.
-// Full width, one product per slide, slides right-to-left on its own. public/shop.js puts the slides in a new
-// random order on every visit and mixes the categories (faucet, toilet, vanity…) so the same type never sits together.
-import { money, catOf, photoUrl, shopLink, NO_PHOTO, shopProducts } from "../data/shopProducts.js";
+// Top slider on the shop home page (Dec 12, 2026): full-width strip with Fateh's home photo behind it and a
+// "coverflow" of product cards in front – one big card in the middle, smaller tilted cards at the sides.
+// Products = those ticked "Featured in top slider" in the sheet / admin panel. public/shop.js shuffles them on
+// every visit (categories mixed) and moves to the next card every 3 seconds.
+import { money, catOf, photoUrl, shopLink, NO_PHOTO, shopProducts, SITE } from "../data/shopProducts.js";
 let items = shopProducts.filter((p) => p.featured && p.photos.length);
-if (items.length < 4) items = shopProducts.filter((p) => p.photos.length).slice(0, 10);
-items = items.slice(0, 18);
+if (items.length < 5) items = shopProducts.filter((p) => p.photos.length).slice(0, 12);
+items = items.slice(0, 24);
 const clean = (n) => String(n).replace(/\s*\(FPE-[^)]+\)\s*$/, "");
+const bg = `${SITE}/assets/shop/shop-slider-bg-home-interior.webp`;
+const bgM = `${SITE}/assets/shop/shop-slider-bg-home-interior-mobile.webp`;
 ---
 {items.length > 0 && (
-  <section class="sx" aria-roledescription="carousel" aria-label="Featured products" data-slider>
-    <div class="sx-viewport">
-      <div class="sx-track" data-sx-track>
-        {items.map((p, i) => (
-          <a class="sx-slide" href={shopLink(p.slug)} data-cat={p.category} aria-roledescription="slide" aria-label={clean(p.name)}>
-            <span class="sx-text">
-              <span class="sx-cat">{catOf(p.category)?.name}</span>
-              <span class="sx-name">{clean(p.name)}</span>
-              <span class="sx-price"><strong data-live-price={p.slug}>{money(p.price)}</strong> <small>+ professional installation</small></span>
-              <span class="sx-btn">View &amp; book <span aria-hidden="true">→</span></span>
-            </span>
-            <span class="sx-img"><img src={p.photos[0] ? photoUrl(p, p.photos[0]) : NO_PHOTO} alt={clean(p.name)} loading={i < 2 ? "eager" : "lazy"} decoding="async" width="600" height="600" /></span>
-          </a>
-        ))}
-      </div>
-      <button type="button" class="sx-arrow sx-prev" data-sx-prev aria-label="Previous product">‹</button>
-      <button type="button" class="sx-arrow sx-next" data-sx-next aria-label="Next product">›</button>
+  <section class="sx" aria-roledescription="carousel" aria-label="Featured products" data-slider style={`--sx-bg:url('${bg}');--sx-bg-m:url('${bgM}')`}>
+    <div class="sx-stage" data-sx-track>
+      {items.map((p, i) => (
+        <a class="sx-card" href={shopLink(p.slug)} data-cat={p.category} aria-roledescription="slide" aria-label={clean(p.name)}>
+          <span class="sx-img"><img src={p.photos[0] ? photoUrl(p, p.photos[0]) : NO_PHOTO} alt={clean(p.name)} loading={i < 5 ? "eager" : "lazy"} decoding="async" width="400" height="400" /></span>
+          <span class="sx-info">
+            <span class="sx-cat">{catOf(p.category)?.name}</span>
+            <span class="sx-name">{clean(p.name)}</span>
+            <span class="sx-price"><strong data-live-price={p.slug}>{money(p.price)}</strong> <small>+ installation</small></span>
+          </span>
+        </a>
+      ))}
     </div>
+    <button type="button" class="sx-arrow sx-prev" data-sx-prev aria-label="Previous product">‹</button>
+    <button type="button" class="sx-arrow sx-next" data-sx-next aria-label="Next product">›</button>
     <div class="sx-dots" data-sx-dots></div>
   </section>
 )}
