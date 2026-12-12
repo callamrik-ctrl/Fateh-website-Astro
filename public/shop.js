@@ -46,24 +46,22 @@
   (function () {
     var form = document.querySelector(".sh-search"), inp = document.getElementById("shop-q");
     var panel = document.querySelector("[data-search-panel]"); if (!form || !inp || !panel) return;
-    var tiles = panel.querySelector("[data-search-tiles]"), res = panel.querySelector("[data-search-results]");
+    var res = panel.querySelector("[data-search-results]");
     var idx = []; try { idx = JSON.parse(document.getElementById("shop-search-index").textContent); } catch (e) {}
     var esc = function (t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; };
     var render = function () {
       var v = inp.value.trim().toLowerCase();
-      var lbl = panel.querySelector(".sh-panel-label");
-      if (!v) { res.hidden = true; tiles.hidden = false; if (lbl) lbl.hidden = false; return; }
-      if (lbl) lbl.hidden = true;
+      if (!v) { panel.hidden = true; res.hidden = true; return; }
       var hits = idx.filter(function (p) { return p.k.indexOf(v) > -1; }).slice(0, 6);
       res.innerHTML = hits.map(function (p) {
         return '<a class="sh-result" href="' + p.u + '">' + (p.i ? '<img src="' + p.i + '" alt="">' : '<span class="sh-result-ph"></span>') + '<span>' + esc(p.n) + '<small>' + esc(p.c) + '</small></span></a>';
       }).join("") + (hits.length ? "" : '<p class="sh-result-all">No products match. Try another word.</p>');
-      res.hidden = false; tiles.hidden = true;
+      res.hidden = false; panel.hidden = false;
     };
-    var open = function () { panel.hidden = false; render(); };
+    var open = function () { render(); };
     var close = function () { panel.hidden = true; };
     inp.addEventListener("focus", open);
-    inp.addEventListener("input", function () { panel.hidden = false; render(); });
+    inp.addEventListener("input", render);
     var xBtn = panel.querySelector("[data-panel-close]"); if (xBtn) xBtn.addEventListener("click", function () { close(); inp.blur(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") { close(); inp.blur(); } });
     document.addEventListener("click", function (e) { if (!form.contains(e.target)) close(); });
