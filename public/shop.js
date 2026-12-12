@@ -51,18 +51,21 @@
     var esc = function (t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; };
     var render = function () {
       var v = inp.value.trim().toLowerCase();
-      if (!v) { res.hidden = true; tiles.hidden = false; return; }
+      var lbl = panel.querySelector(".sh-panel-label");
+      if (!v) { res.hidden = true; tiles.hidden = false; if (lbl) lbl.hidden = false; return; }
+      if (lbl) lbl.hidden = true;
       var hits = idx.filter(function (p) { return p.k.indexOf(v) > -1; }).slice(0, 6);
       res.innerHTML = hits.map(function (p) {
         return '<a class="sh-result" href="' + p.u + '">' + (p.i ? '<img src="' + p.i + '" alt="">' : '<span class="sh-result-ph"></span>') + '<span>' + esc(p.n) + '<small>' + esc(p.c) + '</small></span></a>';
-      }).join("") + (hits.length ? "" : '<p class="sh-result-all">No products match. Try another word, or browse the categories below.</p>');
-      res.hidden = false; tiles.hidden = hits.length > 0;
+      }).join("") + (hits.length ? "" : '<p class="sh-result-all">No products match. Try another word.</p>');
+      res.hidden = false; tiles.hidden = true;
     };
     var open = function () { panel.hidden = false; render(); };
     var close = function () { panel.hidden = true; };
     inp.addEventListener("focus", open);
     inp.addEventListener("input", function () { panel.hidden = false; render(); });
-    panel.querySelector("[data-panel-close]").addEventListener("click", function () { close(); inp.blur(); });
+    var xBtn = panel.querySelector("[data-panel-close]"); if (xBtn) xBtn.addEventListener("click", function () { close(); inp.blur(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { close(); inp.blur(); } });
     document.addEventListener("click", function (e) { if (!form.contains(e.target)) close(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     form.addEventListener("submit", function () { close(); });
