@@ -36,7 +36,7 @@ const BK_COLOR_CANCELLED = '8';   // Google Calendar "Graphite" (grey): declined
 // Google Sheet that logs every booking (one row per booking, status kept up to date).
 // The service account must be an Editor on the sheet, and the Google Sheets API must be
 // enabled in its Google Cloud project. Empty = logging off. A failed log never blocks a booking.
-const BK_SHEET_ID  = '1uLvMSr-6OfiWMuWvZXQLhEAm8o_0cGfjysHmUu3pkPY'; // "Fateh Bookings Log" (owned by callamrik@gmail.com)
+const BK_SHEET_ID  = '1-pGIOwn7DVR7d_ABBLBDGLMioyaQmWXHtyQ6rPT9H5s'; // "Fateh Job Bookings Log" copy owned by info@fatehplumelec.com (moved from callamrik Dec 15, 2026)
 const BK_SHEET_TAB = 'Bookings';
 
 // ---------------- Twilio WhatsApp ----------------
