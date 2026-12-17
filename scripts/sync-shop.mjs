@@ -15,7 +15,7 @@ const slugify = (s) => String(s).toLowerCase().replace(/&/g, " ").replace(/[^a-z
 const deptSlug = (s) => ({ "bathroom": "bathroom", "kitchen": "kitchen", "electrical-lighting": "electrical", "electrical": "electrical" })[slugify(s)] || slugify(s);
 
 // fatehplumelec.com sometimes doesn't answer GitHub for a few seconds; try again before giving up.
-async function fetchRetry(url, opts, tries = 4) {
+async function fetchRetry(url, opts, tries = 5) {
   for (let i = 1; ; i++) {
     try { return await fetch(url, { ...opts, signal: AbortSignal.timeout(60000) }); }
     catch (e) {
@@ -43,7 +43,14 @@ async function getPhoto(id, url) {
 
 const prev = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : { products: [], categories: [] };
 const prevBySlug = Object.fromEntries(prev.products.map((p) => [p.slug, p]));
-const data = await getJson();
+let data;
+try { data = await getJson(); }
+catch (e) {
+  // GitHub sometimes can't reach fatehplumelec.com for a few minutes. Skip this run (nothing is changed);
+  // the next scheduled run tries again. Shown as a warning on the run instead of a failure email.
+  console.log(`::warning::Could not reach the shop sheet (${e.cause?.code || e.message}). Nothing changed; the next run will try again.`);
+  process.exit(0);
+}
 if (!data.ok) { console.log("Sheet not reachable, nothing changed:", data.error); process.exit(0); }
 const photosOk = !data.photo_error;
 if (!photosOk) console.log("Photos skipped (kept as they are):", data.photo_error);
