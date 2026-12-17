@@ -14,17 +14,29 @@ const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.a
 const slugify = (s) => String(s).toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const deptSlug = (s) => ({ "bathroom": "bathroom", "kitchen": "kitchen", "electrical-lighting": "electrical", "electrical": "electrical" })[slugify(s)] || slugify(s);
 
+// fatehplumelec.com sometimes doesn't answer GitHub for a few seconds; try again before giving up.
+async function fetchRetry(url, opts, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fetch(url, { ...opts, signal: AbortSignal.timeout(60000) }); }
+    catch (e) {
+      if (i >= tries) throw e;
+      console.log(`Could not reach ${url} (${e.cause?.code || e.message}), trying again in ${15 * i}s...`);
+      await new Promise((res) => setTimeout(res, 15000 * i));
+    }
+  }
+}
+
 async function getJson() {
   if (arg("--export")) return JSON.parse(fs.readFileSync(arg("--export"), "utf8"));
-  const r = await fetch(`${API}/export.php`, { headers: { "User-Agent": "fateh-shop-sync" } });
+  const r = await fetchRetry(`${API}/export.php`, { headers: { "User-Agent": "fateh-shop-sync" } });
   if (!r.ok) throw new Error(`export.php HTTP ${r.status}`);
   return r.json();
 }
 async function getPhoto(id, url) {
-  if (url) { const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 fateh-shop-sync" } }); if (!r.ok) throw new Error(`link ${url}: HTTP ${r.status}`); return Buffer.from(await r.arrayBuffer()); }
+  if (url) { const r = await fetchRetry(url, { headers: { "User-Agent": "Mozilla/5.0 fateh-shop-sync" } }); if (!r.ok) throw new Error(`link ${url}: HTTP ${r.status}`); return Buffer.from(await r.arrayBuffer()); }
   const dir = arg("--photos");
   if (dir && fs.existsSync(path.join(dir, id))) return fs.readFileSync(path.join(dir, id));
-  const r = await fetch(`${API}/photo.php?id=${encodeURIComponent(id)}`, { headers: { "User-Agent": "fateh-shop-sync" } });
+  const r = await fetchRetry(`${API}/photo.php?id=${encodeURIComponent(id)}`, { headers: { "User-Agent": "fateh-shop-sync" } });
   if (!r.ok) throw new Error(`photo ${id}: HTTP ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
