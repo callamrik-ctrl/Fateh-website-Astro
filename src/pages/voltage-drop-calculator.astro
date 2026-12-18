@@ -1,0 +1,51 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "How much voltage drop is allowed in Canada?", answer: "CEC Rule 8-102 allows up to 3% on a feeder or a branch circuit, and 5% in total from the supply to the furthest point of use. This voltage drop calculator checks the 3% or 5% limit you choose." },
+  { question: "Which length do I enter, one way or both ways?", answer: "Enter the one-way length, from the panel to the load. The calculator counts the wire going out and coming back for you." },
+  { question: "Which load in amps should I use?", answer: "Use the real load the circuit will carry. If you don't know it, many electricians use 80% of the breaker rating, for example 16 A on a 20 A circuit." },
+  { question: "Does a bigger wire size fix voltage drop?", answer: "Yes. A bigger wire has less resistance, so less voltage is lost. The calculator shows the smallest wire that stays within your limit. That wire must still be big enough for the breaker and the load." },
+];
+---
+
+<CalculatorPage
+  id="vd"
+  title="Voltage Drop Calculator Canada (CEC 8-102) | Fateh Electric"
+  description="Free voltage drop calculator for copper and aluminum wire. Single or three phase, metres or feet, checked against the CEC 3% and 5% limits."
+  h1="Voltage Drop Calculator"
+  intro="This free <strong>voltage drop calculator</strong> shows how many volts you lose on a long run of copper or aluminum wire, single or three phase. It checks the result against the Canadian Electrical Code limits of 3% and 5%, and tells you the smallest wire that passes."
+  faqs={faqs}
+  howTitle="How the voltage drop is worked out"
+  howItems={[
+    "<strong>Single phase:</strong> voltage drop = 2 × amps × wire resistance × one-way length.",
+    "<strong>Three phase:</strong> voltage drop = 1.732 × amps × wire resistance × one-way length.",
+    "<strong>Wire resistance</strong> is the published DC resistance of the conductor at 75 °C. Long runs of large wire on AC can drop a little more, so leave some room.",
+  ]}
+>
+  <form data-calc="vd" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. Wire</legend>
+      <div class="calc-row">
+        <label>Wire metal<select name="metal"><option value="cu">Copper</option><option value="al">Aluminum</option></select></label>
+        <label>Wire size<select name="size"></select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Circuit</legend>
+      <div class="calc-row">
+        <label>System<select name="phase"><option value="1">Single phase (house, 120/240 V)</option><option value="3">Three phase (208 V or 600 V)</option></select></label>
+        <label>Voltage <small>volts</small><input name="volts" type="number" inputmode="decimal" min="0" value="120" /></label>
+      </div>
+      <div class="calc-row">
+        <label>Load <small>amps</small><input name="amps" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 16" /></label>
+        <label>Allowed drop<select name="limit"><option value="3">3% (one feeder or branch circuit)</option><option value="5">5% (total, supply to load)</option></select></label>
+      </div>
+      <div class="calc-row">
+        <label>One-way length <small>panel to load</small><input name="length" type="number" inputmode="decimal" min="0" placeholder="e.g. 30" /></label>
+        <label>Length unit<select name="lengthUnit"><option value="m">Metres</option><option value="ft">Feet</option></select></label>
+      </div>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

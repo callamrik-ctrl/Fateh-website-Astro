@@ -1,0 +1,115 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "What size electrical service does my house need?", answer: "It depends on the floor area and the big electric loads: heating, air conditioning, range, dryer, water heater, hot tub and EV charger. This electrical load calculator follows CEC Rule 8-200 and rounds up to the next standard size: 100 A, 125 A, 200 A and so on. Most houses of 80 m² or more need at least 100 A." },
+  { question: "Is the basement counted in the load calculation?", answer: "Yes. Under Rule 8-110, a basement more than 1.8 m high counts at 75% of its floor area. Ground and upper floors count at 100%." },
+  { question: "Can I add an EV charger without upgrading my panel?", answer: "Often yes. If an EV energy management system (EVEMS) controls the charger, Rule 8-106(11) lets you leave the charger out of the calculated load, because the system keeps the total load within the service rating. Tick the energy management box to see the result both ways." },
+  { question: "What is Ontario Table 39?", answer: "It is an Ontario amendment (Rule 4-004 26) that allows smaller service conductors for a single dwelling when the conductors have 90 °C insulation. For example, a 200 A service can use 2/0 copper or 4/0 aluminum. Your inspector has the final word." },
+];
+---
+
+<CalculatorPage
+  id="load"
+  title="Electrical Load Calculator Ontario (CEC 8-200) | Fateh Electric"
+  description="Free electrical load calculator for Ontario homes. Find the minimum service size by CEC Rule 8-200, with copper and aluminum service wire sizes."
+  h1="Electrical Load Calculator for Ontario Homes"
+  intro="Use this free <strong>electrical load calculator</strong> to find the minimum service size for a single house. It follows CEC Rule 8-200 and shows the copper and aluminum service wire sizes, including Ontario Table 39. Built for contractors and homeowners planning an EV charger, a heat pump or a panel upgrade."
+  faqs={faqs}
+  howTitle="How this load calculation works"
+  howItems={[
+    "<strong>Basic load:</strong> 5000 W for the first 90 m² of living area, plus 1000 W for each extra 90 m² or part of it.",
+    "<strong>Heating and cooling:</strong> electric heaters count 100% for the first 10 kW and 75% after that. A furnace and air conditioning count 100%. If they can never run at the same time, only the larger one counts.",
+    "<strong>Range:</strong> 6000 W, plus 40% of anything over 12 kW.",
+    "<strong>Tankless water heater, hot tub, pool heater and EV charger:</strong> 100%.",
+    "<strong>Other loads over 1500 W</strong> (dryer, tank water heater, sauna): 25% each when there is an electric range. With no electric range, the first 6000 W counts 100% and the rest 25%.",
+    "<strong>Minimum:</strong> 100 A for houses of 80 m² or more (not counting the basement), 60 A for smaller ones.",
+  ]}
+>
+  <form data-calc="load" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. House size</legend>
+      <div class="calc-row">
+        <label>Area unit
+          <select name="areaUnit"><option value="m2">Square metres (m²)</option><option value="ft2">Square feet (ft²)</option></select>
+        </label>
+      </div>
+      <div class="calc-row">
+        <label>Main floors <small>ground floor plus upper floors</small><input name="mainArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 150" /></label>
+        <label>Basement <small>if more than 1.8 m (5 ft 11 in) high, else 0</small><input name="basementArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 100" /></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Heating and cooling</legend>
+      <p class="calc-help">Leave a box at 0 if you heat with gas.</p>
+      <div class="calc-row">
+        <label>Electric heaters <small>baseboard, wall, in-floor: total kW</small><input name="baseboardKw" type="number" inputmode="decimal" min="0" step="0.5" value="0" /></label>
+        <label>Electric furnace or duct heater <small>kW</small><input name="furnaceKw" type="number" inputmode="decimal" min="0" step="0.5" value="0" /></label>
+      </div>
+      <div class="calc-row">
+        <label>Air conditioner or heat pump <small>watts (amps × 240 if you only know amps)</small><input name="acW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+      </div>
+      <label class="calc-check"><input type="checkbox" name="interlocked" /> <span>Heating and cooling are interlocked (they can never run at the same time)</span></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. Appliances</legend>
+      <div class="calc-row">
+        <label>Cooking
+          <select name="cooking"><option value="electric">Electric range or stove</option><option value="none">Gas range, or no range</option></select>
+        </label>
+        <label data-show-when="cooking=electric">Range rating <small>kW, on the nameplate</small><input name="rangeKw" type="number" inputmode="decimal" min="0" step="0.5" value="12" /></label>
+      </div>
+      <div class="calc-row">
+        <label>Water heater
+          <select name="waterHeater"><option value="gas">Gas water heater, or none</option><option value="tank">Electric tank water heater</option><option value="tankless">Electric tankless water heater</option></select>
+        </label>
+        <label data-show-when="waterHeater=tank|tankless">Water heater rating <small>watts</small><input name="waterW" type="number" inputmode="numeric" min="0" step="100" value="3000" /></label>
+      </div>
+      <label class="calc-check"><input type="checkbox" name="dryer" checked /> <span>Electric clothes dryer (untick for a gas dryer)</span></label>
+      <div class="calc-row" data-show-when="dryer=on">
+        <label>Dryer rating <small>watts</small><input name="dryerW" type="number" inputmode="numeric" min="0" step="100" value="5000" /></label>
+      </div>
+      <div class="calc-row">
+        <label>Hot tub or spa <small>watts, 0 if none</small><input name="spaW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+        <label>Electric pool heater <small>watts, 0 if none</small><input name="poolW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>4. EV charger</legend>
+      <div class="calc-row">
+        <label>EV charger
+          <select name="ev">
+            <option value="0">No EV charger</option>
+            <option value="7680">32 A charger on a 40 A breaker (7680 W)</option>
+            <option value="9600">40 A charger on a 50 A breaker (9600 W)</option>
+            <option value="11520">48 A charger on a 60 A breaker (11 520 W)</option>
+            <option value="custom">Other size</option>
+          </select>
+        </label>
+        <label data-show-when="ev=custom">EV charger rating <small>watts</small><input name="evCustomW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+      </div>
+      <label class="calc-check" data-show-when="ev=7680|9600|11520|custom"><input type="checkbox" name="evems" /> <span>The charger is controlled by an energy management system (EVEMS)</span></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>5. Other loads over 1500 W</legend>
+      <p class="calc-help">For example a second range, a sauna, a garage heater or a workshop machine.</p>
+      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Sauna" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
+      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Second range" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
+      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Garage heater" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>6. Compare with your service (optional)</legend>
+      <div class="calc-row">
+        <label>Existing service
+          <select name="existing"><option value="">Don't compare</option><option value="60">60 A</option><option value="100">100 A</option><option value="125">125 A</option><option value="150">150 A</option><option value="200">200 A</option></select>
+        </label>
+      </div>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

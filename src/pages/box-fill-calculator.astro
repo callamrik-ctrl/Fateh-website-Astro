@@ -1,0 +1,94 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "How do you count wires for box fill?", answer: "Count every insulated wire that comes into the box and is connected, and every wire that passes straight through. Wires that start and end inside the box (pigtails and jumpers) and bare bonding wires are not counted. This box fill calculator follows CEC Rule 12-3034." },
+  { question: "How much space does a switch or receptacle take?", answer: "Each switch, receptacle or other device on one strap counts as two wires of the largest size in the box. A fixture stud or hickey counts as one. Each pair of wire connectors (marrettes) counts as one." },
+  { question: "How many No. 14 wires fit in a 4 inch octagon box?", answer: "A 4 × 1-1/2 in. octagon box (245 mL) holds up to 10 No. 14 or 8 No. 12 conductors, before you take off space for devices, studs and connectors." },
+  { question: "What if my box is not on the list?", answer: "Choose \"Other box\" and type the volume stamped inside the box in mL. If you add an extension ring, plaster ring or raised cover, add its marked volume too." },
+];
+
+const boxes = [
+  { id: "dev-2", name: "Device box", size: "3 × 2 × 2 in.", ml: 163, shape: "device" },
+  { id: "dev-25", name: "Device box", size: "3 × 2 × 2-1/2 in.", ml: 204, shape: "device" },
+  { id: "dev-3", name: "Device box", size: "3 × 2 × 3 in.", ml: 245, shape: "device" },
+  { id: "oct-15", name: "Octagon box", size: "4 × 1-1/2 in.", ml: 245, shape: "octagon" },
+  { id: "oct-21", name: "Octagon box", size: "4 × 2-1/8 in.", ml: 344, shape: "octagon" },
+  { id: "sq-15", name: "4 in. square box", size: "1-1/2 in. deep", ml: 344, shape: "square" },
+  { id: "sq-21", name: "4 in. square box", size: "2-1/8 in. deep", ml: 491, shape: "square" },
+  { id: "sq11-15", name: "4-11/16 in. square box", size: "1-1/2 in. deep", ml: 491, shape: "square-large" },
+  { id: "sq11-21", name: "4-11/16 in. square box", size: "2-1/8 in. deep", ml: 688, shape: "square-large" },
+  { id: "round-05", name: "Round pancake box", size: "4 × 1/2 in.", ml: 81, shape: "round" },
+  { id: "custom", name: "Other box", size: "type the mL on the box", ml: null, shape: "custom" },
+];
+const wires = [["14", 0], ["12", 0], ["10", 0], ["8", 0], ["6", 0]];
+const counts = [["devices", "Switches or receptacles", "each counts as 2 wires"], ["connectors", "Wire connectors (marrettes)", "every 2 count as 1 wire"], ["studs", "Fixture studs or hickeys", "each counts as 1 wire"]];
+---
+
+<CalculatorPage
+  id="box"
+  title="Box Fill Calculator Canada (CEC 12-3034) | Fateh Electric"
+  description="Free box fill calculator for Canadian electrical boxes. Pick the box from pictures, count the wires and devices, and see if it fits by CEC Rule 12-3034."
+  h1="Box Fill Calculator"
+  intro="Use this free <strong>box fill calculator</strong> to check if your wires, switches and connectors fit in an electrical box. Pick the box from the pictures, count what goes inside, and see the result right away. It follows CEC Rule 12-3034 and Tables 22 and 23."
+  faqs={faqs}
+  howTitle="How box fill is worked out"
+  howItems={[
+    "<strong>Space per wire (CEC Table 22):</strong> No. 14 24.6 mL, No. 12 28.7 mL, No. 10 36.9 mL, No. 8 45.1 mL, No. 6 73.7 mL.",
+    "<strong>Devices:</strong> each switch or receptacle counts as 2 wires of the largest size in the box.",
+    "<strong>Fixture studs or hickeys:</strong> 1 wire each. <strong>Wire connectors:</strong> 1 wire for every 2.",
+    "<strong>Deep devices:</strong> a device deeper than 2.54 cm takes 32 mL for each extra centimetre.",
+    "<strong>Not counted:</strong> bare bonding wires, pigtails that stay inside the box, cable clamps and box connectors.",
+  ]}
+>
+  <form data-calc="box" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. Pick the box</legend>
+      <div class="calc-boxes" role="radiogroup" aria-label="Box type">
+        {boxes.map((b) => (
+          <label class="calc-box-pick">
+            <input type="radio" name="box" value={b.id} checked={b.id === "oct-15"} />
+            <span class="calc-box-pic" aria-hidden="true">
+              {b.shape === "device" && (<svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="3" class="s" /><rect x="24" y="12" width="16" height="40" rx="2" class="f" /><circle cx="32" cy="9.5" r="1.8" class="d" /><circle cx="32" cy="54.5" r="1.8" class="d" /><circle cx="32" cy="26" r="4" class="k" /><circle cx="32" cy="38" r="4" class="k" /></svg>)}
+              {b.shape === "octagon" && (<svg viewBox="0 0 64 64"><polygon points="22,6 42,6 58,22 58,42 42,58 22,58 6,42 6,22" class="s" /><polygon points="25,13 39,13 51,25 51,39 39,51 25,51 13,39 13,25" class="f" /><circle cx="32" cy="32" r="5" class="k" /><circle cx="17" cy="32" r="2" class="d" /><circle cx="47" cy="32" r="2" class="d" /></svg>)}
+              {b.shape === "square" && (<svg viewBox="0 0 64 64"><rect x="9" y="9" width="46" height="46" rx="3" class="s" /><rect x="15" y="15" width="34" height="34" rx="2" class="f" /><circle cx="15" cy="15" r="2" class="d" /><circle cx="49" cy="49" r="2" class="d" /><circle cx="32" cy="32" r="5" class="k" /></svg>)}
+              {b.shape === "square-large" && (<svg viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="3" class="s" /><rect x="11" y="11" width="42" height="42" rx="2" class="f" /><circle cx="11" cy="11" r="2" class="d" /><circle cx="53" cy="53" r="2" class="d" /><circle cx="26" cy="32" r="5" class="k" /><circle cx="40" cy="32" r="5" class="k" /></svg>)}
+              {b.shape === "round" && (<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="s" /><circle cx="32" cy="32" r="19" class="f" /><circle cx="14" cy="32" r="2" class="d" /><circle cx="50" cy="32" r="2" class="d" /><circle cx="32" cy="32" r="4" class="k" /></svg>)}
+              {b.shape === "custom" && (<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="4" class="s dash" /><text x="32" y="38" text-anchor="middle" class="t">mL</text></svg>)}
+            </span>
+            <span class="calc-box-name">{b.name}</span>
+            <span class="calc-box-size">{b.size}</span>
+            {b.ml && <span class="calc-box-ml">{b.ml} mL</span>}
+          </label>
+        ))}
+      </div>
+      <div class="calc-row" data-custom-box hidden>
+        <label>Box volume <small>mL, stamped inside the box</small><input name="customMl" type="number" inputmode="decimal" min="0" placeholder="e.g. 300" /></label>
+      </div>
+      <div class="calc-row">
+        <label>Extension ring, plaster ring or raised cover <small>mL marked on it, 0 if none</small><input name="extraMl" type="number" inputmode="decimal" min="0" value="0" /></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Insulated wires in the box</legend>
+      <p class="calc-help">Count each insulated wire that comes in and is connected, and each wire that passes through. Don't count bare bonding wires or pigtails.</p>
+      <div class="calc-grid-3">
+        {wires.map(([s, v]) => (
+          <label>No. {s} AWG<span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less No. ${s}`}>−</button><input name={`w${s}`} type="number" inputmode="numeric" min="0" value={v} /><button type="button" data-step="1" aria-label={`One more No. ${s}`}>+</button></span></label>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>3. Devices and fittings</legend>
+      <div class="calc-grid-3">
+        {counts.map(([n, l, h]) => (
+          <label>{l} <small>{h}</small><span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${l}`}>−</button><input name={n} type="number" inputmode="numeric" min="0" value="0" /><button type="button" data-step="1" aria-label={`One more: ${l}`}>+</button></span></label>
+        ))}
+      </div>
+      <div class="calc-row">
+        <label>Extra depth of deep devices <small>cm past 2.54 cm, all devices together, 0 if none</small><input name="deepCm" type="number" inputmode="decimal" min="0" step="0.1" value="0" /></label>
+      </div>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

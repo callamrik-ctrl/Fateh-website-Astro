@@ -1,0 +1,40 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "What size drain pipe do I need for a bathroom?", answer: "A full bathroom with a tank toilet is 6 fixture units. A drain that serves a toilet must be at least 3 inches, and a 3 inch drain at 1/4 inch per foot can take 27 fixture units. That is enough for about four full bathrooms on one drain." },
+  { question: "What slope should a drain pipe have?", answer: "Most house drains are run at 1 in 50, which is 1/4 inch per foot. Larger pipes can run at 1 in 100 (1/8 inch per foot). A steeper slope lets the same pipe carry more fixture units." },
+  { question: "What is the difference between a drain and a stack?", answer: "A drain runs flat (with slope) under the floor or in the ceiling. A stack runs up and down through the floors. A stack can carry more fixture units than a horizontal drain of the same size, but each floor has its own limit." },
+  { question: "Where do I get the fixture unit total?", answer: "Use our plumbing fixture unit calculator. Add the fixtures, and it gives you the total to use here." },
+];
+---
+
+<CalculatorPage
+  id="drain"
+  title="Drain Pipe Size Calculator Ontario | Fateh Plumbing"
+  description="Free drain pipe size calculator. Enter fixture units and slope to get the minimum horizontal drain and stack size from the Ontario Building Code tables."
+  h1="Drain Pipe Size Calculator"
+  intro="This free <strong>drain pipe size calculator</strong> gives the minimum size for a horizontal drain and a soil or waste stack. Enter the total fixture units and the slope, and it checks the Ontario Building Code tables 7.4.10.6, 7.4.10.7 and 7.4.10.8 for you."
+  faqs={faqs}
+  howTitle="Pipe size limits used"
+  howItems={[
+    "<strong>Small horizontal drains (OBC 7.4.10.7):</strong> 1-1/4 in. up to 2 FU, 1-1/2 in. up to 4 FU, 2 in. up to 6 FU.",
+    "<strong>3 in. and larger horizontal drains (OBC 7.4.10.8):</strong> 3 in. takes 27 FU at 1 in 50; 4 in. takes 180 FU at 1 in 100 and 240 FU at 1 in 50.",
+    "<strong>Stacks (OBC 7.4.10.6):</strong> 2 in. up to 24 FU, 3 in. up to 102 FU, 4 in. up to 540 FU.",
+  ]}
+>
+  <form data-calc="drain" class="calc-form" novalidate>
+    <fieldset>
+      <legend>Drain details</legend>
+      <div class="calc-row">
+        <label>Total fixture units <small>FU on this drain</small><input name="fu" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 21.5" /></label>
+        <label>Slope<select name="slope"><option value="1/100">1 in 100 (1/8 in. per foot)</option><option value="1/50" selected>1 in 50 (1/4 in. per foot)</option><option value="1/25">1 in 25 (1/2 in. per foot)</option></select></label>
+      </div>
+      <div class="calc-row">
+        <label>Does a toilet drain into it?<select name="toilet"><option value="yes">Yes</option><option value="no">No</option></select></label>
+      </div>
+      <p class="calc-help">Don't have the total? Use the <a class="calc-link-blue" href="plumbing-fixture-unit-calculator.html">plumbing fixture unit calculator</a> first.</p>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

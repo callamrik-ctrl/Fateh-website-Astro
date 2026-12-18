@@ -1,0 +1,59 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "What size water heater do I need for a family of four?", answer: "Most families of four use about 60 to 70 US gallons of hot water in their busiest hour, for example three showers and some dishes. A 40 or 50 gallon gas tank, or a 60 gallon electric tank, usually covers that. This water heater size calculator works it out from your own morning routine." },
+  { question: "What is the first-hour rating?", answer: "The first-hour rating is how many gallons of hot water a full tank can give in one hour. It is printed on the EnerGuide or maker label. Pick a heater whose first-hour rating is at least your peak hour number." },
+  { question: "How do I size a tankless water heater?", answer: "Add the flow of everything that will run at the same time, then check how much the heater must warm the water. In Ontario winters, cold water can come in at 5 °C or colder, so a tankless heater has to work much harder in January than in July." },
+  { question: "Is an electric tankless water heater a good idea?", answer: "For a whole house it often needs 30 kW or more, which can mean a service upgrade. A gas tankless heater, a tank, or a heat pump water heater is usually the easier choice." },
+];
+const peak = [["showers", "Showers", "about 20 US gal each", 2], ["shaves", "Shaves at the sink", "about 2 US gal each", 0], ["sinks", "Hand dishwashing or food prep", "about 3 US gal each", 1], ["dishwasher", "Dishwasher loads", "about 7 US gal each", 0], ["washerTop", "Top-load washer, hot or warm", "about 25 US gal each", 0], ["washerFront", "Front-load washer, hot or warm", "about 15 US gal each", 0]];
+const simul = [["sShower", "Showers", 0], ["sBathSink", "Bathroom sinks", 0], ["sKitchen", "Kitchen sink", 0], ["sTub", "Bathtub filling", 0], ["sDish", "Dishwasher", 0], ["sWasher", "Clothes washer", 0]];
+---
+
+<CalculatorPage
+  id="heater"
+  title="Water Heater Size Calculator Ontario | Fateh Plumbing"
+  description="Free water heater size calculator. Find your peak hour hot water use, the first-hour rating to look for, and tankless flow and power for Ontario homes."
+  h1="Water Heater Size Calculator"
+  intro="Use this free <strong>water heater size calculator</strong> to pick the right tank or tankless heater for your home. Enter your busiest hour of hot water use to get the first-hour rating and a typical tank size, and add the fixtures that run together to size a tankless unit for an Ontario winter."
+  faqs={faqs}
+  howTitle="How the water heater size is worked out"
+  howItems={[
+    "<strong>Peak hour:</strong> adds up the hot water used in your busiest hour, using average amounts per use.",
+    "<strong>Tank heaters:</strong> choose one whose first-hour rating is at least the peak hour number. The typical tank sizes shown are a starting point.",
+    "<strong>Tankless:</strong> flow needed × temperature rise. Gas output in BTU/h = 500 × US gpm × rise in °F.",
+  ]}
+>
+  <form data-calc="heater" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. Your busiest hour of hot water</legend>
+      <p class="calc-help">Think of a busy morning: how many times is each one used in that one hour?</p>
+      <div class="calc-fixtures">
+        {peak.map(([n, l, h, v]) => (
+          <div class="calc-fixture">
+            <span class="calc-fixture-name">{l} <small>{h}</small></span>
+            <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${l}`}>−</button><input name={n} type="number" inputmode="numeric" min="0" value={v} aria-label={l} /><button type="button" data-step="1" aria-label={`One more: ${l}`}>+</button></span>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Tankless only: what runs at the same time?</legend>
+      <p class="calc-help">Leave at 0 if you want a tank heater.</p>
+      <div class="calc-fixtures">
+        {simul.map(([n, l, v]) => (
+          <div class="calc-fixture">
+            <span class="calc-fixture-name">{l}</span>
+            <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${l}`}>−</button><input name={n} type="number" inputmode="numeric" min="0" value={v} aria-label={l} /><button type="button" data-step="1" aria-label={`One more: ${l}`}>+</button></span>
+          </div>
+        ))}
+      </div>
+      <div class="calc-row">
+        <label>Cold water coming in <small>°C, about 5 in an Ontario winter</small><input name="inletC" type="number" inputmode="decimal" value="5" /></label>
+        <label>Hot water going out <small>°C, usually 49</small><input name="outletC" type="number" inputmode="decimal" value="49" /></label>
+      </div>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

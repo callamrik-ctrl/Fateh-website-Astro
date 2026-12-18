@@ -1,0 +1,117 @@
+---
+// Shared layout for every calculator page (electrical and plumbing).
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "./SiteHeader.astro";
+import SiteFooter from "./SiteFooter.astro";
+import { calculators } from "../data/calculators.js";
+
+const { id, title, description, h1, intro, faqs = [], howTitle, howItems = [] } = Astro.props;
+const calc = calculators.find((c) => c.id === id);
+const trade = calc.trade; // "electrical" | "plumbing"
+const canonical = `https://fatehplumelec.com/${calc.slug}.html`;
+const tradeLabel = trade === "electrical" ? "Electrical calculator" : "Plumbing calculator";
+const linkClass = (t) => (t === "electrical" ? "calc-link-red" : "calc-link-blue");
+const others = calculators.filter((c) => c.id !== id);
+
+const appSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: calc.name,
+  url: canonical,
+  description,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any (runs in the web browser)",
+  isAccessibleForFree: true,
+  inLanguage: "en-CA",
+  provider: { "@type": "Organization", name: "Fateh Plumbing & Electric", url: "https://fatehplumelec.com/", telephone: "+1-647-980-9211" },
+};
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })),
+};
+const crumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://fatehplumelec.com/" },
+    { "@type": "ListItem", position: 2, name: "Calculators", item: "https://fatehplumelec.com/calculators.html" },
+    { "@type": "ListItem", position: 3, name: calc.name, item: canonical },
+  ],
+};
+const schemas = [JSON.stringify(appSchema), JSON.stringify(crumbSchema), JSON.stringify(faqSchema)];
+---
+
+<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} stylesheets={["/calc/calc.css?v=20261218"]} bodyClass={`calc-body calc-${trade}`}>
+  <SiteHeader />
+
+  <main class={`calc-hero calc-hero-${trade}`}>
+    <p class="eyebrow">{tradeLabel}</p>
+    <h1>{h1}</h1>
+    <p class="calc-intro" set:html={intro} />
+  </main>
+
+  <section class="calc-wrap" aria-label={calc.name}>
+    <div class="calc-card">
+      <slot />
+    </div>
+    <aside class="calc-side">
+      <div class="calc-result-card" aria-live="polite">
+        <p class="calc-result-title">Your result</p>
+        <div id="calc-result"><p class="calc-empty">Fill in the form to see the result.</p></div>
+        <button type="button" id="calc-email-open" class="button calc-email-btn" hidden>Email me this result</button>
+      </div>
+      <p class="calc-disclaimer">Estimate only. Final sizing must be confirmed by a licensed contractor, your permit and the inspector. Fateh Plumbing &amp; Electric gives no guarantee and accepts no liability for how these results are used. <a href="disclaimer.html">Disclaimer</a></p>
+      <p class="calc-ad">Need it done? <a href="contact.html">Contact Fateh Plumbing &amp; Electric</a> or call <a href="tel:+16479809211">647-980-9211</a>.</p>
+    </aside>
+  </section>
+
+  {howItems.length > 0 && (
+    <section class="calc-how">
+      <h2>{howTitle}</h2>
+      <ul>{howItems.map((item) => <li set:html={item} />)}</ul>
+    </section>
+  )}
+
+  <section class="band faq calc-faq">
+    <div class="section-heading">
+      <p class="eyebrow">Questions</p>
+      <h2>{calc.name}: common questions</h2>
+    </div>
+    {faqs.map((faq) => <details><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}
+  </section>
+
+  <section class="calc-more">
+    <h2>More free calculators</h2>
+    <ul class="calc-more-list">
+      {others.map((c) => <li><a class={linkClass(c.trade)} href={`${c.slug}.html`}>{c.name}</a><span>{c.short}</span></li>)}
+    </ul>
+    <p><a class="calc-link-blue" href="calculators.html">All plumbing and electrical calculators</a></p>
+  </section>
+
+  <dialog id="calc-email" class="calc-dialog" aria-labelledby="calc-email-title">
+    <form method="dialog" novalidate>
+      <h2 id="calc-email-title">Email me this result</h2>
+      <p class="calc-dialog-note">We will send a PDF of this result to your email.</p>
+      <label>Name <input name="name" autocomplete="name" maxlength="80" required /></label>
+      <label>Email <input name="email" type="email" autocomplete="email" maxlength="120" required /></label>
+      <label class="calc-check"><input type="checkbox" name="optin" /> <span>Yes, send me occasional plumbing and electrical tips and offers from Fateh Plumbing &amp; Electric. I can unsubscribe at any time.</span></label>
+      <input class="calc-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <p class="calc-email-msg" data-email-msg role="status"></p>
+      <div class="calc-dialog-actions">
+        <button type="submit" class="button">Send</button>
+        <button type="button" class="button secondary" data-email-close>Cancel</button>
+      </div>
+      <p class="calc-dialog-small">Fateh Plumbing &amp; Electric, 5 Loomis Rd, Brampton, ON L7A 4X9, info@fatehplumelec.com. See our <a href="privacy-policy.html">privacy policy</a>.</p>
+    </form>
+    <div data-email-done hidden class="calc-dialog-done">
+      <h2>Sent</h2>
+      <p>Your result is on its way to <strong data-email-to></strong>. Check your spam folder if you don't see it in a few minutes.</p>
+      <button type="button" class="button" data-email-close>Close</button>
+    </div>
+  </dialog>
+
+  <SiteFooter />
+  <script is:inline src="/calc/calc-core.js?v=20261218"></script>
+  <script is:inline src="/calc/calc-ui.js?v=20261218"></script>
+</BaseLayout>

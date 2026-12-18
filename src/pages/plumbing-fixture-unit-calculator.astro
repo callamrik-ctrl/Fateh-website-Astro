@@ -1,0 +1,54 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+import { createRequire } from "node:module";
+
+// Same fixture list the calculator uses in the browser
+const require = createRequire(import.meta.url);
+const FatehCalc = require(process.cwd() + "/public/calc/calc-core.js");
+
+const fixtures = FatehCalc.data.FIXTURES;
+const faqs = [
+  { question: "What is a plumbing fixture unit?", answer: "A fixture unit (FU) is a number the Ontario Building Code gives each fixture to show how much water it sends down the drain. A toilet with a tank is 4 FU, a bathroom sink is 1, and a bathtub or shower is 1.5. Adding them up tells you how big the drain pipe must be." },
+  { question: "What is a bathroom group?", answer: "A bathroom group is a toilet, a bathroom sink and a bathtub or shower in the same room. Instead of adding them one by one, the code counts the whole group as 6 FU when the toilet has a tank." },
+  { question: "How many fixture units can a 3 inch drain take?", answer: "A 3 inch horizontal drain can take 27 FU at a slope of 1 in 50 (1/4 inch per foot), and 36 FU at 1 in 25. A 3 inch stack can take up to 102 FU in total." },
+  { question: "Does the dishwasher count if it drains through the sink?", answer: "No. Under the Ontario Building Code, a home dishwasher that drains through the kitchen sink or a garbage grinder adds no load of its own. Only count it when it has its own drain." },
+];
+---
+
+<CalculatorPage
+  id="fixtures"
+  title="Plumbing Fixture Unit Calculator Ontario | Fateh Plumbing"
+  description="Free plumbing fixture unit calculator based on the Ontario Building Code. Add your fixtures, get total drainage fixture units and the drain and stack size."
+  h1="Plumbing Fixture Unit Calculator"
+  intro="This free <strong>plumbing fixture unit calculator</strong> adds up the drainage fixture units for a house, basement or small building using Ontario Building Code Table 7.4.9.3. Tap in how many of each fixture you have, and see the total load and the drain and stack size it needs."
+  faqs={faqs}
+  howTitle="How the fixture units are counted"
+  howItems={[
+    "Each fixture gets the hydraulic load from OBC Table 7.4.9.3, and the loads are added up.",
+    "<strong>Horizontal drain size</strong> comes from OBC Table 7.4.10.7 (under 3 in.) and Table 7.4.10.8 (by slope).",
+    "<strong>Stack size</strong> comes from OBC Table 7.4.10.6.",
+    "A drain that carries a toilet is never smaller than 3 in.",
+  ]}
+>
+  <form data-calc="fixtures" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. Fixtures</legend>
+      <p class="calc-help">Use "Bathroom group" for a full bathroom, or add the toilet, sink and tub one by one. Don't count the same fixture twice.</p>
+      <div class="calc-fixtures">
+        {fixtures.map((f) => (
+          <div class="calc-fixture">
+            <span class="calc-fixture-name">{f.name} <small>{f.fu} FU</small></span>
+            <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${f.name}`}>−</button><input name={`f_${f.id}`} type="number" inputmode="numeric" min="0" value="0" aria-label={f.name} /><button type="button" data-step="1" aria-label={`One more: ${f.name}`}>+</button></span>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Drain slope</legend>
+      <div class="calc-row">
+        <label>Slope of the horizontal drain<select name="slope"><option value="1/100">1 in 100 (1/8 in. per foot)</option><option value="1/50" selected>1 in 50 (1/4 in. per foot)</option><option value="1/25">1 in 25 (1/2 in. per foot)</option></select></label>
+      </div>
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

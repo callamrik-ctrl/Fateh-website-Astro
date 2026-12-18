@@ -1,0 +1,49 @@
+---
+import CalculatorPage from "../components/CalculatorPage.astro";
+
+const faqs = [
+  { question: "How full can a conduit be?", answer: "CEC Table 8 allows 53% of the inside area for one wire, 31% for two wires, and 40% for three or more wires. This conduit fill calculator uses those limits." },
+  { question: "What is the difference between T90 Nylon and RW90?", answer: "T90 Nylon (also sold as TWN75 or THHN/THWN-2) has a thin nylon jacket, so it is smaller. RW90 XLPE has thicker insulation and takes more room, so fewer fit in the same conduit." },
+  { question: "Do I count the bonding wire?", answer: "Yes. Every wire inside the conduit takes up space, including an insulated or bare bonding conductor. Add it as one more wire." },
+  { question: "What are the metric conduit sizes?", answer: "Canadian conduit uses metric trade sizes: 16 is 1/2 inch, 21 is 3/4 inch, 27 is 1 inch, 35 is 1-1/4 inch, 41 is 1-1/2 inch and 53 is 2 inch." },
+];
+const sizes = [["16", "1/2 in. (16)"], ["21", "3/4 in. (21)"], ["27", "1 in. (27)"], ["35", "1-1/4 in. (35)"], ["41", "1-1/2 in. (41)"], ["53", "2 in. (53)"], ["63", "2-1/2 in. (63)"], ["78", "3 in. (78)"], ["91", "3-1/2 in. (91)"], ["103", "4 in. (103)"]];
+const rows = [["12", 3], ["14", 0], ["10", 0], ["8", 0]];
+---
+
+<CalculatorPage
+  id="conduit"
+  title="Conduit Fill Calculator Canada (CEC Table 8) | Fateh Electric"
+  description="Free conduit fill calculator for EMT, PVC and rigid conduit. Mix T90 Nylon and RW90 wires and see the fill percent and the smallest conduit size."
+  h1="Conduit Fill Calculator"
+  intro="Use this free <strong>conduit fill calculator</strong> to check how many wires fit in EMT, rigid PVC or rigid steel conduit. Mix wire sizes and types, and see the fill percent against the CEC Table 8 limits, plus the smallest conduit that fits."
+  faqs={faqs}
+  howTitle="How conduit fill is checked"
+  howItems={[
+    "Each wire's area (insulation included) is added up.",
+    "The total is compared with the inside area of the conduit.",
+    "<strong>Fill limits:</strong> 53% for one wire, 31% for two wires, 40% for three or more.",
+  ]}
+>
+  <form data-calc="conduit" class="calc-form" novalidate>
+    <fieldset>
+      <legend>1. Conduit</legend>
+      <div class="calc-row">
+        <label>Conduit type<select name="conduit"><option value="emt">EMT (thin-wall steel)</option><option value="pvc">Rigid PVC</option><option value="rmc">Rigid steel (RMC)</option></select></label>
+        <label>Conduit size<select name="tradeSize"><option value="">Find the smallest size for me</option>{sizes.map(([v, l]) => <option value={v} selected={v === "21"}>{l}</option>)}</select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Wires in the conduit</legend>
+      <p class="calc-help">Count every wire, including neutrals and the bonding wire.</p>
+      {rows.map(([size, qty]) => (
+        <div class="calc-row calc-wire" data-wire-row>
+          <label>Wire type<select data-wire-type><option value="t90">T90 Nylon / TWN75</option><option value="rw90">RW90 XLPE</option></select></label>
+          <label>Size<select data-wire-size data-default={size}></select></label>
+          <label>How many<span class="calc-stepper"><button type="button" data-step="-1" aria-label="One less">−</button><input data-wire-qty type="number" inputmode="numeric" min="0" value={qty} /><button type="button" data-step="1" aria-label="One more">+</button></span></label>
+        </div>
+      ))}
+    </fieldset>
+    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+  </form>
+</CalculatorPage>

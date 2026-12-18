@@ -1,0 +1,60 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { calculators } from "../data/calculators.js";
+
+const title = "Plumbing & Electrical Calculators | Fateh Plumbing & Electric";
+const description = "Free plumbing and electrical calculators for Ontario: load calculation, voltage drop, box fill, conduit fill, fixture units, drain size and water heater size.";
+const canonical = "https://fatehplumelec.com/calculators.html";
+const electrical = calculators.filter((c) => c.trade === "electrical");
+const plumbing = calculators.filter((c) => c.trade === "plumbing");
+const listSchema = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: "Plumbing and electrical calculators",
+  itemListElement: calculators.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, url: `https://fatehplumelec.com/${c.slug}.html` })),
+};
+const crumbSchema = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://fatehplumelec.com/" },
+    { "@type": "ListItem", position: 2, name: "Calculators", item: canonical },
+  ],
+};
+---
+
+<BaseLayout title={title} description={description} canonical={canonical} schemas={[JSON.stringify(listSchema), JSON.stringify(crumbSchema)]} stylesheets={["/calc/calc.css?v=20261218"]} bodyClass="calc-body">
+  <SiteHeader />
+
+  <main class="calc-hero calc-hero-hub">
+    <p class="eyebrow">Free tools</p>
+    <h1>Plumbing &amp; Electrical Calculators</h1>
+    <p class="calc-intro">Free <strong>plumbing and electrical calculators</strong> for contractors, apprentices and homeowners in Ontario. Size a house service, check voltage drop, box fill and conduit fill, add up fixture units, size a drain pipe or pick a water heater. They work on your phone, right on the job site.</p>
+  </main>
+
+  <section class="calc-hub">
+    <div class="calc-hub-group calc-hub-electrical">
+      <h2><span aria-hidden="true">⚡</span> Electrical calculators</h2>
+      <p>Based on the Canadian Electrical Code (CSA C22.1) and the Ontario Electrical Safety Code amendments.</p>
+      <ul>
+        {electrical.map((c) => <li><a class="calc-link-red" href={`${c.slug}.html`}>{c.name}</a><span>{c.short}</span></li>)}
+      </ul>
+    </div>
+    <div class="calc-hub-group calc-hub-plumbing">
+      <h2><span aria-hidden="true">🔧</span> Plumbing calculators</h2>
+      <p>Based on the Ontario Building Code, Part 7 (Plumbing).</p>
+      <ul>
+        {plumbing.map((c) => <li><a class="calc-link-blue" href={`${c.slug}.html`}>{c.name}</a><span>{c.short}</span></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="calc-hub-note">
+    <p class="calc-disclaimer">Estimate only. Final sizing must be confirmed by a licensed contractor, your permit and the inspector. Fateh Plumbing &amp; Electric gives no guarantee and accepts no liability for how these results are used. <a href="disclaimer.html">Disclaimer</a></p>
+    <p class="calc-ad">Need the work done? <a href="contact.html">Contact Fateh Plumbing &amp; Electric</a> or call <a href="tel:+16479809211">647-980-9211</a>.</p>
+  </section>
+
+  <SiteFooter />
+</BaseLayout>
