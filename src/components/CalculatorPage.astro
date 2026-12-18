@@ -11,7 +11,7 @@ const trade = calc.trade; // "electrical" | "plumbing"
 const canonical = `https://fatehplumelec.com/${calc.slug}.html`;
 const tradeLabel = trade === "electrical" ? "Electrical calculator" : "Plumbing calculator";
 const disclaimer = trade === "electrical"
-  ? "Estimate only. This calculator helps you plan. It does not replace a load calculation or design by a licensed electrical contractor. Use the nameplate ratings of the actual equipment. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used."
+  ? "Estimate only. This calculator helps you plan. It does not replace a calculation or design by a licensed electrical contractor. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used."
   : "Estimate only. This calculator helps you plan. It does not replace a design by a licensed plumber. Final sizing is decided by your plumber, the building permit and the inspector. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.";
 const linkClass = (t) => (t === "electrical" ? "calc-link-red" : "calc-link-blue");
 const others = calculators.filter((c) => c.id !== id);
@@ -45,7 +45,7 @@ const crumbSchema = {
 const schemas = [JSON.stringify(appSchema), JSON.stringify(crumbSchema), JSON.stringify(faqSchema)];
 ---
 
-<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} stylesheets={["/calc/calc.css?v=20261218d"]} bodyClass={`calc-body calc-${trade}`}>
+<BaseLayout title={title} description={description} canonical={canonical} schemas={schemas} stylesheets={["/calc/calc.css?v=20261218e"]} bodyClass={`calc-body calc-${trade}`}>
   <SiteHeader />
 
   <main class={`calc-hero calc-hero-${trade}`}>
@@ -140,6 +140,6 @@ const schemas = [JSON.stringify(appSchema), JSON.stringify(crumbSchema), JSON.st
   </dialog>
 
   <SiteFooter />
-  <script is:inline src="/calc/calc-core.js?v=20261218d"></script>
-  <script is:inline src="/calc/calc-ui.js?v=20261218d"></script>
+  <script is:inline src="/calc/calc-core.js?v=20261218e"></script>
+  <script is:inline src="/calc/calc-ui.js?v=20261218e"></script>
 </BaseLayout>

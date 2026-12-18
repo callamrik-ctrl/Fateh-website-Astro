@@ -16,7 +16,7 @@ const CE_CALCS = [
 ];
 const CE_PER_IP_HOUR = 8;      // emails per connection per hour
 const CE_PER_EMAIL_DAY = 5;    // emails to one address per day
-const CE_DISCLAIMER_ELEC = 'Estimate only. This calculator helps you plan. It does not replace a load calculation or design by a licensed electrical contractor. Use the nameplate ratings of the actual equipment. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
+const CE_DISCLAIMER_ELEC = 'Estimate only. This calculator helps you plan. It does not replace a calculation or design by a licensed electrical contractor. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
 const CE_DISCLAIMER_PLUMB = 'Estimate only. This calculator helps you plan. It does not replace a design by a licensed plumber. Final sizing is decided by your plumber, the building permit and the inspector. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
 const CE_OPTIN_TEXT = 'Yes, send me occasional plumbing and electrical tips and offers from Fateh Plumbing & Electric. I can unsubscribe at any time.';
 

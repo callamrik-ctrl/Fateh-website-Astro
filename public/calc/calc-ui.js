@@ -43,8 +43,9 @@
     if (label && !label.querySelector(".calc-req-mark")) {
       const mark = document.createElement("b");
       mark.className = "calc-req-mark"; mark.setAttribute("aria-hidden", "true"); mark.textContent = " *";
-      const first = Array.from(label.childNodes).find((n) => n.nodeType === 1);
-      label.insertBefore(mark, first || null);
+      const txt = Array.from(label.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (txt) { const span = document.createElement("span"); span.className = "calc-req-label"; label.insertBefore(span, txt); span.appendChild(txt); span.appendChild(mark); }
+      else { const first = Array.from(label.childNodes).find((n) => n.nodeType === 1); label.insertBefore(mark, first || null); }
     }
   });
   if (form.querySelector("[data-required]") && !form.querySelector(".calc-req-note")) {
@@ -181,7 +182,7 @@
     const chips = houseRows.map((r) => [r.name, r.qty]).concat(addRows.map((r) => [(r.where === "basement" ? "Basement: " : isNew ? "" : "New: ") + r.name, r.qty]));
     const chipHtml = chips.length ? '<ul class="calc-chips">' + chips.map(([n, q]) => "<li>" + esc(n) + " <b>×" + q + "</b></li>").join("") + "</ul>" : "";
     show(card({ label: head, big, sub, rows, notes, tone }).replace("</div>", "</div>" + chipHtml),
-      { title: "Electrical load calculation", inputs, results: [[head, big], ["Amps", sub]].concat(rows), notes });
+      { title: "Electrical load calculation", inputs, results: [[head, big], ["Load", sub]].concat(rows), notes });
   }
 
   /* ---------------- Voltage drop ---------------- */
