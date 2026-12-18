@@ -109,6 +109,7 @@ body.theme-dark .calc-bad { background: #2f1416; color: #fecaca; }
 .calc-email-btn { width: 100%; }
 .calc-result-actions { display: grid; gap: 8px; margin-top: 14px; }
 .calc-result-actions .button { width: 100%; }
+.calc-result-actions [hidden], .calc-result-card [hidden] { display: none !important; }
 .calc-disclaimer { margin-top: 14px; padding: 10px 12px; border: 1px solid #f59e0b; border-left-width: 4px; border-radius: 10px; background: #fffbeb; color: #78350f; font-size: .8rem; line-height: 1.45; }
 .calc-disclaimer strong { display: block; margin-bottom: 2px; }
 .calc-disclaimer p { margin: 0; }
