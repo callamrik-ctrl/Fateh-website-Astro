@@ -695,8 +695,8 @@ const pages = {
     eyebrow: "Driveway lighting - exterior visibility - Brampton",
     h1: "Driveway Lighting Installation",
     intro: "Driveway lighting can make entrances, garage approaches, walkways, and parking areas easier to use after dark. Fateh Plumbing & Electric helps plan suitable outdoor lighting around wiring, fixture location, controls, and weather exposure.",
-    heroImage: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=900&q=70",
-    heroAlt: "Driveway and exterior pathway lighting at a home",
+    heroImage: "/assets/service-photos/driveway-lighting-installation-brampton.webp",
+    heroAlt: "Driveway lighting installation at night: bollard lights along a paver driveway and wall lights beside a two-car garage",
     proof: ["Driveway visibility", "Garage approach lighting", "Motion and exterior fixtures"],
     trust: [
       { title: "Placement planning", text: "Lighting is planned around the driveway, garage, walkway, and fixture locations.", icon: icons.outdoor },
