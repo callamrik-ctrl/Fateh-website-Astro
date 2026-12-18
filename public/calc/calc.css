@@ -227,6 +227,7 @@ body.theme-dark .calc-disclaimer { background: rgba(245, 158, 11, .12); color: #
 .calc-chips li { padding: 4px 10px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: .82rem; }
 .calc-chips b { color: var(--calc-elec); }
 [data-sec][hidden] { display: none !important; }
+.calc-wrap [hidden], .calc-dialog [hidden] { display: none !important; }
 @media (max-width: 560px) { .calc-appl-head { grid-template-columns: minmax(0, 1fr) 124px; } }
 
 /* Box fill: metal and plastic groups */
