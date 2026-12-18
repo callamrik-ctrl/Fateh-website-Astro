@@ -49,7 +49,7 @@ final class CalcPdf {
     $this->cur = '';
     $this->y = self::H - self::M;
   }
-  private function need(float $h): void { if ($this->y - $h < self::M + 92) { $this->newPage(); $this->y -= 10; } }
+  private function need(float $h): void { if ($this->y - $h < self::M + 58) { $this->newPage(); $this->y -= 10; } }
 
   /** $r = ['title'=>, 'subtitle'=>, 'date'=>, 'inputs'=>[[l,v]], 'results'=>[[l,v]], 'notes'=>[..], 'disclaimer'=>, 'contact'=>] */
   public function build(array $r): string {
@@ -70,7 +70,7 @@ final class CalcPdf {
 
     $section = function (string $heading, array $rows) use ($L, $R, $CW) {
       if (!$rows) return;
-      $this->need(40);
+      $this->need(62);
       $this->text($L, $this->y, self::enc($heading), 12, true, '0.004 0.18 0.40'); $this->y -= 8;
       $this->line($L, $this->y, $R, $this->y, '0.0 0.45 0.81'); $this->y -= 15;
       foreach ($rows as [$label, $value]) {
@@ -90,7 +90,7 @@ final class CalcPdf {
     $section('Result', $r['results'] ?? []);
     $section('What you entered', $r['inputs'] ?? []);
     if (!empty($r['notes'])) {
-      $this->need(36);
+      $this->need(36 + count($this->wrap(self::enc((string) $r['notes'][0]), 9.5, $CW - 14)) * 12.5);
       $this->text($L, $this->y, self::enc('Notes'), 12, true, '0.004 0.18 0.40'); $this->y -= 8;
       $this->line($L, $this->y, $R, $this->y, '0.0 0.45 0.81'); $this->y -= 15;
       foreach ($r['notes'] as $n) {
