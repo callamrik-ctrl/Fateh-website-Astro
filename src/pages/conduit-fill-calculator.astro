@@ -14,14 +14,14 @@ const rows = [["12", 3], ["14", 0], ["10", 0], ["8", 0]];
 <CalculatorPage
   id="conduit"
   title="Conduit Fill Calculator Canada (CEC Table 8) | Fateh Electric"
-  description="Free conduit fill calculator for EMT, PVC and rigid conduit. Mix T90 Nylon and RW90 wires and see the fill percent and the smallest conduit size."
+  description="Free conduit fill calculator for EMT and rigid PVC conduit. Mix T90 Nylon and RW90 wires and see the fill percent and the smallest conduit size."
   h1="Conduit Fill Calculator"
-  intro="Use this free <strong>conduit fill calculator</strong> to check how many wires fit in EMT, rigid PVC or rigid steel conduit. Mix wire sizes and types, and see the fill percent against the CEC Table 8 limits, plus the smallest conduit that fits."
+  intro="Use this free <strong>conduit fill calculator</strong> to check how many wires fit in EMT or rigid PVC conduit. Mix wire sizes and types, and see the fill percent against the CEC Table 8 limits, plus the smallest conduit that fits."
   faqs={faqs}
   howTitle="How conduit fill is checked"
   howItems={[
     "Each wire's area (insulation included) is added up.",
-    "The total is compared with the inside area of the conduit.",
+    "The total is compared with the inside area of the conduit from CEC Table 9.",
     "<strong>Fill limits:</strong> 53% for one wire, 31% for two wires, 40% for three or more.",
   ]}
 >
@@ -29,7 +29,7 @@ const rows = [["12", 3], ["14", 0], ["10", 0], ["8", 0]];
     <fieldset>
       <legend>1. Conduit</legend>
       <div class="calc-row">
-        <label>Conduit type<select name="conduit"><option value="emt">EMT (thin-wall steel)</option><option value="pvc">Rigid PVC</option><option value="rmc">Rigid steel (RMC)</option></select></label>
+        <label>Conduit type<select name="conduit"><option value="emt">EMT (thin-wall steel)</option><option value="pvc">Rigid PVC</option></select></label>
         <label>Conduit size<select name="tradeSize"><option value="">Find the smallest size for me</option>{sizes.map(([v, l]) => <option value={v} selected={v === "21"}>{l}</option>)}</select></label>
       </div>
     </fieldset>

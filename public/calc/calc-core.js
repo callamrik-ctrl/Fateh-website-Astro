@@ -12,7 +12,7 @@
 
   /* ---------------- Electrical: single dwelling load (CEC Rule 8-200) ---------------- */
   // Standard service / breaker sizes used for a house
-  const SERVICE_SIZES = [60, 100, 125, 150, 200, 225, 300, 400];
+  const SERVICE_SIZES = [60, 100, 125, 150, 200, 225, 320, 400];
 
   // CEC Table 2 (copper) and Table 4 (aluminum), 75 °C column, not more than 3 conductors in a raceway or cable
   const AMPACITY_75 = {
@@ -48,7 +48,7 @@
    * in: {
    *   areaUnit: "m2"|"ft2", mainArea (ground + upper floors), basementArea (basement more than 1.8 m high),
    *   baseboardKw (room heaters), furnaceKw (electric furnace / duct heater / thermal storage),
-   *   acW (air conditioner or heat pump, W), interlocked (true = heating and cooling never run at the same time),
+   *   heatPumpW (heat pump, W), acW (air conditioner only, W), interlocked (true = heating and cooling never run at the same time),
    *   rangeW (first electric range, 0 = gas or none), tanklessW (tankless water heaters), spaW (hot tub/spa/pool heater/steamer),
    *   evW (EV charger), evems (true = EV load controlled by an energy management system),
    *   otherLoads: [{ name, w }]  (each load over 1500 W not listed above: dryer, tank water heater, 2nd range, sauna ...)
@@ -70,12 +70,15 @@
     const bb = Math.max(0, +inp.baseboardKw || 0) * 1000;
     const furnace = Math.max(0, +inp.furnaceKw || 0) * 1000;
     const bbDemand = Math.min(bb, 10000) + 0.75 * Math.max(0, bb - 10000); // Rule 62-118(3)
-    const heat = bbDemand + furnace;
+    // A heat pump heats and cools, so it counts on both sides. It never does both at once, so it is only added once.
+    const hp = Math.max(0, +inp.heatPumpW || 0);
     const ac = Math.max(0, +inp.acW || 0);
+    const heat = bbDemand + furnace + hp;
+    const cool = ac + hp;
     let heatCool;
-    if (inp.interlocked) heatCool = Math.max(heat, ac); // Rule 8-106(3)
+    if (inp.interlocked) heatCool = Math.max(heat, cool); // Rule 8-106(3)
     else heatCool = heat + ac;
-    if (heat || ac) steps.push({ key: "heat", label: inp.interlocked ? "Heating or cooling, whichever is larger" : "Heating plus cooling", w: heatCool, rule: "8-200(1)(a)(iii), 62-118(3), 8-106(3)" });
+    if (heat || cool) steps.push({ key: "heat", label: inp.interlocked ? "Heating or cooling, whichever is larger" : "Heating plus cooling", w: heatCool, rule: "8-200(1)(a)(iii), 62-118(3), 8-106(3)" });
 
     // (a)(iv) range
     const range = Math.max(0, +inp.rangeW || 0);
@@ -114,7 +117,7 @@
       demandW: round(demandW),
       amps: round(amps, 1),
       service,
-      conductors75: { cu: minConductor("cu", amps), al: minConductor("al", amps) },
+      conductors75: service ? { cu: minConductor("cu", service), al: minConductor("al", service) } : { cu: "Over 400 A", al: "Over 400 A" },
       ontarioTable39: service && service >= 100 ? table39(service, amps) : { cu: null, al: null },
     };
   }
@@ -216,16 +219,17 @@
     t90: { "14": 6.258, "12": 8.581, "10": 13.61, "8": 23.61, "6": 32.71, "4": 53.16, "3": 62.77, "2": 74.71, "1": 100.8, "1/0": 119.7, "2/0": 143.4, "3/0": 172.8, "4/0": 208.8, "250": 256.1, "300": 297.3, "350": 338.2, "400": 378.3, "500": 456.3 },
     rw90: { "14": 8.968, "12": 11.68, "10": 15.68, "8": 28.19, "6": 38.06, "4": 52.52, "3": 62.06, "2": 73.94, "1": 98.97, "1/0": 117.7, "2/0": 141.3, "3/0": 170.5, "4/0": 206.3, "250": 251.9, "300": 292.6, "350": 333.3, "400": 373.0, "500": 450.6 },
   };
-  // Internal (100%) area in mm² by trade size
-  const CONDUIT_AREA_MM2 = {
-    emt: { "16": 196, "21": 343, "27": 557, "35": 965, "41": 1313, "53": 2165, "63": 3779, "78": 5707, "91": 7448, "103": 9518 },
-    pvc: { "16": 184, "21": 328, "27": 537, "35": 937, "41": 1281, "53": 2123, "63": 3029, "78": 4689, "91": 6282, "103": 8099 },
-    rmc: { "16": 204, "21": 353, "27": 573, "35": 984, "41": 1333, "53": 2198, "63": 3137, "78": 4840, "91": 6461, "103": 8316 },
+  // Inside area (100%) in mm² by metric trade size, from the CEC Table 9 values for EMT and rigid PVC (40% column × 2.5)
+  const CEC40 = {
+    emt: { "16": 74.4, "21": 132.03, "27": 215.65, "35": 376, "41": 515.2, "53": 852.8, "63": 1513.2, "78": 2280.4, "91": 2980.4, "103": 3801.2 },
+    pvc: { "16": 66.8, "21": 122.8, "27": 202.8, "35": 316.8, "41": 456, "53": 810.8, "63": 1180.4, "78": 1824, "91": 2455.2, "103": 3148 },
   };
+  const CONDUIT_AREA_MM2 = {};
+  for (const t of Object.keys(CEC40)) { CONDUIT_AREA_MM2[t] = {}; for (const k of Object.keys(CEC40[t])) CONDUIT_AREA_MM2[t][k] = CEC40[t][k] * 2.5; }
   const TRADE_SIZES = [["16", "1/2 in. (16)"], ["21", "3/4 in. (21)"], ["27", "1 in. (27)"], ["35", "1-1/4 in. (35)"], ["41", "1-1/2 in. (41)"], ["53", "2 in. (53)"], ["63", "2-1/2 in. (63)"], ["78", "3 in. (78)"], ["91", "3-1/2 in. (91)"], ["103", "4 in. (103)"]];
   const fillLimit = (n) => (n === 1 ? 53 : n === 2 ? 31 : 40);
 
-  /** in: { conduit: "emt"|"pvc"|"rmc", tradeSize, wires: [{ type: "t90"|"rw90", size, qty }] } */
+  /** in: { conduit: "emt"|"pvc", tradeSize, wires: [{ type: "t90"|"rw90", size, qty }] } */
   function conduitFill(inp) {
     const areas = CONDUIT_AREA_MM2[inp.conduit];
     if (!areas) return { error: "Pick a conduit type." };

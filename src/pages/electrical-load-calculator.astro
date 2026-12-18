@@ -19,7 +19,7 @@ const faqs = [
   howTitle="How this load calculation works"
   howItems={[
     "<strong>Basic load:</strong> 5000 W for the first 90 m² of living area, plus 1000 W for each extra 90 m² or part of it.",
-    "<strong>Heating and cooling:</strong> electric heaters count 100% for the first 10 kW and 75% after that. A furnace and air conditioning count 100%. If they can never run at the same time, only the larger one counts.",
+    "<strong>Heating and cooling:</strong> electric heaters count 100% for the first 10 kW and 75% after that. An electric furnace, heat pump and air conditioner count 100%. If heating and cooling can never run at the same time, only the larger one counts. A heat pump counts as heating and as cooling, but only once.",
     "<strong>Range:</strong> 6000 W, plus 40% of anything over 12 kW.",
     "<strong>Tankless water heater, hot tub, pool heater and EV charger:</strong> 100%.",
     "<strong>Other loads over 1500 W</strong> (dryer, tank water heater, sauna): 25% each when there is an electric range. With no electric range, the first 6000 W counts 100% and the rest 25%.",
@@ -48,9 +48,10 @@ const faqs = [
         <label>Electric furnace or duct heater <small>kW</small><input name="furnaceKw" type="number" inputmode="decimal" min="0" step="0.5" value="0" /></label>
       </div>
       <div class="calc-row">
-        <label>Air conditioner or heat pump <small>watts (amps × 240 if you only know amps)</small><input name="acW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+        <label>Heat pump <small>watts (breaker amps × 240 if you don't know)</small><input name="heatPumpW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+        <label>Air conditioner only <small>watts, 0 if you have a heat pump</small><input name="acW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
       </div>
-      <label class="calc-check"><input type="checkbox" name="interlocked" /> <span>Heating and cooling are interlocked (they can never run at the same time)</span></label>
+      <label class="calc-check"><input type="checkbox" name="interlocked" /> <span>Heating and cooling are interlocked: they can never run at the same time (a heat pump on its own counts as interlocked)</span></label>
     </fieldset>
 
     <fieldset>

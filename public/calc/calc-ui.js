@@ -51,7 +51,7 @@
     const evW = evSel === "custom" ? num("evCustomW") : +evSel || 0;
     const inp = {
       areaUnit: unit, mainArea: num("mainArea"), basementArea: num("basementArea"),
-      baseboardKw: num("baseboardKw"), furnaceKw: num("furnaceKw"), acW: num("acW"), interlocked: checked("interlocked"),
+      baseboardKw: num("baseboardKw"), furnaceKw: num("furnaceKw"), heatPumpW: num("heatPumpW"), acW: num("acW"), interlocked: checked("interlocked"),
       rangeW: hasRange ? num("rangeKw") * 1000 : 0, tanklessW: waterType === "tankless" ? num("waterW") : 0,
       spaW: num("spaW") + num("poolW"), evW, evems: checked("evems"), otherLoads: others,
     };
@@ -61,8 +61,9 @@
     if (inp.basementArea) inputs.push(["Basement (counted at 75%)", fmt(inp.basementArea) + " " + u]);
     if (inp.baseboardKw) inputs.push(["Electric heaters (baseboard, wall, floor)", fmt(inp.baseboardKw, 1) + " kW"]);
     if (inp.furnaceKw) inputs.push(["Electric furnace or duct heater", fmt(inp.furnaceKw, 1) + " kW"]);
-    if (inp.acW) inputs.push(["Air conditioner or heat pump", fmt(inp.acW) + " W"]);
-    if (inp.baseboardKw || inp.furnaceKw || inp.acW) inputs.push(["Heating and cooling run at the same time", inp.interlocked ? "No (interlocked)" : "Yes"]);
+    if (inp.heatPumpW) inputs.push(["Heat pump", fmt(inp.heatPumpW) + " W"]);
+    if (inp.acW) inputs.push(["Air conditioner", fmt(inp.acW) + " W"]);
+    if (inp.baseboardKw || inp.furnaceKw || inp.acW || inp.heatPumpW) inputs.push(["Heating and cooling run at the same time", inp.interlocked ? "No (interlocked)" : "Yes"]);
     inputs.push(["Cooking", hasRange ? "Electric range " + fmt(num("rangeKw"), 1) + " kW" : "Gas range or none"]);
     inputs.push(["Water heater", waterType === "tank" ? "Electric tank " + fmt(num("waterW")) + " W" : waterType === "tankless" ? "Electric tankless " + fmt(num("waterW")) + " W" : "Gas or none"]);
     if (checked("dryer")) inputs.push(["Clothes dryer", "Electric " + fmt(num("dryerW")) + " W"]);
@@ -80,8 +81,8 @@
       if (t39.cu) rows.push(["Ontario Table 39 copper (90 °C insulation)", t39.cu.size + (t39.cu.ocp !== r.service ? " (" + t39.cu.ocp + " A row)" : "")]);
       if (t39.al) rows.push(["Ontario Table 39 aluminum (90 °C insulation)", t39.al.size + (t39.al.ocp !== r.service ? " (" + t39.al.ocp + " A row)" : "")]);
     }
-    rows.push(["Copper, CEC Table 2 at 75 °C", r.conductors75.cu]);
-    rows.push(["Aluminum, CEC Table 4 at 75 °C", r.conductors75.al]);
+    rows.push(["Copper for a " + (r.service || "") + " A service, CEC Table 2 at 75 °C", r.conductors75.cu]);
+    rows.push(["Aluminum for a " + (r.service || "") + " A service, CEC Table 4 at 75 °C", r.conductors75.al]);
     const notes = [];
     const existing = +val("existing") || 0;
     let tone = "ok";
@@ -109,7 +110,7 @@
   }
   function runVd() {
     const phase = +val("phase") || 1;
-    const inp = { metal: val("metal"), size: val("size"), phase, volts: num("volts"), amps: num("amps"), length: num("length"), lengthUnit: val("lengthUnit"), limitPct: num("limit") };
+    const inp = { metal: val("metal"), size: val("size"), phase, volts: num("volts"), amps: num("amps"), length: num("runLength"), lengthUnit: val("lengthUnit"), limitPct: num("limit") };
     const r = C.voltageDrop(inp);
     if (r.error) return empty(r.error);
     const unit = inp.lengthUnit === "m" ? "m" : "ft";
@@ -170,7 +171,7 @@
     rows.push(["Smallest conduit that fits", r.smallest || "Over 4 in. (103)"]);
     const notes = [];
     if (r.pct !== undefined) notes.push(r.ok ? r.tradeSize + " fits these wires." : r.tradeSize + " is too small. Use " + (r.smallest || "more than one conduit") + ".");
-    notes.push("Fill limits: 1 wire 53%, 2 wires 31%, 3 or more wires 40%. Wire and conduit sizes are from published maker data. Check the size printed on your wire if it is a different type.");
+    notes.push("Fill limits (CEC Table 8): 1 wire 53%, 2 wires 31%, 3 or more wires 40%. Conduit areas are from CEC Table 9. Wire areas are published sizes for T90 Nylon and RW90, so check your wire if it is another type.");
     const big = r.pct !== undefined ? fmt(r.pct, 1) + "% full" : r.smallest || "Too many wires";
     show(card({ label: r.pct !== undefined ? "Conduit fill" : "Smallest conduit", big, sub: r.pct !== undefined ? (r.ok ? "Within the " + r.limit + "% limit" : "Over the " + r.limit + "% limit") : "Fill limit " + r.limit + "%", rows, notes, tone: r.pct === undefined || r.ok ? "ok" : "bad" }),
       { title: "Conduit fill calculation", inputs, results: [["Result", big]].concat(rows), notes });
