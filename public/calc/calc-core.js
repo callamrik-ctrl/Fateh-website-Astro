@@ -136,7 +136,7 @@
       amps: round(amps, 1),
       service,
       conductors75: service ? { cu: minConductor("cu", service), al: minConductor("al", service) } : { cu: "Over 400 A", al: "Over 400 A" },
-      ontarioTable39: service && service >= 100 ? table39(service, amps) : { cu: null, al: null },
+      ontarioTable39: service && service >= 100 ? table39(service, calcW / 240) : { cu: null, al: null },
     };
   }
 
@@ -204,7 +204,7 @@
       method: "two-units", livingM2: single.livingM2, steps: useTwo ? steps : single.steps, twoUnitW: round(twoUnitW), singleW: single.calculatedW, usedTwo: useTwo,
       calculatedW: round(calcW), minimumW: minW, minimumApplies: minW > calcW, demandW: round(demandW), amps: round(amps, 1), service,
       conductors75: service ? { cu: minConductor("cu", service), al: minConductor("al", service) } : { cu: "Over 400 A", al: "Over 400 A" },
-      ontarioTable39: service && service >= 100 ? table39(service, amps) : { cu: null, al: null },
+      ontarioTable39: service && service >= 100 ? table39(service, calcW / 240) : { cu: null, al: null },
     };
   }
 

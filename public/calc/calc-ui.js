@@ -156,6 +156,7 @@
     rows.push(["Service wire, CEC Table 4, aluminum, 75 °C" + svc, after.conductors75.al]);
 
     const notes = [];
+    if (t39 && (t39.cu || t39.al) && after.minimumApplies) notes.push("Ontario Table 39 is checked against the calculated load (" + fmt(after.calculatedW / 240, 1) + " A), not the code minimum, as Rule 4-004 26) allows.");
     let big, sub, tone = "ok", head;
     if (isNew) {
       head = "Minimum service size";
