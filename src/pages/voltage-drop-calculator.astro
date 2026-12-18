@@ -34,11 +34,10 @@ const faqs = [
     <fieldset>
       <legend>2. Circuit</legend>
       <div class="calc-row">
-        <label>System<select name="phase"><option value="1">Single phase (house, 120/240 V)</option><option value="3">Three phase (208 V or 600 V)</option></select></label>
-        <label>Voltage <small>volts</small><input name="volts" type="number" inputmode="decimal" min="0" value="120" /></label>
+        <label>Circuit<select name="circuit"><option value="1-120">120 V, single phase (plugs, lights)</option><option value="1-240" selected>240 V, single phase (dryer, AC, EV, sub-panel)</option><option value="3-208">208 V, three phase</option><option value="3-600">600 V, three phase</option></select></label>
       </div>
       <div class="calc-row">
-        <label>Load <small>amps</small><input name="amps" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 16" /></label>
+        <label>Load <small>amps; not sure? use 80% of the breaker (16 A on 20 A)</small><input name="amps" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 16" /></label>
         <label>Allowed drop<select name="limit"><option value="3">3% (one feeder or branch circuit)</option><option value="5">5% (total, supply to load)</option></select></label>
       </div>
       <div class="calc-row">

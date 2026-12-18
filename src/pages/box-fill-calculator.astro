@@ -5,22 +5,14 @@ const faqs = [
   { question: "How do you count wires for box fill?", answer: "Count every insulated wire that comes into the box and is connected, and every wire that passes straight through. Wires that start and end inside the box (pigtails and jumpers) and bare bonding wires are not counted. This box fill calculator follows CEC Rule 12-3034." },
   { question: "How much space does a switch or receptacle take?", answer: "Each switch, receptacle or other device on one strap counts as two wires of the largest size in the box. A fixture stud or hickey counts as one. Each pair of wire connectors (marrettes) counts as one." },
   { question: "How many No. 14 wires fit in a 4 inch octagon box?", answer: "A 4 × 1-1/2 in. octagon box (245 mL) holds up to 10 No. 14 or 8 No. 12 conductors, before you take off space for devices, studs and connectors." },
-  { question: "What if my box is not on the list?", answer: "Choose \"Other box\" and type the volume stamped inside the box in mL. If you add an extension ring, plaster ring or raised cover, add its marked volume too." },
+  { question: "What about plastic boxes?", answer: "Plastic boxes have their volume stamped inside, in mL or cubic inches. Pick the closest plastic box, or choose \"Other box\" and type the number from your box. If you add an extension ring, plaster ring or raised cover, add its marked volume too." },
 ];
 
-const boxes = [
-  { id: "dev-2", name: "Device box", size: "3 × 2 × 2 in.", ml: 163, shape: "device" },
-  { id: "dev-25", name: "Device box", size: "3 × 2 × 2-1/2 in.", ml: 204, shape: "device" },
-  { id: "dev-3", name: "Device box", size: "3 × 2 × 3 in.", ml: 245, shape: "device" },
-  { id: "oct-15", name: "Octagon box", size: "4 × 1-1/2 in.", ml: 245, shape: "octagon" },
-  { id: "oct-21", name: "Octagon box", size: "4 × 2-1/8 in.", ml: 344, shape: "octagon" },
-  { id: "sq-15", name: "4 in. square box", size: "1-1/2 in. deep", ml: 344, shape: "square" },
-  { id: "sq-21", name: "4 in. square box", size: "2-1/8 in. deep", ml: 491, shape: "square" },
-  { id: "sq11-15", name: "4-11/16 in. square box", size: "1-1/2 in. deep", ml: 491, shape: "square-large" },
-  { id: "sq11-21", name: "4-11/16 in. square box", size: "2-1/8 in. deep", ml: 688, shape: "square-large" },
-  { id: "round-05", name: "Round pancake box", size: "4 × 1/2 in.", ml: 81, shape: "round" },
-  { id: "custom", name: "Other box", size: "type the mL on the box", ml: null, shape: "custom" },
-];
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const FatehCalc = require(process.cwd() + "/public/calc/calc-core.js");
+const boxes = FatehCalc.data.BOXES.concat([{ id: "custom", group: "plastic", name: "Other box", size: "type the volume stamped inside", ml: null, shape: "custom" }]);
+const groups = [["metal", "Metal boxes", "Sizes from CEC Table 23."], ["plastic", "Plastic boxes", "Plastic boxes come in many sizes. Use the volume stamped inside your box if it's different."]];
 const wires = [["14", 0], ["12", 0], ["10", 0], ["8", 0], ["6", 0]];
 const counts = [["devices", "Switches or receptacles", "each counts as 2 wires"], ["connectors", "Wire connectors (marrettes)", "every 2 count as 1 wire"], ["studs", "Fixture studs or hickeys", "each counts as 1 wire"]];
 ---
@@ -44,26 +36,36 @@ const counts = [["devices", "Switches or receptacles", "each counts as 2 wires"]
   <form data-calc="box" class="calc-form" novalidate>
     <fieldset>
       <legend>1. Pick the box</legend>
-      <div class="calc-boxes" role="radiogroup" aria-label="Box type">
-        {boxes.map((b) => (
-          <label class="calc-box-pick">
-            <input type="radio" name="box" value={b.id} checked={b.id === "oct-15"} />
-            <span class="calc-box-pic" aria-hidden="true">
-              {b.shape === "device" && (<svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="3" class="s" /><rect x="24" y="12" width="16" height="40" rx="2" class="f" /><circle cx="32" cy="9.5" r="1.8" class="d" /><circle cx="32" cy="54.5" r="1.8" class="d" /><circle cx="32" cy="26" r="4" class="k" /><circle cx="32" cy="38" r="4" class="k" /></svg>)}
-              {b.shape === "octagon" && (<svg viewBox="0 0 64 64"><polygon points="22,6 42,6 58,22 58,42 42,58 22,58 6,42 6,22" class="s" /><polygon points="25,13 39,13 51,25 51,39 39,51 25,51 13,39 13,25" class="f" /><circle cx="32" cy="32" r="5" class="k" /><circle cx="17" cy="32" r="2" class="d" /><circle cx="47" cy="32" r="2" class="d" /></svg>)}
-              {b.shape === "square" && (<svg viewBox="0 0 64 64"><rect x="9" y="9" width="46" height="46" rx="3" class="s" /><rect x="15" y="15" width="34" height="34" rx="2" class="f" /><circle cx="15" cy="15" r="2" class="d" /><circle cx="49" cy="49" r="2" class="d" /><circle cx="32" cy="32" r="5" class="k" /></svg>)}
-              {b.shape === "square-large" && (<svg viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="3" class="s" /><rect x="11" y="11" width="42" height="42" rx="2" class="f" /><circle cx="11" cy="11" r="2" class="d" /><circle cx="53" cy="53" r="2" class="d" /><circle cx="26" cy="32" r="5" class="k" /><circle cx="40" cy="32" r="5" class="k" /></svg>)}
-              {b.shape === "round" && (<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="s" /><circle cx="32" cy="32" r="19" class="f" /><circle cx="14" cy="32" r="2" class="d" /><circle cx="50" cy="32" r="2" class="d" /><circle cx="32" cy="32" r="4" class="k" /></svg>)}
-              {b.shape === "custom" && (<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="4" class="s dash" /><text x="32" y="38" text-anchor="middle" class="t">mL</text></svg>)}
-            </span>
-            <span class="calc-box-name">{b.name}</span>
-            <span class="calc-box-size">{b.size}</span>
-            {b.ml && <span class="calc-box-ml">{b.ml} mL</span>}
-          </label>
-        ))}
-      </div>
+      <p class="calc-help">Grey = metal, blue = plastic.</p>
+{groups.map(([g, title, help]) => (
+        <div class="calc-box-group">
+          <p class="calc-box-group-title"><span class={`calc-tag calc-tag-${g}`}>{title}</span> <small>{help}</small></p>
+          <div class="calc-boxes" role="radiogroup" aria-label={title}>
+            {boxes.filter((b) => b.group === g).map((b) => (
+              <label class={`calc-box-pick calc-box-${g}`}>
+                <input type="radio" name="box" value={b.id} checked={b.id === "dev-25"} />
+                <span class="calc-box-pic" aria-hidden="true">
+                  {b.shape === "device" && (<svg viewBox="0 0 64 64"><rect x="14" y="4" width="36" height="6" rx="1" class="s" /><rect x="14" y="54" width="36" height="6" rx="1" class="s" /><rect x="19" y="9" width="26" height="46" rx="2" class="s" /><rect x="23" y="13" width="18" height="38" rx="1.5" class="f" /><circle cx="32" cy="7" r="1.6" class="d" /><circle cx="32" cy="57" r="1.6" class="d" /><circle cx="32" cy="24" r="3.4" class="k" /><circle cx="32" cy="40" r="3.4" class="k" /><rect x="27" y="30" width="10" height="4" rx="1" class="k" /></svg>)}
+                  {b.shape === "octagon" && (<svg viewBox="0 0 64 64"><polygon points="22,5 42,5 59,22 59,42 42,59 22,59 5,42 5,22" class="s" /><polygon points="25,12 39,12 52,25 52,39 39,52 25,52 12,39 12,25" class="f" /><circle cx="32" cy="32" r="5" class="k" /><circle cx="32" cy="18" r="3" class="k" /><circle cx="32" cy="46" r="3" class="k" /><circle cx="17" cy="32" r="2" class="d" /><circle cx="47" cy="32" r="2" class="d" /></svg>)}
+                  {b.shape === "square" && (<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="3" class="s" /><rect x="14" y="14" width="36" height="36" rx="2" class="f" /><circle cx="14" cy="14" r="2" class="d" /><circle cx="50" cy="50" r="2" class="d" /><circle cx="32" cy="32" r="5" class="k" /><circle cx="22" cy="42" r="3" class="k" /><circle cx="42" cy="22" r="3" class="k" /></svg>)}
+                  {b.shape === "square-large" && (<svg viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="3" class="s" /><rect x="10" y="10" width="44" height="44" rx="2" class="f" /><circle cx="10" cy="10" r="2" class="d" /><circle cx="54" cy="54" r="2" class="d" /><circle cx="25" cy="32" r="5" class="k" /><circle cx="39" cy="32" r="5" class="k" /><circle cx="32" cy="18" r="3" class="k" /><circle cx="32" cy="46" r="3" class="k" /></svg>)}
+                  {b.shape === "round" && (<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="s" /><circle cx="32" cy="32" r="21" class="f" /><circle cx="15" cy="32" r="2" class="d" /><circle cx="49" cy="32" r="2" class="d" /><circle cx="32" cy="32" r="4" class="k" /></svg>)}
+                  {b.shape === "p1" && (<svg viewBox="0 0 64 64"><rect x="18" y="5" width="28" height="54" rx="4" class="ps" /><rect x="23" y="11" width="18" height="42" rx="2" class="pf" /><rect x="13" y="20" width="5" height="9" rx="1" class="ps" /><rect x="46" y="35" width="5" height="9" rx="1" class="ps" /><circle cx="32" cy="15" r="1.6" class="pd" /><circle cx="32" cy="49" r="1.6" class="pd" /></svg>)}
+                  {b.shape === "p2" && (<svg viewBox="0 0 64 64"><rect x="7" y="7" width="50" height="50" rx="4" class="ps" /><rect x="12" y="13" width="18" height="38" rx="2" class="pf" /><rect x="34" y="13" width="18" height="38" rx="2" class="pf" /><circle cx="21" cy="16" r="1.5" class="pd" /><circle cx="43" cy="16" r="1.5" class="pd" /><circle cx="21" cy="48" r="1.5" class="pd" /><circle cx="43" cy="48" r="1.5" class="pd" /></svg>)}
+                  {b.shape === "p3" && (<svg viewBox="0 0 64 64"><rect x="2" y="12" width="60" height="40" rx="4" class="ps" /><rect x="6" y="17" width="15" height="30" rx="2" class="pf" /><rect x="24.5" y="17" width="15" height="30" rx="2" class="pf" /><rect x="43" y="17" width="15" height="30" rx="2" class="pf" /></svg>)}
+                  {b.shape === "pround" && (<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="ps" /><circle cx="32" cy="32" r="20" class="pf" /><rect x="4" y="28" width="8" height="8" rx="1" class="ps" /><rect x="52" y="28" width="8" height="8" rx="1" class="ps" /><circle cx="18" cy="32" r="1.8" class="pd" /><circle cx="46" cy="32" r="1.8" class="pd" /></svg>)}
+                  {b.shape === "custom" && (<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="4" class="s dash" /><text x="32" y="38" text-anchor="middle" class="t">mL</text></svg>)}
+                </span>
+                <span class="calc-box-name">{b.name}</span>
+                <span class="calc-box-size">{b.size}</span>
+                {b.ml && <span class="calc-box-ml">{b.ml} mL</span>}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
       <div class="calc-row" data-custom-box hidden>
-        <label>Box volume <small>mL, stamped inside the box</small><input name="customMl" type="number" inputmode="decimal" min="0" placeholder="e.g. 300" /></label>
+        <label>Box volume <small>mL stamped inside the box (cubic inches × 16.4 = mL)</small><input name="customMl" type="number" inputmode="decimal" min="0" placeholder="e.g. 300" /></label>
       </div>
       <div class="calc-row">
         <label>Extension ring, plaster ring or raised cover <small>mL marked on it, 0 if none</small><input name="extraMl" type="number" inputmode="decimal" min="0" value="0" /></label>

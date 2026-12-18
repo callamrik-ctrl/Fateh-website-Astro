@@ -49,7 +49,7 @@
    *   areaUnit: "m2"|"ft2", mainArea (ground + upper floors), basementArea (basement more than 1.8 m high),
    *   baseboardKw (room heaters), furnaceKw (electric furnace / duct heater / thermal storage),
    *   heatPumpW (heat pump, W), acW (air conditioner only, W), interlocked (true = heating and cooling never run at the same time),
-   *   rangeW (first electric range, 0 = gas or none), tanklessW (tankless water heaters), spaW (hot tub/spa/pool heater/steamer),
+   *   ranges: [W, ...] (electric ranges; the first one is the range, more ranges count as other loads) or rangeW, tanklessW (tankless water heaters), spaW (hot tub/spa/pool heater/steamer),
    *   evW (EV charger), evems (true = EV load controlled by an energy management system),
    *   otherLoads: [{ name, w }]  (each load over 1500 W not listed above: dryer, tank water heater, 2nd range, sauna ...)
    * }
@@ -80,8 +80,10 @@
     else heatCool = heat + ac;
     if (heat || cool) steps.push({ key: "heat", label: inp.interlocked ? "Heating or cooling, whichever is larger" : "Heating plus cooling", w: heatCool, rule: "8-200(1)(a)(iii), 62-118(3), 8-106(3)" });
 
-    // (a)(iv) range
-    const range = Math.max(0, +inp.rangeW || 0);
+    // (a)(iv) range: the first electric range. Any more ranges count with the other loads in (vii).
+    const ranges = (inp.ranges || (inp.rangeW ? [inp.rangeW] : [])).map((w) => Math.max(0, +w || 0)).filter((w) => w > 0);
+    const range = ranges.length ? ranges[0] : 0;
+    const extraRanges = ranges.slice(1);
     const hasRange = range > 0;
     const rangeDemand = hasRange ? 6000 + 0.4 * Math.max(0, range - 12000) : 0;
     if (hasRange) steps.push({ key: "range", label: "Electric range", w: rangeDemand, rule: "8-200(1)(a)(iv)" });
@@ -95,7 +97,7 @@
     if (ev) steps.push({ key: "ev", label: inp.evems ? "EV charger (controlled by energy management, not added)" : "EV charger", w: inp.evems ? 0 : ev, rule: inp.evems ? "8-106(11)" : "8-200(1)(a)(vi)" });
 
     // (a)(vii) other loads over 1500 W
-    const others = (inp.otherLoads || []).map((o) => Math.max(0, +o.w || 0)).filter((w) => w > 1500);
+    const others = (inp.otherLoads || []).map((o) => Math.max(0, +o.w || 0)).concat(extraRanges).filter((w) => w > 1500);
     const otherTotal = others.reduce((s, w) => s + w, 0);
     let otherDemand = 0;
     if (hasRange) otherDemand = 0.25 * otherTotal;
@@ -117,6 +119,76 @@
       demandW: round(demandW),
       amps: round(amps, 1),
       service,
+      conductors75: service ? { cu: minConductor("cu", service), al: minConductor("al", service) } : { cu: "Over 400 A", al: "Over 400 A" },
+      ontarioTable39: service && service >= 100 ? table39(service, amps) : { cu: null, al: null },
+    };
+  }
+
+  /**
+   * The whole house, built from a list of appliances, for the step-by-step form.
+   * in: { areaUnit, mainArea, basementArea (counted with the house), interlocked, evems, suite (true = a basement unit), suiteArea,
+   *       items: [{ kind: "ac"|"hp"|"bb"|"furnace"|"range"|"other"|"tankless"|"spa"|"ev", w, qty, unit: "house"|"suite" }] }
+   * Single dwelling: Rule 8-200(1) on everything together.
+   * House + basement unit: Rule 8-202(3): each unit without heat, cooling and EV; the heavier at 100% and the other at 65%;
+   * then heating (62-118(3)), cooling at 100% (8-106(3) if interlocked) and EV at 100% added once. The larger answer is used.
+   */
+  function toSingleInput(base, items) {
+    const sum = (k) => items.filter((i) => i.kind === k).reduce((t, i) => t + i.w * i.qty, 0);
+    const ranges = [];
+    const otherLoads = [];
+    for (const i of items) {
+      for (let n = 0; n < i.qty; n++) {
+        if (i.kind === "range") ranges.push(i.w);
+        if (i.kind === "other") otherLoads.push({ w: i.w });
+      }
+    }
+    return Object.assign({}, base, {
+      baseboardKw: sum("bb") / 1000, furnaceKw: sum("furnace") / 1000, heatPumpW: sum("hp"), acW: sum("ac"),
+      ranges, tanklessW: sum("tankless"), spaW: sum("spa"), evW: sum("ev"), otherLoads,
+    });
+  }
+  function homeLoad(inp) {
+    const items = (inp.items || []).map((i) => ({ kind: i.kind, w: Math.max(0, +i.w || 0), qty: Math.max(0, Math.floor(+i.qty || 0)), unit: i.unit || "house", name: i.name || "" })).filter((i) => i.w > 0 && i.qty > 0);
+    const base = { areaUnit: inp.areaUnit, interlocked: !!inp.interlocked, evems: !!inp.evems };
+    const toM2 = (v) => (inp.areaUnit === "ft2" ? (+v || 0) / FT2_PER_M2 : +v || 0);
+    // Single dwelling (everything as one unit)
+    const single = dwellingLoad(toSingleInput(Object.assign({}, base, { mainArea: inp.mainArea, basementArea: (+inp.basementArea || 0) + (inp.suite ? +inp.suiteArea || 0 : 0) }), items));
+    if (!inp.suite) return Object.assign({ method: "single" }, single);
+
+    // Two dwelling units: the house and the basement unit
+    const unitOnly = (unit, mainArea, basementArea) => {
+      const its = items.filter((i) => i.unit === unit && !["bb", "furnace", "hp", "ac", "ev"].includes(i.kind));
+      const r = dwellingLoad(toSingleInput(Object.assign({}, base, { mainArea, basementArea }), its));
+      return r.calculatedW;
+    };
+    const houseW = unitOnly("house", inp.mainArea, inp.basementArea || 0);
+    const suiteW = unitOnly("suite", 0, inp.suiteArea || 0);
+    const big = Math.max(houseW, suiteW), small = Math.min(houseW, suiteW);
+    const units = big + 0.65 * small;
+    const sum = (k) => items.filter((i) => i.kind === k).reduce((t, i) => t + i.w * i.qty, 0);
+    const bb = sum("bb");
+    const heat = Math.min(bb, 10000) + 0.75 * Math.max(0, bb - 10000) + sum("furnace") + sum("hp");
+    const cool = sum("ac") + sum("hp");
+    const heatCool = inp.interlocked ? Math.max(heat, cool) : heat + sum("ac");
+    const ev = inp.evems ? 0 : sum("ev");
+    const twoUnitW = units + heatCool + ev;
+    const steps = [
+      { key: "u1", label: "House unit (basic load, range, dryer and other loads)", w: round(houseW), rule: "8-200(1)(a)" },
+      { key: "u2", label: "Basement unit (basic load, range, dryer and other loads)", w: round(suiteW), rule: "8-200(1)(a)" },
+      { key: "units", label: "Units together: larger at 100%, other at 65%", w: round(units), rule: "8-202(3)(a)" },
+    ];
+    if (heatCool) steps.push({ key: "heat", label: inp.interlocked ? "Heating or cooling, whichever is larger" : "Heating plus cooling", w: round(heatCool), rule: "8-202(3)(b)-(c), 62-118(3), 8-106(3)" });
+    if (sum("ev")) steps.push({ key: "ev", label: inp.evems ? "EV charger (controlled by energy management, not added)" : "EV charger", w: ev, rule: inp.evems ? "8-106(11)" : "8-200(1)(a)(vi)" });
+    const mainM2 = toM2(inp.mainArea);
+    const minW = mainM2 >= 80 ? 24000 : 14400;
+    const useTwo = twoUnitW >= single.calculatedW;
+    const calcW = Math.max(twoUnitW, single.calculatedW);
+    const demandW = Math.max(calcW, minW);
+    const amps = demandW / 240;
+    const service = SERVICE_SIZES.find((x) => x >= amps - 1e-9) || null;
+    return {
+      method: "two-units", livingM2: single.livingM2, steps: useTwo ? steps : single.steps, twoUnitW: round(twoUnitW), singleW: single.calculatedW, usedTwo: useTwo,
+      calculatedW: round(calcW), minimumW: minW, minimumApplies: minW > calcW, demandW: round(demandW), amps: round(amps, 1), service,
       conductors75: service ? { cu: minConductor("cu", service), al: minConductor("al", service) } : { cu: "Over 400 A", al: "Over 400 A" },
       ontarioTable39: service && service >= 100 ? table39(service, amps) : { cu: null, al: null },
     };
@@ -158,17 +230,24 @@
   // The same Table 22 values in cubic inches. The maths uses these so the answer matches the conductor counts in Table 23 exactly.
   const ML_PER_IN3 = 16.387064;
   const BOX_IN3_PER_CONDUCTOR = { "14": 1.5, "12": 1.75, "10": 2.25, "8": 2.75, "6": 4.5 };
+  // Metal boxes: CEC Table 23 sizes. Plastic boxes: common sizes; the volume stamped inside the box is what counts.
   const BOXES = [
-    { id: "dev-2", group: "Device box", name: "Device box 3 × 2 × 2 in.", ml: 163, in3: 10, shape: "device" },
-    { id: "dev-25", group: "Device box", name: "Device box 3 × 2 × 2-1/2 in.", ml: 204, in3: 12.5, shape: "device" },
-    { id: "dev-3", group: "Device box", name: "Device box 3 × 2 × 3 in.", ml: 245, in3: 15, shape: "device" },
-    { id: "oct-15", group: "Octagon box", name: "Octagon box 4 × 1-1/2 in.", ml: 245, in3: 15, shape: "octagon" },
-    { id: "oct-21", group: "Octagon box", name: "Octagon box 4 × 2-1/8 in.", ml: 344, in3: 21, shape: "octagon" },
-    { id: "sq-15", group: "Square box", name: "4 in. square box × 1-1/2 in.", ml: 344, in3: 21, shape: "square" },
-    { id: "sq-21", group: "Square box", name: "4 in. square box × 2-1/8 in.", ml: 491, in3: 30, shape: "square" },
-    { id: "sq11-15", group: "Square box", name: "4-11/16 in. square box × 1-1/2 in.", ml: 491, in3: 30, shape: "square-large" },
-    { id: "sq11-21", group: "Square box", name: "4-11/16 in. square box × 2-1/8 in.", ml: 688, in3: 42, shape: "square-large" },
-    { id: "round-05", group: "Round box", name: "Round pancake box 4 × 1/2 in.", ml: 81, in3: 5, shape: "round" },
+    { id: "dev-15", group: "metal", name: "Metal device box", size: "3 × 2 × 1-1/2 in.", ml: 131, in3: 8, shape: "device" },
+    { id: "dev-2", group: "metal", name: "Metal device box", size: "3 × 2 × 2 in.", ml: 163, in3: 10, shape: "device" },
+    { id: "dev-25", group: "metal", name: "Metal device box", size: "3 × 2 × 2-1/2 in.", ml: 204, in3: 12.5, shape: "device" },
+    { id: "dev-3", group: "metal", name: "Metal device box", size: "3 × 2 × 3 in.", ml: 245, in3: 15, shape: "device" },
+    { id: "oct-15", group: "metal", name: "Metal octagon box", size: "4 × 1-1/2 in.", ml: 245, in3: 15, shape: "octagon" },
+    { id: "oct-21", group: "metal", name: "Metal octagon box", size: "4 × 2-1/8 in.", ml: 344, in3: 21, shape: "octagon" },
+    { id: "sq-15", group: "metal", name: "Metal 4 in. square box", size: "1-1/2 in. deep", ml: 344, in3: 21, shape: "square" },
+    { id: "sq-21", group: "metal", name: "Metal 4 in. square box", size: "2-1/8 in. deep", ml: 491, in3: 30, shape: "square" },
+    { id: "sq11-15", group: "metal", name: "Metal 4-11/16 in. square box", size: "1-1/2 in. deep", ml: 491, in3: 30, shape: "square-large" },
+    { id: "sq11-21", group: "metal", name: "Metal 4-11/16 in. square box", size: "2-1/8 in. deep", ml: 688, in3: 42, shape: "square-large" },
+    { id: "round-05", group: "metal", name: "Metal pancake box", size: "4 × 1/2 in.", ml: 81, in3: 5, shape: "round" },
+    { id: "pl-1g18", group: "plastic", name: "Plastic 1-gang box", size: "18 cu in", ml: 295, in3: 18, shape: "p1" },
+    { id: "pl-1g22", group: "plastic", name: "Plastic 1-gang box, deep", size: "22.5 cu in", ml: 369, in3: 22.5, shape: "p1" },
+    { id: "pl-2g", group: "plastic", name: "Plastic 2-gang box", size: "32 cu in", ml: 524, in3: 32, shape: "p2" },
+    { id: "pl-3g", group: "plastic", name: "Plastic 3-gang box", size: "53 cu in", ml: 869, in3: 53, shape: "p3" },
+    { id: "pl-round", group: "plastic", name: "Plastic round ceiling box", size: "20 cu in", ml: 328, in3: 20, shape: "pround" },
   ];
 
   /**
@@ -209,7 +288,7 @@
       conductorCount: count, largest: largest + " AWG", largestMl: BOX_ML_PER_CONDUCTOR[largest], equivalent, connectorPairs, devices, studs,
       totalEquivalent: count + equivalent, maxOfLargest,
       pct: usable > 0 ? round((needed / usable) * 100, 1) : null, ok, spareMl: shown(usable - needed),
-      boxName: custom ? "Box marked " + boxMl + " mL" : box.name,
+      boxName: custom ? "Box marked " + boxMl + " mL" : box.name + " " + box.size,
     };
   }
 
@@ -353,7 +432,7 @@
   }
 
   return {
-    dwellingLoad, voltageDrop, boxFill, conduitFill, fixtureUnits, drainSize, waterHeater,
+    dwellingLoad, homeLoad, voltageDrop, boxFill, conduitFill, fixtureUnits, drainSize, waterHeater,
     data: { BOX_IN3_PER_CONDUCTOR, SERVICE_SIZES, AMPACITY_75, OESC_TABLE_39, R75, WIRE_ORDER, BOX_ML_PER_CONDUCTOR, BOXES, WIRE_AREA_MM2, CONDUIT_AREA_MM2, TRADE_SIZES, FIXTURES, HORIZONTAL, STACK, HOT_WATER_USE, FLOW_GPM },
     util: { round, wireLabel, FT2_PER_M2, FT_PER_M },
   };

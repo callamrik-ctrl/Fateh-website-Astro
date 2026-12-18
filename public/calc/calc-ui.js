@@ -33,70 +33,118 @@
   function empty(msg) { show('<p class="calc-empty">' + esc(msg) + "</p>", null); }
 
   /* ---------------- Load calculator ---------------- */
-  function runLoad() {
-    const unit = val("areaUnit") || "m2";
-    const u = unit === "ft2" ? "ft²" : "m²";
-    const others = [];
-    const inputs = [];
-    const waterType = val("waterHeater");
-    if (waterType === "tank") others.push({ name: "Electric tank water heater", w: num("waterW") });
-    if (checked("dryer")) others.push({ name: "Electric clothes dryer", w: num("dryerW") });
-    form.querySelectorAll("[data-other-row]").forEach((row) => {
-      const w = parseFloat(row.querySelector("[data-other-w]").value) || 0;
-      const n = row.querySelector("[data-other-name]").value.trim() || "Other load";
-      if (w > 0) others.push({ name: n, w });
-    });
-    const hasRange = val("cooking") === "electric";
-    const evSel = val("ev");
-    const evW = evSel === "custom" ? num("evCustomW") : +evSel || 0;
-    const inp = {
-      areaUnit: unit, mainArea: num("mainArea"), basementArea: num("basementArea"),
-      baseboardKw: num("baseboardKw"), furnaceKw: num("furnaceKw"), heatPumpW: num("heatPumpW"), acW: num("acW"), interlocked: checked("interlocked"),
-      rangeW: hasRange ? num("rangeKw") * 1000 : 0, tanklessW: waterType === "tankless" ? num("waterW") : 0,
-      spaW: num("spaW") + num("poolW"), evW, evems: checked("evems"), otherLoads: others,
+  function loadSections() {
+    const mode = (form.querySelector("input[name=mode]:checked") || {}).value || "existing";
+    const add = (k) => checked("add_" + k);
+    const isNew = mode === "new";
+    const show = {
+      existing: !isNew, new: isNew,
+      basement: (!isNew && add("basement")) || (isNew && num("basementArea") > 0),
+      ev: (!isNew && add("ev")) || isNew, tub: (!isNew && add("tub")) || isNew,
+      ac: !isNew && add("ac"), other: (!isNew && add("other")) || isNew,
     };
-    if (!inp.mainArea) return empty("Enter the floor area of the house to see the result.");
-    const r = C.dwellingLoad(inp);
-    inputs.push(["Main floors (ground and upper)", fmt(inp.mainArea) + " " + u]);
-    if (inp.basementArea) inputs.push(["Basement (counted at 75%)", fmt(inp.basementArea) + " " + u]);
-    if (inp.baseboardKw) inputs.push(["Electric heaters (baseboard, wall, floor)", fmt(inp.baseboardKw, 1) + " kW"]);
-    if (inp.furnaceKw) inputs.push(["Electric furnace or duct heater", fmt(inp.furnaceKw, 1) + " kW"]);
-    if (inp.heatPumpW) inputs.push(["Heat pump", fmt(inp.heatPumpW) + " W"]);
-    if (inp.acW) inputs.push(["Air conditioner", fmt(inp.acW) + " W"]);
-    if (inp.baseboardKw || inp.furnaceKw || inp.acW || inp.heatPumpW) inputs.push(["Heating and cooling run at the same time", inp.interlocked ? "No (interlocked)" : "Yes"]);
-    inputs.push(["Cooking", hasRange ? "Electric range " + fmt(num("rangeKw"), 1) + " kW" : "Gas range or none"]);
-    inputs.push(["Water heater", waterType === "tank" ? "Electric tank " + fmt(num("waterW")) + " W" : waterType === "tankless" ? "Electric tankless " + fmt(num("waterW")) + " W" : "Gas or none"]);
-    if (checked("dryer")) inputs.push(["Clothes dryer", "Electric " + fmt(num("dryerW")) + " W"]);
-    if (num("spaW")) inputs.push(["Hot tub or spa", fmt(num("spaW")) + " W"]);
-    if (num("poolW")) inputs.push(["Pool heater (electric)", fmt(num("poolW")) + " W"]);
-    if (evW) inputs.push(["EV charger", fmt(evW) + " W" + (inp.evems ? ", with energy management" : "")]);
-    others.filter((o) => !/^Electric (tank water heater|clothes dryer)$/.test(o.name)).forEach((o) => inputs.push([o.name, fmt(o.w) + " W"]));
+    form.querySelectorAll("[data-sec]").forEach((el) => {
+      const on = !!show[el.getAttribute("data-sec")];
+      el.hidden = !on;
+      el.querySelectorAll("input, select").forEach((f) => { f.disabled = !on; });
+    });
+    // New house: the extra items start at 0 so nothing is added by surprise
+    return { mode, isNew, show };
+  }
+  function applianceRows(container) {
+    const rows = [];
+    container.querySelectorAll("[data-appl]").forEach((row) => {
+      const id = row.getAttribute("data-appl");
+      const qty = Math.max(0, Math.floor(num("q_" + id)));
+      if (!qty) return;
+      let w = 0, sizeText = "";
+      const sv = val("s_" + id);
+      if (sv === "custom") {
+        const c = num("c_" + id), u = val("u_" + id);
+        w = u === "A" ? c * 240 : u === "kW" ? c * 1000 : c;
+        sizeText = c ? fmt(c, c % 1 ? 1 : 0) + (u === "A" ? " A" : u === "kW" ? " kW" : " W") : "";
+      } else {
+        w = +sv || 0;
+        sizeText = selText("s_" + id).split(" · ")[0].replace(/\s*\(.*\)$/, "");
+      }
+      rows.push({ id, kind: row.getAttribute("data-kind"), name: row.getAttribute("data-name"), qty, w, sizeText });
+    });
+    return rows;
+  }
+  function runLoad() {
+    const { isNew, show: vis } = loadSections();
+    const unit = val("areaUnit") || "ft2";
+    const u = unit === "ft2" ? "sq ft" : "m²";
+    const main = num("mainArea");
+    if (!main) return empty("Enter the size of the house above the basement to see the result.");
+    const sec = (name) => form.querySelector('[data-sec="' + name + '"]');
+    const houseRows = applianceRows(form.querySelectorAll("fieldset")[1]);
+    const addRows = [];
+    const suite = vis.basement && val("suite") === "yes";
+    if (vis.basement) applianceRows(sec("basement")).forEach((r) => addRows.push(Object.assign(r, { where: "basement", unit: suite ? "suite" : "house" })));
+    ["ev", "tub", "ac", "other"].forEach((k) => { if (vis[k]) applianceRows(sec(k)).forEach((r) => addRows.push(Object.assign(r, { where: k, unit: "house" }))); });
+    houseRows.forEach((r) => (r.unit = "house"));
+    const existingBase = num("basementArea");
+    const newBase = isNew ? 0 : vis.basement ? num("newBasementArea") : 0;
+    const common = { areaUnit: unit, mainArea: main, interlocked: checked("interlocked"), evems: checked("evems") };
+    // New house: the basement area is in step 2. Existing: finished basement now + new basement.
+    let after;
+    if (isNew) {
+      after = C.homeLoad(Object.assign({}, common, suite ? { basementArea: 0, suite: true, suiteArea: existingBase } : { basementArea: existingBase }, { items: houseRows.concat(addRows) }));
+    } else {
+      after = C.homeLoad(Object.assign({}, common, suite ? { basementArea: existingBase, suite: true, suiteArea: newBase } : { basementArea: existingBase + newBase }, { items: houseRows.concat(addRows) }));
+    }
+    const before = isNew ? null : C.homeLoad(Object.assign({}, common, { basementArea: existingBase, items: houseRows }));
+    const existing = isNew ? 0 : +val("existing") || 0;
 
-    const rows = r.steps.map((s) => [s.label + " (" + s.rule + ")", fmt(s.w) + " W"]);
-    rows.push(["Calculated load", fmt(r.calculatedW) + " W"]);
-    if (r.minimumApplies) rows.push(["Code minimum used instead (8-200(1)(b))", fmt(r.minimumW) + " W"]);
-    rows.push(["Load in amps at 240 V", fmt(r.amps, 1) + " A"]);
-    const t39 = r.ontarioTable39;
-    if (t39 && (t39.cu || t39.al)) {
-      if (t39.cu) rows.push(["Ontario Table 39 copper (90 °C insulation)", t39.cu.size + (t39.cu.ocp !== r.service ? " (" + t39.cu.ocp + " A row)" : "")]);
-      if (t39.al) rows.push(["Ontario Table 39 aluminum (90 °C insulation)", t39.al.size + (t39.al.ocp !== r.service ? " (" + t39.al.ocp + " A row)" : "")]);
-    }
-    rows.push(["Copper for a " + (r.service || "") + " A service, CEC Table 2 at 75 °C", r.conductors75.cu]);
-    rows.push(["Aluminum for a " + (r.service || "") + " A service, CEC Table 4 at 75 °C", r.conductors75.al]);
+    // Summary of what is counted
+    const label = (r) => r.name + " ×" + r.qty + (r.sizeText ? " (" + r.sizeText + ")" : "");
+    const inputs = [["Job", isNew ? "New house" : "Existing home"], ["House above the basement", fmt(main) + " " + u]];
+    if (existingBase) inputs.push([isNew ? "Basement" : "Finished basement now", fmt(existingBase) + " " + u]);
+    if (!isNew) inputs.push(["Service now", existing + " A"]);
+    houseRows.forEach((r) => inputs.push([(isNew ? "House: " : "Now: ") + r.name, "×" + r.qty + (r.sizeText ? " · " + r.sizeText : "")]));
+    if (vis.basement) inputs.push(["Basement", (newBase ? fmt(newBase) + " " + u + ", " : "") + (suite ? "separate apartment" : "part of the home")]);
+    addRows.forEach((r) => inputs.push([(r.where === "basement" ? "Basement: " : "Adding: ") + r.name, "×" + r.qty + (r.sizeText ? " · " + r.sizeText : "")]));
+    if (checked("interlocked")) inputs.push(["Heating and cooling interlocked", "Yes"]);
+    if (checked("evems") && vis.ev) inputs.push(["EV load management (EVEMS)", "Yes"]);
+
+    const rows = after.steps.map((st) => [st.label + " (" + st.rule + ")", fmt(st.w) + " W"]);
+    rows.push(["Calculated load", fmt(after.calculatedW) + " W"]);
+    if (after.method === "two-units") rows.push(["Same house worked out as one dwelling", fmt(after.singleW) + " W (the larger answer is used)"]);
+    if (after.minimumApplies) rows.push(["Code minimum used instead (8-200(1)(b))", fmt(after.minimumW) + " W"]);
+    rows.push(["Load in amps at 240 V", fmt(after.amps, 1) + " A"]);
+    const t39 = after.ontarioTable39;
+    if (t39 && t39.cu) rows.push(["Service wire, Ontario Table 39, copper (90 °C)", t39.cu.size + (t39.cu.ocp !== after.service ? " (" + t39.cu.ocp + " A row)" : "")]);
+    if (t39 && t39.al) rows.push(["Service wire, Ontario Table 39, aluminum (90 °C)", t39.al.size + (t39.al.ocp !== after.service ? " (" + t39.al.ocp + " A row)" : "")]);
+    rows.push(["Service wire, CEC Table 2, copper (75 °C)", after.conductors75.cu]);
+    rows.push(["Service wire, CEC Table 4, aluminum (75 °C)", after.conductors75.al]);
+
     const notes = [];
-    const existing = +val("existing") || 0;
-    let tone = "ok";
-    if (existing) {
-      if (existing >= r.amps) notes.push("Your existing " + existing + " A service can carry this load (" + fmt(r.amps, 1) + " A).");
-      else { notes.push("Your existing " + existing + " A service is too small for this load. You need at least " + (r.service || "a larger") + " A."); tone = "warn"; }
+    let big, sub, tone = "ok", head;
+    if (isNew) {
+      head = "Minimum service size";
+      big = after.service ? after.service + " A service" : "Over 400 A";
+      sub = fmt(after.demandW) + " W, or " + fmt(after.amps, 1) + " A at 240 V";
+    } else {
+      const fits = existing >= after.amps - 1e-9;
+      head = fits ? "Your service is enough" : "Service upgrade needed";
+      big = fits ? existing + " A is OK" : "Upgrade to " + (after.service ? after.service + " A" : "over 400 A");
+      const calcA = after.calculatedW / 240, nowA = before.calculatedW / 240;
+      sub = "Load with the changes: " + fmt(calcA, 1) + " A on your " + existing + " A service (today " + fmt(nowA, 1) + " A).";
+      tone = fits ? "ok" : "bad";
+      if (fits && existing - calcA < 10) { tone = "warn"; notes.push("It fits, but with less than 10 A to spare."); }
+      if (!addRows.length && !vis.basement) notes.push("Tick what you're adding in step 3 to see the change.");
     }
-    if (r.minimumApplies) notes.push("The calculated load is under the code minimum, so the minimum of " + (r.minimumW === 24000 ? "100 A (houses 80 m² or more, not counting the basement)" : "60 A (houses under 80 m²)") + " is used.");
-    if (inp.evems && evW) notes.push("The EV charger is not added because an energy management system keeps the total load within the service rating (Rule 8-106(11)).");
-    notes.push("Ontario Table 39 sizes apply to single dwelling services with 90 °C insulated conductors. Otherwise use the Table 2 or Table 4 size.");
-    const big = r.service ? r.service + " A service" : "Over 400 A";
-    const label = "Minimum service size";
-    show(card({ label, big, sub: fmt(r.demandW) + " W, or " + fmt(r.amps, 1) + " A at 240 V", rows, notes, tone }),
-      { title: "Electrical load calculation (single dwelling)", inputs, results: [[label, big]].concat(rows), notes });
+    if (after.minimumApplies) notes.push("The calculated load is under the code minimum, so the minimum of " + (after.minimumW === 24000 ? "100 A (houses of 80 m² / 861 sq ft or more)" : "60 A (smaller houses)") + " is used.");
+    if (after.method === "two-units") notes.push("Basement apartment: each unit is worked out on its own, the larger at 100% and the other at 65%, then heating, cooling and EV are added (Rule 8-202(3)).");
+    if (checked("evems") && vis.ev) notes.push("The EV charger is not added because the load management keeps the house within the service (Rule 8-106(11)).");
+    notes.push("Gas appliances are not counted. Lights, plugs, fridge, washer and dishwasher are part of the basic load.");
+
+    // Short count list at the top of the result
+    const chips = houseRows.map((r) => [r.name, r.qty]).concat(addRows.map((r) => [(r.where === "basement" ? "Basement: " : isNew ? "" : "New: ") + r.name, r.qty]));
+    const chipHtml = chips.length ? '<ul class="calc-chips">' + chips.map(([n, q]) => "<li>" + esc(n) + " <b>×" + q + "</b></li>").join("") + "</ul>" : "";
+    show(card({ label: head, big, sub, rows, notes, tone }).replace("</div>", "</div>" + chipHtml),
+      { title: "Electrical load calculation", inputs, results: [[head, big], ["Amps", sub]].concat(rows), notes });
   }
 
   /* ---------------- Voltage drop ---------------- */
@@ -109,8 +157,9 @@
     sel.value = C.data.R75[metal][keep] ? keep : metal === "cu" ? "12" : "6";
   }
   function runVd() {
-    const phase = +val("phase") || 1;
-    const inp = { metal: val("metal"), size: val("size"), phase, volts: num("volts"), amps: num("amps"), length: num("runLength"), lengthUnit: val("lengthUnit"), limitPct: num("limit") };
+    const [ph, vv] = (val("circuit") || "1-240").split("-");
+    const phase = +ph || 1;
+    const inp = { metal: val("metal"), size: val("size"), phase, volts: +vv || 240, amps: num("amps"), length: num("runLength"), lengthUnit: val("lengthUnit"), limitPct: num("limit") };
     const r = C.voltageDrop(inp);
     if (r.error) return empty(r.error);
     const unit = inp.lengthUnit === "m" ? "m" : "ft";
@@ -248,9 +297,6 @@
   const runners = { load: runLoad, vd: runVd, box: runBox, conduit: runConduit, fixtures: runFixtures, drain: runDrain, heater: runHeater };
   const run = runners[kind];
   if (kind === "vd") { fillWireSizes(); form.elements.metal.addEventListener("change", fillWireSizes); }
-  if (kind === "vd") {
-    form.elements.phase.addEventListener("change", () => { form.elements.volts.value = val("phase") === "3" ? "208" : "120"; });
-  }
   if (kind === "conduit") {
     const sizes = C.data.WIRE_ORDER.map((s) => '<option value="' + s + '">' + C.util.wireLabel(s) + "</option>").join("");
     form.querySelectorAll("[data-wire-size]").forEach((sel) => { const d = sel.getAttribute("data-default") || "12"; sel.innerHTML = sizes; sel.value = d; });
@@ -274,6 +320,18 @@
     input.value = next;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  if (kind === "load") {
+    const setQty = (name, v) => { const el = form.elements[name]; if (el) el.value = v; };
+    form.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.name === "mode") {
+        // New house: extras start at 0 and the basement is part of the home, so nothing is added by surprise
+        if (t.value === "new") { setQty("q_e_ev", 0); setQty("q_t_spa", 0); form.elements.suite.value = "no"; setQty("q_b_range", 0); }
+        else { setQty("q_e_ev", 1); setQty("q_t_spa", 1); form.elements.suite.value = "yes"; setQty("q_b_range", 1); }
+      }
+      if (t.name === "suite") setQty("q_b_range", t.value === "yes" ? Math.max(1, num("q_b_range")) : 0);
+    }, true);
+  }
   const update = () => { toggles(); try { run(); } catch (err) { empty("Please check the numbers you entered."); } };
   form.addEventListener("input", update);
   form.addEventListener("change", update);

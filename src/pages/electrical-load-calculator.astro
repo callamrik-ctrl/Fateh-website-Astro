@@ -3,10 +3,41 @@ import CalculatorPage from "../components/CalculatorPage.astro";
 
 const faqs = [
   { question: "What size electrical service does my house need?", answer: "It depends on the floor area and the big electric loads: heating, air conditioning, range, dryer, water heater, hot tub and EV charger. This electrical load calculator follows CEC Rule 8-200 and rounds up to the next standard size: 100 A, 125 A, 200 A and so on. Most houses of 80 m² or more need at least 100 A." },
-  { question: "Is the basement counted in the load calculation?", answer: "Yes. Under Rule 8-110, a basement more than 1.8 m high counts at 75% of its floor area. Ground and upper floors count at 100%." },
+  { question: "How is a basement or basement apartment counted?", answer: "A basement more than 1.8 m high counts at 75% of its floor area (Rule 8-110). If the basement is a separate apartment with its own kitchen, each unit is worked out on its own and the two are added with the larger at 100% and the other at 65% (Rule 8-202(3)). The calculator works it out both ways and uses the larger answer." },
   { question: "Can I add an EV charger without upgrading my panel?", answer: "Often yes. If an EV energy management system (EVEMS) controls the charger, Rule 8-106(11) lets you leave the charger out of the calculated load, because the system keeps the total load within the service rating. Tick the energy management box to see the result both ways." },
   { question: "What is Ontario Table 39?", answer: "It is an Ontario amendment (Rule 4-004 26) that allows smaller service conductors for a single dwelling when the conductors have 90 °C insulation. For example, a 200 A service can use 2/0 copper or 4/0 aluminum. Your inspector has the final word." },
 ];
+
+// Each line: how many, and the size. Sizes are common Ontario sizes; "Other size" takes amps, watts or kW.
+// kind says where the load goes under Rule 8-200.
+const A = (a) => a * 240;
+const ITEMS = {
+  ac: { kind: "ac", name: "Central air conditioner", sizes: [["20 A breaker", A(20)], ["30 A breaker (most homes)", A(30)], ["40 A breaker", A(40)]], pick: 1 },
+  hp: { kind: "hp", name: "Heat pump (heats and cools)", sizes: [["30 A breaker", A(30)], ["40 A breaker", A(40)], ["50 A breaker", A(50)], ["60 A breaker", A(60)]], pick: 1 },
+  bb: { kind: "bb", name: "Electric baseboard or wall heater", note: "size of each heater", sizes: [["500 W", 500], ["1000 W", 1000], ["1500 W", 1500], ["2000 W", 2000], ["2500 W", 2500]], pick: 2 },
+  furnace: { kind: "furnace", name: "Electric furnace", note: "0 for a gas furnace", sizes: [["10 kW", 10000], ["15 kW", 15000], ["20 kW", 20000], ["25 kW", 25000]], pick: 1 },
+  range: { kind: "range", name: "Electric stove or range", note: "0 for a gas stove", sizes: [["Standard, 12 kW or less (40 A breaker)", 12000], ["Large or double oven, 14 kW (50 A breaker)", 14000]], pick: 0 },
+  dryer: { kind: "other", name: "Electric clothes dryer (laundry)", note: "0 for a gas dryer", sizes: [["Standard, about 5000 W (30 A breaker)", 5000], ["Large, about 5600 W (30 A breaker)", 5600]], pick: 0 },
+  wh: { kind: "other", name: "Electric tank water heater", note: "0 for a gas water heater (most Ontario homes)", sizes: [["3000 W", 3000], ["3800 W", 3800], ["4500 W", 4500]], pick: 0 },
+  tankless: { kind: "tankless", name: "Electric tankless water heater", sizes: [["18 kW", 18000], ["24 kW", 24000], ["27 kW", 27000], ["36 kW", 36000]], pick: 1 },
+  ev: { kind: "ev", name: "EV charger", sizes: [["40 A breaker (32 A charger)", A(32)], ["50 A breaker (40 A charger)", A(40)], ["60 A breaker (48 A charger)", A(48)]], pick: 0 },
+  spa: { kind: "spa", name: "Hot tub or spa", sizes: [["30 A breaker", A(30)], ["40 A breaker", A(40)], ["50 A breaker", A(50)]], pick: 2 },
+  pool: { kind: "spa", name: "Electric pool heater", sizes: [["40 A breaker", A(40)], ["50 A breaker", A(50)], ["60 A breaker", A(60)]], pick: 1 },
+  sauna: { kind: "other", name: "Sauna", sizes: [["6 kW", 6000], ["8 kW", 8000], ["9 kW", 9000]], pick: 0 },
+  garage: { kind: "other", name: "Garage or workshop heater", sizes: [["3000 W", 3000], ["4000 W", 4000], ["5000 W", 5000]], pick: 2 },
+  other: { kind: "other", name: "Other load over 1500 W", note: "pick Other size and type it", sizes: [["About 5000 W", 5000]], pick: 0 },
+};
+// prefix, key, how many to start with
+const row = (prefix, key, qty) => Object.assign({ id: `${prefix}_${key}`, qty }, ITEMS[key]);
+const house = [row("h", "ac", 1), row("h", "range", 1), row("h", "dryer", 1), row("h", "wh", 0), row("h", "hp", 0), row("h", "bb", 0), row("h", "furnace", 0), row("h", "tankless", 0)];
+const basement = [row("b", "range", 1), row("b", "dryer", 0), row("b", "ac", 0), row("b", "bb", 0), row("b", "wh", 0)];
+const evRows = [row("e", "ev", 1)];
+const tubRows = [row("t", "spa", 1), row("t", "pool", 0)];
+const acRows = [row("a", "ac", 1), row("a", "hp", 0)];
+const otherRows = [row("o", "sauna", 0), row("o", "garage", 0), row("o", "other", 0)];
+const fmtW = (w) => w.toLocaleString("en-CA");
+const qtyShow = "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20";
+const adds = [["basement", "A basement or basement apartment"], ["ev", "An EV charger"], ["tub", "A hot tub or pool heater"], ["ac", "More air conditioning or a heat pump"], ["other", "Something else big (sauna, garage heater)"]];
 ---
 
 <CalculatorPage
@@ -14,103 +45,198 @@ const faqs = [
   title="Electrical Load Calculator Ontario (CEC 8-200) | Fateh Electric"
   description="Free electrical load calculator for Ontario homes. Find the minimum service size by CEC Rule 8-200, with copper and aluminum service wire sizes."
   h1="Electrical Load Calculator for Ontario Homes"
-  intro="Use this free <strong>electrical load calculator</strong> to find the minimum service size for a single house. It follows CEC Rule 8-200 and shows the copper and aluminum service wire sizes, including Ontario Table 39. Built for contractors and homeowners planning an EV charger, a heat pump or a panel upgrade."
+  intro="Use this free <strong>electrical load calculator</strong> to see if your service can take a new basement, EV charger, hot tub or AC, or to size the service for a new house. It follows CEC Rule 8-200, works in square feet or metres, and shows the service wire sizes, including Ontario Table 39."
   faqs={faqs}
   howTitle="How this load calculation works"
   howItems={[
     "<strong>Basic load:</strong> 5000 W for the first 90 m² of living area, plus 1000 W for each extra 90 m² or part of it.",
     "<strong>Heating and cooling:</strong> electric heaters count 100% for the first 10 kW and 75% after that. An electric furnace, heat pump and air conditioner count 100%. If heating and cooling can never run at the same time, only the larger one counts. A heat pump counts as heating and as cooling, but only once.",
-    "<strong>Range:</strong> 6000 W, plus 40% of anything over 12 kW.",
+    "<strong>Range:</strong> 6000 W for the first electric range, plus 40% of anything over 12 kW. A second range counts with the other loads below.",
     "<strong>Tankless water heater, hot tub, pool heater and EV charger:</strong> 100%.",
-    "<strong>Other loads over 1500 W</strong> (dryer, tank water heater, sauna): 25% each when there is an electric range. With no electric range, the first 6000 W counts 100% and the rest 25%.",
-    "<strong>Minimum:</strong> 100 A for houses of 80 m² or more (not counting the basement), 60 A for smaller ones.",
+    "<strong>Other loads over 1500 W</strong> (dryer, tank water heater, second range, sauna): 25% each when there is an electric range. With no electric range, the first 6000 W counts 100% and the rest 25%.",
+    "<strong>Gas appliances</strong> (gas stove, gas dryer, gas water heater, gas furnace) are not counted. Lights, plugs, fridge, washer and dishwasher are already in the basic load.",
+    "<strong>Minimum:</strong> 100 A for houses of 80 m² (861 sq ft) or more, not counting the basement, and 60 A for smaller ones.",
+    "<strong>Basement apartment:</strong> each unit is worked out on its own, then the larger counts 100% and the other 65%. Heating, cooling and the EV charger are added once for the whole house (Rule 8-202(3)).",
   ]}
 >
   <form data-calc="load" class="calc-form" novalidate>
     <fieldset>
-      <legend>1. House size</legend>
-      <div class="calc-row">
-        <label>Area unit
-          <select name="areaUnit"><option value="m2">Square metres (m²)</option><option value="ft2">Square feet (ft²)</option></select>
-        </label>
-      </div>
-      <div class="calc-row">
-        <label>Main floors <small>ground floor plus upper floors</small><input name="mainArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 150" /></label>
-        <label>Basement <small>if more than 1.8 m (5 ft 11 in) high, else 0</small><input name="basementArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 100" /></label>
+      <legend>1. What are you working on?</legend>
+      <div class="calc-choice" role="radiogroup" aria-label="Type of job">
+        <label class="calc-choice-pick"><input type="radio" name="mode" value="existing" checked /><strong>Existing home</strong><span>Adding a basement, EV charger, hot tub or AC</span></label>
+        <label class="calc-choice-pick"><input type="radio" name="mode" value="new" /><strong>New house</strong><span>Size the whole service</span></label>
       </div>
     </fieldset>
 
     <fieldset>
-      <legend>2. Heating and cooling</legend>
-      <p class="calc-help">Leave a box at 0 if you heat with gas.</p>
+      <legend>2. The house</legend>
       <div class="calc-row">
-        <label>Electric heaters <small>baseboard, wall, in-floor: total kW</small><input name="baseboardKw" type="number" inputmode="decimal" min="0" step="0.5" value="0" /></label>
-        <label>Electric furnace or duct heater <small>kW</small><input name="furnaceKw" type="number" inputmode="decimal" min="0" step="0.5" value="0" /></label>
+        <label>House above the basement <small>ground floor plus upper floors</small><input name="mainArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 1600" /></label>
+        <label><span data-sec="existing">Finished basement now <small>0 if it isn't finished yet</small></span><span data-sec="new">Basement <small>if more than 1.8 m (5 ft 11 in) high</small></span><input name="basementArea" type="number" inputmode="decimal" min="0" value="0" /></label>
       </div>
       <div class="calc-row">
-        <label>Heat pump <small>watts (breaker amps × 240 if you don't know)</small><input name="heatPumpW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
-        <label>Air conditioner only <small>watts, 0 if you have a heat pump</small><input name="acW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+        <label>Area unit<select name="areaUnit"><option value="ft2">Square feet (sq ft)</option><option value="m2">Square metres (m²)</option></select></label>
+        <label data-sec="existing">Service you have now<select name="existing"><option value="100">100 A</option><option value="60">60 A</option><option value="125">125 A</option><option value="150">150 A</option><option value="200">200 A</option></select></label>
       </div>
-      <label class="calc-check"><input type="checkbox" name="interlocked" /> <span>Heating and cooling are interlocked: they can never run at the same time (a heat pump on its own counts as interlocked)</span></label>
+      <p class="calc-help"><span data-sec="existing">What the house has now.</span> We filled in a typical Ontario home: gas furnace and gas water heater, one central AC, an electric stove and an electric dryer. Use + and − to change it. Lights, plugs, fridge, washer and dishwasher are already counted.</p>
+      <div class="calc-appliances">
+          {house.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+      <label class="calc-check"><input type="checkbox" name="interlocked" /> <span>Heating and cooling can never run at the same time (interlocked). A heat pump on its own counts as interlocked.</span></label>
     </fieldset>
 
-    <fieldset>
-      <legend>3. Appliances</legend>
-      <div class="calc-row">
-        <label>Cooking
-          <select name="cooking"><option value="electric">Electric range or stove</option><option value="none">Gas range, or no range</option></select>
-        </label>
-        <label data-show-when="cooking=electric">Range rating <small>kW, on the nameplate</small><input name="rangeKw" type="number" inputmode="decimal" min="0" step="0.5" value="12" /></label>
-      </div>
-      <div class="calc-row">
-        <label>Water heater
-          <select name="waterHeater"><option value="gas">Gas water heater, or none</option><option value="tank">Electric tank water heater</option><option value="tankless">Electric tankless water heater</option></select>
-        </label>
-        <label data-show-when="waterHeater=tank|tankless">Water heater rating <small>watts</small><input name="waterW" type="number" inputmode="numeric" min="0" step="100" value="3000" /></label>
-      </div>
-      <label class="calc-check"><input type="checkbox" name="dryer" checked /> <span>Electric clothes dryer (untick for a gas dryer)</span></label>
-      <div class="calc-row" data-show-when="dryer=on">
-        <label>Dryer rating <small>watts</small><input name="dryerW" type="number" inputmode="numeric" min="0" step="100" value="5000" /></label>
-      </div>
-      <div class="calc-row">
-        <label>Hot tub or spa <small>watts, 0 if none</small><input name="spaW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
-        <label>Electric pool heater <small>watts, 0 if none</small><input name="poolW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+    <fieldset data-sec="existing">
+      <legend>3. What are you adding?</legend>
+      <p class="calc-help">Tick everything that's new. Only those questions open below.</p>
+      <div class="calc-adds">
+        {adds.map(([v, l]) => <label class="calc-check calc-add"><input type="checkbox" name={`add_${v}`} /> <span>{l}</span></label>)}
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>4. EV charger</legend>
+    <fieldset data-sec="basement">
+      <legend>Basement</legend>
       <div class="calc-row">
-        <label>EV charger
-          <select name="ev">
-            <option value="0">No EV charger</option>
-            <option value="7680">32 A charger on a 40 A breaker (7680 W)</option>
-            <option value="9600">40 A charger on a 50 A breaker (9600 W)</option>
-            <option value="11520">48 A charger on a 60 A breaker (11 520 W)</option>
-            <option value="custom">Other size</option>
-          </select>
-        </label>
-        <label data-show-when="ev=custom">EV charger rating <small>watts</small><input name="evCustomW" type="number" inputmode="numeric" min="0" step="100" value="0" /></label>
+        <label data-sec="existing">New basement area <small>being finished now</small><input name="newBasementArea" type="number" inputmode="decimal" min="0" placeholder="e.g. 1000" /></label>
+        <label>Is it a separate unit? <small>own kitchen, like a rental apartment</small><select name="suite"><option value="yes">Yes, a separate apartment</option><option value="no">No, part of the same home</option></select></label>
       </div>
-      <label class="calc-check" data-show-when="ev=7680|9600|11520|custom"><input type="checkbox" name="evems" /> <span>The charger is controlled by an energy management system (EVEMS)</span></label>
-    </fieldset>
-
-    <fieldset>
-      <legend>5. Other loads over 1500 W</legend>
-      <p class="calc-help">For example a second range, a sauna, a garage heater or a workshop machine.</p>
-      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Sauna" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
-      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Second range" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
-      <div class="calc-row calc-other" data-other-row><label>Load name<input data-other-name maxlength="40" placeholder="e.g. Garage heater" /></label><label>Watts<input data-other-w type="number" inputmode="numeric" min="0" step="100" placeholder="0" /></label></div>
-    </fieldset>
-
-    <fieldset>
-      <legend>6. Compare with your service (optional)</legend>
-      <div class="calc-row">
-        <label>Existing service
-          <select name="existing"><option value="">Don't compare</option><option value="60">60 A</option><option value="100">100 A</option><option value="125">125 A</option><option value="150">150 A</option><option value="200">200 A</option></select>
-        </label>
+      <p class="calc-help">What goes in the basement:</p>
+      <div class="calc-appliances">
+          {basement.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
       </div>
     </fieldset>
-    <div class="calc-actions"><button type="submit" class="button">Calculate</button><button type="reset" class="button secondary">Clear</button></div>
+
+    <fieldset data-sec="ev">
+      <legend>EV charger</legend>
+      <div class="calc-appliances">
+          {evRows.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+      <label class="calc-check"><input type="checkbox" name="evems" /> <span>The charger has load management (EVEMS) that keeps the house under the service size</span></label>
+    </fieldset>
+
+    <fieldset data-sec="tub">
+      <legend>Hot tub and pool</legend>
+      <div class="calc-appliances">
+          {tubRows.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+    </fieldset>
+
+    <fieldset data-sec="ac">
+      <legend>More cooling or heating</legend>
+      <div class="calc-appliances">
+          {acRows.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+    </fieldset>
+
+    <fieldset data-sec="other">
+      <legend>Other big loads</legend>
+      <div class="calc-appliances">
+          {otherRows.map((it) => (
+            <div class="calc-appl" data-appl={it.id} data-kind={it.kind} data-name={it.name}>
+              <div class="calc-appl-head">
+                <span class="calc-appl-name">{it.name}{it.note && <small>{it.note}</small>}</span>
+                <span class="calc-stepper"><button type="button" data-step="-1" aria-label={`One less: ${it.name}`}>−</button><input name={`q_${it.id}`} type="number" inputmode="numeric" min="0" value={it.qty} aria-label={`How many: ${it.name}`} /><button type="button" data-step="1" aria-label={`One more: ${it.name}`}>+</button></span>
+              </div>
+              <div class="calc-appl-size" data-show-when={`q_${it.id}=${qtyShow}`}>
+                <select name={`s_${it.id}`} aria-label={`Size: ${it.name}`}>
+                  {it.sizes.map(([label, w], i) => <option value={w} selected={i === it.pick}>{label}{/W\b|kW/.test(label) ? "" : ` · ${fmtW(w)} W`}</option>)}
+                  <option value="custom">Other size: type amps, watts or kW</option>
+                </select>
+                <div class="calc-appl-custom" data-show-when={`s_${it.id}=custom`}>
+                  <input name={`c_${it.id}`} type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 30" aria-label={`Size: ${it.name}`} />
+                  <select name={`u_${it.id}`} aria-label="Unit"><option value="A">amps (240 V)</option><option value="W">watts</option><option value="kW">kW</option></select>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
+    </fieldset>
+
+    <p class="calc-help">Tip: breaker amps × 240 = watts. A 30 A breaker is 7200 W. Using the breaker size is on the safe side; the nameplate gives the exact number.</p>
+    <div class="calc-actions"><button type="submit" class="button">See result</button><button type="reset" class="button secondary">Start over</button></div>
   </form>
 </CalculatorPage>
