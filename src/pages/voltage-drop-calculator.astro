@@ -37,11 +37,11 @@ const faqs = [
         <label>Circuit<select name="circuit"><option value="1-120">120 V, single phase (plugs, lights)</option><option value="1-240" selected>240 V, single phase (dryer, AC, EV, sub-panel)</option><option value="3-208">208 V, three phase</option><option value="3-600">600 V, three phase</option></select></label>
       </div>
       <div class="calc-row">
-        <label>Load <small>amps; not sure? use 80% of the breaker (16 A on 20 A)</small><input name="amps" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 16" /></label>
+        <label>Load <small>amps; not sure? use 80% of the breaker (16 A on 20 A)</small><input name="amps" data-required="load in amps" data-required-positive type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 16" /></label>
         <label>Allowed drop<select name="limit"><option value="3">3% (one feeder or branch circuit)</option><option value="5">5% (total, supply to load)</option></select></label>
       </div>
       <div class="calc-row">
-        <label>One-way length <small>panel to load</small><input name="runLength" type="number" inputmode="decimal" min="0" placeholder="e.g. 30" /></label>
+        <label>One-way length <small>panel to load</small><input name="runLength" data-required="length of the run" data-required-positive type="number" inputmode="decimal" min="0" placeholder="e.g. 30" /></label>
         <label>Length unit<select name="lengthUnit"><option value="m">Metres</option><option value="ft">Feet</option></select></label>
       </div>
     </fieldset>

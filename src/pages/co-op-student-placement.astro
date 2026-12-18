@@ -12,6 +12,9 @@ const faqs = [
   { question: "Who can apply for a co-op placement?", answer: "High school and college students who need a co-op placement and want to learn plumbing or electrical work. Most of our co-op students come from schools in Brampton and the Region of Peel." },
   { question: "Do I need experience?", answer: "No. A co-op placement is where you start learning. You need to show up on time, be safe, follow instructions and want to learn the trade." },
   { question: "How long is a placement?", answer: "It follows your school's co-op dates. We give priority to students who can stay for a full semester or longer, because you learn more and get to do more on real jobs." },
+  { question: "Can a co-op lead to an apprenticeship?", answer: "A co-op is a good first step. Many people start in the trades this way. You learn the basics and the safety habits, and you find out if plumbing (306A) or electrical (309A) is right for you before you look for an apprenticeship." },
+  { question: "Where are the job sites?", answer: "Our jobs are in Brampton and across the GTA, including Mississauga, Caledon and Etobicoke. Your placement plan covers how you get to work each day." },
+  { question: "What do I need to bring?", answer: "Safety boots with the green CSA patch, work clothes and a good attitude. We show you how to use the other safety gear on each job." },
   { question: "How do I apply?", answer: "Fill in our online application and choose Co-op student. Add your school, your program, your teacher's contact and your placement dates. We will contact you and your teacher." },
 ];
 
@@ -50,7 +53,7 @@ const faqSchema = {
       <h1>Co-op Student Placement in Plumbing &amp; Electrical</h1>
       <p>Looking for a <strong>co-op student placement</strong> in Brampton? Fateh Plumbing &amp; Electric takes high school and college co-op students who want to learn the plumbing and electrical trades on real jobs. You work beside our team in homes and businesses across Brampton and the GTA, and see what a career in the trades really looks like.</p>
       <div class="hero-actions">
-        <a class="button" href="careers.html">Apply for a co-op placement</a>
+        <a class="button" href="careers.html?role=coop">Apply for a co-op placement</a>
         <a class="button secondary" href="tel:+16479809211">Call 647-980-9211</a>
       </div>
     </div>
@@ -79,13 +82,60 @@ const faqSchema = {
 
   <section class="content coop-content">
     <div>
+      <p class="eyebrow">About us</p>
+      <h2>Who is Fateh Plumbing &amp; Electric?</h2>
+      <p>Fateh Plumbing &amp; Electric is a family-owned plumbing and electrical company based in Brampton, Ontario. One team handles both trades, so a co-op student gets to see plumbing and electrical work side by side.</p>
+      <p>We work in homes, basements, new builds, restaurants, stores, rentals and plazas across Brampton and the GTA. Our calls range from drain cleaning, water heaters and leak repairs to panel upgrades, EV chargers, pot lights and emergency service. That means every week looks a little different, and you learn a lot in one placement.</p>
+      <h2>Co-op students we have trained</h2>
+      <p>Over the years we have trained many co-op students. Students from high schools across the Region of Peel keep coming to us through their school co-op programs, and we enjoy showing them what the trades are really like. Many of them had never held a pipe cutter or a voltage tester before their first day.</p>
+      <p>We take the time to teach. You start with the basics, watch how the work is done, and then do more yourself as you show you can do it safely.</p>
+    </div>
+    <aside class="quick-card">
+      <h2>At a glance</h2>
+      <ul class="coop-facts">
+        <li><strong>Trades:</strong> plumbing and electrical</li>
+        <li><strong>Where:</strong> Brampton and the GTA</li>
+        <li><strong>Who:</strong> high school and college co-op students</li>
+        <li><strong>Languages:</strong> English, Punjabi &amp; Hindi</li>
+        <li><strong>Team lead:</strong> Red Seal certified Plumber &amp; Electrician</li>
+      </ul>
+    </aside>
+  </section>
+
+  <section class="coop-section">
+    <div class="section-heading">
+      <p class="eyebrow">What you will learn</p>
+      <h2>Skills you take back to school</h2>
+    </div>
+    <div class="coop-grid">
+      <article class="coop-card">
+        <h3>Tools and materials</h3>
+        <p>The names of fittings, wire, boxes and breakers, and how to use hand tools, power tools, testers and meters the right way.</p>
+      </article>
+      <article class="coop-card">
+        <h3>Reading the job</h3>
+        <p>How a job is planned: what to check first, what parts to bring, and how the plumbing and electrical codes shape the work. Our free <a class="calc-link-red" href="calculators.html">trade calculators</a> are a good place to practise.</p>
+      </article>
+      <article class="coop-card">
+        <h3>Working with customers</h3>
+        <p>How to work in someone's home with respect, keep the area clean, and explain the work in simple words.</p>
+      </article>
+      <article class="coop-card">
+        <h3>A path into the trades</h3>
+        <p>A co-op helps you decide if plumbing (306A) or electrical (309A) is right for you before you look for an apprenticeship.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="content coop-content">
+    <div>
       <p class="eyebrow">Who we are looking for</p>
       <h2>Students who want to learn a trade</h2>
       <p>You don't need experience. You need to be on time, follow safety rules, ask questions and want to learn. Most of our co-op students come from high schools and colleges in Brampton and the Region of Peel, and placements follow your school's co-op dates.</p>
       <p>We give priority to students who can stay for a full semester or longer, because a longer placement means more hands-on work. Our team is led by a Red Seal certified Plumber &amp; Electrician, and we speak English, Punjabi &amp; Hindi.</p>
       <h2>How to apply</h2>
       <ol class="coop-steps">
-        <li><strong>Fill in the application.</strong> Choose <em>Co-op student</em> on our <a class="calc-link-blue" href="careers.html">careers page</a>.</li>
+        <li><strong>Fill in the application.</strong> Choose <em>Co-op student</em> on our <a class="calc-link-blue" href="careers.html?role=coop">careers page</a>.</li>
         <li><strong>Add your school details.</strong> Your school or college, program, teacher or co-op contact, and placement dates.</li>
         <li><strong>We get in touch.</strong> We contact you and your teacher to talk about the placement.</li>
       </ol>
@@ -93,7 +143,7 @@ const faqSchema = {
     <aside class="quick-card">
       <h2>Ready to start?</h2>
       <p>If you're ready, fill in the application and choose Co-op student.</p>
-      <a class="button" href="careers.html">Fill in the application</a>
+      <a class="button" href="careers.html?role=coop">Fill in the application</a>
       <a class="button secondary" href="tel:+16479809211">Call 647-980-9211</a>
     </aside>
   </section>

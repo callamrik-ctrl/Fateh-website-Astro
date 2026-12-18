@@ -10,6 +10,9 @@ const calc = calculators.find((c) => c.id === id);
 const trade = calc.trade; // "electrical" | "plumbing"
 const canonical = `https://fatehplumelec.com/${calc.slug}.html`;
 const tradeLabel = trade === "electrical" ? "Electrical calculator" : "Plumbing calculator";
+const disclaimer = trade === "electrical"
+  ? "Estimate only. This calculator helps you plan. It does not replace a load calculation or design by a licensed electrical contractor. Use the nameplate ratings of the actual equipment. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used."
+  : "Estimate only. This calculator helps you plan. It does not replace a design by a licensed plumber. Final sizing is decided by your plumber, the building permit and the inspector. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.";
 const linkClass = (t) => (t === "electrical" ? "calc-link-red" : "calc-link-blue");
 const others = calculators.filter((c) => c.id !== id);
 
@@ -59,9 +62,16 @@ const schemas = [JSON.stringify(appSchema), JSON.stringify(crumbSchema), JSON.st
       <div class="calc-result-card" aria-live="polite">
         <p class="calc-result-title">Your result</p>
         <div id="calc-result"><p class="calc-empty">Fill in the form to see the result.</p></div>
-        <button type="button" id="calc-email-open" class="button calc-email-btn" hidden>Email me this result</button>
+        <div class="calc-result-actions">
+          <button type="button" id="calc-view-open" class="button secondary" hidden>View report</button>
+          <button type="button" id="calc-email-open" class="button calc-email-btn" hidden>Email me this result</button>
+        </div>
+        <div class="calc-disclaimer" role="note">
+          <strong>Please note</strong>
+          <p data-disclaimer>{disclaimer}</p>
+          <p><a href="disclaimer.html">Full disclaimer</a></p>
+        </div>
       </div>
-      <p class="calc-disclaimer">Estimate only. Final sizing must be confirmed by a licensed contractor, your permit and the inspector. Fateh Plumbing &amp; Electric gives no guarantee and accepts no liability for how these results are used. <a href="disclaimer.html">Disclaimer</a></p>
       <p class="calc-ad">Need it done? <a href="contact.html">Contact Fateh Plumbing &amp; Electric</a> or call <a href="tel:+16479809211">647-980-9211</a>.</p>
     </aside>
   </section>
@@ -88,6 +98,24 @@ const schemas = [JSON.stringify(appSchema), JSON.stringify(crumbSchema), JSON.st
     </ul>
     <p><a class="calc-link-blue" href="calculators.html">All plumbing and electrical calculators</a></p>
   </section>
+
+  <dialog id="calc-view" class="calc-dialog calc-view" aria-labelledby="calc-view-title">
+    <div class="calc-report" data-report oncontextmenu="return false">
+      <div class="calc-report-head">
+        <img src="/assets/fateh-logo-transparent.webp" alt="Fateh Plumbing & Electric logo" width="150" height="82" draggable="false" />
+        <div><strong>Fateh Plumbing &amp; Electric</strong><span>fatehplumelec.com · 647-980-9211</span></div>
+      </div>
+      <h2 id="calc-view-title" data-report-title></h2>
+      <p class="calc-report-date" data-report-date></p>
+      <div data-report-body></div>
+      <p class="calc-report-disc">{disclaimer}</p>
+    </div>
+    <p class="calc-view-note">Want to keep a copy? We'll email you this report as a PDF.</p>
+    <div class="calc-dialog-actions">
+      <button type="button" class="button" data-view-email>Email me this result</button>
+      <button type="button" class="button secondary" data-view-close>Close</button>
+    </div>
+  </dialog>
 
   <dialog id="calc-email" class="calc-dialog" aria-labelledby="calc-email-title">
     <form method="dialog" novalidate>

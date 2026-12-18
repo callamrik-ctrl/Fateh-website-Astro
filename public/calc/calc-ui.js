@@ -7,6 +7,7 @@
   const kind = form.getAttribute("data-calc");
   const out = document.getElementById("calc-result");
   const emailBtn = document.getElementById("calc-email-open");
+  const viewBtn = document.getElementById("calc-view-open");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = (name) => { const el = form.elements[name]; if (!el) return 0; const v = parseFloat(String(el.value).replace(/,/g, "")); return isFinite(v) ? v : 0; };
   const val = (name) => { const el = form.elements[name]; return el ? String(el.value) : ""; };
@@ -29,8 +30,39 @@
     out.innerHTML = html;
     report = rep;
     if (emailBtn) emailBtn.hidden = !rep;
+    if (viewBtn) viewBtn.hidden = !rep;
   }
-  function empty(msg) { show('<p class="calc-empty">' + esc(msg) + "</p>", null); }
+  function empty(msg, need) { show('<p class="calc-empty' + (need ? " calc-need" : "") + '">' + esc(msg) + "</p>", null); }
+
+  /* ---------------- Required fields ---------------- */
+  // A field with data-required="Name" must be filled while it is on screen. Until then no result is shown.
+  const isOn = (el) => !el.disabled && !el.closest("[hidden]");
+  form.querySelectorAll("[data-required]").forEach((el) => {
+    el.setAttribute("aria-required", "true");
+    const label = el.closest("label");
+    if (label && !label.querySelector(".calc-req-mark")) {
+      const mark = document.createElement("b");
+      mark.className = "calc-req-mark"; mark.setAttribute("aria-hidden", "true"); mark.textContent = " *";
+      const first = Array.from(label.childNodes).find((n) => n.nodeType === 1);
+      label.insertBefore(mark, first || null);
+    }
+  });
+  if (form.querySelector("[data-required]") && !form.querySelector(".calc-req-note")) {
+    const p = document.createElement("p"); p.className = "calc-req-note";
+    p.innerHTML = '<b class="calc-req-mark">*</b> Required. The result shows once these are filled in.';
+    form.insertBefore(p, form.firstChild);
+  }
+  function missingFields() {
+    const miss = [];
+    form.querySelectorAll("[data-required]").forEach((el) => {
+      const on = isOn(el);
+      const emptyVal = String(el.value).trim() === "" || (el.type === "number" && !(parseFloat(el.value) > 0) && el.getAttribute("data-required-positive") !== null);
+      const bad = on && emptyVal;
+      el.classList.toggle("calc-missing", bad);
+      if (bad) miss.push(el.getAttribute("data-required"));
+    });
+    return miss;
+  }
 
   /* ---------------- Load calculator ---------------- */
   function loadSections() {
@@ -61,6 +93,8 @@
       const sv = val("s_" + id);
       if (sv === "custom") {
         const c = num("c_" + id), u = val("u_" + id);
+        if (!c) { const f = form.elements["c_" + id]; if (f) f.classList.add("calc-missing"); throw { need: "size for " + row.getAttribute("data-name") }; }
+        else { const f = form.elements["c_" + id]; if (f) f.classList.remove("calc-missing"); }
         w = u === "A" ? c * 240 : u === "kW" ? c * 1000 : c;
         sizeText = c ? fmt(c, c % 1 ? 1 : 0) + (u === "A" ? " A" : u === "kW" ? " kW" : " W") : "";
       } else {
@@ -113,11 +147,13 @@
     if (after.method === "two-units") rows.push(["Same house worked out as one dwelling", fmt(after.singleW) + " W (the larger answer is used)"]);
     if (after.minimumApplies) rows.push(["Code minimum used instead (8-200(1)(b))", fmt(after.minimumW) + " W"]);
     rows.push(["Load in amps at 240 V", fmt(after.amps, 1) + " A"]);
+    rows.push(["Smallest standard service for this load", after.service ? after.service + " A" : "Over 400 A"]);
     const t39 = after.ontarioTable39;
-    if (t39 && t39.cu) rows.push(["Service wire, Ontario Table 39, copper (90 °C)", t39.cu.size + (t39.cu.ocp !== after.service ? " (" + t39.cu.ocp + " A row)" : "")]);
-    if (t39 && t39.al) rows.push(["Service wire, Ontario Table 39, aluminum (90 °C)", t39.al.size + (t39.al.ocp !== after.service ? " (" + t39.al.ocp + " A row)" : "")]);
-    rows.push(["Service wire, CEC Table 2, copper (75 °C)", after.conductors75.cu]);
-    rows.push(["Service wire, CEC Table 4, aluminum (75 °C)", after.conductors75.al]);
+    const svc = after.service ? " for a " + after.service + " A service" : "";
+    if (t39 && t39.cu) rows.push(["Ontario Table 39, copper, 90 °C insulation" + svc, t39.cu.size || "Not allowed (" + t39.cu.reason + "), use the CEC Table 2 size"]);
+    if (t39 && t39.al) rows.push(["Ontario Table 39, aluminum, 90 °C insulation" + svc, t39.al.size || "Not allowed (" + t39.al.reason + "), use the CEC Table 4 size"]);
+    rows.push(["Service wire, CEC Table 2, copper, 75 °C" + svc, after.conductors75.cu]);
+    rows.push(["Service wire, CEC Table 4, aluminum, 75 °C" + svc, after.conductors75.al]);
 
     const notes = [];
     let big, sub, tone = "ok", head;
@@ -136,8 +172,8 @@
       if (!addRows.length && !vis.basement) notes.push("Tick what you're adding in step 3 to see the change.");
     }
     if (after.minimumApplies) notes.push("The calculated load is under the code minimum, so the minimum of " + (after.minimumW === 24000 ? "100 A (houses of 80 m² / 861 sq ft or more)" : "60 A (smaller houses)") + " is used.");
-    if (after.method === "two-units") notes.push("Basement apartment: each unit is worked out on its own, the larger at 100% and the other at 65%, then heating, cooling and EV are added (Rule 8-202(3)).");
-    if (checked("evems") && vis.ev) notes.push("The EV charger is not added because the load management keeps the house within the service (Rule 8-106(11)).");
+    if (after.method === "two-units") notes.push("Basement apartment: each unit is worked out on its own without heating and cooling, the larger at 100% and the other at 65%, then heating and cooling are added (Rules 8-200(2) and 8-202(3)). It is also worked out as one house, and the larger answer is used to stay on the safe side.");
+    if (checked("evems") && vis.ev) notes.push("The EV charger is not added because the load management keeps the house within the service (Rules 8-106 and 8-500, EVEMS).");
     notes.push("Gas appliances are not counted. Lights, plugs, fridge, washer and dishwasher are part of the basic load.");
 
     // Short count list at the top of the result
@@ -332,12 +368,39 @@
       if (t.name === "suite") setQty("q_b_range", t.value === "yes" ? Math.max(1, num("q_b_range")) : 0);
     }, true);
   }
-  const update = () => { toggles(); try { run(); } catch (err) { empty("Please check the numbers you entered."); } };
+  const update = () => {
+    toggles();
+    if (kind === "load") loadSections();
+    const miss = missingFields();
+    if (miss.length) return empty("Please fill in: " + miss.join(", ") + ".", true);
+    try { run(); } catch (err) { if (err && err.need) empty("Please fill in: " + err.need + ".", true); else empty("Please check the numbers you entered."); }
+  };
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   form.addEventListener("submit", (e) => { e.preventDefault(); update(); out.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
   form.addEventListener("reset", () => setTimeout(update, 0));
   update();
+
+  /* ---------------- View report (on the page only, no download) ---------------- */
+  const vdlg = document.getElementById("calc-view");
+  const openDlg = (d) => (d.showModal ? d.showModal() : d.setAttribute("open", ""));
+  const closeDlg = (d) => (d.close ? d.close() : d.removeAttribute("open"));
+  if (vdlg && viewBtn) {
+    const table = (rows) => "<table>" + rows.map(([k, v]) => "<tr><td>" + esc(k) + "</td><td>" + esc(v) + "</td></tr>").join("") + "</table>";
+    viewBtn.addEventListener("click", () => {
+      if (!report) return;
+      vdlg.querySelector("[data-report-title]").textContent = report.title;
+      vdlg.querySelector("[data-report-date]").textContent = new Date().toLocaleString("en-CA", { dateStyle: "long", timeStyle: "short" });
+      let h = "<h3>Result</h3>" + table(report.results || []);
+      if (report.inputs && report.inputs.length) h += "<h3>What you entered</h3>" + table(report.inputs);
+      if (report.notes && report.notes.length) h += "<h3>Notes</h3><ul>" + report.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
+      vdlg.querySelector("[data-report-body]").innerHTML = h;
+      openDlg(vdlg);
+    });
+    vdlg.querySelector("[data-view-close]").addEventListener("click", () => closeDlg(vdlg));
+    vdlg.querySelector("[data-view-email]").addEventListener("click", () => { closeDlg(vdlg); if (emailBtn) emailBtn.click(); });
+    vdlg.querySelector("[data-report]").addEventListener("dragstart", (e) => e.preventDefault());
+  }
 
   /* ---------------- Email me this result ---------------- */
   const dlg = document.getElementById("calc-email");

@@ -36,10 +36,13 @@
   }
 
   function table39(ocp, amps) {
-    // Smallest Table 39 row with an overcurrent rating at least the service size, where the load fits (with 5% allowance)
+    // Only the row for this exact overcurrent rating counts, and only when the calculated load
+    // is within that row's max load (plus the 5% the table note allows). Otherwise use CEC Table 2 / Table 4.
+    const row = OESC_TABLE_39.find((r) => r.ocp === ocp);
     const pick = (key) => {
-      const row = OESC_TABLE_39.find((r) => r.ocp >= ocp && amps <= r[key + "Max"] * 1.05);
-      return row ? { size: row[key], ocp: row.ocp } : null;
+      if (!row) return { size: null, reason: "Table 39 has no " + ocp + " A row" };
+      if (amps > row[key + "Max"] * 1.05 + 1e-9) return { size: null, reason: "the load is more than " + row[key + "Max"] + " A + 5% for " + row[key] };
+      return { size: row[key], ocp: row.ocp, max: row[key + "Max"] };
     };
     return { cu: pick("cu"), al: pick("al") };
   }
@@ -54,6 +57,19 @@
    *   otherLoads: [{ name, w }]  (each load over 1500 W not listed above: dryer, tank water heater, 2nd range, sauna ...)
    * }
    */
+  const n0 = (x) => Math.round(x).toLocaleString("en-CA");
+  function areaText(inp) {
+    const ft = inp.areaUnit === "ft2", u = ft ? " sq ft" : " m²";
+    const m = Math.max(0, +inp.mainArea || 0), b = Math.max(0, +inp.basementArea || 0);
+    const tot = m + 0.75 * b;
+    const parts = [];
+    if (m) parts.push(n0(m) + u);
+    if (b) parts.push(n0(b) + u + " basement × 75% = " + n0(0.75 * b) + u);
+    let t = parts.join(" + ");
+    if (m && b) t += ", total " + n0(tot) + u;
+    if (ft) t += " (" + round(tot / FT2_PER_M2, 1) + " m²)";
+    return t || "0" + u;
+  }
   function dwellingLoad(inp) {
     const toM2 = (v) => (inp.areaUnit === "ft2" ? (+v || 0) / FT2_PER_M2 : +v || 0);
     const main = Math.max(0, toM2(inp.mainArea));
@@ -64,7 +80,7 @@
     // (a)(i) and (ii) basic load
     let basic = living > 0 ? 5000 : 0;
     if (living > 90) basic += 1000 * Math.ceil((living - 90) / 90 - 1e-9);
-    steps.push({ key: "basic", label: "Basic load (" + round(living, 1) + " m² living area)", w: basic, rule: "8-200(1)(a)(i)-(ii)" });
+    steps.push({ key: "basic", label: "Basic load: " + areaText(inp), w: basic, rule: "8-200(1)(a)(i)-(ii)" });
 
     // (a)(iii) heating and air conditioning
     const bb = Math.max(0, +inp.baseboardKw || 0) * 1000;
@@ -92,9 +108,9 @@
     const v = Math.max(0, +inp.tanklessW || 0) + Math.max(0, +inp.spaW || 0);
     if (v) steps.push({ key: "v", label: "Tankless water heater, hot tub, pool or spa heater", w: v, rule: "8-200(1)(a)(v)" });
 
-    // (a)(vi) EV charger at 100%, unless an energy management system controls it (Rule 8-106(11))
+    // (a)(vi) EV charger at 100%, unless an energy management system controls it (Rules 8-106 and 8-500, EVEMS)
     const ev = Math.max(0, +inp.evW || 0);
-    if (ev) steps.push({ key: "ev", label: inp.evems ? "EV charger (controlled by energy management, not added)" : "EV charger", w: inp.evems ? 0 : ev, rule: inp.evems ? "8-106(11)" : "8-200(1)(a)(vi)" });
+    if (ev) steps.push({ key: "ev", label: inp.evems ? "EV charger (controlled by energy management, not added)" : "EV charger", w: inp.evems ? 0 : ev, rule: inp.evems ? "8-106, 8-500" : "8-200(1)(a)(vi)" });
 
     // (a)(vii) other loads over 1500 W
     const others = (inp.otherLoads || []).map((o) => Math.max(0, +o.w || 0)).concat(extraRanges).filter((w) => w > 1500);
@@ -129,7 +145,7 @@
    * in: { areaUnit, mainArea, basementArea (counted with the house), interlocked, evems, suite (true = a basement unit), suiteArea,
    *       items: [{ kind: "ac"|"hp"|"bb"|"furnace"|"range"|"other"|"tankless"|"spa"|"ev", w, qty, unit: "house"|"suite" }] }
    * Single dwelling: Rule 8-200(1) on everything together.
-   * House + basement unit: Rule 8-202(3): each unit without heat, cooling and EV; the heavier at 100% and the other at 65%;
+   * House + basement unit: Rules 8-200(2) and 8-202(3): each unit without heat and cooling (EV stays in its unit); the heavier at 100% and the other at 65%;
    * then heating (62-118(3)), cooling at 100% (8-106(3) if interlocked) and EV at 100% added once. The larger answer is used.
    */
   function toSingleInput(base, items) {
@@ -157,7 +173,7 @@
 
     // Two dwelling units: the house and the basement unit
     const unitOnly = (unit, mainArea, basementArea) => {
-      const its = items.filter((i) => i.unit === unit && !["bb", "furnace", "hp", "ac", "ev"].includes(i.kind));
+      const its = items.filter((i) => i.unit === unit && !["bb", "furnace", "hp", "ac"].includes(i.kind));
       const r = dwellingLoad(toSingleInput(Object.assign({}, base, { mainArea, basementArea }), its));
       return r.calculatedW;
     };
@@ -170,15 +186,13 @@
     const heat = Math.min(bb, 10000) + 0.75 * Math.max(0, bb - 10000) + sum("furnace") + sum("hp");
     const cool = sum("ac") + sum("hp");
     const heatCool = inp.interlocked ? Math.max(heat, cool) : heat + sum("ac");
-    const ev = inp.evems ? 0 : sum("ev");
-    const twoUnitW = units + heatCool + ev;
+    const twoUnitW = units + heatCool;
     const steps = [
-      { key: "u1", label: "House unit (basic load, range, dryer and other loads)", w: round(houseW), rule: "8-200(1)(a)" },
-      { key: "u2", label: "Basement unit (basic load, range, dryer and other loads)", w: round(suiteW), rule: "8-200(1)(a)" },
-      { key: "units", label: "Units together: larger at 100%, other at 65%", w: round(units), rule: "8-202(3)(a)" },
+      { key: "u1", label: "House unit: " + areaText({ areaUnit: inp.areaUnit, mainArea: inp.mainArea, basementArea: inp.basementArea || 0 }) + ", with its own appliances", w: round(houseW), rule: "8-200(1)(a)" },
+      { key: "u2", label: "Basement unit: " + areaText({ areaUnit: inp.areaUnit, mainArea: 0, basementArea: inp.suiteArea || 0 }) + ", with its own appliances", w: round(suiteW), rule: "8-200(1)(a)" },
+      { key: "units", label: "Units together, without heating and cooling: larger at 100%, other at 65%", w: round(units), rule: "8-200(2), 8-202(3)(a)" },
     ];
     if (heatCool) steps.push({ key: "heat", label: inp.interlocked ? "Heating or cooling, whichever is larger" : "Heating plus cooling", w: round(heatCool), rule: "8-202(3)(b)-(c), 62-118(3), 8-106(3)" });
-    if (sum("ev")) steps.push({ key: "ev", label: inp.evems ? "EV charger (controlled by energy management, not added)" : "EV charger", w: ev, rule: inp.evems ? "8-106(11)" : "8-200(1)(a)(vi)" });
     const mainM2 = toM2(inp.mainArea);
     const minW = mainM2 >= 80 ? 24000 : 14400;
     const useTwo = twoUnitW >= single.calculatedW;

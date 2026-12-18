@@ -16,7 +16,8 @@ const CE_CALCS = [
 ];
 const CE_PER_IP_HOUR = 8;      // emails per connection per hour
 const CE_PER_EMAIL_DAY = 5;    // emails to one address per day
-const CE_DISCLAIMER = 'Estimate only. This result is for general guidance and planning. Final sizing, design and code compliance must be confirmed by a licensed contractor, the permit and the inspector. Fateh Plumbing & Electric gives no guarantee about this result and accepts no liability for how it is used.';
+const CE_DISCLAIMER_ELEC = 'Estimate only. This calculator helps you plan. It does not replace a load calculation or design by a licensed electrical contractor. Use the nameplate ratings of the actual equipment. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
+const CE_DISCLAIMER_PLUMB = 'Estimate only. This calculator helps you plan. It does not replace a design by a licensed plumber. Final sizing is decided by your plumber, the building permit and the inspector. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
 const CE_OPTIN_TEXT = 'Yes, send me occasional plumbing and electrical tips and offers from Fateh Plumbing & Electric. I can unsubscribe at any time.';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bk_json(['ok' => false, 'error' => 'Method not allowed'], 405);
@@ -82,7 +83,7 @@ $pdf = (new CalcPdf(dirname(__DIR__) . '/assets/fateh-logo-pdf.jpg'))->build([
   'subtitle' => 'Prepared for ' . $name . ' on ' . $now->format('F j, Y') . '  ·  Reference ' . $id,
   'contact' => 'fatehplumelec.com  ·  ' . BK_PHONE . '  ·  info@fatehplumelec.com',
   'inputs' => $inputs, 'results' => $results, 'notes' => $notes,
-  'disclaimer' => CE_DISCLAIMER,
+  'disclaimer' => in_array($calc, ['fixtures', 'drain', 'heater'], true) ? CE_DISCLAIMER_PLUMB : CE_DISCLAIMER_ELEC,
 ]);
 $fileName = 'Fateh-' . preg_replace('/[^A-Za-z]+/', '-', $calcName) . '-' . $now->format('Y-m-d') . '.pdf';
 $fileName = str_replace('--', '-', $fileName);

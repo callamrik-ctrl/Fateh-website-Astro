@@ -47,6 +47,7 @@ body.theme-dark .calc-plumbing .calc-form legend { color: #8db4ff; }
 .calc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .calc-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .calc-help { margin: -2px 0 10px; color: var(--muted); font-size: .9rem; }
+.calc-help-key { padding: 8px 10px; border-radius: 8px; background: var(--calc-soft-e, #fef2f2); color: var(--ink, #111827); }
 .calc-check { display: flex !important; grid-template-columns: none; align-items: flex-start; gap: 10px !important; font-weight: 600 !important; margin: 4px 0 10px; }
 .calc-check input { width: 22px; min-height: 22px; height: 22px; flex: 0 0 22px; margin: 1px 0 0; accent-color: var(--brand); }
 .calc-actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -105,9 +106,37 @@ body.theme-dark .calc-bad { background: #2f1416; color: #fecaca; }
 .calc-rows dd { margin: 0; font-weight: 800; text-align: right; }
 .calc-notes { margin: 0; padding-left: 18px; font-size: .88rem; color: var(--muted); }
 .calc-notes li { margin: 4px 0; }
-.calc-email-btn { width: 100%; margin-top: 14px; }
-.calc-disclaimer { margin: 0; font-size: .74rem; line-height: 1.45; color: var(--muted); }
+.calc-email-btn { width: 100%; }
+.calc-result-actions { display: grid; gap: 8px; margin-top: 14px; }
+.calc-result-actions .button { width: 100%; }
+.calc-disclaimer { margin-top: 14px; padding: 10px 12px; border: 1px solid #f59e0b; border-left-width: 4px; border-radius: 10px; background: #fffbeb; color: #78350f; font-size: .8rem; line-height: 1.45; }
+.calc-disclaimer strong { display: block; margin-bottom: 2px; }
+.calc-disclaimer p { margin: 0; }
+.calc-disclaimer p + p { margin-top: 4px; }
 .calc-disclaimer a { color: inherit; font-weight: 700; }
+body.theme-dark .calc-disclaimer { background: rgba(245, 158, 11, .12); color: #fde68a; }
+/* Required fields */
+.calc-req-mark { color: #dc2626; font-weight: 800; }
+.calc-missing { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15) !important; }
+.calc-empty.calc-need { color: #b91c1c; font-weight: 700; }
+.calc-req-note { margin: 0 0 10px; font-size: .82rem; color: var(--muted); }
+/* View report (on-page preview, no download) */
+.calc-view { width: min(680px, 94vw); }
+.calc-report { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; max-height: 62vh; overflow: auto; }
+.calc-report-head { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 10px; }
+.calc-report-head img { width: 120px; height: auto; pointer-events: none; }
+.calc-report-head strong { display: block; font-size: 1.05rem; }
+.calc-report-head span { font-size: .8rem; color: #4b5563; }
+.calc-report h2 { margin: 6px 0 2px; font-size: 1.15rem; }
+.calc-report h3 { margin: 14px 0 6px; font-size: .95rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+.calc-report-date { margin: 0; font-size: .8rem; color: #6b7280; }
+.calc-report table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.calc-report td { padding: 4px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.calc-report td:last-child { text-align: right; font-weight: 700; }
+.calc-report ul { margin: 0; padding-left: 18px; font-size: .84rem; }
+.calc-report-disc { margin: 14px 0 0; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: .74rem; color: #4b5563; }
+.calc-view-note { margin: 10px 0 0; font-size: .85rem; }
+@media print { .calc-view, .calc-report { display: none !important; } }
 .calc-ad { margin: 0; font-size: .82rem; color: var(--muted); }
 .calc-ad a { font-weight: 800; text-decoration: none; }
 .calc-ad a:hover { text-decoration: underline; }
@@ -211,3 +240,7 @@ body.theme-dark .calc-tag-plastic { background: #1e3a8a; color: #dbeafe; }
 .calc-box-pic .ps { fill: #3b82f6; stroke: #1e40af; stroke-width: 2; }
 .calc-box-pic .pf { fill: #93c5fd; stroke: #1d4ed8; stroke-width: 1.2; }
 .calc-box-pic .pd { fill: #1e3a8a; }
+
+.coop-facts { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.coop-facts li { font-size: .95rem; }
+.coop-card h3 { margin: 0 0 6px; font-size: 1.05rem; }

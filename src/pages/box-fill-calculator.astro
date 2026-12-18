@@ -65,7 +65,7 @@ const counts = [["devices", "Switches or receptacles", "each counts as 2 wires"]
         </div>
       ))}
       <div class="calc-row" data-custom-box hidden>
-        <label>Box volume <small>mL stamped inside the box (cubic inches × 16.4 = mL)</small><input name="customMl" type="number" inputmode="decimal" min="0" placeholder="e.g. 300" /></label>
+        <label>Box volume <small>mL stamped inside the box (cubic inches × 16.4 = mL)</small><input name="customMl" data-required="box volume" data-required-positive type="number" inputmode="decimal" min="0" placeholder="e.g. 300" /></label>
       </div>
       <div class="calc-row">
         <label>Extension ring, plaster ring or raised cover <small>mL marked on it, 0 if none</small><input name="extraMl" type="number" inputmode="decimal" min="0" value="0" /></label>
