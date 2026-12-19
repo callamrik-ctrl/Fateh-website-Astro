@@ -25,13 +25,16 @@ const crumbSchema = {
 };
 ---
 
-<BaseLayout title={title} description={description} canonical={canonical} schemas={[JSON.stringify(listSchema), JSON.stringify(crumbSchema)]} stylesheets={["/calc/calc.css?v=20261218e"]} bodyClass="calc-body">
+<BaseLayout title={title} description={description} canonical={canonical} schemas={[JSON.stringify(listSchema), JSON.stringify(crumbSchema)]} stylesheets={["/calc/calc.css?v=20261219a"]} bodyClass="calc-body">
   <SiteHeader />
 
-  <main class="calc-hero calc-hero-hub">
-    <p class="eyebrow">Free tools</p>
-    <h1>Plumbing &amp; Electrical Calculators</h1>
-    <p class="calc-intro">Free <strong>plumbing and electrical calculators</strong> for contractors, apprentices and homeowners in Ontario. Size a house service, check voltage drop, box fill and conduit fill, add up fixture units, size a drain pipe or pick a water heater. They work on your phone, right on the job site.</p>
+  <main class="calc-hero calc-hero-hub calc-hero-with-photo">
+    <div>
+      <p class="eyebrow">Free tools</p>
+      <h1>Plumbing &amp; Electrical Calculators</h1>
+      <p class="calc-intro">Free <strong>plumbing and electrical calculators</strong> for contractors, apprentices and homeowners in Ontario. Size a house service, check voltage drop, box fill and conduit fill, add up fixture units, size a drain pipe or pick a water heater. They work on your phone, right on the job site.</p>
+    </div>
+    <img class="calc-hero-photo" src="/assets/service-photos/trade-calculators-plumbing-electrical-ontario.webp" alt="Contractor using a calculator on job plans while a plumber works on copper and PEX rough-in" width="1200" height="675" fetchpriority="high">
   </main>
 
   <section class="calc-hub">

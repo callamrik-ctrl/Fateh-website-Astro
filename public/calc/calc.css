@@ -20,6 +20,9 @@ body.theme-dark .calc-link-red { color: #ff6b6b; }
 .calc-hero-electrical { background: linear-gradient(120deg, #fff4ed 0%, #fffaf2 45%, #fff8d6 100%); }
 .calc-hero-plumbing { background: linear-gradient(120deg, #eaf3ff 0%, #f3f8ff 50%, #e8f7f5 100%); }
 .calc-hero-hub { background: linear-gradient(120deg, #eaf3ff 0%, #f7f9ff 50%, #fff4ed 100%); }
+.calc-hero-with-photo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr); gap: clamp(20px, 4vw, 52px); align-items: center; }
+.calc-hero-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(15, 23, 42, .14); }
+@media (max-width: 900px) { .calc-hero-with-photo { grid-template-columns: 1fr; } }
 body.theme-dark .calc-hero-electrical { background: linear-gradient(120deg, #241519 0%, #1a1720 60%, #1f1d12 100%); }
 body.theme-dark .calc-hero-plumbing, body.theme-dark .calc-hero-hub { background: linear-gradient(120deg, #0f1c31 0%, #101a2c 60%, #0f2124 100%); }
 .calc-electrical .calc-hero .eyebrow { color: var(--calc-elec); }

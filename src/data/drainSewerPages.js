@@ -59,8 +59,8 @@ export const drainSewerPages = {
     eyebrow: "Sewer line repair",
     h1: "Sewer Line Repair Brampton",
     heroText: "Recurring sewer backups, multiple slow drains, sewage odour, gurgling fixtures, or a damaged main sewer line can point to a deeper problem. Fateh Plumbing & Electric helps Brampton customers diagnose sewer line concerns and plan the right repair path.",
-    heroImage: "/assets/service-photos/sewer-line-repair-brampton.webp",
-    heroAlt: "Sewer line repair - damaged clay sewer pipe section replaced with new pipe and couplings by Fateh Plumbing & Electric",
+    heroImage: "/assets/service-photos/sewer-line-repair-trench-pipe-brampton.webp",
+    heroAlt: "Sewer line repair - old sewer pipe joined to new PVC pipe with a coupling in an open trench by Fateh Plumbing & Electric",
     proof: ["Main sewer line help", "Repair and replacement planning", "Brampton plumbing service"],
     intro: {
       eyebrow: "Main sewer line service",
@@ -217,7 +217,8 @@ export const drainSewerPages = {
     eyebrow: "Backwater valve",
     h1: "Backwater Valve Brampton",
     heroText: "A backwater valve can help reduce the risk of sewage backing up into lower-level fixtures during sewer surcharges, heavy rain, or municipal sewer pressure events.",
-    heroAlt: "Backwater valve and basement plumbing service",
+    heroImage: "/assets/service-photos/backwater-valve-installation-brampton.webp",
+    heroAlt: "Backwater valve with a clear access cover installed on a sewer line in a gravel trench",
     proof: ["Backwater valve installation", "Sewer backup prevention", "Basement flood planning"],
     intro: {
       eyebrow: "Sewer backup protection",
