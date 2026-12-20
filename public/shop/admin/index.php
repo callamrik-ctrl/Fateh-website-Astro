@@ -55,7 +55,7 @@ main{padding:24px 16px}
 .tools .inp{flex:1 1 160px}.tools .search{flex:2 1 240px}
 .count{flex:1 1 100%;font-weight:600;color:var(--navy);font-size:13px}
 .tablebox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:960px}
+table{width:100%;border-collapse:collapse;min-width:760px}
 th{background:#f8fafc;color:var(--muted);font-size:12px;text-align:left;padding:10px;font-weight:600}
 td{border-top:1px solid var(--line);padding:12px 10px;vertical-align:middle}
 td:first-child,th:first-child{padding-left:18px}
@@ -114,6 +114,26 @@ td:first-child,th:first-child{padding-left:18px}
 .stk.low{background:#fef3c7;color:#78350f}
 .stk button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:2px 7px;font-weight:700}
 .setup code{background:#fff;border:1px solid #fcd34d;border-radius:6px;padding:2px 6px;word-break:break-all}
+.thumb{width:52px;height:52px;border-radius:8px;object-fit:contain;background:#f8fafc;border:1px solid var(--line);display:block;cursor:pointer}
+.neg{color:var(--red);font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px 6px 9px;background:#fff;font-weight:600;font-size:12px;color:#0f172a;white-space:nowrap}
+.pill:hover{border-color:#94a3b8}.pill:disabled{opacity:.6;cursor:wait}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:none}.pill .dot.yes{background:var(--green)}.pill .dot.oos{background:#d97706}
+.pill .car{color:var(--soft);font-size:10px}
+.pmenu{position:absolute;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:6px;min-width:170px}
+.pmenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:#fff;padding:9px 10px;border-radius:8px;font-weight:600;font-size:13px;text-align:left}
+.pmenu button:hover,.pmenu button.on{background:#f1f5f9}
+.pmenu .dot{width:9px;height:9px;border-radius:50%;background:#64748b}.pmenu .dot.yes{background:var(--green)}.pmenu .dot.oos{background:#d97706}
+.pv-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:9;width:52px;height:52px;border-radius:50%;border:0;background:#fff;color:var(--navy);font-size:26px;font-weight:700;box-shadow:0 6px 20px rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center}
+.pv-nav:hover{background:#eff6ff}.pv-nav.prev{left:14px}.pv-nav.next{right:14px}
+.pv-count{font-size:12px;color:#78350f;font-weight:600;margin-left:8px}
+.pv-thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.pv-thumbs img{width:58px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.pv-thumbs img.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.priv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px;padding:14px 16px;background:#f8fafc;border-top:1px solid var(--line);font-size:14px}
+.priv .k{display:block;font-size:12px;color:var(--soft)}.priv .full{grid-column:1/-1}
+.catin{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}.catin input{width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}
+.catin button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:6px 9px;font-weight:600;font-size:12px}
+@media (max-width:700px){.pv-nav{width:42px;height:42px;font-size:20px}.pv-nav.prev{left:4px}.pv-nav.next{right:4px}}
 #p-head [data-sort]{cursor:pointer;user-select:none;white-space:nowrap}#p-head [data-sort]:hover{color:var(--blue)}#p-head [data-sort]::after{content:attr(data-arrow);font-size:11px}
 </style>
 </head>
@@ -202,7 +222,7 @@ td:first-child,th:first-child{padding-left:18px}
 
       <section class="card" style="padding:0;overflow:hidden" data-show="overview products">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)">
-          <div><div style="font-weight:600;font-size:16px">Products</div><div class="note">From your Google Sheet · Square online fee 2.8% + 30¢ on product + installation · <span id="at"></span></div></div>
+          <div><div style="font-weight:600;font-size:16px">Products</div><div class="note">From your Google Sheet · Labour you keep = price + installation − your cost − Square fee (2.8% + 30¢). Red = less than the installation price. Click a product to see all its numbers · <span id="at"></span></div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-line" id="reload">Refresh</button><button type="button" class="btn" data-add>+ Add product</button></div>
         </div>
         <div class="tools">
@@ -214,8 +234,8 @@ td:first-child,th:first-child{padding-left:18px}
         </div>
         <div class="tablebox">
           <table>
-            <thead id="p-head"><tr><th data-sort="name">Product</th><th data-sort="price">Your cost → Price</th><th data-sort="margin">Margin</th><th data-sort="install">Installation</th><th data-sort="fee">Square cut</th><th data-sort="net">In your pocket</th><th data-sort="stock">Stock</th><th>Live / Off</th><th></th></tr></thead>
-            <tbody id="rows"><tr><td colspan="9">Loading…</td></tr></tbody>
+            <thead id="p-head"><tr><th style="width:68px"></th><th data-sort="name">Product</th><th data-sort="price">Price</th><th data-sort="install">Installation</th><th data-sort="keep" title="Price + installation − your cost − Square fee">Labour you keep</th><th>Status</th><th></th></tr></thead>
+            <tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -291,6 +311,7 @@ td:first-child,th:first-child{padding-left:18px}
             <div class="card grid2">
               <div class="full sec-t">5. Installation (labour – never discounted by promo codes)</div>
               <label class="field"><span>Installation price <span class="req">*</span></span><input name="install" type="number" step="0.01" min="0" required></label>
+              <div class="note full" id="inst-note"></div>
               <div class="field">Each extra unit, same visit<div class="inp" id="extra" style="background:#f8fafc">–</div></div>
               <label class="field">Install time (hours)<input name="hours" type="number" step="0.25" min="0"></label>
             </div>
@@ -335,7 +356,8 @@ td:first-child,th:first-child{padding-left:18px}
             <div><span style="color:var(--muted)">Your product cost</span><span id="m-cost">–</span></div>
             <div><span style="color:var(--muted)">Product margin</span><b id="m-margin">–</b></div>
             <div><span style="color:var(--muted)">Square cut (2.8% + 30¢)</span><span class="fee" id="m-fee">–</span></div>
-            <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-size:16px"><b>In your pocket</b><b class="pos" id="m-net">–</b></div>
+            <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-size:16px"><b title="Price + installation − your cost − Square fee">Labour you keep</b><b class="pos" id="m-net">–</b></div>
+            <div class="note" id="m-keepnote"></div>
             <div class="badge" id="m-badge" hidden></div>
           </aside>
         </form>
@@ -502,9 +524,9 @@ td:first-child,th:first-child{padding-left:18px}
 
 <div class="ov" id="pv" hidden>
   <div class="box">
-    <div style="background:#fef3c7;color:#78350f;padding:12px 16px;font-weight:600">Preview – how customers will see the product page. Nothing is saved yet.</div>
+    <div style="background:#fef3c7;color:#78350f;padding:12px 16px;font-weight:600">Preview – how customers will see the product page. Nothing is saved yet.<span class="pv-count" id="pv-count"></span></div>
     <div class="pv">
-      <div class="img"><div class="main" id="pv-img">No photo yet</div></div>
+      <div class="img"><div class="main" id="pv-img">No photo yet</div><div class="pv-thumbs" id="pv-thumbs"></div></div>
       <div class="info">
         <div style="font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.04em" id="pv-cat"></div>
         <h2 id="pv-name"></h2>
@@ -517,7 +539,7 @@ td:first-child,th:first-child{padding-left:18px}
         <span style="background:var(--blue);color:#fff;text-align:center;border-radius:10px;padding:14px;font-weight:700">Buy &amp; Book Installation</span>
       </div>
     </div>
-    <div id="pv-money" style="display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 16px;background:#f8fafc;border-top:1px solid var(--line);font-size:14px"></div>
+    <div id="pv-money" class="priv"></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:16px;border-top:1px solid var(--line)">
       <button type="button" class="btn-line" data-pv-back>← Go back &amp; edit</button>
       <button type="button" class="btn-line" data-save>Save</button>
@@ -526,6 +548,9 @@ td:first-child,th:first-child{padding-left:18px}
   </div>
 </div>
 
+<button type="button" class="pv-nav prev" id="pv-prev" aria-label="Previous product" hidden>‹</button>
+<button type="button" class="pv-nav next" id="pv-next" aria-label="Next product" hidden>›</button>
+<div class="pmenu" id="pmenu" role="menu" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -592,6 +617,9 @@ td:first-child,th:first-child{padding-left:18px}
       if (!d.ok) { if (!d.login) toast(d.error || "Could not load.", true); return; }
       DATA = d; $("#at").textContent = "loaded " + d.at; fillFilters(); render(); loadPromos();
     });
+    // Photos already on the website (Drive, links and uploads, after the shop update) – for thumbnails and previews
+    fetch("/shop/photos.json?t=" + Date.now(), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { window.ADM_PHOTOS = j || {}; render(); }).catch(function () { window.ADM_PHOTOS = window.ADM_PHOTOS || {}; });
     loadOrders(); loadSettings(); loadAddons(); ghStatus(); aiStatus(); sqStatus(); zoStatus(); leadLoad();
   }
   $("#reload").addEventListener("click", load);
@@ -627,6 +655,14 @@ td:first-child,th:first-child{padding-left:18px}
   $("#q").addEventListener("input", render);
 
   var SORT = { k: "", dir: 1 };
+  var NOPHOTO = "/assets/shop/product-photos-coming-soon.webp?v=2";
+  // Website photos of a product (uploads first, then the photos already on the website)
+  function sitePhotos(p) { return ((window.ADM_PHOTOS || {})[p.id] || []); }
+  function thumbOf(p) { if (p.photos && p.photos.length) return "api.php?thumb=" + p.photos[0]; var s = sitePhotos(p); return s.length ? s[0].url : NOPHOTO; }
+  // Labour you keep = price + installation − your cost − Square fee (2.8% + 30¢ on the whole amount)
+  function keepOf(p) { if (p.price == null || p.install == null || p.cost == null || p.cost === "") return null; var t = +p.price + +p.install; return Math.round((t - +p.cost - (t * 0.028 + 0.30)) * 100) / 100; }
+  var STL = { yes: "Live", oos: "Out of stock", no: "Off" };
+  function pillHtml(kind, key, st) { return "<button type='button' class='pill' data-pill='" + kind + "' data-key='" + esc(key) + "' data-st='" + st + "' aria-haspopup='menu'><i class='dot " + st + "'></i>" + STL[st] + " <span class='car'>▾</span></button>"; }
   function render() {
     if (!DATA) return;
     var P = DATA.products, live = P.filter(function (p) { return p.status === "yes"; }).length, oos = P.filter(function (p) { return p.status === "oos"; });
@@ -652,38 +688,36 @@ td:first-child,th:first-child{padding-left:18px}
     if (SORT.k) list.sort(function (a, b) {
       var x = a[SORT.k], y = b[SORT.k];
       if (SORT.k === "name") return SORT.dir * String(x || "").localeCompare(String(y || ""));
+      if (SORT.k === "keep") { x = keepOf(a); y = keepOf(b); }
       x = x == null || x === "" ? -Infinity : +x; y = y == null || y === "" ? -Infinity : +y;
       return SORT.dir * (x - y);
     });
     document.querySelectorAll("#p-head [data-sort]").forEach(function (th) { th.dataset.arrow = th.dataset.sort === SORT.k ? (SORT.dir > 0 ? " ▲" : " ▼") : ""; });
     var l = list.filter(function (p) { return p.status === "yes"; }).length;
     $("#count").textContent = (c || d || "All products") + ": " + list.length + " (" + l + " live, " + (list.length - l) + " off)";
+    window.ADM_LIST = list.map(function (p) { return p.id; });
     $("#rows").innerHTML = list.length ? list.map(function (p) {
-      var low = p.margin != null && p.cost != null && p.margin <= p.cost * 0.1;
-      return "<tr><td><div class='pname'><button type='button' class='link' data-pview='" + esc(p.id) + "' title='Preview' style='font-size:14px;text-align:left'>" + esc(p.name) + "</button>" + (p.sample ? "<span class='tag'>Sample</span>" : "") + "</div>" +
-        "<div class='psub'>" + esc([p.brand, p.model, p.sku].filter(Boolean).join(" · ")) + "</div><div class='psub'>" + esc(p.category) + " · " + esc(p.id) + "</div>" +
+      var k = keepOf(p), kc = k == null ? "" : (k < (p.install || 0) ? "neg" : "pos");
+      return "<tr><td><img class='thumb' src='" + esc(thumbOf(p)) + "' alt='' loading='lazy' data-pview='" + esc(p.id) + "'></td>" +
+        "<td><div class='pname'><button type='button' class='link' data-pview='" + esc(p.id) + "' title='Preview' style='font-size:14px;text-align:left'>" + esc(p.name) + "</button>" + (p.sample ? "<span class='tag'>Sample</span>" : "") + "</div>" +
+        "<div class='psub'>" + esc(p.sku || p.id) + "</div>" +
         (p.variants && p.variants.length ? "<div class='psub' style='color:var(--blue);font-weight:600'>" + p.variants.length + " colours: " + esc(p.variants.map(function (v) { return v.colour; }).join(", ")) + "</div>" : "") +
         (p.scheduled ? "<div class='psub warn'>Goes live " + esc(p.golive) + "</div>" : "") +
         (p.sale && p.sale_ends >= DATA.today ? "<div class='psub warn'>Sale " + money(p.sale) + " until " + esc(p.sale_ends) + "</div>" : "") + "</td>" +
-        "<td>" + money(p.cost) + " → <b>" + money(p.price) + "</b>" + (function () { var hd = parseFloat(String(p.hd || "").replace(/[$,]/g, "")), pr = parseFloat(String(p.price || "").replace(/[$,]/g, "")); return hd > 0 && pr > hd ? "<div class='psub warn' title='Home Depot sells this for less'>⚠️ Home Depot " + money(hd) + "</div>" : ""; })() + "</td>" +
-        "<td class='" + (low ? "warn" : "pos") + "'>" + money(p.margin) + (low ? "<div class='psub warn'>Low margin – no promo</div>" : "") + "</td>" +
+        "<td><b>" + money(p.price) + "</b></td>" +
         "<td>" + money(p.install) + "</td>" +
-        "<td class='fee'>" + (p.fee == null ? "—" : money(p.fee) + " <span class='psub'>(" + ((p.fee / (p.price + p.install)) * 100).toFixed(1) + "%)</span>") + "</td>" +
-        "<td class='pos'>" + money(p.net) + "</td>" +
-        "<td>" + (p.stock != null ? "<span class='stk" + (p.stock <= 1 ? " low" : "") + "'>" + p.stock + " in stock <button type='button' data-minus='" + esc(p.id) + "' aria-label='One used'>−1</button></span>" : "<span class='stk'>Supplier</span>") + "</td>" +
-        "<td><div class='st3' role='group' aria-label='Status of " + esc(p.name) + "'>" + [["yes", "Live"], ["oos", "Out of stock"], ["no", "Off"]].map(function (o) {
-          return "<button type='button' class='" + o[0] + (p.status === o[0] ? " on" : "") + "' data-state='" + o[0] + "' data-key='" + esc(p.id) + "' aria-pressed='" + (p.status === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div>" +
-        (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
+        "<td class='" + kc + "'>" + (k == null ? "<span class='psub'>add your cost</span>" : money(k)) + (k != null && k < (p.install || 0) ? "<div class='psub neg'>below installation</div>" : "") + "</td>" +
+        "<td>" + pillHtml("product", p.id, p.status) + (p.waiting ? "<div class='swlbl warn'>" + p.waiting + " waiting for email</div>" : "") + "</td>" +
         "<td><div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center'>" +
         "<button type='button' class='btn-line' data-edit='" + esc(p.id) + "'>Edit</button>" +
         (/^https?:\/\//.test(p.link || "") ? "<a class='btn-line' href='" + esc(p.link) + "' target='_blank' rel='noopener noreferrer' style='text-align:center;text-decoration:none;color:#0f172a'>Supplier ↗</a>" : "") + "</div></td></tr>";
-    }).join("") : "<tr><td colspan='9'>No products match.</td></tr>";
+    }).join("") : "<tr><td colspan='7'>No products match.</td></tr>";
 
     $("#cats").innerHTML = DATA.categories.map(function (c) {
       var n = P.filter(function (p) { return p.category === c.name; }).length;
-      return "<div class='cat'><div><div class='pname'>" + esc(c.name) + "</div><div class='psub'>" + esc(c.dept) + " · " + n + " products</div></div>" +
-        "<div style='text-align:center'><button type='button' class='sw" + (c.show ? " on" : "") + "' data-kind='category' data-key='" + esc(c.name) + "' aria-pressed='" + c.show + "' aria-label='Show category " + esc(c.name) + "'></button>" +
-        "<div class='swlbl'>" + (c.show ? "Live" : "Off") + "</div></div></div>";
+      return "<div class='cat'><div><div class='pname'>" + esc(c.name) + "</div><div class='psub'>" + esc(c.dept) + " · " + n + " products</div>" +
+        "<label class='catin'>Base installation $<input type='number' min='0' step='1' data-catinst='" + esc(c.name) + "' value='" + (c.install == null ? "" : c.install) + "' placeholder='" + esc(DATA.default_install) + "'><button type='button' data-catinst-save='" + esc(c.name) + "'>Save</button></label></div>" +
+        "<div>" + pillHtml("category", c.name, c.show ? "yes" : "no") + "</div></div>";
     }).join("");
   }
 
@@ -882,7 +916,8 @@ td:first-child,th:first-child{padding-left:18px}
     call("update_site").then(function (d) { toast(d.ok ? "Website update started · about 3–4 minutes" : d.error, !d.ok); });
   });
 
-  window.ADM = { call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
+  window.ADM = { keepOf: function (p) { return keepOf(p); }, sitePhotos: function (p) { return sitePhotos(p); }, thumbOf: function (p) { return thumbOf(p); }, list: function () { return window.ADM_LIST || []; }, render: function () { render(); },
+    call: function (a, b) { return call(a, b); }, csrf: function () { return csrf; }, data: function () { return DATA; }, load: load, toast: toast, esc: esc, money: money,
     tab: function (t) { TAB = t; document.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === t); });
       document.querySelectorAll("[data-show]").forEach(function (sec) { sec.hidden = sec.dataset.show.split(" ").indexOf(t) < 0 || (sec.id === "upcoming-sec" && !sec.dataset.has); }); window.scrollTo(0, 0); } };
   document.addEventListener("click", function (e) {
@@ -892,27 +927,52 @@ td:first-child,th:first-child{padding-left:18px}
       DATA.products.forEach(function (p) { if (p.id === mn.dataset.minus) p.stock = d.stock; });
       render(); toast(d.stock == null ? "Last one used – now from supplier" : d.stock + " left" + (d.stock === 1 ? " · email sent" : "")); }); return; }
   });
+  // Status pill: click → small menu (Live / Out of stock / Off). Same pill for products and categories.
+  var PM = $("#pmenu"), pmBtn = null;
+  function pmClose() { PM.hidden = true; pmBtn = null; }
   document.addEventListener("click", function (e) {
-    var sb = e.target.closest(".st3 [data-state]"); if (!sb || sb.disabled || sb.classList.contains("on")) return;
-    sb.parentNode.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-    call("set_show", { kind: "product", key: sb.dataset.key, state: sb.dataset.state }).then(function (d) {
-      sb.parentNode.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
-      if (!d.ok) { if (/Editor/.test(d.error || "")) $("#needs-edit").hidden = false; toast(d.error || "Could not save.", true); return; }
-      DATA.products.forEach(function (x) { if (x.id === sb.dataset.key) { x.status = d.state; x.show = d.show; if (d.told) x.waiting = 0; } });
-      render();
-      toast({ yes: "Live", oos: "Out of stock – shown, can't be bought", no: "Off – hidden" }[d.state] + (d.told ? " · " + d.told + " waiting customers emailed" : "") + (d.state === "yes" && !d.synced ? " · on the website within ~10 min" : ""));
-    });
+    var b = e.target.closest("[data-pill]");
+    if (b) {
+      e.preventDefault();
+      if (pmBtn === b) return pmClose();
+      pmBtn = b; var opts = b.dataset.pill === "product" ? ["yes", "oos", "no"] : ["yes", "no"];
+      PM.innerHTML = opts.map(function (o) { return "<button type='button' role='menuitem' data-pick='" + o + "' class='" + (o === b.dataset.st ? "on" : "") + "'><i class='dot " + o + "'></i>" + STL[o] + "</button>"; }).join("");
+      var r = b.getBoundingClientRect(); PM.hidden = false;
+      PM.style.top = (window.scrollY + r.bottom + 6) + "px"; PM.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - PM.offsetWidth - 8)) + "px";
+      return;
+    }
+    var pk = e.target.closest("[data-pick]");
+    if (pk && pmBtn) {
+      var btn = pmBtn, st = pk.dataset.pick, kind = btn.dataset.pill, key = btn.dataset.key; pmClose();
+      if (st === btn.dataset.st) return;
+      btn.disabled = true;
+      call("set_show", kind === "product" ? { kind: "product", key: key, state: st } : { kind: "category", key: key, show: st === "yes" }).then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { if (/Editor/.test(d.error || "")) $("#needs-edit").hidden = false; toast(d.error || "Could not save.", true); return; }
+        if (kind === "product") {
+          DATA.products.forEach(function (x) { if (x.id === key) { x.status = d.state; x.show = d.show; if (d.told) x.waiting = 0; } });
+          toast({ yes: "Live", oos: "Out of stock – shown, can't be bought", no: "Off – hidden" }[d.state] + (d.told ? " · " + d.told + " waiting customers emailed" : "") + (d.state === "yes" && !d.synced ? " · on the website within ~10 min" : ""));
+        } else {
+          DATA.categories.forEach(function (x) { if (x.name === key) x.show = d.show; });
+          toast((d.show ? "Category Live" : "Category Off") + (d.show && !d.synced ? " · shows on the website within ~10 min" : " · saved"));
+        }
+        render(); document.dispatchEvent(new CustomEvent("adm:status", { detail: { key: key, kind: kind } }));
+      });
+      return;
+    }
+    if (!PM.hidden && !e.target.closest("#pmenu")) pmClose();
   });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !PM.hidden) pmClose(); });
+  window.addEventListener("resize", pmClose);
+  // Category base installation price
   document.addEventListener("click", function (e) {
-    var b = e.target.closest(".sw[data-kind]"); if (!b || b.disabled) return;
-    var on = b.getAttribute("aria-pressed") !== "true"; b.disabled = true;
-    call("set_show", { kind: b.dataset.kind, key: b.dataset.key, show: on }).then(function (d) {
-      b.disabled = false;
-      if (!d.ok) { if (/Editor/.test(d.error || "")) $("#needs-edit").hidden = false; toast(d.error || "Could not save.", true); return; }
-      var arr = b.dataset.kind === "product" ? DATA.products : DATA.categories, k = b.dataset.kind === "product" ? "id" : "name";
-      arr.forEach(function (x) { if (x[k] === b.dataset.key) x.show = d.show; });
-      render();
-      toast((d.show ? "Turned On" : "Turned Off") + (d.show && !d.synced ? " · shows on the website within ~10 min" : " · saved"));
+    var b = e.target.closest("[data-catinst-save]"); if (!b) return;
+    var name = b.dataset.catinstSave, inp = document.querySelector("[data-catinst='" + name.replace(/'/g, "\\'") + "']");
+    b.disabled = true;
+    call("cat_install", { name: name, install: inp ? inp.value : "" }).then(function (d) {
+      b.disabled = false; if (!d.ok) return toast(d.error, true);
+      DATA.categories.forEach(function (c) { if (c.name === name) c.install = d.install; });
+      toast(d.install == null ? name + ": uses the default installation price" : name + ": new products start at " + money(d.install));
     });
   });
 })();
@@ -920,7 +980,9 @@ td:first-child,th:first-child{padding-left:18px}
 <script>
 (function () {
   var A = window.ADM, F = document.getElementById("pf"), $ = function (s) { return document.querySelector(s); };
-  var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false, fromList = false;
+  var cur = null, draft = "", photos = [], show = false, dragFrom = null, vars = [], stockOn = false, fromList = false, dirty = false, instTouched = false;
+  function catBase(name) { var D = A.data(), c = D && D.categories.find(function (x) { return x.name === name; }); return c && c.install != null ? c.install : null; }
+  function defInstall() { var D = A.data(); return D && D.default_install != null ? D.default_install : 120; }
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
   function pid() { return cur ? cur.id : draft; }
   // Known manufacturers keep their name in the heading. Store / seller / unknown brands never show:
@@ -956,13 +1018,19 @@ td:first-child,th:first-child{padding-left:18px}
     var margin = price != null && cost != null ? price - cost : null, low = margin != null && margin <= cost * 0.1;
     $("#m-margin").textContent = A.money(margin); $("#m-margin").className = low ? "warn" : "pos";
     $("#m-fee").textContent = fee ? A.money(fee) + " (" + (fee / total * 100).toFixed(1) + "%)" : "–";
-    $("#m-net").textContent = fee ? A.money(total - fee) : "–";
+    var keep = fee && cost != null ? Math.round((total - cost - fee) * 100) / 100 : null;
+    $("#m-net").textContent = keep == null ? (fee ? "add your cost" : "–") : A.money(keep);
+    $("#m-net").className = keep != null && keep < (inst || 0) ? "neg" : "pos";
+    $("#m-keepnote").textContent = keep == null ? "" : (keep < (inst || 0) ? "Less than your installation price (" + A.money(inst) + ") – the product price doesn't cover your cost and the Square fee." : "Your full installation price is covered.");
+    var cb = catBase(F.category.value);
+    $("#inst-note").textContent = F.category.value ? (cb != null ? "Base price for " + F.category.value + ": " + A.money(cb) + " (change it in the Categories tab). A price typed here is used for this product only." : "No base price set for " + F.category.value + " – default " + A.money(defInstall()) + ". Set one in the Categories tab.") : "";
     var b = $("#m-badge"); b.hidden = margin == null;
     b.className = "badge " + (low ? "low" : "good");
     b.textContent = low ? "Low or no margin – this product will be left out of promo codes" : "Promo codes can apply (product price only)";
   }
-  F.addEventListener("input", update);
-  F.category.addEventListener("change", update);
+  F.addEventListener("input", function (e) { dirty = true; if (e.target === F.install) instTouched = true; update(); });
+  // New product: the installation price follows the category's base price until you type your own
+  F.category.addEventListener("change", function () { dirty = true; if (!cur && !instTouched) { var b = catBase(F.category.value); F.install.value = b != null ? b : defInstall(); } update(); });
 
   function setShow(v) { show = v; document.querySelectorAll("#seg-show button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); }); }
   document.querySelectorAll("#seg-show button").forEach(function (b) { b.addEventListener("click", function () { setShow(b.dataset.v); }); });
@@ -974,7 +1042,8 @@ td:first-child,th:first-child{padding-left:18px}
       .forEach(function (k) { if (p && p[k] != null) F[k].value = p[k]; });
     if (p) F.features.value = String(p.features || "").split("|").map(function (x) { return x.trim(); }).filter(Boolean).join("\n");
     if (p && !p.type) F.type.value = "";
-    if (!p) F.install.value = A.data().default_install || 120;
+    if (!p) F.install.value = defInstall();
+    dirty = false; instTouched = !!p;   // saved products keep their own installation price
     F.sale.value = p && p.sale != null ? p.sale : ""; F.sale_ends.value = p ? p.sale_ends || "" : ""; F.golive.value = p ? p.golive || "" : ""; F.featured.checked = !!(p && p.featured);
     vars = p && p.variants ? p.variants.map(function (v) { return Object.assign({}, v, { cost: v.cost == null ? "" : v.cost }); }) : [];
     setStock(p ? p.stock != null : false); F.stock.value = p && p.stock != null ? p.stock : "";
@@ -1000,6 +1069,7 @@ td:first-child,th:first-child{padding-left:18px}
     if (e.target.closest("[data-back]")) A.tab("products");
   });
 
+  document.addEventListener("adm:status", function (e) { if (cur && e.detail.kind === "product" && e.detail.key === cur.id) { var p = A.data().products.find(function (x) { return x.id === cur.id; }); if (p) { cur = p; setShow(p.status); } } });
   // ---- categories ----
   $("[data-newcat]").addEventListener("click", function () { $("#newcat").hidden = false; F.nc_name.focus(); });
   $("[data-savecat]").addEventListener("click", function () {
@@ -1024,7 +1094,10 @@ td:first-child,th:first-child{padding-left:18px}
     "brushed gold": "#b8892e", stainless: "#b7bcc2", bronze: "#7c4a21", "oil rubbed bronze": "#4a2f1d", grey: "#9ca3af", gray: "#9ca3af", silver: "#d1d5db", brass: "#b5a642", copper: "#b87333" };
   function drawVars() {
     $("#vars").innerHTML = vars.map(function (v, i) {
-      var opts = '<option value="">Main photo</option>' + photos.map(function (id, j) { return "<option value='" + id + "'" + (v.photo === id ? " selected" : "") + ">Photo " + (j + 1) + "</option>"; }).join("");
+      var all = photos.map(function (id) { return id; }), n = all.length;
+      if (cur) A.sitePhotos(cur).forEach(function (sp) { if (sp.id && all.indexOf(sp.id) < 0) all.push(sp.id); });
+      if (v.photo && all.indexOf(v.photo) < 0) all.push(v.photo);   // never lose a colour's photo on save
+      var opts = '<option value="">Main photo</option>' + all.map(function (id, j) { return "<option value='" + A.esc(id) + "'" + (v.photo === id ? " selected" : "") + ">Photo " + (j + 1) + (j >= n ? " (website)" : "") + "</option>"; }).join("");
       return "<div class='var' data-vi='" + i + "'>" +
         "<label class='field'>Colour<input class='inp' data-k='colour' value='" + A.esc(v.colour || "") + "' placeholder='Black'></label>" +
         "<label class='field'>Swatch<input type='color' class='inp' data-k='swatch' value='" + A.esc(v.swatch || "#cbd5e1") + "'></label>" +
@@ -1170,16 +1243,49 @@ td:first-child,th:first-child{padding-left:18px}
     $("#pv-features").innerHTML = f.features ? f.features.split(" | ").map(function (x) { return "<li>" + A.esc(x) + "</li>"; }).join("") : "";
     $("#pv-specs").innerHTML = [["Size", f.size || f.feature], ["Finish", f.finish], ["Warranty", f.warranty]]
       .filter(function (r) { return r[1]; }).map(function (r) { return "<b>" + r[0] + ":</b> " + A.esc(r[1]); }).join("<br>");
-    $("#pv-img").innerHTML = "<img src='" + (photos.length ? "api.php?thumb=" + photos[0] : "/assets/shop/product-photos-coming-soon.webp?v=2") + "' alt=''>";
+    var pics = photos.map(function (id) { return "api.php?thumb=" + id; });
+    if (!pics.length && cur) pics = A.sitePhotos(cur).map(function (x) { return x.url; });
+    $("#pv-img").innerHTML = "<img src='" + A.esc(pics[0] || "/assets/shop/product-photos-coming-soon.webp?v=2") + "' alt=''>";
+    $("#pv-thumbs").innerHTML = pics.length > 1 ? pics.map(function (u, i) { return "<img src='" + A.esc(u) + "' alt='' class='" + (i ? "" : "on") + "'>"; }).join("") : "";
     $("[data-save]").textContent = f.show === true ? "Save (Live)" : (f.show === "oos" ? "Save (shown as out of stock)" : "Save (stays Off)");
     $("[data-golive]").hidden = f.show === true;
-    // Private money check (only you see this)
+    // Private: every number for this product (only you see this)
     var pr = num(f.price) || 0, co = num(f.cost), ins = num(f.install) || 0, tot = pr + ins, fee = tot * 0.028 + 0.30, mg = co == null ? null : pr - co;
-    $("#pv-money").innerHTML = "<b>Only you see this:</b><span>Your cost " + A.money(co) + "</span><span>Margin <b class='" + (mg != null && mg <= co * 0.1 ? "warn" : "pos") + "'>" + A.money(mg) + "</b></span>" +
-      "<span>Square cut " + A.money(fee) + "</span><span>In your pocket <b class='pos'>" + A.money(tot - fee) + "</b></span>" + (cur && cur.waiting ? "<span class='warn'>" + cur.waiting + " customers waiting</span>" : "");
-    $("#pv").hidden = false; try { history.pushState({ v: "pv" }, ""); } catch (e) {}
+    var keep = co == null ? null : Math.round((tot - co - fee) * 100) / 100, low = mg != null && mg <= co * 0.1;
+    var cell = function (k, v) { return "<div><span class='k'>" + k + "</span>" + v + "</div>"; };
+    $("#pv-money").innerHTML = "<div class='full'><b>Only you see this</b></div>" +
+      cell("Your cost", A.money(co)) +
+      (num(f.hd) ? cell("Home Depot price", A.money(num(f.hd)) + (pr > num(f.hd) ? " <span class='psub warn'>cheaper than us</span>" : "")) : "") +
+      cell("Product margin", "<b class='" + (low ? "warn" : "pos") + "'>" + A.money(mg) + "</b>" + (low ? " <span class='psub warn'>no promo codes</span>" : "")) +
+      cell("Square fee (2.8% + 30¢)", "<span class='fee'>" + A.money(fee) + "</span> <span class='psub'>(" + (tot ? (fee / tot * 100).toFixed(1) : "0") + "%)</span>") +
+      cell("Labour you keep", keep == null ? "add your cost" : "<b class='" + (keep < ins ? "neg" : "pos") + "'>" + A.money(keep) + "</b>" + (keep < ins ? " <span class='psub neg'>below installation " + A.money(ins) + "</span>" : "")) +
+      cell("Stock", cur && cur.stock != null ? "<span class='stk" + (cur.stock <= 1 ? " low" : "") + "'>" + cur.stock + " in stock <button type='button' data-minus='" + A.esc(cur.id) + "' aria-label='One used'>−1</button></span>" : "Pick up from supplier") +
+      (cur ? cell("Web address", cur.status !== "no" ? "<a href='/shop/" + A.esc(cur.id) + ".html' target='_blank' rel='noopener'>/shop/" + A.esc(cur.id) + ".html ↗</a>" : "/shop/" + A.esc(cur.id) + ".html") : "") +
+      (/^https?:\/\//.test(f.link || "") ? cell("Supplier", "<a href='" + A.esc(f.link) + "' target='_blank' rel='noopener noreferrer'>Open supplier page ↗</a>") : "") +
+      (cur && cur.waiting ? cell("Waiting customers", "<span class='warn'>" + cur.waiting + "</span>") : "") +
+      (f.notes ? "<div class='full'><span class='k'>Notes</span>" + A.esc(f.notes) + "</div>" : "");
+    // Arrows: the other products of the list as it is filtered now
+    var L = A.list(), at = cur ? L.indexOf(cur.id) : -1;
+    $("#pv-prev").hidden = $("#pv-next").hidden = at < 0 || L.length < 2;
+    $("#pv-count").textContent = at >= 0 ? " · Product " + (at + 1) + " of " + L.length + " (use ← → keys)" : "";
+    $("#pv").hidden = false;
+    try { if (history.state && history.state.v === "pv") history.replaceState({ v: "pv" }, ""); else history.pushState({ v: "pv" }, ""); } catch (e) {}
   });
-  function pvShut() { $("#pv").hidden = true; if (fromList) { A.tab("products"); try { history.replaceState({ v: "list" }, ""); } catch (e) {} } fromList = false; }
+  function pvGo(step) {
+    var L = A.list(); if (!cur || L.length < 2) return;
+    if (!fromList && dirty && !confirm("You have changes that are not saved. Leave them and open the next product?")) return;
+    var at = L.indexOf(cur.id); if (at < 0) return;
+    var p = A.data().products.find(function (x) { return x.id === L[(at + step + L.length) % L.length]; }); if (!p) return;
+    fromList = true; open(p); $("[data-preview]").click(); $("#pv").scrollTop = 0;
+  }
+  $("#pv-prev").addEventListener("click", function () { pvGo(-1); });
+  $("#pv-next").addEventListener("click", function () { pvGo(1); });
+  $("#pv-thumbs").addEventListener("click", function (e) { var im = e.target.closest("img"); if (!im) return; $("#pv-img img").src = im.src; this.querySelectorAll("img").forEach(function (x) { x.classList.toggle("on", x === im); }); });
+  document.addEventListener("keydown", function (e) {
+    if ($("#pv").hidden || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) return;
+    if (e.key === "ArrowLeft") pvGo(-1); if (e.key === "ArrowRight") pvGo(1);
+  });
+  function pvShut() { $("#pv").hidden = true; $("#pv-prev").hidden = $("#pv-next").hidden = true; if (fromList) { A.tab("products"); try { history.replaceState({ v: "list" }, ""); } catch (e) {} } fromList = false; }
   function pvClose() { if (history.state && history.state.v === "pv") history.back(); else pvShut(); }
   // Browser Back inside the panel: closes the preview / the edit page instead of leaving the admin
   window.addEventListener("popstate", function () {
@@ -1198,7 +1304,7 @@ td:first-child,th:first-child{padding-left:18px}
     A.call("save_product", { id: cur ? cur.id : "", fields: f, draft: draft, variants: vars }).then(function (d) {
       b.disabled = false;
       if (!d.ok) { if (/Editor/.test(d.error || "")) document.getElementById("needs-edit").hidden = false; return A.toast(d.error || "Could not save.", true); }
-      $("#pv").hidden = true; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · Live – on the website within ~10 min" : ""));
+      $("#pv").hidden = true; $("#pv-prev").hidden = $("#pv-next").hidden = true; dirty = false; A.toast((d.new ? "Added · SKU " + d.sku : "Saved") + (f.show === true ? " · Live – on the website within ~10 min" : ""));
       A.load(); A.tab(fromList ? "products" : "products"); fromList = false;
     });
   });

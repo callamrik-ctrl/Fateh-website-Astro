@@ -206,6 +206,8 @@ switch ($action) {
     $out = [];
     foreach ($rows as $i => $r) {
       if ($i === 0 || trim((string) ($r[0] ?? '')) === '') continue;
+      // Not paid (customer opened the payment page and left): kept in the sheet, never shown in the panel
+      if (trim((string) ($r[2] ?? '')) === 'Waiting for payment') continue;
       $o = ['id' => $r[0], 'created' => (string) ($r[1] ?? ''), 'status' => (string) ($r[2] ?? ''), 'paid_at' => (string) ($r[3] ?? ''),
             'name' => $r[4] ?? '', 'phone' => (string) ($r[5] ?? ''), 'email' => $r[6] ?? '', 'address' => $r[7] ?? '', 'when' => $r[8] ?? '', 'items' => $r[9] ?? '',
             'hst' => shop_num($r[14] ?? null), 'total' => shop_num($r[15] ?? null), 'fee' => shop_num($r[16] ?? null), 'pocket' => shop_num($r[17] ?? null), 'stock' => $r[19] ?? ''];
@@ -454,6 +456,20 @@ switch ($action) {
     $n = max(0, min(14, (int) ($in['days'] ?? 2)));
     if (!adm_write('shop-lead.json', ['days' => $n])) bk_json(['ok' => false, 'error' => 'Could not save on the server.'], 500);
     adm_log("earliest install set to $n days"); bk_json(['ok' => true, 'days' => $n]);
+
+  // Base installation price of one category (blank = use the default). Products keep their own price; new ones start with this.
+  case 'cat_install':
+    $name = trim((string) ($in['name'] ?? '')); $raw = trim((string) ($in['install'] ?? ''));
+    $val = $raw === '' ? '' : shop_num($raw);
+    if ($name === '' || ($raw !== '' && ($val === null || $val < 0 || $val > 10000))) bk_json(['ok' => false, 'error' => 'Type a price in dollars, or leave it empty.'], 400);
+    try {
+      $row = null; foreach (adm_categories() as $c) if ($c['name'] === $name) $row = $c['row'];
+      if (!$row) bk_json(['ok' => false, 'error' => 'Category not found – reload the page.'], 404);
+      bk_api('PUT', adm_sheet_url('/values/' . rawurlencode('Categories!G1'), ['valueInputOption' => 'RAW']), ['values' => [['Base installation $ (blank = default)']]]);
+      bk_api('PUT', adm_sheet_url('/values/' . rawurlencode("Categories!G$row"), ['valueInputOption' => 'RAW']), ['values' => [[$val === '' ? '' : round($val, 2)]]]);
+    } catch (Throwable $e) { bk_json(['ok' => false, 'error' => $e->getMessage()], 503); }
+    adm_log("category \"$name\" base installation -> " . ($val === '' ? 'default' : $val));
+    bk_json(['ok' => true, 'install' => $val === '' ? null : round($val, 2)]);
 
   case 'add_category':
     $name = trim(mb_substr(strip_tags((string) ($in['name'] ?? '')), 0, 60)); $dept = trim(mb_substr(strip_tags((string) ($in['dept'] ?? '')), 0, 60));

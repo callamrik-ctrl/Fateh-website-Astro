@@ -10,7 +10,11 @@
       if (!d || !d.ok) return;
       document.querySelectorAll("[data-live-price]").forEach(function (el) {
         var p = d.products[el.dataset.livePrice]; if (!p || p.price == null) return;
-        el.textContent = dollars(p.price);
+        // Colours: each swatch gets its live price, and the big price follows the colour chosen now
+        var vOn = el.closest(".pd-bigprice") && document.querySelector(".pd-swatches [data-variant].is-on");
+        if (el.closest(".pd-bigprice") && p.variants && p.variants.length) document.querySelectorAll(".pd-swatches [data-variant]").forEach(function (b) {
+          var lv = p.variants.filter(function (v) { return v.code === b.dataset.variant; })[0]; if (lv) b.dataset.vPrice = dollars(lv.price); });
+        el.textContent = vOn && vOn.dataset.vPrice ? vOn.dataset.vPrice : dollars(p.price);
         var card = el.closest(".shop-card"); if (card) card.dataset.price = p.price;
         if (p.regular) {   // on sale: show the regular price crossed out
           var was = el.parentNode.querySelector("[data-was]");
@@ -268,7 +272,7 @@
       e.preventDefault();
       var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; sum.hidden = true;
-      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ product: box.dataset.quote, variant: box.dataset.variant || "", qty: 1, addons: pickedAddons() }], address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ product: box.dataset.quote, variant: box.dataset.variant || "", qty: 1, addons: pickedAddons() }], promo: pdPromo(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
@@ -286,6 +290,10 @@
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
           set("product", money(d.product + (d.addons || 0))); set("install", money(d.install));
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
+          // Promo code (typed above the total): shown as its own line, product price only
+          var pr = d.promo || {}, prRow = sum.querySelector('[data-q-row="promo"]'), pm = sum.querySelector("[data-pd-promo-msg]");
+          if (prRow) { prRow.hidden = !pr.amount; if (pr.amount) { set("promo", "−" + money(pr.amount)); set("promo_note", "Promo " + pr.code + " (" + pr.pct + "% off product)"); } }
+          if (pm) pm.textContent = !pdPromo() ? "" : (pr.error ? pr.error : (pr.amount ? "Code applied." : "This code doesn't apply to this product."));
           sum.hidden = false;
           msg.textContent = "Here is your total for this address.";
 
@@ -293,6 +301,16 @@
         .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
     });
   }
+
+  // Promo code box above the total on the product page: Apply (or Enter) works the total out again
+  function pdPromo() { var i = document.querySelector("[data-pd-promo]"); return i ? i.value.trim() : ""; }
+  (function () {
+    var pin = document.querySelector("[data-pd-promo]"), pbtn = document.querySelector("[data-pd-promo-apply]"), qf2 = document.querySelector("[data-quote-form]");
+    if (!pin || !pbtn || !qf2) return;
+    var go = function () { if (qf2.requestSubmit) qf2.requestSubmit(); else qf2.dispatchEvent(new Event("submit", { cancelable: true })); };
+    pbtn.addEventListener("click", go);
+    pin.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  })();
 
   // Checkout (shown when the shop is live, or with ?test=1 for Square sandbox testing)
   var co = document.querySelector("[data-checkout]"), buy = document.querySelector("[data-buy]");
@@ -334,6 +352,7 @@
       var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, variant: document.querySelector("[data-quote]").dataset.variant || "", addons: pickedAddons(), address: document.getElementById("pd-address").value.trim(),
         lat: (document.querySelector("[data-quote-form] input[name=lat]") || {}).value || null, lng: (document.querySelector("[data-quote-form] input[name=lng]") || {}).value || null };
       f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
+      body.promo = pdPromo();
       if (!co.querySelector("input[name=agree]").checked) { m.textContent = "Please agree to the cancellation & refund policy."; return; }
       btn.disabled = true; m.textContent = "Opening secure payment…";
       fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -427,6 +446,7 @@
     var promoIn = cp.querySelector("[data-promo]"), promoMsg = cp.querySelector("[data-promo-msg]");
     function promo() { return promoIn ? promoIn.value.trim() : ""; }
     if (promoIn) cp.querySelector("[data-promo-apply]").addEventListener("click", function () { if (addr.value.trim().length > 5) quote(); else promoMsg.textContent = "Enter your address first, then apply the code."; });
+    if (promoIn) promoIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); cp.querySelector("[data-promo-apply]").click(); } });
     function stale() { quoted = false; sum.hidden = true; buy.classList.add("is-dim"); buy.setAttribute("aria-disabled", "true"); co.hidden = true; buy.hidden = false; }
     function draw() {
       var c = cartGet();

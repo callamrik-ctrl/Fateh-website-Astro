@@ -245,6 +245,14 @@
 .pd-sum div{display:flex;justify-content:space-between;font-size:15px}
 .pd-sum dt,.pd-sum dd{margin:0}
 .pd-sum .pd-total{border-top:1px solid #e3e6ea;padding-top:8px;font-weight:800}
+.pd-sum .pd-promo-row{flex-direction:column;gap:6px;border-top:1px dashed #e3e6ea;padding-top:8px}
+.pd-sum .pd-promo-row label{font-weight:600}
+.pd-promo-in{display:flex;gap:8px}
+.pd-promo-in input{flex:1;min-width:0;padding:10px 12px;border:1px solid #c9d2dc;border-radius:10px;font:inherit;font-size:15px;text-transform:uppercase}
+.pd-promo-in button{padding:0 16px;border:0;border-radius:10px;background:#0072ce;color:#fff;font:inherit;font-weight:700;cursor:pointer;min-height:42px}
+.pd-promo-msg{display:block;font-size:13px;color:#475569;margin-top:4px}.pd-promo-msg:empty{display:none}
+.pd-sum [data-q-row="promo"] dd,.pd-sum [data-c-row="promo"] dd{color:#15803d;font-weight:700}
+.theme-dark .pd-promo-in input{background:#0b1220;border-color:#2a3a55;color:#e6eef8}.theme-dark .pd-promo-msg{color:#a9b8cc}
 .pd-sum .pd-total dd{font-size:24px;color:#012f66}
 .pd-note{margin:0;font-size:13px;color:#626d78}
 .shop-rv{width:180px;background:#fff;border:1px solid #e3e6ea;border-radius:14px;overflow:hidden;color:#16191d;display:flex;flex-direction:column;gap:4px;padding-bottom:10px}

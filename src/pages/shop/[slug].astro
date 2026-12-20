@@ -87,7 +87,7 @@ const firstPhoto = p ? (p.photos.length ? photoUrl(p, p.photos[0]) : NO_PHOTO) :
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261212e`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261220a`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -250,6 +250,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <div><dt>Product</dt><dd data-q="product"></dd></div>
               <div><dt>Installation</dt><dd data-q="install"></dd></div>
               <div><dt>Travel</dt><dd data-q="travel"></dd></div>
+              <div class="pd-promo-row"><dt><label for="pd-promo">Promo code</label></dt><dd><span class="pd-promo-in"><input id="pd-promo" data-pd-promo autocomplete="off" placeholder="Optional" /><button type="button" data-pd-promo-apply>Apply</button></span><small class="pd-promo-msg" data-pd-promo-msg role="status" aria-live="polite"></small></dd></div>
+              <div data-q-row="promo" hidden><dt data-q="promo_note">Promo</dt><dd data-q="promo"></dd></div>
               <div><dt>HST (13%)</dt><dd data-q="hst"></dd></div>
               <div class="pd-total"><dt>Total</dt><dd data-q="total"></dd></div>
             </dl>
@@ -279,7 +281,6 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
               <label>Day<select name="date" required><option value="">Loading…</option></select></label>
               <label>Arrival window<select name="window" required><option value="">Pick a day first</option></select></label>
             </fieldset>
-            <label class="pd-co-wide">Promo code (optional)<input name="promo" autocomplete="off" style="text-transform:uppercase" /></label>
             <label class="pd-co-wide">Anything we should know? (optional)<textarea name="notes" rows="2"></textarea></label>
             <input class="pd-co-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <label class="pd-co-agree"><input type="checkbox" name="agree" required /> <span>I agree to the <a href={shopLink("help", "#returns")} target="_blank" rel="noopener">cancellation &amp; refund policy</a>.</span></label>
@@ -345,5 +346,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261212e`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261220a`}></script>
 </BaseLayout>

@@ -814,3 +814,27 @@ if (form) {
     });
   }).catch(() => {});
 })();
+
+// Magnetic Shop button in the main menu: on a computer the button leans toward the mouse when it comes near,
+// and springs back when the mouse moves away. Off on touch screens and for people who turn motion off.
+(function () {
+  const btn = document.querySelector(".site-nav > a.nav-shop");
+  if (!btn || !window.matchMedia("(hover: hover) and (pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const RANGE = 70, PULL = 0.35, MAX = 12;
+  btn.style.transition = "transform .25s cubic-bezier(.2,.8,.2,1)";
+  btn.style.willChange = "transform";
+  let raf = 0;
+  document.addEventListener("mousemove", (e) => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const r = btn.getBoundingClientRect();
+      if (!r.width) return;   // menu closed / hidden
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy;
+      const near = Math.abs(dx) < r.width / 2 + RANGE && Math.abs(dy) < r.height / 2 + RANGE;
+      const lim = (v) => Math.max(-MAX, Math.min(MAX, v * PULL));
+      btn.style.transform = near ? `translate(${lim(dx)}px, ${lim(dy)}px) scale(1.06)` : "";
+    });
+  }, { passive: true });
+  document.addEventListener("mouseleave", () => { btn.style.transform = ""; });
+})();

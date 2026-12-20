@@ -78,7 +78,7 @@ for (const p of data.products) {
           console.log("photo added:", p.slug, f.name, "->", file);
         } catch (e) { console.log("photo failed:", p.slug, f.name, e.message); continue; }
       }
-      photos.push({ file, md5: f.md5 || "" });
+      photos.push({ file, md5: f.md5 || "", id: String(f.id) });   // id: lets the admin panel pick this photo for a colour
     }
     if (!photosOk) {
       // Drive not readable: keep the Drive photos from last time, after the panel photos.
