@@ -33,6 +33,9 @@ async function getJson() {
   return r.json();
 }
 async function getPhoto(id, url) {
+  // Our own product photos kept in this repository (public/assets/shop-src/...): read from disk, no download needed
+  const own = url && url.match(/^https:\/\/fatehplumelec\.com\/(assets\/shop-src\/[a-z0-9\/._-]+)$/i);
+  if (own && !own[1].includes("..") && fs.existsSync(path.join(ROOT, "public", own[1]))) return fs.readFileSync(path.join(ROOT, "public", own[1]));
   if (url) { const r = await fetchRetry(url, { headers: { "User-Agent": "Mozilla/5.0 fateh-shop-sync" } }); if (!r.ok) throw new Error(`link ${url}: HTTP ${r.status}`); return Buffer.from(await r.arrayBuffer()); }
   const dir = arg("--photos");
   if (dir && fs.existsSync(path.join(dir, id))) return fs.readFileSync(path.join(dir, id));

@@ -169,8 +169,8 @@ function adm_clean_variants(array $list, string $baseSku, array $old): array {
       'cost' => shop_num($v['cost'] ?? null), 'price' => $price,
       'sku' => $oldByCode[$code]['sku'] ?? ($baseSku . '-' . $code),
       'swatch' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($v['swatch'] ?? '')) ? $v['swatch'] : '#cbd5e1',
-      // Photo of this colour: an admin-panel upload (s + 10 hex) or a Google Drive photo id of this product
-      'photo' => preg_match('/^(s[0-9a-f]{10}|[A-Za-z0-9_-]{20,80})$/', (string) ($v['photo'] ?? '')) ? $v['photo'] : '',
+      // Photo of this colour: an admin-panel upload (s + 10 hex), a "Photo links" photo (u + 10 hex) or a Google Drive photo id
+      'photo' => preg_match('/^(s[0-9a-f]{10}|u[0-9a-f]{10}|[A-Za-z0-9_-]{20,80})$/', (string) ($v['photo'] ?? '')) ? $v['photo'] : '',
       'show' => ($v['show'] ?? true) ? true : false];
   }
   return $out;

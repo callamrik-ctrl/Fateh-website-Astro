@@ -31,7 +31,7 @@ try {
     if ($up) { $main = ''; $files = array_merge(array_map(fn($f) => ['id' => $f['id'], 'name' => $f['name'], 'md5Checksum' => $f['md5']], $up), $files); }
     // "Photo links" column: image web addresses (separate with |). The website build downloads them (allowed suppliers only).
     foreach (array_filter(array_map('trim', explode('|', $get($row, 'links')))) as $u)
-      if (preg_match('#^https://(cdn\.shopify\.com|www\.aarplumbing\.ca)/#i', $u)) $files[] = ['id' => 'u' . substr(md5($u), 0, 10), 'name' => basename(parse_url($u, PHP_URL_PATH)), 'md5Checksum' => md5($u), 'url' => $u];
+      if (preg_match('#^https://(cdn\.shopify\.com|www\.aarplumbing\.ca|fatehplumelec\.com/assets/shop-src)/#i', $u)) $files[] = ['id' => 'u' . substr(md5($u), 0, 10), 'name' => basename(parse_url($u, PHP_URL_PATH)), 'md5Checksum' => md5($u), 'url' => $u];
     $main = $up ? '' : $get($row, 'main');
     if ($main !== '') usort($files, fn($a, $b) => ($b['name'] === $main) <=> ($a['name'] === $main));
     $products[] = [
