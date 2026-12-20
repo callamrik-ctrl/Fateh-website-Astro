@@ -3158,7 +3158,18 @@
       "returns": "",
       "price": 116.91,
       "install": 120,
-      "photos": [],
+      "photos": [
+        {
+          "file": "two-piece-elongated-toilet-comfort-height-dual-flush-u7533833d8.webp",
+          "md5": "7533833d82ca43ab8d57c6b3ade7ed6a",
+          "id": "u7533833d82"
+        },
+        {
+          "file": "two-piece-elongated-toilet-comfort-height-dual-flush-u8070d4098.webp",
+          "md5": "8070d4098687a135fa5f008ea7e0174d",
+          "id": "u8070d40986"
+        }
+      ],
       "sku": "FPE-TOI-24898"
     },
     {
@@ -3181,7 +3192,18 @@
       "returns": "",
       "price": 126.19,
       "install": 120,
-      "photos": [],
+      "photos": [
+        {
+          "file": "two-piece-toilet-chrome-top-flush-button-u227dc9303.webp",
+          "md5": "227dc9303857254a2f7c10e487004be6",
+          "id": "u227dc93038"
+        },
+        {
+          "file": "two-piece-toilet-chrome-top-flush-button-u5311ed59b.webp",
+          "md5": "5311ed59b0ac578ea2a8bdf3abd1d86d",
+          "id": "u5311ed59b0"
+        }
+      ],
       "sku": "FPE-TOI-24899"
     },
     {
@@ -3205,7 +3227,18 @@
       "returns": "",
       "price": 42.83,
       "install": 119,
-      "photos": [],
+      "photos": [
+        {
+          "file": "single-handle-bathroom-faucet-modern-curved-spout-ub3cf68f58.webp",
+          "md5": "b3cf68f5806996947d84775c802d4422",
+          "id": "ub3cf68f580"
+        },
+        {
+          "file": "single-handle-bathroom-faucet-modern-curved-spout-u525b2f00a.webp",
+          "md5": "525b2f00af016b92aaa764a78920f9f3",
+          "id": "u525b2f00af"
+        }
+      ],
       "sku": "FPE-BAT-24900",
       "variants": [
         {
@@ -3215,7 +3248,7 @@
           "price": 42.83,
           "sku": "FPE-BAT-24900-CHR",
           "swatch": "#c0c7cf",
-          "photo": "single-handle-bathroom-faucet-modern-curved-spout-1gmdhk2ht6.webp"
+          "photo": "single-handle-bathroom-faucet-modern-curved-spout-ub3cf68f58.webp"
         },
         {
           "code": "BRN",
@@ -3224,7 +3257,7 @@
           "price": 54.15,
           "sku": "FPE-BAT-24900-BRN",
           "swatch": "#a8a29e",
-          "photo": "single-handle-bathroom-faucet-modern-curved-spout-1d30tbx5pr.webp"
+          "photo": "single-handle-bathroom-faucet-modern-curved-spout-u525b2f00a.webp"
         }
       ]
     }
