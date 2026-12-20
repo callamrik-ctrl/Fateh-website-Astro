@@ -1,262 +1,6 @@
 {
   "products": [
     {
-      "slug": "bidet-seat-elongated",
-      "show": false,
-      "category": "bidets",
-      "name": "Electric bidet seat, elongated",
-      "brand": "Example brand",
-      "model": "EX-1000",
-      "short": "Heated electric bidet seat with warm water wash and dryer. Fits most elongated toilets.",
-      "features": [
-        "Heated seat",
-        "Warm water wash",
-        "Air dryer",
-        "Remote control"
-      ],
-      "finish": "White",
-      "size": "Elongated",
-      "warranty": "1 year manufacturer",
-      "returns": "Returnable if unopened",
-      "price": 35,
-      "install": 99,
-      "photos": []
-    },
-    {
-      "slug": "pull-down-kitchen-faucet-black",
-      "show": false,
-      "category": "kitchen-faucets",
-      "name": "Example brand EX-2000 Kitchen Faucet",
-      "brand": "Example brand",
-      "model": "EX-2000",
-      "short": "Single-handle pull-down kitchen faucet with two spray modes.",
-      "features": [
-        "Pull-down sprayer",
-        "2 spray modes",
-        "Single handle",
-        "Deck plate included"
-      ],
-      "finish": "Matte black",
-      "size": "Fits 1 or 3-hole sinks",
-      "warranty": "Limited lifetime manufacturer",
-      "returns": "Returnable if unopened",
-      "price": 219.99,
-      "install": 119,
-      "photos": [],
-      "sku": "FPE-KIT-24807"
-    },
-    {
-      "slug": "shower-panel-rain-massage",
-      "show": false,
-      "category": "shower-panels",
-      "name": "Shower panel with rain head and body jets",
-      "brand": "Example brand",
-      "model": "EX-3000",
-      "short": "Stainless steel shower panel with rain head, hand shower and massage jets.",
-      "features": [
-        "Rain head",
-        "Hand shower",
-        "Body jets",
-        "Thermostatic valve"
-      ],
-      "finish": "Brushed nickel",
-      "size": "Approx. 60 in tall",
-      "warranty": "1 year manufacturer",
-      "returns": "Returnable if unopened",
-      "price": 489,
-      "install": 360,
-      "photos": []
-    },
-    {
-      "slug": "two-piece-elongated-toilet",
-      "show": false,
-      "category": "toilets-toilet-seats",
-      "name": "Two-piece elongated toilet, white",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "Comfort-height two-piece toilet with an elongated bowl and dual flush.",
-      "features": [
-        "Elongated bowl",
-        "Comfort height",
-        "Dual flush",
-        "Soft-close seat included"
-      ],
-      "finish": "White",
-      "size": "12 in rough-in",
-      "warranty": "Manufacturer warranty",
-      "returns": "Returnable if unopened",
-      "price": 329,
-      "install": 145,
-      "photos": []
-    },
-    {
-      "slug": "single-handle-bathroom-faucet-chrome",
-      "show": false,
-      "category": "bathroom-faucets",
-      "name": "Single-handle bathroom faucet, chrome",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "Single-handle bathroom sink faucet with pop-up drain.",
-      "features": [
-        "Single handle",
-        "Pop-up drain included",
-        "Ceramic disc cartridge"
-      ],
-      "finish": "Chrome",
-      "size": "Single hole or 4 in centreset",
-      "warranty": "Limited lifetime manufacturer",
-      "returns": "Returnable if unopened",
-      "price": 149,
-      "install": 118,
-      "photos": []
-    },
-    {
-      "slug": "bathroom-vanity-30-inch-white",
-      "show": false,
-      "category": "vanities",
-      "name": "30 in bathroom vanity with top, white",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "30 inch freestanding vanity with countertop and undermount sink.",
-      "features": [
-        "Soft-close doors",
-        "Countertop and sink included",
-        "Faucet not included"
-      ],
-      "finish": "White",
-      "size": "30 in W x 22 in D",
-      "warranty": "Manufacturer warranty",
-      "returns": "Special order, no returns",
-      "price": 649,
-      "install": 350,
-      "photos": [
-        {
-          "file": "bathroom-vanity-30-inch-white-1hdp3urdxl.webp",
-          "md5": ""
-        },
-        {
-          "file": "bathroom-vanity-30-inch-white-1gmjff3gr5.webp",
-          "md5": ""
-        }
-      ]
-    },
-    {
-      "slug": "double-bowl-kitchen-sink-stainless",
-      "show": false,
-      "category": "kitchen-sinks",
-      "name": "Double-bowl kitchen sink, stainless steel",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "Drop-in double-bowl stainless steel kitchen sink.",
-      "features": [
-        "18-gauge stainless",
-        "Double bowl",
-        "Sound dampening pads"
-      ],
-      "finish": "Stainless steel",
-      "size": "33 in x 22 in",
-      "warranty": "Manufacturer warranty",
-      "returns": "Returnable if unopened",
-      "price": 299,
-      "install": 245,
-      "photos": []
-    },
-    {
-      "slug": "garbage-disposal-3-4-hp",
-      "show": false,
-      "category": "garbage-disposals",
-      "name": "[Brand] [Model #] Kicthen sink",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "3/4 HP continuous-feed garbage disposal with quiet grind.",
-      "features": [
-        "3/4 HP motor",
-        "Continuous feed",
-        "Quiet grind"
-      ],
-      "finish": "Black",
-      "size": "Standard 3-bolt mount",
-      "warranty": "Manufacturer warranty",
-      "returns": "Returnable if unopened",
-      "price": 249,
-      "install": 179.99,
-      "photos": [
-        {
-          "file": "garbage-disposal-3-4-hp-s59439b492.webp",
-          "md5": "d94173fe7d1c5d4faaef607e2c6f607f"
-        },
-        {
-          "file": "garbage-disposal-3-4-hp-1ocnuz2l0d.webp",
-          "md5": ""
-        },
-        {
-          "file": "garbage-disposal-3-4-hp-18yvblswg8.webp",
-          "md5": ""
-        }
-      ],
-      "sku": "FPE-GAR-24802"
-    },
-    {
-      "slug": "led-flush-mount-ceiling-light",
-      "show": false,
-      "category": "light-fixtures",
-      "name": "LED flush-mount ceiling light, 13 in",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "Slim LED flush-mount ceiling light with selectable colour temperature.",
-      "features": [
-        "Integrated LED",
-        "3 colour temperatures",
-        "Dimmable"
-      ],
-      "finish": "White",
-      "size": "13 in diameter",
-      "warranty": "Manufacturer warranty",
-      "returns": "Returnable if unopened",
-      "price": 89,
-      "install": 129,
-      "photos": [
-        {
-          "file": "led-flush-mount-ceiling-light-1jj8aaan2e.webp",
-          "md5": ""
-        },
-        {
-          "file": "led-flush-mount-ceiling-light-1w8nov1mdh.webp",
-          "md5": ""
-        }
-      ]
-    },
-    {
-      "slug": "smart-dimmer-switch-wifi",
-      "show": false,
-      "category": "switches-outlets",
-      "name": "Smart Wi-Fi dimmer switch",
-      "brand": "[Brand]",
-      "model": "[Model #]",
-      "short": "Wi-Fi dimmer switch that works with phone apps and voice assistants.",
-      "features": [
-        "Works with Alexa and Google",
-        "App schedules",
-        "No hub needed"
-      ],
-      "finish": "White",
-      "size": "Single-pole or 3-way",
-      "warranty": "Manufacturer warranty",
-      "returns": "Returnable if unopened",
-      "price": 59,
-      "install": 118,
-      "photos": [
-        {
-          "file": "smart-dimmer-switch-wifi-1ddzt7ziqe.webp",
-          "md5": ""
-        },
-        {
-          "file": "smart-dimmer-switch-wifi-1fnnvpvpec.webp",
-          "md5": ""
-        }
-      ]
-    },
-    {
       "slug": "delta-in2ition-2-in-1-handheld-shower-head",
       "show": true,
       "category": "shower-heads",
@@ -281,11 +25,13 @@
       "photos": [
         {
           "file": "delta-in2ition-2-in-1-handheld-shower-head-s3be4a474d.webp",
-          "md5": "c973379f968ab1774f945687ef99003a"
+          "md5": "c973379f968ab1774f945687ef99003a",
+          "id": "s3be4a474d1"
         },
         {
           "file": "delta-in2ition-2-in-1-handheld-shower-head-s5e5d0269b.webp",
-          "md5": "ce89801edf44f632a0ba26a3d04450c1"
+          "md5": "ce89801edf44f632a0ba26a3d04450c1",
+          "id": "s5e5d0269b5"
         }
       ],
       "sku": "FPE-SHO-24801"
@@ -315,15 +61,18 @@
       "photos": [
         {
           "file": "phivan-commercial-kitchen-faucet-s67daa8ed2.webp",
-          "md5": "9cf8c37b08869c19b30fa2b3aeffa9c9"
+          "md5": "9cf8c37b08869c19b30fa2b3aeffa9c9",
+          "id": "s67daa8ed27"
         },
         {
           "file": "phivan-commercial-kitchen-faucet-sd566583e9.webp",
-          "md5": "f44f3e6bfb0084aa984080cd4ee03b48"
+          "md5": "f44f3e6bfb0084aa984080cd4ee03b48",
+          "id": "sd566583e90"
         },
         {
           "file": "phivan-commercial-kitchen-faucet-se1f4befc7.webp",
-          "md5": "fcf4bc912149371939d7ba9809f8e224"
+          "md5": "fcf4bc912149371939d7ba9809f8e224",
+          "id": "se1f4befc76"
         }
       ],
       "sku": "FPE-KIT-24803"
@@ -353,11 +102,13 @@
       "photos": [
         {
           "file": "plurvix-handheld-bidet-sprayer-s6d656f546.webp",
-          "md5": "068e541d7ec6124b7819430658351a0d"
+          "md5": "068e541d7ec6124b7819430658351a0d",
+          "id": "s6d656f5463"
         },
         {
           "file": "plurvix-handheld-bidet-sprayer-s759c1d7ed.webp",
-          "md5": "5e8907d06a98e57096ec8e4944676f36"
+          "md5": "5e8907d06a98e57096ec8e4944676f36",
+          "id": "s759c1d7edf"
         }
       ],
       "sku": "FPE-BID-24804"
@@ -387,11 +138,13 @@
       "photos": [
         {
           "file": "pfister-lf-042-adlc-bathroom-faucet-sf1c941324.webp",
-          "md5": "39a9019c81963e57883121e92afebec1"
+          "md5": "39a9019c81963e57883121e92afebec1",
+          "id": "sf1c941324b"
         },
         {
           "file": "pfister-lf-042-adlc-bathroom-faucet-sf3787393c.webp",
-          "md5": "b802f7f8ce9f1bed00d5d5eb22d780cf"
+          "md5": "b802f7f8ce9f1bed00d5d5eb22d780cf",
+          "id": "sf3787393c6"
         }
       ],
       "sku": "FPE-BAT-24805"
@@ -421,15 +174,18 @@
       "photos": [
         {
           "file": "forious-kitchen-faucet-sb8be54955.webp",
-          "md5": "b49d3b6d869856cfe2c649ddc22e7840"
+          "md5": "b49d3b6d869856cfe2c649ddc22e7840",
+          "id": "sb8be54955c"
         },
         {
           "file": "forious-kitchen-faucet-s77ea94939.webp",
-          "md5": "c5681a68e958dc866ccd14842f68a706"
+          "md5": "c5681a68e958dc866ccd14842f68a706",
+          "id": "s77ea94939c"
         },
         {
           "file": "forious-kitchen-faucet-sbc199db50.webp",
-          "md5": "7ae223747ef28f1f9e56ad5083317558"
+          "md5": "7ae223747ef28f1f9e56ad5083317558",
+          "id": "sbc199db50d"
         }
       ],
       "sku": "FPE-KIT-24806"
@@ -460,11 +216,13 @@
       "photos": [
         {
           "file": "bathroom-vanity-36-in-solid-wood-s25839c148.webp",
-          "md5": "b825658545c4098856e0c31c0c33f28f"
+          "md5": "b825658545c4098856e0c31c0c33f28f",
+          "id": "s25839c1482"
         },
         {
           "file": "bathroom-vanity-36-in-solid-wood-sbe4eff0f3.webp",
-          "md5": "8be2e887b649df488f51bd67e553679e"
+          "md5": "8be2e887b649df488f51bd67e553679e",
+          "id": "sbe4eff0f3a"
         }
       ],
       "sku": "FPE-VAN-24808"
@@ -494,7 +252,8 @@
       "photos": [
         {
           "file": "bathroom-vanity-48-in-solid-wood-se03920a3f.webp",
-          "md5": "560bb5cd796e976a1196fc3480c5f519"
+          "md5": "560bb5cd796e976a1196fc3480c5f519",
+          "id": "se03920a3fb"
         }
       ],
       "sku": "FPE-VAN-24809"
@@ -524,11 +283,13 @@
       "photos": [
         {
           "file": "american-standard-729ca101-020-toilet-sf988c9bbc.webp",
-          "md5": "cffff2e94eb943a95d7ea6379b0cefdd"
+          "md5": "cffff2e94eb943a95d7ea6379b0cefdd",
+          "id": "sf988c9bbc9"
         },
         {
           "file": "american-standard-729ca101-020-toilet-s51f44bf46.webp",
-          "md5": "76cda8350f6e00d7017cd0906524f8ad"
+          "md5": "76cda8350f6e00d7017cd0906524f8ad",
+          "id": "s51f44bf466"
         }
       ],
       "sku": "FPE-TOI-24810"
@@ -559,11 +320,13 @@
       "photos": [
         {
           "file": "american-standard-cosette-dual-flush-toilet-s55d4d75c1.webp",
-          "md5": "2d501a1f2273226a18e74b8ac9d8d93f"
+          "md5": "2d501a1f2273226a18e74b8ac9d8d93f",
+          "id": "s55d4d75c11"
         },
         {
           "file": "american-standard-cosette-dual-flush-toilet-sa05ee4e2c.webp",
-          "md5": "749c5c53377275f09467dbf0783faa18"
+          "md5": "749c5c53377275f09467dbf0783faa18",
+          "id": "sa05ee4e2c0"
         }
       ],
       "sku": "FPE-TOI-24811"
@@ -594,11 +357,13 @@
       "photos": [
         {
           "file": "brondell-canps-65-bidet-toilet-attachment-s254f9f077.webp",
-          "md5": "5143a4d529252243b0975799097c0e80"
+          "md5": "5143a4d529252243b0975799097c0e80",
+          "id": "s254f9f077a"
         },
         {
           "file": "brondell-canps-65-bidet-toilet-attachment-sd28dfb71d.webp",
-          "md5": "3368af7a814c7f46e87415fdfd724f23"
+          "md5": "3368af7a814c7f46e87415fdfd724f23",
+          "id": "sd28dfb71da"
         }
       ],
       "sku": "FPE-BID-24812"
@@ -628,7 +393,8 @@
       "photos": [
         {
           "file": "kitchen-sink-31-in-x-20-in-stainless-steel-s899327083.webp",
-          "md5": "979916e89ebefaf76641d8e30a492b8a"
+          "md5": "979916e89ebefaf76641d8e30a492b8a",
+          "id": "s8993270832"
         }
       ],
       "sku": "FPE-KIT-24813"
@@ -658,11 +424,13 @@
       "photos": [
         {
           "file": "bidet-with-self-cleaning-function-s22f0c51b8.webp",
-          "md5": "b2828dec783b51a94d7751a2389de933"
+          "md5": "b2828dec783b51a94d7751a2389de933",
+          "id": "s22f0c51b8b"
         },
         {
           "file": "bidet-with-self-cleaning-function-s645423557.webp",
-          "md5": "0c8c5c5bdd8b5f0568b17c4ffe186a0a"
+          "md5": "0c8c5c5bdd8b5f0568b17c4ffe186a0a",
+          "id": "s6454235570"
         }
       ],
       "sku": "FPE-BID-24814"
@@ -692,11 +460,13 @@
       "photos": [
         {
           "file": "bidet-450s-s2d4bafb8a.webp",
-          "md5": "dc14abdb8aac6fb8e2ca9bf81f6dbc09"
+          "md5": "dc14abdb8aac6fb8e2ca9bf81f6dbc09",
+          "id": "s2d4bafb8ad"
         },
         {
           "file": "bidet-450s-sb0faf61d9.webp",
-          "md5": "6d60a681685a08baeada5474cd3d0c15"
+          "md5": "6d60a681685a08baeada5474cd3d0c15",
+          "id": "sb0faf61d98"
         }
       ],
       "sku": "FPE-BID-24815"
@@ -743,7 +513,8 @@
       "photos": [
         {
           "file": "pfister-pfirst-modern-pull-down-kitchen-faucet-chrome-uc6870faf7.webp",
-          "md5": "c6870faf7b02a5f244fbbf281021e25c"
+          "md5": "c6870faf7b02a5f244fbbf281021e25c",
+          "id": "uc6870faf7b"
         }
       ],
       "sku": "FPE-KIT-24817"
@@ -771,11 +542,13 @@
       "photos": [
         {
           "file": "pfister-corvo-pull-out-kitchen-faucet-chrome-u076a58479.webp",
-          "md5": "076a584794a7ab8d37f35ab0d1096032"
+          "md5": "076a584794a7ab8d37f35ab0d1096032",
+          "id": "u076a584794"
         },
         {
           "file": "pfister-corvo-pull-out-kitchen-faucet-chrome-u6d0b06902.webp",
-          "md5": "6d0b06902a90fc850949274965a95d1d"
+          "md5": "6d0b06902a90fc850949274965a95d1d",
+          "id": "u6d0b06902a"
         }
       ],
       "sku": "FPE-KIT-24818"
@@ -803,7 +576,8 @@
       "photos": [
         {
           "file": "peerless-parkwood-pull-down-kitchen-faucet-chrome-ub74158b62.webp",
-          "md5": "b74158b62d051a50b103f41a66d9e313"
+          "md5": "b74158b62d051a50b103f41a66d9e313",
+          "id": "ub74158b62d"
         }
       ],
       "sku": "FPE-KIT-24819"
@@ -831,7 +605,8 @@
       "photos": [
         {
           "file": "pfister-brislin-pull-down-kitchen-faucet-chrome-ue9b551288.webp",
-          "md5": "e9b5512884865405dcf0a3fa91cf0f19"
+          "md5": "e9b5512884865405dcf0a3fa91cf0f19",
+          "id": "ue9b5512884"
         }
       ],
       "sku": "FPE-KIT-24820"
@@ -860,7 +635,8 @@
       "photos": [
         {
           "file": "moen-adler-high-arc-pulldown-kitchen-faucet-chrome-u96c98498d.webp",
-          "md5": "96c98498dd9fce8f720861b21158ae82"
+          "md5": "96c98498dd9fce8f720861b21158ae82",
+          "id": "u96c98498dd"
         }
       ],
       "sku": "FPE-KIT-24821"
@@ -888,11 +664,13 @@
       "photos": [
         {
           "file": "pfister-shelton-pull-out-kitchen-faucet-chrome-u3366e115c.webp",
-          "md5": "3366e115cf8294cd4f9001070e27b2b4"
+          "md5": "3366e115cf8294cd4f9001070e27b2b4",
+          "id": "u3366e115cf"
         },
         {
           "file": "pfister-shelton-pull-out-kitchen-faucet-chrome-u2187bff42.webp",
-          "md5": "2187bff427430eb9f21e867247aa2b92"
+          "md5": "2187bff427430eb9f21e867247aa2b92",
+          "id": "u2187bff427"
         }
       ],
       "sku": "FPE-KIT-24822"
@@ -920,11 +698,13 @@
       "photos": [
         {
           "file": "peerless-flute-pulldown-kitchen-faucet-chrome-u8d76491d7.webp",
-          "md5": "8d76491d7ecbe2ca33fb825f701bf1d9"
+          "md5": "8d76491d7ecbe2ca33fb825f701bf1d9",
+          "id": "u8d76491d7e"
         },
         {
           "file": "peerless-flute-pulldown-kitchen-faucet-chrome-u756f62187.webp",
-          "md5": "756f62187bcb4154308519f03f7f7471"
+          "md5": "756f62187bcb4154308519f03f7f7471",
+          "id": "u756f62187b"
         }
       ],
       "sku": "FPE-KIT-24823"
@@ -953,7 +733,8 @@
       "photos": [
         {
           "file": "pfister-ceylon-pull-down-kitchen-faucet-soap-dispenser-chrome-u6268fea18.webp",
-          "md5": "6268fea186f0e4d50d1b49afb470e6e1"
+          "md5": "6268fea186f0e4d50d1b49afb470e6e1",
+          "id": "u6268fea186"
         }
       ],
       "sku": "FPE-KIT-24824"
@@ -981,7 +762,8 @@
       "photos": [
         {
           "file": "pfister-neera-pull-down-kitchen-faucet-chrome-ued2c645f2.webp",
-          "md5": "ed2c645f2e2023d084f7e605566baca2"
+          "md5": "ed2c645f2e2023d084f7e605566baca2",
+          "id": "ued2c645f2e"
         }
       ],
       "sku": "FPE-KIT-24825"
@@ -1009,7 +791,8 @@
       "photos": [
         {
           "file": "pfister-pfirst-series-pull-down-kitchen-faucet-chrome-u9fb396f3f.webp",
-          "md5": "9fb396f3fae14b0bb8055e1e640c266a"
+          "md5": "9fb396f3fae14b0bb8055e1e640c266a",
+          "id": "u9fb396f3fa"
         }
       ],
       "sku": "FPE-KIT-24826"
@@ -1036,7 +819,8 @@
       "photos": [
         {
           "file": "moen-adler-single-handle-kitchen-faucet-chrome-u519ab03ce.webp",
-          "md5": "519ab03ce29c59df2a6f724b7ab3fb14"
+          "md5": "519ab03ce29c59df2a6f724b7ab3fb14",
+          "id": "u519ab03ce2"
         }
       ],
       "sku": "FPE-KIT-24827"
@@ -1064,7 +848,8 @@
       "photos": [
         {
           "file": "moen-joric-high-arc-pulldown-kitchen-faucet-matte-black-ub57f11907.webp",
-          "md5": "b57f119079a87f6c8680363b1abb5d48"
+          "md5": "b57f119079a87f6c8680363b1abb5d48",
+          "id": "ub57f119079"
         }
       ],
       "sku": "FPE-KIT-24828"
@@ -1093,7 +878,8 @@
       "photos": [
         {
           "file": "moen-mikah-high-arc-pulldown-kitchen-faucet-matte-black-ud2e5214f9.webp",
-          "md5": "d2e5214f949f57d0fd9bade549951c9e"
+          "md5": "d2e5214f949f57d0fd9bade549951c9e",
+          "id": "ud2e5214f94"
         }
       ],
       "sku": "FPE-KIT-24829"
@@ -1122,7 +908,8 @@
       "photos": [
         {
           "file": "moen-durani-pulldown-kitchen-faucet-matte-black-ud4e38bbf0.webp",
-          "md5": "d4e38bbf0b2414f9e345478bfc3aa9db"
+          "md5": "d4e38bbf0b2414f9e345478bfc3aa9db",
+          "id": "ud4e38bbf0b"
         }
       ],
       "sku": "FPE-KIT-24830"
@@ -1151,7 +938,8 @@
       "photos": [
         {
           "file": "peerless-xander-pull-out-kitchen-faucet-matte-black-u26412c845.webp",
-          "md5": "26412c845735837b4e1ca98f35bda256"
+          "md5": "26412c845735837b4e1ca98f35bda256",
+          "id": "u26412c8457"
         }
       ],
       "sku": "FPE-KIT-24831"
@@ -1181,7 +969,8 @@
       "photos": [
         {
           "file": "two-piece-elongated-toilet-dual-flush-seat-included-uc8befaa0c.webp",
-          "md5": "c8befaa0c5eb6917dd8185fe102b43ce"
+          "md5": "c8befaa0c5eb6917dd8185fe102b43ce",
+          "id": "uc8befaa0c5"
         }
       ],
       "sku": "FPE-TOI-24832"
@@ -1210,11 +999,13 @@
       "photos": [
         {
           "file": "two-piece-elongated-toilet-chair-height-12-in-rough-in-uc4aa185ec.webp",
-          "md5": "c4aa185ec0ac1540cd6dd0294e69da89"
+          "md5": "c4aa185ec0ac1540cd6dd0294e69da89",
+          "id": "uc4aa185ec0"
         },
         {
           "file": "two-piece-elongated-toilet-chair-height-12-in-rough-in-udbbbab48c.webp",
-          "md5": "dbbbab48cefdf2f718116e5d0bdbbdb7"
+          "md5": "dbbbab48cefdf2f718116e5d0bdbbdb7",
+          "id": "udbbbab48ce"
         }
       ],
       "sku": "FPE-TOI-24833"
@@ -1243,7 +1034,8 @@
       "photos": [
         {
           "file": "two-piece-elongated-toilet-chair-height-10-in-rough-in-u415f9a862.webp",
-          "md5": "415f9a862015786480a8f5c85f93a52f"
+          "md5": "415f9a862015786480a8f5c85f93a52f",
+          "id": "u415f9a8620"
         }
       ],
       "sku": "FPE-TOI-24834"
@@ -1272,11 +1064,13 @@
       "photos": [
         {
           "file": "crane-sandhill-chair-height-elongated-toilet-u507a9b75e.webp",
-          "md5": "507a9b75e66b7e6f774acaace5e7a8c6"
+          "md5": "507a9b75e66b7e6f774acaace5e7a8c6",
+          "id": "u507a9b75e6"
         },
         {
           "file": "crane-sandhill-chair-height-elongated-toilet-ue2a7c1eb2.webp",
-          "md5": "e2a7c1eb2f6a3ad85678f7cd6712bd7d"
+          "md5": "e2a7c1eb2f6a3ad85678f7cd6712bd7d",
+          "id": "ue2a7c1eb2f"
         }
       ],
       "sku": "FPE-TOI-24835"
@@ -1306,11 +1100,13 @@
       "photos": [
         {
           "file": "one-piece-skirted-toilet-elongated-soft-close-seat-u29fb5cace.webp",
-          "md5": "29fb5cace4477592569bb2273cd8ef17"
+          "md5": "29fb5cace4477592569bb2273cd8ef17",
+          "id": "u29fb5cace4"
         },
         {
           "file": "one-piece-skirted-toilet-elongated-soft-close-seat-u7ffefb2c4.webp",
-          "md5": "7ffefb2c4c1b89354d34c1936fce6f78"
+          "md5": "7ffefb2c4c1b89354d34c1936fce6f78",
+          "id": "u7ffefb2c4c"
         }
       ],
       "sku": "FPE-TOI-24836"
@@ -1339,11 +1135,13 @@
       "photos": [
         {
           "file": "one-piece-skirted-toilet-dual-flush-elongated-u001fe5185.webp",
-          "md5": "001fe518508b87af885779bc7ec026a1"
+          "md5": "001fe518508b87af885779bc7ec026a1",
+          "id": "u001fe51850"
         },
         {
           "file": "one-piece-skirted-toilet-dual-flush-elongated-ub704f72ce.webp",
-          "md5": "b704f72ce53249cb41a4f6b75b93d9bc"
+          "md5": "b704f72ce53249cb41a4f6b75b93d9bc",
+          "id": "ub704f72ce5"
         }
       ],
       "sku": "FPE-TOI-24837"
@@ -1374,11 +1172,13 @@
       "photos": [
         {
           "file": "one-piece-skirted-toilet-dual-flush-quiet-close-seat-u434009d19.webp",
-          "md5": "434009d192b1454542df4309d52f793d"
+          "md5": "434009d192b1454542df4309d52f793d",
+          "id": "u434009d192"
         },
         {
           "file": "one-piece-skirted-toilet-dual-flush-quiet-close-seat-u5affdf676.webp",
-          "md5": "5affdf6764053facae87a740f72221be"
+          "md5": "5affdf6764053facae87a740f72221be",
+          "id": "u5affdf6764"
         }
       ],
       "sku": "FPE-TOI-24838"
@@ -1408,11 +1208,13 @@
       "photos": [
         {
           "file": "one-piece-skirted-toilet-white-black-dual-flush-u45ed0bae2.webp",
-          "md5": "45ed0bae244beda0be83294c9055ca74"
+          "md5": "45ed0bae244beda0be83294c9055ca74",
+          "id": "u45ed0bae24"
         },
         {
           "file": "one-piece-skirted-toilet-white-black-dual-flush-uc35bfb728.webp",
-          "md5": "c35bfb7281cfbeb4fa9ffe8fbcc45d0c"
+          "md5": "c35bfb7281cfbeb4fa9ffe8fbcc45d0c",
+          "id": "uc35bfb7281"
         }
       ],
       "sku": "FPE-TOI-24839"
@@ -1441,11 +1243,13 @@
       "photos": [
         {
           "file": "american-standard-reliant-chair-height-elongated-toilet-uc94bec5c5.webp",
-          "md5": "c94bec5c51378b8a3984aa7a982ea1cf"
+          "md5": "c94bec5c51378b8a3984aa7a982ea1cf",
+          "id": "uc94bec5c51"
         },
         {
           "file": "american-standard-reliant-chair-height-elongated-toilet-uecf50ee39.webp",
-          "md5": "ecf50ee394682e8926708f477acc48cc"
+          "md5": "ecf50ee394682e8926708f477acc48cc",
+          "id": "uecf50ee394"
         }
       ],
       "sku": "FPE-TOI-24840"
@@ -1474,7 +1278,8 @@
       "photos": [
         {
           "file": "american-standard-ravenna-3-chair-height-elongated-toilet-u804ab72af.webp",
-          "md5": "804ab72af4b5980ee2301be6952e28a9"
+          "md5": "804ab72af4b5980ee2301be6952e28a9",
+          "id": "u804ab72af4"
         }
       ],
       "sku": "FPE-TOI-24841"
@@ -1504,11 +1309,13 @@
       "photos": [
         {
           "file": "american-standard-tofino-one-piece-dual-flush-toilet-uf4dda013d.webp",
-          "md5": "f4dda013db383638a2f21f9858115dfa"
+          "md5": "f4dda013db383638a2f21f9858115dfa",
+          "id": "uf4dda013db"
         },
         {
           "file": "american-standard-tofino-one-piece-dual-flush-toilet-u3eb818058.webp",
-          "md5": "3eb81805838f379b39d8985df70fc46e"
+          "md5": "3eb81805838f379b39d8985df70fc46e",
+          "id": "u3eb8180583"
         }
       ],
       "sku": "FPE-TOI-24842"
@@ -1538,11 +1345,13 @@
       "photos": [
         {
           "file": "toto-drake-two-piece-round-front-toilet-ubf8ae96f8.webp",
-          "md5": "bf8ae96f8c015879668cde7c8428d6e5"
+          "md5": "bf8ae96f8c015879668cde7c8428d6e5",
+          "id": "ubf8ae96f8c"
         },
         {
           "file": "toto-drake-two-piece-round-front-toilet-u11c85f24a.webp",
-          "md5": "11c85f24a8a4936d0ead2bdb3800a046"
+          "md5": "11c85f24a8a4936d0ead2bdb3800a046",
+          "id": "u11c85f24a8"
         }
       ],
       "sku": "FPE-TOI-24843"
@@ -1571,7 +1380,8 @@
       "photos": [
         {
           "file": "bathroom-faucet-single-handle-arc-spout-chrome-uf70cc6bfa.webp",
-          "md5": "f70cc6bfaa04bd19fccda36f4a24c5c4"
+          "md5": "f70cc6bfaa04bd19fccda36f4a24c5c4",
+          "id": "uf70cc6bfaa"
         }
       ],
       "sku": "FPE-BAT-24844"
@@ -1601,11 +1411,13 @@
       "photos": [
         {
           "file": "pfister-classic-2-handle-4-in-centerset-bathroom-faucet-chrome-u6b386162a.webp",
-          "md5": "6b386162a32426f8befc15fa6e6bc059"
+          "md5": "6b386162a32426f8befc15fa6e6bc059",
+          "id": "u6b386162a3"
         },
         {
           "file": "pfister-classic-2-handle-4-in-centerset-bathroom-faucet-chrome-u3de1bf856.webp",
-          "md5": "3de1bf8563f336cb39ec5be554ca8c2a"
+          "md5": "3de1bf8563f336cb39ec5be554ca8c2a",
+          "id": "u3de1bf8563"
         }
       ],
       "sku": "FPE-BAT-24845"
@@ -1635,11 +1447,13 @@
       "photos": [
         {
           "file": "pfister-sonterra-2-handle-4-in-centerset-bathroom-faucet-chrome-u38234b9db.webp",
-          "md5": "38234b9db552fb5724eb973e7ea94b1d"
+          "md5": "38234b9db552fb5724eb973e7ea94b1d",
+          "id": "u38234b9db5"
         },
         {
           "file": "pfister-sonterra-2-handle-4-in-centerset-bathroom-faucet-chrome-u7b4099359.webp",
-          "md5": "7b4099359f4753d2ac4103c9efb60cfc"
+          "md5": "7b4099359f4753d2ac4103c9efb60cfc",
+          "id": "u7b4099359f"
         }
       ],
       "sku": "FPE-BAT-24846"
@@ -1669,7 +1483,8 @@
       "photos": [
         {
           "file": "bathroom-faucet-single-hole-lead-free-brass-chrome-u4ee3132e8.webp",
-          "md5": "4ee3132e84d1bc6330b096284c2a40a5"
+          "md5": "4ee3132e84d1bc6330b096284c2a40a5",
+          "id": "u4ee3132e84"
         }
       ],
       "sku": "FPE-BAT-24847"
@@ -1697,7 +1512,8 @@
       "photos": [
         {
           "file": "bathroom-faucet-single-handle-square-design-chrome-u8bea37a67.webp",
-          "md5": "8bea37a67bd223b0ba66209071f0211a"
+          "md5": "8bea37a67bd223b0ba66209071f0211a",
+          "id": "u8bea37a67b"
         }
       ],
       "sku": "FPE-BAT-24848"
@@ -1725,11 +1541,13 @@
       "photos": [
         {
           "file": "pfister-masey-2-handle-4-in-centerset-bathroom-faucet-chrome-ub108a2dc9.webp",
-          "md5": "b108a2dc94e4c38a17bd301122726ef5"
+          "md5": "b108a2dc94e4c38a17bd301122726ef5",
+          "id": "ub108a2dc94"
         },
         {
           "file": "pfister-masey-2-handle-4-in-centerset-bathroom-faucet-chrome-ua12a6a85e.webp",
-          "md5": "a12a6a85eb9545b7141abff25e098e87"
+          "md5": "a12a6a85eb9545b7141abff25e098e87",
+          "id": "ua12a6a85eb"
         }
       ],
       "sku": "FPE-BAT-24849"
@@ -1758,11 +1576,13 @@
       "photos": [
         {
           "file": "peerless-dulcet-8-in-widespread-bathroom-faucet-chrome-ub94f448eb.webp",
-          "md5": "b94f448eb70d584c50893d9764b63af5"
+          "md5": "b94f448eb70d584c50893d9764b63af5",
+          "id": "ub94f448eb7"
         },
         {
           "file": "peerless-dulcet-8-in-widespread-bathroom-faucet-chrome-ua25a0d639.webp",
-          "md5": "a25a0d6396d8e6b0438a4cc5a3ad2504"
+          "md5": "a25a0d6396d8e6b0438a4cc5a3ad2504",
+          "id": "ua25a0d6396"
         }
       ],
       "sku": "FPE-BAT-24850"
@@ -1791,11 +1611,13 @@
       "photos": [
         {
           "file": "pfister-selia-single-control-bathroom-faucet-chrome-ub9b405846.webp",
-          "md5": "b9b4058465c36f53e48da6809edfb86d"
+          "md5": "b9b4058465c36f53e48da6809edfb86d",
+          "id": "ub9b4058465"
         },
         {
           "file": "pfister-selia-single-control-bathroom-faucet-chrome-u7bb3d5f2d.webp",
-          "md5": "7bb3d5f2d15a3b44507d72bc0d415d24"
+          "md5": "7bb3d5f2d15a3b44507d72bc0d415d24",
+          "id": "u7bb3d5f2d1"
         }
       ],
       "sku": "FPE-BAT-24851"
@@ -1824,11 +1646,13 @@
       "photos": [
         {
           "file": "delta-struct-single-handle-bathroom-faucet-chrome-uf03fe9e7b.webp",
-          "md5": "f03fe9e7bd89c5d259edcbd34683dc73"
+          "md5": "f03fe9e7bd89c5d259edcbd34683dc73",
+          "id": "uf03fe9e7bd"
         },
         {
           "file": "delta-struct-single-handle-bathroom-faucet-chrome-u599d679e9.webp",
-          "md5": "599d679e95bd50f1b7902c7eda5b2ab0"
+          "md5": "599d679e95bd50f1b7902c7eda5b2ab0",
+          "id": "u599d679e95"
         }
       ],
       "sku": "FPE-BAT-24852"
@@ -1857,11 +1681,13 @@
       "photos": [
         {
           "file": "delta-dallace-single-handle-bathroom-faucet-chrome-u0df012ed8.webp",
-          "md5": "0df012ed811db95c8feb2893385d5f9a"
+          "md5": "0df012ed811db95c8feb2893385d5f9a",
+          "id": "u0df012ed81"
         },
         {
           "file": "delta-dallace-single-handle-bathroom-faucet-chrome-u9c67df46e.webp",
-          "md5": "9c67df46e74594eb465683d46bae3ba3"
+          "md5": "9c67df46e74594eb465683d46bae3ba3",
+          "id": "u9c67df46e7"
         }
       ],
       "sku": "FPE-BAT-24853"
@@ -1889,11 +1715,13 @@
       "photos": [
         {
           "file": "moen-revyl-single-handle-bathroom-faucet-chrome-u12dd41bfe.webp",
-          "md5": "12dd41bfe65cd85e8920543d00f3d38e"
+          "md5": "12dd41bfe65cd85e8920543d00f3d38e",
+          "id": "u12dd41bfe6"
         },
         {
           "file": "moen-revyl-single-handle-bathroom-faucet-chrome-u85d28d037.webp",
-          "md5": "85d28d037a22001be17837a70a89215f"
+          "md5": "85d28d037a22001be17837a70a89215f",
+          "id": "u85d28d037a"
         }
       ],
       "sku": "FPE-BAT-24854"
@@ -1924,7 +1752,8 @@
       "photos": [
         {
           "file": "pull-down-kitchen-faucet-dual-spray-18-5-in-chrome-u7ab743981.webp",
-          "md5": "7ab743981cfd20bf3be773f432d70df9"
+          "md5": "7ab743981cfd20bf3be773f432d70df9",
+          "id": "u7ab743981c"
         }
       ],
       "sku": "FPE-KIT-24855"
@@ -1954,7 +1783,8 @@
       "photos": [
         {
           "file": "pull-out-kitchen-faucet-dual-spray-9-5-in-reach-chrome-ufc23be61c.webp",
-          "md5": "fc23be61c1fb71411264a806ddb4ad01"
+          "md5": "fc23be61c1fb71411264a806ddb4ad01",
+          "id": "ufc23be61c1"
         }
       ],
       "sku": "FPE-KIT-24856"
@@ -1984,7 +1814,8 @@
       "photos": [
         {
           "file": "pull-down-kitchen-faucet-high-arc-chrome-u6abc36adc.webp",
-          "md5": "6abc36adc56047e6efdac7e35bbb1806"
+          "md5": "6abc36adc56047e6efdac7e35bbb1806",
+          "id": "u6abc36adc5"
         }
       ],
       "sku": "FPE-KIT-24857"
@@ -2014,11 +1845,13 @@
       "photos": [
         {
           "file": "pull-down-kitchen-faucet-single-handle-matte-black-ud29e3d902.webp",
-          "md5": "d29e3d902eeb522d62df9c0fe27f7def"
+          "md5": "d29e3d902eeb522d62df9c0fe27f7def",
+          "id": "ud29e3d902e"
         },
         {
           "file": "pull-down-kitchen-faucet-single-handle-matte-black-ucc2d20dce.webp",
-          "md5": "cc2d20dced069783dec3b756c4a86fbb"
+          "md5": "cc2d20dced069783dec3b756c4a86fbb",
+          "id": "ucc2d20dced"
         }
       ],
       "sku": "FPE-KIT-24858"
@@ -2048,7 +1881,8 @@
       "photos": [
         {
           "file": "shower-panel-rain-head-body-jets-brushed-nickel-ua743720f2.webp",
-          "md5": "a743720f2794103e2e049e591b9caeb0"
+          "md5": "a743720f2794103e2e049e591b9caeb0",
+          "id": "ua743720f27"
         }
       ],
       "sku": "FPE-SHP-24859"
@@ -2076,7 +1910,8 @@
       "photos": [
         {
           "file": "shower-panel-multi-function-brushed-nickel-ub9d903f43.webp",
-          "md5": "b9d903f43710fb847322fef056cf1139"
+          "md5": "b9d903f43710fb847322fef056cf1139",
+          "id": "ub9d903f437"
         }
       ],
       "sku": "FPE-SHP-24860"
@@ -2104,7 +1939,8 @@
       "photos": [
         {
           "file": "shower-panel-multi-function-matte-black-u6efecc2c2.webp",
-          "md5": "6efecc2c2bd90a5455c21a388ed44af2"
+          "md5": "6efecc2c2bd90a5455c21a388ed44af2",
+          "id": "u6efecc2c2b"
         }
       ],
       "sku": "FPE-SHP-24861"
@@ -2132,11 +1968,13 @@
       "photos": [
         {
           "file": "shower-panel-brushed-gold-u799737e23.webp",
-          "md5": "799737e23c6b1d16788eb83768c9d55f"
+          "md5": "799737e23c6b1d16788eb83768c9d55f",
+          "id": "u799737e23c"
         },
         {
           "file": "shower-panel-brushed-gold-u2bcdbc84e.webp",
-          "md5": "2bcdbc84ee5e647e52b10fb3e5912add"
+          "md5": "2bcdbc84ee5e647e52b10fb3e5912add",
+          "id": "u2bcdbc84ee"
         }
       ],
       "sku": "FPE-SHP-24862"
@@ -2164,11 +2002,13 @@
       "photos": [
         {
           "file": "kitchen-sink-20-in-x-20-in-single-bowl-top-mount-u534a22294.webp",
-          "md5": "534a2229499ba1e609e2aac6ab804afa"
+          "md5": "534a2229499ba1e609e2aac6ab804afa",
+          "id": "u534a222949"
         },
         {
           "file": "kitchen-sink-20-in-x-20-in-single-bowl-top-mount-ue1f3b0536.webp",
-          "md5": "e1f3b0536d6650c2621848becc7aea34"
+          "md5": "e1f3b0536d6650c2621848becc7aea34",
+          "id": "ue1f3b0536d"
         }
       ],
       "sku": "FPE-SNK-24863"
@@ -2196,11 +2036,13 @@
       "photos": [
         {
           "file": "kitchen-sink-32-5-in-double-bowl-undermount-udaedbf782.webp",
-          "md5": "daedbf7827462aabb19dad69e3d54e0c"
+          "md5": "daedbf7827462aabb19dad69e3d54e0c",
+          "id": "udaedbf7827"
         },
         {
           "file": "kitchen-sink-32-5-in-double-bowl-undermount-u0b79a02a9.webp",
-          "md5": "0b79a02a9f2bca2508fb6a3b6f4b1a1a"
+          "md5": "0b79a02a9f2bca2508fb6a3b6f4b1a1a",
+          "id": "u0b79a02a9f"
         }
       ],
       "sku": "FPE-SNK-24864"
@@ -2228,11 +2070,13 @@
       "photos": [
         {
           "file": "kitchen-sink-23-in-x-18-in-single-bowl-undermount-u98ac30fce.webp",
-          "md5": "98ac30fce3839e4c66479d30c0a93c5e"
+          "md5": "98ac30fce3839e4c66479d30c0a93c5e",
+          "id": "u98ac30fce3"
         },
         {
           "file": "kitchen-sink-23-in-x-18-in-single-bowl-undermount-u8aca647c8.webp",
-          "md5": "8aca647c886c14e36048faa60dac7040"
+          "md5": "8aca647c886c14e36048faa60dac7040",
+          "id": "u8aca647c88"
         }
       ],
       "sku": "FPE-SNK-24865"
@@ -2261,7 +2105,8 @@
       "photos": [
         {
           "file": "kitchen-sink-31-in-double-bowl-top-mount-ud26163cd7.webp",
-          "md5": "d26163cd73fe9381e28c185bd84b45ad"
+          "md5": "d26163cd73fe9381e28c185bd84b45ad",
+          "id": "ud26163cd73"
         }
       ],
       "sku": "FPE-SNK-24866"
@@ -2289,7 +2134,8 @@
       "photos": [
         {
           "file": "blanco-horizon-u-1-undermount-single-bowl-kitchen-sink-u5730449fb.webp",
-          "md5": "5730449fbe99f5c1b38f0cc5c469a18b"
+          "md5": "5730449fbe99f5c1b38f0cc5c469a18b",
+          "id": "u5730449fbe"
         }
       ],
       "sku": "FPE-SNK-24867"
@@ -2318,11 +2164,13 @@
       "photos": [
         {
           "file": "kindred-qdl5279-double-bowl-top-mount-kitchen-sink-u158d033c6.webp",
-          "md5": "158d033c645c59485e0766e8b3a43c14"
+          "md5": "158d033c645c59485e0766e8b3a43c14",
+          "id": "u158d033c64"
         },
         {
           "file": "kindred-qdl5279-double-bowl-top-mount-kitchen-sink-ua7a387715.webp",
-          "md5": "a7a3877157ac5c087f11da9a34f3efdf"
+          "md5": "a7a3877157ac5c087f11da9a34f3efdf",
+          "id": "ua7a3877157"
         }
       ],
       "sku": "FPE-SNK-24868"
@@ -2350,11 +2198,13 @@
       "photos": [
         {
           "file": "blanco-horizon-double-bowl-drop-in-kitchen-sink-ucd9bf80ad.webp",
-          "md5": "cd9bf80ad2867ca4cd80da1e5ae4f8f9"
+          "md5": "cd9bf80ad2867ca4cd80da1e5ae4f8f9",
+          "id": "ucd9bf80ad2"
         },
         {
           "file": "blanco-horizon-double-bowl-drop-in-kitchen-sink-uddec5a87b.webp",
-          "md5": "ddec5a87b6accbdad74b4a8062c54ff9"
+          "md5": "ddec5a87b6accbdad74b4a8062c54ff9",
+          "id": "uddec5a87b6"
         }
       ],
       "sku": "FPE-SNK-24869"
@@ -2384,11 +2234,13 @@
       "photos": [
         {
           "file": "kindred-kwd50-1-2-hp-garbage-disposal-uf203369d4.webp",
-          "md5": "f203369d448a119643bbe931042c12a2"
+          "md5": "f203369d448a119643bbe931042c12a2",
+          "id": "uf203369d44"
         },
         {
           "file": "kindred-kwd50-1-2-hp-garbage-disposal-u3f9703564.webp",
-          "md5": "3f970356435b30984e71f5cac6f65ad3"
+          "md5": "3f970356435b30984e71f5cac6f65ad3",
+          "id": "u3f97035643"
         }
       ],
       "sku": "FPE-GAR-24870"
@@ -2416,11 +2268,13 @@
       "photos": [
         {
           "file": "kindred-kwd75-3-4-hp-garbage-disposal-u5cf70cabb.webp",
-          "md5": "5cf70cabb8f269e815b69489385b16ca"
+          "md5": "5cf70cabb8f269e815b69489385b16ca",
+          "id": "u5cf70cabb8"
         },
         {
           "file": "kindred-kwd75-3-4-hp-garbage-disposal-ua7c80a595.webp",
-          "md5": "a7c80a595142fa988f251d68cbb28f3a"
+          "md5": "a7c80a595142fa988f251d68cbb28f3a",
+          "id": "ua7c80a5951"
         }
       ],
       "sku": "FPE-GAR-24871"
@@ -2449,7 +2303,8 @@
       "photos": [
         {
           "file": "flush-mount-ceiling-light-2-light-brushed-nickel-uf1d533b4c.webp",
-          "md5": "f1d533b4cc4aebf86c468a3eee30ab5a"
+          "md5": "f1d533b4cc4aebf86c468a3eee30ab5a",
+          "id": "uf1d533b4cc"
         }
       ],
       "sku": "FPE-LIG-24872"
@@ -2478,11 +2333,13 @@
       "photos": [
         {
           "file": "canarm-tilly-led-crystal-flush-mount-light-chrome-uba863f0b4.webp",
-          "md5": "ba863f0b4dd902d24da720531f443a72"
+          "md5": "ba863f0b4dd902d24da720531f443a72",
+          "id": "uba863f0b4d"
         },
         {
           "file": "canarm-tilly-led-crystal-flush-mount-light-chrome-ua4fe0ddf7.webp",
-          "md5": "a4fe0ddf7f4d3a2ee8f5f9f3d4162473"
+          "md5": "a4fe0ddf7f4d3a2ee8f5f9f3d4162473",
+          "id": "ua4fe0ddf7f"
         }
       ],
       "sku": "FPE-LIG-24873"
@@ -2511,7 +2368,8 @@
       "photos": [
         {
           "file": "canarm-gilda-led-flush-mount-light-16-in-matte-black-u163ac19f6.webp",
-          "md5": "163ac19f64de5ab51126335e5610a398"
+          "md5": "163ac19f64de5ab51126335e5610a398",
+          "id": "u163ac19f64"
         }
       ],
       "sku": "FPE-LIG-24874"
@@ -2540,11 +2398,13 @@
       "photos": [
         {
           "file": "led-vanity-light-20-in-3-colour-settings-chrome-u9d7fc14ec.webp",
-          "md5": "9d7fc14ec4aef774db2de3d906be0fdc"
+          "md5": "9d7fc14ec4aef774db2de3d906be0fdc",
+          "id": "u9d7fc14ec4"
         },
         {
           "file": "led-vanity-light-20-in-3-colour-settings-chrome-uf56fa79fb.webp",
-          "md5": "f56fa79fbc0d166100c574a3fc10f5cf"
+          "md5": "f56fa79fbc0d166100c574a3fc10f5cf",
+          "id": "uf56fa79fbc"
         }
       ],
       "sku": "FPE-LIG-24875"
@@ -2572,11 +2432,13 @@
       "photos": [
         {
           "file": "led-vanity-light-24-in-3-colour-settings-chrome-uca8fa6513.webp",
-          "md5": "ca8fa6513bdcfa5ac800079a91008f8d"
+          "md5": "ca8fa6513bdcfa5ac800079a91008f8d",
+          "id": "uca8fa6513b"
         },
         {
           "file": "led-vanity-light-24-in-3-colour-settings-chrome-ua2aea4ea9.webp",
-          "md5": "a2aea4ea9232cfd86cddf28e14c7d3a1"
+          "md5": "a2aea4ea9232cfd86cddf28e14c7d3a1",
+          "id": "ua2aea4ea92"
         }
       ],
       "sku": "FPE-LIG-24876"
@@ -2604,11 +2466,13 @@
       "photos": [
         {
           "file": "led-vanity-light-black-bright-white-u67a22471a.webp",
-          "md5": "67a22471a5d7ccfe8da7181059012e2d"
+          "md5": "67a22471a5d7ccfe8da7181059012e2d",
+          "id": "u67a22471a5"
         },
         {
           "file": "led-vanity-light-black-bright-white-ue71b0bb6c.webp",
-          "md5": "e71b0bb6cbec1f588ba3c2e1ee34871d"
+          "md5": "e71b0bb6cbec1f588ba3c2e1ee34871d",
+          "id": "ue71b0bb6cb"
         }
       ],
       "sku": "FPE-LIG-24877"
@@ -2636,7 +2500,8 @@
       "photos": [
         {
           "file": "canarm-bram-3-light-vanity-light-matte-black-u79a1e4b04.webp",
-          "md5": "79a1e4b0485bac805cceef78011f0b0e"
+          "md5": "79a1e4b0485bac805cceef78011f0b0e",
+          "id": "u79a1e4b048"
         }
       ],
       "sku": "FPE-LIG-24878"
@@ -2664,11 +2529,13 @@
       "photos": [
         {
           "file": "canarm-tay-2-light-outdoor-wall-light-black-uc2c50b5fc.webp",
-          "md5": "c2c50b5fc3dc55931b1cf225ba49a3af"
+          "md5": "c2c50b5fc3dc55931b1cf225ba49a3af",
+          "id": "uc2c50b5fc3"
         },
         {
           "file": "canarm-tay-2-light-outdoor-wall-light-black-ufa8452f61.webp",
-          "md5": "fa8452f6186d56c551559f58c3b88ee6"
+          "md5": "fa8452f6186d56c551559f58c3b88ee6",
+          "id": "ufa8452f618"
         }
       ],
       "sku": "FPE-LIG-24879"
@@ -2696,11 +2563,13 @@
       "photos": [
         {
           "file": "leviton-decora-dos02-motion-sensor-light-switch-white-u16e21e49a.webp",
-          "md5": "16e21e49a1352222c295f686153dbe3c"
+          "md5": "16e21e49a1352222c295f686153dbe3c",
+          "id": "u16e21e49a1"
         },
         {
           "file": "leviton-decora-dos02-motion-sensor-light-switch-white-uf132b7724.webp",
-          "md5": "f132b77245031d1d8b8b14987a66cb8f"
+          "md5": "f132b77245031d1d8b8b14987a66cb8f",
+          "id": "uf132b77245"
         }
       ],
       "sku": "FPE-SWI-24880"
@@ -2728,11 +2597,13 @@
       "photos": [
         {
           "file": "leviton-decora-vpt24-24-hour-programmable-timer-switch-white-u8aea2249c.webp",
-          "md5": "8aea2249c7377e3f78281ee0cf730889"
+          "md5": "8aea2249c7377e3f78281ee0cf730889",
+          "id": "u8aea2249c7"
         },
         {
           "file": "leviton-decora-vpt24-24-hour-programmable-timer-switch-white-u865b93650.webp",
-          "md5": "865b936504c7a8eb810c4885ea822be8"
+          "md5": "865b936504c7a8eb810c4885ea822be8",
+          "id": "u865b936504"
         }
       ],
       "sku": "FPE-SWI-24881"
@@ -2761,11 +2632,13 @@
       "photos": [
         {
           "file": "leviton-decora-dt130-30-minute-countdown-timer-switch-white-ueb6f08119.webp",
-          "md5": "eb6f081192d77feb37bcb4b8fd504e46"
+          "md5": "eb6f081192d77feb37bcb4b8fd504e46",
+          "id": "ueb6f081192"
         },
         {
           "file": "leviton-decora-dt130-30-minute-countdown-timer-switch-white-u7816c018f.webp",
-          "md5": "7816c018f202e38774e6516decc2ec01"
+          "md5": "7816c018f202e38774e6516decc2ec01",
+          "id": "u7816c018f2"
         }
       ],
       "sku": "FPE-SWI-24882"
@@ -2794,11 +2667,13 @@
       "photos": [
         {
           "file": "delta-everly-4-setting-hand-shower-chrome-u7fb87a06c.webp",
-          "md5": "7fb87a06c4402fb04b1fcaae57ac30e1"
+          "md5": "7fb87a06c4402fb04b1fcaae57ac30e1",
+          "id": "u7fb87a06c4"
         },
         {
           "file": "delta-everly-4-setting-hand-shower-chrome-uf06c2c1ed.webp",
-          "md5": "f06c2c1edb5f5d63ee408500df852608"
+          "md5": "f06c2c1edb5f5d63ee408500df852608",
+          "id": "uf06c2c1edb"
         }
       ],
       "sku": "FPE-SHO-24883"
@@ -2826,11 +2701,13 @@
       "photos": [
         {
           "file": "delta-75704-7-setting-hand-shower-chrome-uef7ced2e5.webp",
-          "md5": "ef7ced2e59d6f936d24a35b55f54cbfd"
+          "md5": "ef7ced2e59d6f936d24a35b55f54cbfd",
+          "id": "uef7ced2e59"
         },
         {
           "file": "delta-75704-7-setting-hand-shower-chrome-u68e914780.webp",
-          "md5": "68e91478014a192eaa0b24f281ce5e93"
+          "md5": "68e91478014a192eaa0b24f281ce5e93",
+          "id": "u68e9147801"
         }
       ],
       "sku": "FPE-SHO-24884"
@@ -2858,11 +2735,13 @@
       "photos": [
         {
           "file": "pfister-015-s3oc-handheld-shower-square-chrome-u5c8ed30b9.webp",
-          "md5": "5c8ed30b943d2a4744ef66e1cc9c07fc"
+          "md5": "5c8ed30b943d2a4744ef66e1cc9c07fc",
+          "id": "u5c8ed30b94"
         },
         {
           "file": "pfister-015-s3oc-handheld-shower-square-chrome-u661249642.webp",
-          "md5": "6612496427a13528abba988b4dd2f5b9"
+          "md5": "6612496427a13528abba988b4dd2f5b9",
+          "id": "u6612496427"
         }
       ],
       "sku": "FPE-SHO-24885"
@@ -2890,11 +2769,13 @@
       "photos": [
         {
           "file": "moen-ignite-handheld-shower-chrome-ubdb38ed37.webp",
-          "md5": "bdb38ed379894e2581a00878f277715a"
+          "md5": "bdb38ed379894e2581a00878f277715a",
+          "id": "ubdb38ed379"
         },
         {
           "file": "moen-ignite-handheld-shower-chrome-ud1af83ec2.webp",
-          "md5": "d1af83ec27be587211fd6317b17bb4db"
+          "md5": "d1af83ec27be587211fd6317b17bb4db",
+          "id": "ud1af83ec27"
         }
       ],
       "sku": "FPE-SHO-24886"
@@ -2922,11 +2803,13 @@
       "photos": [
         {
           "file": "handheld-bidet-sprayer-chrome-stainless-head-uc1cd31753.webp",
-          "md5": "c1cd31753fa03b20acea318f217f4e70"
+          "md5": "c1cd31753fa03b20acea318f217f4e70",
+          "id": "uc1cd31753f"
         },
         {
           "file": "handheld-bidet-sprayer-chrome-stainless-head-u216271309.webp",
-          "md5": "21627130928e31d0f45ab9c38f7c2bac"
+          "md5": "21627130928e31d0f45ab9c38f7c2bac",
+          "id": "u2162713092"
         }
       ],
       "sku": "FPE-BID-24887"
@@ -2955,11 +2838,13 @@
       "photos": [
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-91-ue5f0a3562.webp",
-          "md5": "e5f0a3562be71483f5a8594f8e602786"
+          "md5": "e5f0a3562be71483f5a8594f8e602786",
+          "id": "ue5f0a3562b"
         },
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-91-ueab777137.webp",
-          "md5": "eab777137b14b2d1aa481bcdd3dabfa4"
+          "md5": "eab777137b14b2d1aa481bcdd3dabfa4",
+          "id": "ueab777137b"
         }
       ],
       "sku": "FPE-BID-24888"
@@ -2987,11 +2872,13 @@
       "photos": [
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-89-ubc6c7525d.webp",
-          "md5": "bc6c7525d4a881cac3387f45343ec1cd"
+          "md5": "bc6c7525d4a881cac3387f45343ec1cd",
+          "id": "ubc6c7525d4"
         },
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-89-u133b4e845.webp",
-          "md5": "133b4e8453eb1b4514642976b9d0e513"
+          "md5": "133b4e8453eb1b4514642976b9d0e513",
+          "id": "u133b4e8453"
         }
       ],
       "sku": "FPE-BID-24889"
@@ -3020,11 +2907,13 @@
       "photos": [
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-92-ufe2de24ec.webp",
-          "md5": "fe2de24ec7cb6b9f3816485d85ad6ad8"
+          "md5": "fe2de24ec7cb6b9f3816485d85ad6ad8",
+          "id": "ufe2de24ec7"
         },
         {
           "file": "bidet-attachment-self-cleaning-nozzle-ts-92-ua6d2e0799.webp",
-          "md5": "a6d2e0799000fc3c5e2d2c8e28675641"
+          "md5": "a6d2e0799000fc3c5e2d2c8e28675641",
+          "id": "ua6d2e07990"
         }
       ],
       "sku": "FPE-BID-24890"
@@ -3053,7 +2942,8 @@
       "photos": [
         {
           "file": "bathroom-vanity-24-in-raised-panel-white-quartz-top-u2f13973ba.webp",
-          "md5": "2f13973ba2aeb975d900dbd21776b22a"
+          "md5": "2f13973ba2aeb975d900dbd21776b22a",
+          "id": "u2f13973ba2"
         }
       ],
       "sku": "FPE-VAN-24891"
@@ -3081,7 +2971,8 @@
       "photos": [
         {
           "file": "bathroom-vanity-30-in-raised-panel-white-quartz-top-u0a7e77384.webp",
-          "md5": "0a7e77384b146af37f4b709d6136d26b"
+          "md5": "0a7e77384b146af37f4b709d6136d26b",
+          "id": "u0a7e77384b"
         }
       ],
       "sku": "FPE-VAN-24892"
@@ -3108,11 +2999,13 @@
       "photos": [
         {
           "file": "bathroom-vanity-24-in-shaker-white-quartz-top-u685fda801.webp",
-          "md5": "685fda80173a815cf814151d0766a03f"
+          "md5": "685fda80173a815cf814151d0766a03f",
+          "id": "u685fda8017"
         },
         {
           "file": "bathroom-vanity-24-in-shaker-white-quartz-top-u8115da187.webp",
-          "md5": "8115da18707c0aac6ac4b51e27b667c9"
+          "md5": "8115da18707c0aac6ac4b51e27b667c9",
+          "id": "u8115da1870"
         }
       ],
       "sku": "FPE-VAN-24893"
@@ -3140,7 +3033,8 @@
       "photos": [
         {
           "file": "bathroom-vanity-24-in-shaker-grey-soft-close-ue514d00fb.webp",
-          "md5": "e514d00fb5205bd0ac51dade1001eec2"
+          "md5": "e514d00fb5205bd0ac51dade1001eec2",
+          "id": "ue514d00fb5"
         }
       ],
       "sku": "FPE-VAN-24894"
@@ -3167,7 +3061,8 @@
       "photos": [
         {
           "file": "bathroom-vanity-30-in-shaker-white-quartz-top-u1223298ca.webp",
-          "md5": "1223298cab58bf98b9d09eb8e151e3a3"
+          "md5": "1223298cab58bf98b9d09eb8e151e3a3",
+          "id": "u1223298cab"
         }
       ],
       "sku": "FPE-VAN-24895"
@@ -3195,11 +3090,13 @@
       "photos": [
         {
           "file": "bathroom-vanity-30-in-shaker-white-with-drawer-ud00a9ca52.webp",
-          "md5": "d00a9ca52546951793eaf17fe849d625"
+          "md5": "d00a9ca52546951793eaf17fe849d625",
+          "id": "ud00a9ca525"
         },
         {
           "file": "bathroom-vanity-30-in-shaker-white-with-drawer-u86065eaa0.webp",
-          "md5": "86065eaa076e49297d4e64ad9c25b2cb"
+          "md5": "86065eaa076e49297d4e64ad9c25b2cb",
+          "id": "u86065eaa07"
         }
       ],
       "sku": "FPE-VAN-24896"
@@ -3227,14 +3124,109 @@
       "photos": [
         {
           "file": "bathroom-vanity-36-in-shaker-white-doors-drawers-ud48930d3f.webp",
-          "md5": "d48930d3f4f6063f47d89236ab94597c"
+          "md5": "d48930d3f4f6063f47d89236ab94597c",
+          "id": "ud48930d3f4"
         },
         {
           "file": "bathroom-vanity-36-in-shaker-white-doors-drawers-ud0eea07e8.webp",
-          "md5": "d0eea07e8a9e106bdf02f52a7506a7fe"
+          "md5": "d0eea07e8a9e106bdf02f52a7506a7fe",
+          "id": "ud0eea07e8a"
         }
       ],
       "sku": "FPE-VAN-24897"
+    },
+    {
+      "slug": "two-piece-elongated-toilet-comfort-height-dual-flush",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Two-Piece Elongated Toilet – Comfort Height, Dual Flush (FPE-TOI-24898)",
+      "brand": "",
+      "model": "",
+      "short": "A good-value two-piece toilet with an elongated bowl and comfort height, so sitting down and standing up is easier. The dual flush button lets you choose a light or a full flush, it is WaterSense certified to save water, and the insulated tank helps stop the tank from sweating. A slow-close seat is included. Sold at our cost: you pay only what the toilet costs us, plus our installation by licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Comfort height bowl",
+        "Elongated bowl",
+        "Dual flush: light or full flush",
+        "WaterSense certified",
+        "Insulated tank helps prevent condensation",
+        "Slow-close seat included",
+        "Sold at our cost – you pay only for our installation labour"
+      ],
+      "finish": "White",
+      "size": "Elongated, comfort height",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 116.91,
+      "install": 120,
+      "photos": [],
+      "sku": "FPE-TOI-24898"
+    },
+    {
+      "slug": "two-piece-toilet-chrome-top-flush-button",
+      "show": true,
+      "category": "toilets-toilet-seats",
+      "name": "Two-Piece Toilet – Chrome Top Flush Button (FPE-TOI-24899)",
+      "brand": "",
+      "model": "",
+      "short": "A clean, modern two-piece toilet in white with a chrome push button on top of the tank. A practical, budget-friendly choice for a bathroom update or a rental unit. Sold at our cost: you pay only what the toilet costs us, plus our installation by licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "Two-piece toilet",
+        "Chrome push button on top of the tank",
+        "Clean white finish",
+        "Sold at our cost – you pay only for our installation labour"
+      ],
+      "finish": "White",
+      "size": "Two-piece",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 126.19,
+      "install": 120,
+      "photos": [],
+      "sku": "FPE-TOI-24899"
+    },
+    {
+      "slug": "single-handle-bathroom-faucet-modern-curved-spout",
+      "show": true,
+      "category": "bathroom-faucets",
+      "name": "Single-Handle Bathroom Faucet – Modern Curved Spout (FPE-BAT-24900)",
+      "brand": "",
+      "model": "",
+      "short": "A sleek single-handle bathroom faucet with a tall round body and a smooth curved spout. One lever controls both the water flow and the temperature, and the clean modern shape suits most vanities. Choose polished chrome or brushed nickel. Sold at our cost: you pay only what the faucet costs us, plus our installation by licensed plumbers in Brampton and across the GTA.",
+      "features": [
+        "One lever for water flow and temperature",
+        "Tall round body with a curved spout",
+        "Single-hole mount",
+        "Polished chrome or brushed nickel",
+        "Sold at our cost – you pay only for our installation labour"
+      ],
+      "finish": "Polished Chrome or Brushed Nickel",
+      "size": "Single hole",
+      "warranty": "Manufacturer warranty",
+      "returns": "",
+      "price": 42.83,
+      "install": 119,
+      "photos": [],
+      "sku": "FPE-BAT-24900",
+      "variants": [
+        {
+          "code": "CHR",
+          "colour": "Chrome",
+          "model": "",
+          "price": 42.83,
+          "sku": "FPE-BAT-24900-CHR",
+          "swatch": "#c0c7cf",
+          "photo": "single-handle-bathroom-faucet-modern-curved-spout-1gmdhk2ht6.webp"
+        },
+        {
+          "code": "BRN",
+          "colour": "Brushed Nickel",
+          "model": "",
+          "price": 54.15,
+          "sku": "FPE-BAT-24900-BRN",
+          "swatch": "#a8a29e",
+          "photo": "single-handle-bathroom-faucet-modern-curved-spout-1d30tbx5pr.webp"
+        }
+      ]
     }
   ],
   "categories": [
