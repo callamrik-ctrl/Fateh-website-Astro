@@ -1,8 +1,9 @@
 <?php
 // AI receptionist (Dograh) -> call log + owner alert.
 // Dograh's Webhook node POSTs here when a call ends. Every call is saved to the
-// call log (see ai-calls.php). The owner gets an SMS only when the caller left
-// BOTH a name and a full callback number.
+// call log (see ai-calls.php). The owner gets an SMS when the caller left a name
+// AND a full callback number, OR the call lasted more than CA_MIN_SECONDS
+// (caller hung up early: the SMS then shows the number they called from).
 //
 // URL: https://fatehplumelec.com/api/call-alert.php?k=<secret>
 // Only the SHA-256 hash of the secret is stored here, so this file holds no secret.
@@ -12,6 +13,7 @@ require __DIR__ . '/_aicalls.php';
 const CA_KEY_HASH   = 'a44afebf9f718a094593344a8290dc9d9159a40bf51aa885d1e7abd43980b085';
 const CA_TO         = BK_OWNER_SMS;      // 647-812-1111
 const CA_RATE_LIMIT = 30;                // SMS per hour, protects the Twilio balance
+const CA_MIN_SECONDS = 15;               // a call longer than this always gets an SMS
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bk_json(['ok' => false, 'error' => 'POST only'], 405);
 if (!hash_equals(CA_KEY_HASH, hash('sha256', (string) ($_GET['k'] ?? '')))) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
@@ -73,13 +75,21 @@ try {
   error_log('[call-alert] log: ' . $e->getMessage());
 }
 
+/** SMS rule: name + full number, or a call longer than CA_MIN_SECONDS. */
+function ca_should_sms(array $c): bool {
+  return !empty($c['lead']) || (isset($c['seconds']) && is_numeric($c['seconds']) && (int) $c['seconds'] > CA_MIN_SECONDS);
+}
+
 /** Owner SMS text for a call. */
 function ca_sms_text(array $c, string $note = ''): string {
+  if (empty($c['lead'])) $note .= ' (no full details - call back)';
+  $phone = trim((string) ($c['phone'] ?? ''));
   $lines = ['New call - AI receptionist' . $note];
-  $lines[] = 'Name: ' . ($c['name'] ?? '');
-  $lines[] = 'Phone: ' . ac_e164((string) ($c['phone'] ?? ''));
+  $lines[] = 'Name: ' . (trim((string) ($c['name'] ?? '')) ?: '-');
+  $lines[] = 'Phone: ' . ($phone !== '' ? ac_e164($phone) : '-');
   $from = ac_caller($c);
-  if ($from !== '' && $from !== ac_e164((string) ($c['phone'] ?? ''))) $lines[] = 'Called from: ' . $from;
+  if ($from !== '' && $from !== ac_e164($phone)) $lines[] = 'Called from: ' . $from;
+  if (isset($c['seconds']) && is_numeric($c['seconds'])) $lines[] = 'Length: ' . (int) $c['seconds'] . ' sec';
   $lines[] = 'Address: ' . (($c['address'] ?? '') ?: '-');
   $lines[] = 'Problem: ' . (($c['problem'] ?? '') ?: '-');
   $lines[] = 'Listen: ' . AC_PAGE . '#c' . $c['id'];
@@ -99,7 +109,7 @@ function ca_rate_ok(): bool {
 /**
  * Answer Dograh right away, then save a copy of the recording + transcript on this server.
  * If the caller hung up before Dograh collected name/phone, read them from the transcript
- * and send the SMS then.
+ * and send the SMS then (also when the call was longer than CA_MIN_SECONDS).
  */
 function ca_done(array $out, string $id, int $code = 200): void {
   http_response_code($code);
@@ -117,7 +127,7 @@ function ca_done(array $out, string $id, int $code = 200): void {
     ac_get_recording($c);
     if (ac_get_transcript($c) === '') { sleep(15); ac_get_transcript($c); }
     $c = ac_fill_from_transcript($c);
-    if (!empty($c['lead']) && empty($c['sms']) && ca_rate_ok()) {
+    if (ca_should_sms($c) && empty($c['sms']) && ca_rate_ok()) {
       bk_sms(CA_TO, ca_sms_text($c, !empty($c['guessed']) ? ' (from transcript)' : ''));
       ac_save(['id' => $id, 'sms' => 1]);
     }
@@ -127,8 +137,9 @@ function ca_done(array $out, string $id, int $code = 200): void {
   exit;
 }
 
-// 2) SMS only for real leads (name + full number), once per call.
-//    No name/number yet? ca_done() tries the transcript after answering Dograh.
+// 2) Name + full number: SMS now, once per call.
+//    No name/number yet? ca_done() reads the transcript after answering Dograh, then texts
+//    if it found them or the call lasted more than CA_MIN_SECONDS.
 if (!$isLead) ca_done(['ok' => true, 'skipped' => 'no name or phone yet', 'logged' => $id], $id);
 if ($already && !empty($already['sms'])) ca_done(['ok' => true, 'skipped' => 'already sent', 'logged' => $id], $id);
 if (!ca_rate_ok()) ca_done(['ok' => false, 'error' => 'Rate limit'], $id, 429);
