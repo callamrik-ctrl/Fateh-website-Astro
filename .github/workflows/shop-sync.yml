@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main   # newest main when the job starts (a run started by hand otherwise checks out an older commit)
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -33,4 +35,13 @@ jobs:
           git config user.name "Shop sync"
           git config user.email "actions@users.noreply.github.com"
           git commit -m "Shop: update from product sheet / Drive photos"
-          git push
+          # Several saves in the admin start several runs close together. If another run pushed first,
+          # put this (newer) sync on top of it and try again instead of failing.
+          for i in 1 2 3 4 5; do
+            if git push; then exit 0; fi
+            echo "Another update was pushed first, catching up (try $i)..."
+            sleep $((i * 5))
+            git pull --rebase -X theirs origin main || { git rebase --abort; git reset --hard origin/main; echo "::warning::Could not merge this sync; the next run will update the shop."; exit 0; }
+          done
+          echo "::warning::Could not push this sync after 5 tries; the next run will update the shop."
+          exit 0
