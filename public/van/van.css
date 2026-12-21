@@ -29,7 +29,7 @@ main { padding: 0 0 calc(80px + env(safe-area-inset-bottom)); }
 .name { font-weight: 600; font-size: 16px; }
 .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .sub .badge { display: inline-block; background: #9aa1ad; color: #fff; border-radius: 4px; padding: 0 5px; font-size: 11px; margin-right: 4px; }
-.qty { flex: none; min-width: 58px; height: 44px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: 20px; font-weight: 700; position: relative; }
+.qty { flex: none; min-width: 64px; height: 50px; line-height: 1.05; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: 20px; font-weight: 700; position: relative; }
 .row.low .qty { border-color: var(--red); color: var(--red); }
 .tick { position: absolute; right: -6px; top: -8px; background: var(--green); color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 12px; line-height: 18px; text-align: center; }
 .empty { text-align: center; color: var(--muted); padding: 30px 20px; }
@@ -59,12 +59,13 @@ main { padding: 0 0 calc(80px + env(safe-area-inset-bottom)); }
 .bigphoto .btn { max-width: 320px; }
 
 /* Toast */
+#toast[hidden] { display: none !important; }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 40; background: #222; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 15px; display: flex; gap: 14px; align-items: center; max-width: 92vw; }
 #toast button { background: none; border: 0; color: #8ab4ff; font-weight: 700; font-size: 15px; }
 #toast.err { background: var(--red); }
 
 /* Order + setups + admin */
-.pad { padding: 12px; }
+main.pad { padding: 12px 12px calc(96px + env(safe-area-inset-bottom)); }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .card h3 { margin: 0; font-size: 16px; }
 .oline { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -90,7 +91,9 @@ textarea { width: 100%; min-height: 180px; border: 1px solid #c9ced8; border-rad
 .smallbtn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 8px; font-size: 13px; color: var(--blue); }
 .login { max-width: 380px; margin: 0 auto; padding: 60px 20px; text-align: center; }
 .login h1 { color: var(--blue); margin-top: 6px; }
-.logo svg { display: block; margin: 0 auto; overflow: visible; }
+.logo { display: block; margin: 0 auto; width: 220px; max-width: 70%; height: auto; }
 .login input { width: 100%; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px; border: 2px solid var(--line); border-radius: 12px; margin-top: 16px; }
 .err { color: var(--red); margin-top: 10px; }
 .addform input, .addform select { width: 100%; padding: 10px; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; margin-top: 6px; }
+
+.qty small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }

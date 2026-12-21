@@ -44,7 +44,8 @@
   const MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
   const label = it => [it.size, MATERIALS.includes(it.cat) ? it.cat : '', it.fit].filter(Boolean).join(' ');
   const byId = id => S.items.find(i => i.id === id);
-  const isLow = it => it.on && it.min !== null && it.cur !== null && it.cur < it.min;
+  const stockOf = it => it.cur === null ? 0 : it.cur;
+  const isLow = it => it.on && it.min !== null && stockOf(it) < it.min;
   const photoUrl = (key, s) => '/van/photo.php?k=' + encodeURIComponent(key) + '&s=' + s + '&v=' + S.photoV;
   function matches(it, q) {
     if (!q) return true;
@@ -114,10 +115,7 @@
   }
 
   function logo() {
-    // Small van with stacked fittings boxes (drawn here, no image file)
-    const wrap = h('div', { class: 'logo', 'aria-hidden': 'true' });
-    wrap.innerHTML = '<svg viewBox="0 0 120 80" width="120" height="80"><rect x="36" y="13" width="18" height="12" rx="2" fill="#f5a623"/><rect x="56" y="13" width="18" height="12" rx="2" fill="#f5a623"/><rect x="46" y="0" width="18" height="12" rx="2" fill="#f7b84a"/><path d="M8 26h70l14 16h14a6 6 0 0 1 6 6v14H8z" fill="#1c3a73"/><path d="M80 30h8l10 12H80z" fill="#cfe0ff"/><rect x="14" y="32" width="58" height="22" rx="3" fill="#2b5cb8"/><text x="43" y="47" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">STOCK</text><circle cx="30" cy="64" r="9" fill="#222"/><circle cx="30" cy="64" r="4" fill="#ccc"/><circle cx="92" cy="64" r="9" fill="#222"/><circle cx="92" cy="64" r="4" fill="#ccc"/></svg>';
-    return wrap;
+    return h('img', { class: 'logo', src: '/assets/fateh-logo-clean.webp', alt: 'Fateh Plumbing & Electric', width: '220', height: '120' });
   }
 
   function top(title, extra) {
@@ -172,7 +170,7 @@
     return h('div', { class: 'row' + (it.on ? '' : ' off') + (isLow(it) ? ' low' : '') },
       thumbEl(it),
       h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub)),
-      h('button', { class: 'qty', 'data-q': it.id, onclick: () => qtySheet(it) }, fmtN(it.cur)));
+      h('button', { class: 'qty', 'data-q': it.id, onclick: () => qtySheet(it) }, fmtN(it.cur), h('small', null, 'in stock')));
   }
 
   function qtySheet(it) {
@@ -240,18 +238,40 @@
   // ---------- order ----------
   function groupName(it) { return [it.size, it.cat].filter(Boolean).join(' '); }
   function orderFromStock() {
-    return S.items.filter(isLow).map(it => ({ id: it.id, qty: it.min - it.cur }));
+    return S.items.filter(isLow).map(it => ({ id: it.id, qty: it.min - stockOf(it) }));
   }
+  // "1-1/2"" -> 1.5, "3" × 2"" -> [3, 2]
+  function sizeNums(size) {
+    return (size.match(/\d+(?:-\d+\/\d+|\/\d+)?/g) || []).map(t => {
+      const m = t.match(/^(\d+)-(\d+)\/(\d+)$/); if (m) return +m[1] + m[2] / m[3];
+      const f = t.match(/^(\d+)\/(\d+)$/); if (f) return f[1] / f[2];
+      return +t;
+    });
+  }
+  const MAT_ORDER = ['ABS', 'PVC', 'XFR', 'PEX', 'Copper', 'Brass', 'Push-fit'];
   function orderText(lines) {
     const groups = [];
     for (const l of lines) {
       const it = byId(l.id); if (!it || !(l.qty > 0)) continue;
-      const g = groupName(it);
-      let grp = groups.find(x => x.g === g);
-      if (!grp) { grp = { g, parts: [] }; groups.push(grp); }
+      const pipe = /pipe/i.test(it.fit);
+      const g = (pipe ? 'Pipe|' : '') + groupName(it);
+      let grp = groups.find(x => x.key === g);
+      if (!grp) { grp = { key: g, name: groupName(it), it, pipe, parts: [] }; groups.push(grp); }
       grp.parts.push(it.fit + ' × ' + l.qty);
     }
-    return ['Plumbing Material List', ''].concat(groups.map((x, i) => (i + 1) + '. ' + x.g + ': ' + x.parts.join(', '))).join('\n');
+    const rank = x => {
+      const n = sizeNums(x.it.size);
+      const mat = MAT_ORDER.indexOf(x.it.cat);
+      return [x.pipe ? 1 : 0, n.length ? 0 : 1, n[0] || 0, n.length > 1 ? 1 : 0, n[1] || 0, mat < 0 ? 99 : mat];
+    };
+    groups.sort((a, b) => { const ra = rank(a), rb = rank(b); for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i]; return 0; });
+    const out = ['Plumbing Material List', ''];
+    let n = 0, pipeHead = false;
+    for (const x of groups) {
+      if (x.pipe && !pipeHead) { out.push('', 'Pipe'); pipeHead = true; }
+      out.push((++n) + '. ' + x.name + ': ' + x.parts.join(', '));
+    }
+    return out.join('\n');
   }
   function openOrder(lines, title) { S.order = lines; S.orderTitle = title || ''; go('order'); }
 
@@ -260,7 +280,6 @@
     if (!S.order) S.order = orderFromStock();
     frag.append(top('Order list', h('small', null, S.orderTitle)));
     const main = h('main', { class: 'pad' });
-    const noCount = S.items.filter(it => it.on && it.min !== null && it.cur === null).length;
     const ta = h('textarea');
     const refresh = () => { ta.value = orderText(S.order); };
     if (!S.order.length) main.append(h('div', { class: 'empty' }, 'Nothing is below required right now.'));
@@ -269,11 +288,10 @@
       const it = byId(l.id); if (!it) return;
       const q = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
       q.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+q.value || 0)); refresh(); });
-      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, label(it)), q,
+      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q,
         h('button', { class: 'x', 'aria-label': 'Remove', onclick: () => { S.order.splice(idx, 1); render(); } }, '×')));
     });
     if (S.order.length) main.append(box);
-    if (noCount) main.append(h('p', { class: 'note' }, noCount + ' product(s) that are On have no count yet, so they are not in this list.'));
     refresh();
     main.append(h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
       h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
@@ -304,7 +322,7 @@
       const box = h('div', { class: 'card' });
       for (const r of st.rows) {
         const short = r.need - r.have;
-        box.append(h('div', { class: 'oline' }, thumbEl(r.it), h('div', { class: 'info' }, h('div', { class: 'name' }, label(r.it)), h('div', { class: 'sub' }, 'Need ' + r.need + ' · Have ' + fmtN(r.it.cur))),
+        box.append(h('div', { class: 'oline' }, thumbEl(r.it), h('div', { class: 'info' }, h('div', { class: 'name' }, label(r.it)), h('div', { class: 'sub' }, 'Need ' + r.need + ' · In stock ' + r.have)),
           short > 0 ? h('span', { class: 'short' }, 'Short ' + short) : h('span', { class: 'ok' }, '✓')));
       }
       if (st.rows.length) main.append(box);
@@ -413,7 +431,7 @@
       const it = byId(x.id); if (!it) return;
       const q = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: x.qty });
       q.addEventListener('input', () => { x.qty = Math.max(1, Math.round(+q.value || 1)); });
-      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, label(it)), q, h('button', { class: 'x', onclick: () => { e.items.splice(idx, 1); render(); } }, '×')));
+      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q, h('button', { class: 'x', onclick: () => { e.items.splice(idx, 1); render(); } }, '×')));
     });
     if (!e.items.length) box.append(h('div', { class: 'sub' }, 'No products yet. Tap + Add product.'));
     wrap.append(name, note, box,
