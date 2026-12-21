@@ -89,7 +89,8 @@ textarea { width: 100%; min-height: 180px; border: 1px solid #c9ced8; border-rad
 .switch input:checked + span::before { transform: translateX(18px); }
 .smallbtn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 8px; font-size: 13px; color: var(--blue); }
 .login { max-width: 380px; margin: 0 auto; padding: 60px 20px; text-align: center; }
-.login h1 { color: var(--blue); }
+.login h1 { color: var(--blue); margin-top: 6px; }
+.logo svg { display: block; margin: 0 auto; overflow: visible; }
 .login input { width: 100%; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px; border: 2px solid var(--line); border-radius: 12px; margin-top: 16px; }
 .err { color: var(--red); margin-top: 10px; }
 .addform input, .addform select { width: 100%; padding: 10px; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; margin-top: 6px; }

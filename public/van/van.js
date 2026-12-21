@@ -41,7 +41,8 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 5000 : 3000);
   }
   const fmtN = n => (n === null || n === undefined || n === '') ? '–' : String(n);
-  const label = it => [it.size, it.cat === 'Supplies' || it.cat === 'Other' || it.cat === 'Electrical' || it.cat === 'Fixture parts' ? '' : it.cat, it.fit].filter(Boolean).join(' ');
+  const MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
+  const label = it => [it.size, MATERIALS.includes(it.cat) ? it.cat : '', it.fit].filter(Boolean).join(' ');
   const byId = id => S.items.find(i => i.id === id);
   const isLow = it => it.on && it.min !== null && it.cur !== null && it.cur < it.min;
   const photoUrl = (key, s) => '/van/photo.php?k=' + encodeURIComponent(key) + '&s=' + s + '&v=' + S.photoV;
@@ -109,7 +110,14 @@
       busy = false; logBtn.disabled = false;
     } }, 'Log in');
     code.addEventListener('input', () => { if (/^\d{6}$/.test(code.value.trim())) logBtn.click(); });
-    return h('div', { class: 'login' }, h('h1', null, 'Van Stock'), h('p', null, 'A 6-digit code comes by text message to the business phone. This phone then stays logged in.'), send, code, logBtn, err);
+    return h('div', { class: 'login' }, logo(), h('h1', null, 'Van Stock'), h('p', null, 'A 6-digit code comes by text message to the business phone. This phone then stays logged in.'), send, code, logBtn, err);
+  }
+
+  function logo() {
+    // Small van with stacked fittings boxes (drawn here, no image file)
+    const wrap = h('div', { class: 'logo', 'aria-hidden': 'true' });
+    wrap.innerHTML = '<svg viewBox="0 0 120 80" width="120" height="80"><rect x="36" y="13" width="18" height="12" rx="2" fill="#f5a623"/><rect x="56" y="13" width="18" height="12" rx="2" fill="#f5a623"/><rect x="46" y="0" width="18" height="12" rx="2" fill="#f7b84a"/><path d="M8 26h70l14 16h14a6 6 0 0 1 6 6v14H8z" fill="#1c3a73"/><path d="M80 30h8l10 12H80z" fill="#cfe0ff"/><rect x="14" y="32" width="58" height="22" rx="3" fill="#2b5cb8"/><text x="43" y="47" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">STOCK</text><circle cx="30" cy="64" r="9" fill="#222"/><circle cx="30" cy="64" r="4" fill="#ccc"/><circle cx="92" cy="64" r="9" fill="#222"/><circle cx="92" cy="64" r="4" fill="#ccc"/></svg>';
+    return wrap;
   }
 
   function top(title, extra) {
@@ -409,7 +417,7 @@
     });
     if (!e.items.length) box.append(h('div', { class: 'sub' }, 'No products yet. Tap + Add product.'));
     wrap.append(name, note, box,
-      h('button', { class: 'btn light', onclick: () => pickProduct(id => { if (!e.items.find(x => x.id === id)) e.items.push({ id, qty: 1 }); render(); }) }, '+ Add product'),
+      h('button', { class: 'btn light', onclick: () => pickProducts(e.items.map(x => x.id), ids => { ids.forEach(id => { if (!e.items.find(x => x.id === id)) e.items.push({ id, qty: 1 }); }); render(); }) }, '+ Add products'),
       h('button', { class: 'btn', onclick: async () => {
         const nm = (e.name || '').trim();
         if (!nm) return toast('Give the setup a name', null, true);
@@ -422,20 +430,30 @@
     return wrap;
   }
 
-  function pickProduct(cb) {
+  function pickProducts(already, cb) {
+    const chosen = new Set();
     const list = h('div');
-    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search product', style: 'border:1px solid #c9ced8' });
+    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search, then tick as many as you want', style: 'border:1px solid #c9ced8' });
+    const addBtn = h('button', { class: 'btn', onclick: () => { shade.remove(); cb([...chosen]); } }, 'Add 0 products');
+    const count = () => { addBtn.textContent = 'Add ' + chosen.size + ' product' + (chosen.size === 1 ? '' : 's'); addBtn.disabled = !chosen.size; };
     const draw = () => {
       list.innerHTML = '';
-      S.items.filter(it => matches(it, search.value)).slice(0, 60).forEach(it =>
-        list.append(h('button', { class: 'oline', style: 'width:100%;background:none;border:0;border-bottom:1px solid #e3e6ec;text-align:left', onclick: () => { shade.remove(); cb(it.id); } },
-          h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)')))));
+      const found = S.items.filter(it => matches(it, search.value)).slice(0, 120);
+      if (!found.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'Nothing matches.'));
+      found.forEach(it => {
+        const have = already.includes(it.id);
+        const box = h('input', { type: 'checkbox', checked: have || chosen.has(it.id), disabled: have, style: 'width:22px;height:22px;flex:none' });
+        box.addEventListener('change', () => { box.checked ? chosen.add(it.id) : chosen.delete(it.id); count(); });
+        list.append(h('label', { class: 'oline', style: 'cursor:pointer' }, box,
+          h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)') + (have ? ' · already in setup' : ''))));
+      });
     };
     search.addEventListener('input', draw);
     const shade = h('div', { class: 'shade', onclick: ev => { if (ev.target === shade) shade.remove(); } },
-      h('div', { class: 'sheet' }, h('h2', null, 'Add product'), search, list, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Close')));
+      h('div', { class: 'sheet' }, h('h2', null, 'Add products'), h('p', { class: 'note' }, 'Ticks stay when you search again.'), search, list,
+        h('div', { style: 'position:sticky;bottom:-18px;background:#fff;padding-bottom:6px' }, addBtn, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
     document.body.append(shade);
-    draw(); search.focus();
+    draw(); count(); search.focus();
   }
 
   // ---------- bottom bar ----------
