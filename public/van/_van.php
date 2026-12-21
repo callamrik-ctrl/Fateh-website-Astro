@@ -93,6 +93,9 @@ function van_send_code(): string {
   $a['sent'] = array_values(array_filter($a['sent'], fn($t) => $t > $now - 3600));
   if (count($a['sent']) >= VAN_CODES_PER_HOUR) return 'Too many codes this hour. Try again later.';
   $code = (string) random_int(100000, 999999);
+  $a['code'] = ['hash' => password_hash($code, PASSWORD_DEFAULT), 'exp' => $now + VAN_CODE_MINUTES * 60];
+  $a['sent'][] = $now;
+  if (!van_write('van-stock-auth.json', $a)) return "The login can't be saved on the server right now.";
   try {
     bk_sms(VAN_SMS_TO, "Van stock login code: $code (valid " . VAN_CODE_MINUTES . " min). If you didn't ask for it, ignore this.");
   } catch (Throwable $e) {
@@ -100,9 +103,6 @@ function van_send_code(): string {
     return "Couldn't send the SMS. Try again in a minute.";
   }
   if (bk_mock()) @file_put_contents(sys_get_temp_dir() . '/van_mock_code.txt', $code);
-  $a['code'] = ['hash' => password_hash($code, PASSWORD_DEFAULT), 'exp' => $now + VAN_CODE_MINUTES * 60];
-  $a['sent'][] = $now;
-  van_write('van-stock-auth.json', $a);
   van_log('code sent');
   return '';
 }

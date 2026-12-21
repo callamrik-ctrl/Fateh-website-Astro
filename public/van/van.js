@@ -96,10 +96,17 @@
       catch (e) { err.textContent = e.message; }
       send.disabled = false;
     } }, 'Send login code to my phone');
+    let busy = false;
     const logBtn = h('button', { class: 'btn', hidden: true, onclick: async () => {
-      err.textContent = '';
+      if (busy) return;
+      busy = true; logBtn.disabled = true; err.textContent = '';
       try { await api('verify', { code: code.value.trim() }); await start(); }
-      catch (e) { err.textContent = e.message; }
+      catch (e) {
+        // A second tap after a good code says "expired": check whether this phone is already logged in
+        try { const st = await api('status'); if (st.in) { await start(); return; } } catch (x) {}
+        err.textContent = e.message;
+      }
+      busy = false; logBtn.disabled = false;
     } }, 'Log in');
     code.addEventListener('input', () => { if (/^\d{6}$/.test(code.value.trim())) logBtn.click(); });
     return h('div', { class: 'login' }, h('h1', null, 'Van Stock'), h('p', null, 'A 6-digit code comes by text message to the business phone. This phone then stays logged in.'), send, code, logBtn, err);
@@ -448,7 +455,10 @@
       await load();
       S.view = 'list'; render();
     } catch (e) {
-      if (S.view !== 'login') { app.innerHTML = ''; app.append(h('div', { class: 'login' }, h('h1', null, 'Van Stock'), h('p', { class: 'err' }, e.message), h('button', { class: 'btn', onclick: start }, 'Try again'))); }
+      if (e.message === 'Please log in again.') return;
+      S.view = 'error';
+      app.innerHTML = '';
+      app.append(h('div', { class: 'login' }, h('h1', null, 'Van Stock'), h('p', null, "You're logged in, but the stock list didn't load:"), h('p', { class: 'err' }, e.message), h('button', { class: 'btn', onclick: start }, 'Try again')));
     }
   }
   start();
