@@ -1,0 +1,62 @@
+<?php
+// JSON API for the van stock app. Everything except the login steps needs a remembered phone.
+require __DIR__ . '/_van.php';
+
+header('X-Robots-Tag: noindex, nofollow');
+$a = (string) ($_GET['a'] ?? '');
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+if ($post && (($_SERVER['HTTP_X_VAN'] ?? '') !== '1' || !bk_origin_ok())) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
+$in = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
+
+try {
+  if ($a === 'status') bk_json(['ok' => true, 'in' => van_logged_in()]);
+  if ($a === 'send_code' && $post) { $e = van_send_code(); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'verify' && $post) { $e = van_verify(trim((string) ($in['code'] ?? ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+
+  if (!van_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
+
+  if ($a === 'logout' && $post) { van_logout(); bk_json(['ok' => true]); }
+  if ($a === 'data') bk_json(['ok' => true] + van_load());
+
+  if ($a === 'update' && $post) {
+    $id = (string) ($in['id'] ?? '');
+    if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
+    van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1]));
+    van_log("update $id " . json_encode($in['fields'] ?? []));
+    bk_json(['ok' => true]);
+  }
+  if ($a === 'add' && $post) {
+    $id = van_add_item((string) ($in['cat'] ?? ''), (string) ($in['size'] ?? ''), (string) ($in['fit'] ?? ''), $in['min'] ?? '', $in['price'] ?? '');
+    van_log("add $id");
+    bk_json(['ok' => true, 'id' => $id]);
+  }
+  if ($a === 'setups' && $post) {
+    van_save_setups((array) ($in['setups'] ?? []));
+    van_log('setups saved');
+    bk_json(['ok' => true]);
+  }
+  if ($a === 'photo' && $post) {
+    $key = preg_replace('/[^a-z0-9-]/', '', (string) ($in['key'] ?? ''));
+    $dir = van_photo_dir();
+    if ($key === '' || strlen($key) > 120 || !$dir) bk_json(['ok' => false, 'error' => 'Photo not saved'], 400);
+    foreach (['t' => 'thumb', 'f' => 'full'] as $suffix => $field) {
+      $raw = (string) ($in[$field] ?? '');
+      if (!preg_match('#^data:image/jpeg;base64,#', $raw)) bk_json(['ok' => false, 'error' => 'Photo must be JPEG'], 400);
+      $bytes = base64_decode(substr($raw, 23), true);
+      if ($bytes === false || strlen($bytes) > 3 * 1024 * 1024) bk_json(['ok' => false, 'error' => 'Photo too big'], 400);
+      $info = @getimagesizefromstring($bytes);
+      if (!$info || $info[2] !== IMAGETYPE_JPEG) bk_json(['ok' => false, 'error' => 'Not a photo'], 400);
+      file_put_contents("$dir/$key-$suffix.jpg", $bytes, LOCK_EX);
+      @chmod("$dir/$key-$suffix.jpg", 0600);
+    }
+    try { van_mark_photo($key); } catch (Throwable $e) { van_log('photo mark failed: ' . $e->getMessage()); }
+    van_log("photo $key");
+    bk_json(['ok' => true, 'key' => $key]);
+  }
+  bk_json(['ok' => false, 'error' => 'Unknown action'], 404);
+} catch (Throwable $e) {
+  van_log('ERROR ' . $a . ': ' . $e->getMessage());
+  $msg = $e->getMessage();
+  if (stripos($msg, 'permission') !== false || stripos($msg, 'not have') !== false) $msg = 'The website cannot open the Van Stock sheet yet (sheet access is missing).';
+  bk_json(['ok' => false, 'error' => $msg], 500);
+}
