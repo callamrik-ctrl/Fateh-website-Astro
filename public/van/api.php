@@ -27,7 +27,7 @@ try {
   if ($a === 'update' && $post) {
     $id = (string) ($in['id'] ?? '');
     if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
-    van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1]));
+    van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1, 'cat' => 1]));
     van_log("update $id " . json_encode($in['fields'] ?? []));
     bk_json(['ok' => true]);
   }

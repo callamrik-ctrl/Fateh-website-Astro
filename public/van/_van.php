@@ -251,13 +251,17 @@ function van_row_of(string $id): int {
 function van_update_item(string $id, array $f): void {
   $row = van_row_of($id);
   if (!$row) throw new RuntimeException('Item not found in the sheet');
-  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M']];
+  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A']];
   // His rule (Dec 22): putting stock on a product turns it On.
   if (isset($f['cur']) && is_numeric($f['cur']) && $f['cur'] > 0 && !isset($f['on'])) $f['on'] = true;
   $data = [];
   foreach ($f as $k => $v) {
     if (!isset($col[$k])) continue;
     if ($k === 'on') $v = $v ? true : false;
+    elseif ($k === 'cat') {   // move a product into another group (category)
+      $v = mb_substr(trim((string) $v), 0, 40);
+      if ($v === '' || preg_match('/^[=+\-@]/', $v)) throw new RuntimeException('Bad category');
+    }
     elseif ($v === '' || $v === null) $v = '';
     else { if (!is_numeric($v) || $v < 0 || $v > 100000) throw new RuntimeException('Bad number'); $v = $k === 'price' ? round((float) $v, 2) : (int) round((float) $v); }
     if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2][$col[$k][0]] = $v; van_mock_put($d); continue; }
@@ -448,11 +452,11 @@ function van_purchases(): array {
     if (is_numeric($dt)) $dt = gmdate('Y-m-d', (int) round(((float) $dt - 25569) * 86400));   // a date the sheet stored as a number
     if (!isset($bills[$b])) $bills[$b] = ['bill' => $b, 'date' => (string) $dt, 'supplier' => (string) ($r[1] ?? ''), 'total' => 0.0, 'items' => [], 'photo' => (string) ($r[10] ?? '')];
     $price = is_numeric($r[6] ?? '') ? (float) $r[6] : null;
-    $bills[$b]['items'][] = ['name' => (string) ($r[3] ?? ''), 'qty' => (int) ($r[5] ?? 0), 'price' => $price];
+    $bills[$b]['items'][] = ['name' => (string) ($r[3] ?? ''), 'id' => (string) ($r[4] ?? ''), 'qty' => (int) ($r[5] ?? 0), 'price' => $price];
     $bills[$b]['total'] += is_numeric($r[7] ?? '') ? (float) $r[7] : 0;
   }
   $bills = array_values($bills);
   foreach ($bills as &$b) $b['total'] = round($b['total'], 2);
   usort($bills, fn($a, $b) => strcmp($b['bill'], $a['bill']));
-  return array_slice($bills, 0, 60);
+  return array_slice($bills, 0, 200);
 }

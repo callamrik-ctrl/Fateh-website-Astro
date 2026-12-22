@@ -120,39 +120,70 @@
     return h('img', { class: 'logo', src: '/assets/fateh-logo-clean.webp', alt: 'Fateh Plumbing & Electric', width: '220', height: '120' });
   }
 
+  function gearBtn() { return h('button', { class: 'gear', 'aria-label': 'Settings (Admin)', title: 'Settings', onclick: () => { S.q = ''; S.editSetup = null; go('admin'); } }, '⚙'); }
   function top(title, extra) {
-    return h('div', { class: 'top' }, h('h1', null, title, extra || ''));
+    return h('div', { class: 'top' }, h('h1', null, title, h('span', { class: 'hright' }, extra || '', S.view === 'admin' ? '' : gearBtn())));
+  }
+  // Search box with an X that clears it
+  function searchBox(placeholder, onInput, style) {
+    const inp = h('input', { class: 'search', type: 'search', placeholder, value: S.q, style: style || null });
+    const x = h('button', { class: 'sx', 'aria-label': 'Clear search', hidden: !S.q, onclick: () => { inp.value = ''; S.q = ''; x.hidden = true; onInput(); inp.focus(); } }, '×');
+    inp.addEventListener('input', () => { S.q = inp.value; x.hidden = !inp.value; onInput(); });
+    return h('div', { class: 'sbox' }, inp, x);
+  }
+  // Phone: swipe a row right to turn the product On, left to turn it Off
+  function addSwipe(row, it, after) {
+    let x0 = 0, y0 = 0, dx = 0, on = false;
+    row.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; row.style.transition = 'none'; }, { passive: true });
+    row.addEventListener('touchmove', e => {
+      if (!on) return;
+      const t = e.touches[0]; dx = t.clientX - x0;
+      if (Math.abs(t.clientY - y0) > Math.abs(dx)) { on = false; row.style.transform = ''; return; }
+      if (Math.abs(dx) > 12) { row.style.transform = 'translateX(' + Math.max(-90, Math.min(90, dx)) + 'px)'; row.classList.toggle('sw-on', dx > 0); row.classList.toggle('sw-off', dx < 0); }
+    }, { passive: true });
+    row.addEventListener('touchend', () => {
+      row.style.transition = ''; row.style.transform = ''; row.classList.remove('sw-on', 'sw-off');
+      if (!on) return; on = false;
+      if (dx > 70 && !it.on) { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); after(); }
+      else if (dx < -70 && it.on) { saveField(it, 'on', false, true); toast(label(it) + ' turned Off'); after(); }
+    });
   }
 
   function listView() {
     const frag = document.createDocumentFragment();
     const cats = ['All', ...new Set(S.items.filter(it => it.on || S.showOff).map(it => it.cat))];
     if (!cats.includes(S.cat)) S.cat = 'All';
-    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search: 2 90, pex tee…', value: S.q });
-    search.addEventListener('input', () => { S.q = search.value; drawRows(); });
+    const search = searchBox('Search all products: 2 90, pex tee…', () => drawRows());
     const off = h('input', { type: 'checkbox', checked: S.showOff, onchange: e => { S.showOff = e.target.checked; render(); } });
     const lowCount = S.items.filter(isLow).length;
     const header = h('div', { class: 'top' },
-      h('h1', null, 'Van Stock', h('small', null, lowCount ? lowCount + ' below required' : '')),
+      h('h1', null, 'Van Stock', h('span', { class: 'hright' }, h('small', null, lowCount ? lowCount + ' below required' : ''), gearBtn())),
       search,
       h('div', { class: 'opts' }, h('label', null, off, 'Include Off products'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
-      h('button', { class: 'checkbtn', onclick: () => go('check') }, '✓ Van check (minimum list)'),
+      h('button', { class: 'checkbtn', onclick: () => { S.q = ''; go('check'); } }, '✓ Van check (minimum list)'),
       h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))));
     const main = h('main');
     function drawRows() {
       main.innerHTML = '';
       const list = S.items.filter(it => (it.on || S.showOff) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat));
-      if (!list.length) {
-        const onCount = S.items.filter(i => i.on).length;
-        main.append(h('div', { class: 'empty' }, onCount ? 'Nothing matches.' : 'No products are On yet. Tick "Include Off products" to see all, or turn products On in Admin.'));
-        return;
-      }
-      if (S.q.trim()) {   // searching: plain list
+      if (S.q.trim()) {   // searching: plain list, then matching Off products, then "add new"
         let last = '';
         for (const it of list) {
           if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; }
           main.append(itemRow(it));
         }
+        const offHits = S.showOff ? [] : S.items.filter(it => !it.on && matches(it, S.q)).slice(0, 40);
+        if (offHits.length) {
+          main.append(h('div', { class: 'cathead' }, 'Off products (tap Turn On, or swipe right)'));
+          offHits.forEach(it => main.append(itemRow(it)));
+        }
+        if (!list.length && !offHits.length) main.append(h('div', { class: 'empty' }, 'Not in the list.'));
+        main.append(h('div', { style: 'padding:10px 12px' }, h('button', { class: 'btn light', onclick: () => addSheet({ fit: S.q.trim() }) }, '+ Add "' + S.q.trim() + '" as a new product')));
+        return;
+      }
+      if (!list.length) {
+        const onCount = S.items.filter(i => i.on).length;
+        main.append(h('div', { class: 'empty' }, onCount ? 'Nothing matches.' : 'No products are On yet. Search above to find and turn products On.'));
         return;
       }
       // not searching: folding groups, first by type (ABS, PVC...), then by size
@@ -166,13 +197,13 @@
         if (!open) continue;
         const sizes = [];
         for (const it of c.items) { let g = sizes.find(x => x.name === it.size); if (!g) sizes.push(g = { name: it.size, items: [] }); g.items.push(it); }
-        if (sizes.length === 1) { c.items.forEach(it => main.append(itemRow(it))); continue; }
+        if (sizes.length === 1) { c.items.forEach(it => main.append(itemRow(it))); main.append(addHereRow(c.name, '')); continue; }
         for (const g of sizes) {
           const key = c.name + '|' + g.name;
           const sOpen = S.openSizes.has(key);
           main.append(h('button', { class: 'shead' + (sOpen ? ' open' : ''), onclick: () => { S.openSizes.has(key) ? S.openSizes.delete(key) : S.openSizes.add(key); drawRows(); } },
             h('span', { class: 'arrow' }, sOpen ? '▾' : '▸'), g.name || 'Other', h('span', { class: 'gcount' }, g.items.length), lowTxt(g.items)));
-          if (sOpen) g.items.forEach(it => main.append(itemRow(it)));
+          if (sOpen) { g.items.forEach(it => main.append(itemRow(it))); main.append(addHereRow(c.name, g.name)); }
         }
       }
     }
@@ -194,11 +225,98 @@
     sub.push('Need ' + fmtN(it.min));
     if (it.price !== null) sub.push(' · $' + it.price.toFixed(2));
     const inSets = S.setups.filter(s => s.items.some(x => x.id === it.id)).length;
-    return h('div', { class: 'row' + (it.on ? '' : ' off') + (isLow(it) ? ' low' : '') },
+    const stop = fn => e => { e.stopPropagation(); fn(); };
+    const row = h('div', { class: 'row' + (it.on ? '' : ' off') + (isLow(it) ? ' low' : '') },
       thumbEl(it),
-      h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
-        h('button', { class: 'setbtn' + (inSets ? ' has' : ''), onclick: () => setupsFor(it) }, 'Setups' + (inSets ? ' (' + inSets + ')' : ''))),
+      h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
+        h('div', { class: 'rowbtns' },
+          h('button', { class: 'setbtn' + (inSets ? ' has' : ''), onclick: stop(() => setupsFor(it)) }, 'Setups' + (inSets ? ' (' + inSets + ')' : '')),
+          it.on ? '' : h('button', { class: 'setbtn onbtn', onclick: stop(() => { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); render(); }) }, 'Turn On'))),
       h('button', { class: 'qty', 'data-q': it.id, onclick: () => qtySheet(it) }, fmtN(it.cur), h('small', null, 'in stock')));
+    addSwipe(row, it, () => setTimeout(render, 0));
+    return row;
+  }
+
+  // "+ Add a product here" at the end of an open group: turn on an Off product of this group, move another one in, or add a new one
+  function addHereRow(cat, size) {
+    return h('button', { class: 'addhere', onclick: () => {
+      const inGroup = it => it.cat === cat && (!size || it.size === size);
+      pickOne('Add to ' + [size, cat].filter(Boolean).join(' '), async id => {
+        const it = byId(id); if (!it) return;
+        if (!inGroup(it)) {
+          if (!confirm('Move "' + label(it) + '" into ' + cat + '? It will show in that group from now on.')) return;
+          saveField(it, 'cat', cat);
+        }
+        if (!it.on) saveField(it, 'on', true);
+        toast(label(it) + ' is in ' + cat + ' and On'); setTimeout(render, 50);
+      }, { first: it => inGroup(it) && !it.on, extra: q => h('button', { class: 'btn light', onclick: () => { document.querySelector('.shade.top2') && document.querySelector('.shade.top2').remove(); addSheet({ cat, size, fit: q }); } }, '+ Not in the list? Add a new product') });
+    } }, '+ Add a product here');
+  }
+
+  // Tap an item: details, prices (to compare at a store), stock and minimum
+  function itemSheet(it) {
+    const startCur = it.cur, startMin = it.min;
+    const priceBox = h('div', { class: 'pbig' });
+    const hist = h('div', { class: 'sub' }, 'Looking for past bills…');
+    const cmpOut = h('div', { class: 'cmpout' });
+    const store = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0.00' });
+    const priceIn = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: it.price === null ? '' : it.price });
+    const drawPrice = () => {
+      priceBox.innerHTML = '';
+      priceBox.append(it.price !== null ? h('div', null, h('span', null, 'Our supplier price'), h('b', null, '$' + it.price.toFixed(2))) : h('div', null, h('span', null, 'No price saved yet'), h('b', null, '–')));
+      const sp = store.value === '' ? null : +store.value;
+      cmpOut.textContent = '';
+      cmpOut.className = 'cmpout';
+      if (sp !== null && it.price !== null) {
+        const d = Math.round((sp - it.price) * 100) / 100;
+        if (Math.abs(d) < 0.005) cmpOut.textContent = 'Same price as our supplier.';
+        else if (d > 0) { cmpOut.textContent = 'Our supplier is $' + d.toFixed(2) + ' cheaper per piece.'; cmpOut.className = 'cmpout good'; }
+        else { cmpOut.textContent = 'This store is $' + (-d).toFixed(2) + ' cheaper per piece.'; cmpOut.className = 'cmpout bad'; }
+      }
+    };
+    store.addEventListener('input', drawPrice);
+    priceIn.addEventListener('change', () => { const v = priceIn.value === '' ? null : Math.round(+priceIn.value * 100) / 100; if (v === null || v >= 0) { saveField(it, 'price', v); setTimeout(drawPrice, 0); } });
+    const inp = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
+    const minInp = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.min === null ? '' : it.min });
+    const set = v => { v = Math.max(0, v); inp.value = v; saveField(it, 'cur', v); };
+    inp.addEventListener('input', () => { if (inp.value === '' || +inp.value >= 0) saveField(it, 'cur', inp.value === '' ? null : Math.round(+inp.value)); });
+    minInp.addEventListener('input', () => { if (minInp.value === '' || +minInp.value >= 0) saveField(it, 'min', minInp.value === '' ? null : Math.round(+minInp.value)); });
+    const close = () => { shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin) toast('Saved'); };
+    const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
+      h('div', { class: 'sheet' },
+        h('div', { class: 'dtop' }, thumbEl(it, 'big'), h('div', null, h('h2', null, label(it)), h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off')))),
+        priceBox, hist,
+        h('div', { class: 'field' }, h('span', null, 'Price at this store $'), store), cmpOut,
+        h('p', { class: 'note', style: 'margin-top:12px' }, 'How many are in the van now?'),
+        h('div', { class: 'stepper' }, h('button', { onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { onclick: () => set((+inp.value || 0) + 1) }, '+')),
+        h('div', { class: 'field' }, h('span', null, 'Required (minimum)'), minInp),
+        h('div', { class: 'field' }, h('span', null, 'Change our supplier price $'), priceIn),
+        h('div', { style: 'display:flex;gap:8px' },
+          h('button', { class: 'btn light', onclick: () => { shade.remove(); setupsFor(it); } }, 'Setups'),
+          h('button', { class: 'btn light', onclick: () => { shade.remove(); showPhoto(it); } }, 'Photo'),
+          it.on ? '' : h('button', { class: 'btn light', onclick: () => { saveField(it, 'on', true, false); close(); } }, 'Turn On')),
+        h('button', { class: 'btn', onclick: close }, 'Done')));
+    document.body.append(shade);
+    drawPrice();
+    loadPurchases().then(bills => {
+      const rows = [];
+      for (const b of bills) for (const x of b.items) if (x.id === it.id) rows.push({ b, x });
+      hist.innerHTML = '';
+      if (!rows.length) { hist.textContent = 'No bill for this item yet.'; return; }
+      hist.append(h('div', { class: 'hhead' }, 'Last bought'));
+      rows.slice(0, 3).forEach(r => hist.append(h('div', null, r.b.date + ' · ' + (r.b.supplier || 'Supplier') + ' · ' + (r.x.price !== null ? '$' + r.x.price.toFixed(2) + ' each' : 'no price') + ' · ' + r.x.qty + ' pcs (' + r.b.bill + ')')));
+    }).catch(() => { hist.textContent = "Couldn't load past bills."; });
+  }
+  let purchasesP = null;
+  function loadPurchases() { if (!purchasesP) purchasesP = api('purchases').then(j => j.bills).catch(e => { purchasesP = null; throw e; }); return purchasesP; }
+
+  // New product (from Stock search or a group), opened in a sheet
+  function addSheet(pre) {
+    const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) shade.remove(); } },
+      h('div', { class: 'sheet' }, h('h2', null, 'New product'), h('p', { class: 'note' }, 'It is turned On. Enter the stock count later.'),
+        addForm(Object.assign({ open: true, done: () => shade.remove() }, pre || {})),
+        h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
   }
 
   // Tick which setups (jobs) this product belongs to. One product can be in many setups.
@@ -206,7 +324,7 @@
     const list = h('div');
     const draw = () => {
       list.innerHTML = '';
-      if (!S.setups.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'No setups yet. Make one in Admin → Setups.'));
+      if (!S.setups.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'No setups yet. Make one in ⚙ Settings → Setups.'));
       for (const s of S.setups) {
         const x = s.items.find(y => y.id === it.id);
         const box = h('input', { type: 'checkbox', class: 'otick', checked: !!x });
@@ -410,9 +528,9 @@
       if (!s) { S.setup = null; return setupsView(); }
       return setupDetail(s);
     }
-    frag.append(top('Setups'));
+    frag.append(top('Job setups'));
     const main = h('main', { class: 'pad' });
-    if (!S.setups.length) main.append(h('div', { class: 'empty' }, 'No setups yet. Make one in Admin → Setups.'));
+    if (!S.setups.length) main.append(h('div', { class: 'empty' }, 'No setups yet. Make one in ⚙ Settings → Setups.'));
     for (const s of S.setups) {
       const st = setupStatus(s);
       main.append(h('button', { class: 'card', style: 'width:100%;text-align:left', onclick: () => { S.setup = s.name; render(); } },
@@ -437,7 +555,7 @@
     const main = h('main', { class: 'pad flush' });
     if (s.note) main.append(h('p', { class: 'note' }, s.note));
     const entries = s.items.filter(x => byId(x.id));
-    if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in Admin → Setups.'));
+    if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in ⚙ Settings → Setups.'));
     const summary = h('div', { class: 'ssum' });
     const banner = h('div', { class: 'ready' });
     const addAll = h('button', { class: 'btn' });
@@ -578,10 +696,10 @@
   // ---------- admin ----------
   function adminView() {
     const frag = document.createDocumentFragment();
-    frag.append(top('Admin', h('button', { class: 'back', onclick: async () => { try { await api('logout', {}); } catch (e) {} S.view = 'login'; render(); } }, 'Log out')));
+    frag.append(top('⚙ Settings', h('button', { class: 'back', onclick: async () => { try { await api('logout', {}); } catch (e) {} S.view = 'login'; render(); } }, 'Log out')));
     const main = h('main', { class: 'pad' });
     main.append(h('div', { class: 'tabs' },
-      h('button', { class: S.adminTab === 'products' ? 'on' : '', onclick: () => { S.adminTab = 'products'; S.editSetup = null; render(); } }, 'Products'),
+      h('button', { class: S.adminTab === 'products' ? 'on' : '', onclick: () => { S.adminTab = 'products'; S.editSetup = null; S.q = ''; render(); } }, 'Products'),
       h('button', { class: S.adminTab === 'setups' ? 'on' : '', onclick: () => { S.adminTab = 'setups'; render(); } }, 'Setups'),
       h('button', { class: S.adminTab === 'bills' ? 'on' : '', onclick: () => { S.adminTab = 'bills'; S.editSetup = null; render(); } }, 'Bills')));
     if (S.adminTab === 'products') main.append(adminProducts()); else if (S.adminTab === 'bills') main.append(adminBills()); else main.append(adminSetups());
@@ -591,8 +709,8 @@
 
   function adminProducts() {
     const wrap = h('div');
-    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search all products', value: S.q, style: 'border:1px solid #c9ced8' });
     const list = h('div');
+    const search = searchBox('Search all products', () => draw(), 'border:1px solid #c9ced8');
     const draw = () => {
       list.innerHTML = '';
       const items = S.items.filter(it => matches(it, S.q)).slice(0, 300);
@@ -603,35 +721,38 @@
           i.addEventListener('change', () => { const v = i.value === '' ? null : (field === 'price' ? Math.round(+i.value * 100) / 100 : Math.round(+i.value)); if (v === null || v >= 0) saveField(it, field, v); });
           return i;
         };
-        list.append(h('div', { class: 'arow', 'data-q': it.id }, sw, thumbEl(it),
-          h('div', { class: 'info' }, label(it)),
+        const r = h('div', { class: 'arow' + (it.on ? ' ison' : ''), 'data-q': it.id }, sw, thumbEl(it),
+          h('div', { class: 'info' }, label(it), h('div', { class: 'onstate' }, it.on ? 'On' : 'Off')),
           h('div', null, num('min', '1'), h('div', { class: 'lab' }, 'Need')),
-          h('div', null, num('price', '0.01'), h('div', { class: 'lab' }, 'Price $'))));
+          h('div', null, num('price', '0.01'), h('div', { class: 'lab' }, 'Price $')));
+        addSwipe(r, it, draw);
+        list.append(r);
       }
     };
-    search.addEventListener('input', () => { S.q = search.value; draw(); });
     draw();
-    wrap.append(addForm(), search, h('p', { class: 'note' }, 'Switch = On (shows in the van list). Tap a picture to add a photo; it is used for every size.'), list);
+    wrap.append(addForm(), search, h('p', { class: 'note' }, h('span', { class: 'onphone' }, 'Swipe a row right to turn it On, left to turn it Off. '), h('span', { class: 'ondesk' }, 'Switch = On (shows in the van list). '), 'Tap a picture to add a photo; it is used for every size.'), list);
     return wrap;
   }
 
-  function addForm() {
+  function addForm(o) {
+    o = o || {};
     const cats = [...new Set(S.items.map(i => i.cat))];
-    const cat = h('select', null, cats.map(c => h('option', null, c)), h('option', { value: '__new' }, 'New category…'));
+    const cat = h('select', null, cats.map(c => h('option', { selected: c === o.cat }, c)), h('option', { value: '__new' }, 'New category…'));
     const newCat = h('input', { placeholder: 'New category name', hidden: true });
     cat.addEventListener('change', () => { newCat.hidden = cat.value !== '__new'; });
-    const size = h('input', { placeholder: 'Size, e.g. 2" or 3" × 2" (can be empty)' });
-    const fit = h('input', { placeholder: 'Fitting / item, e.g. 90°' });
+    const size = h('input', { placeholder: 'Size, e.g. 2" or 3" × 2" (can be empty)', value: o.size || '' });
+    const fit = h('input', { placeholder: 'Fitting / item, e.g. 90°', value: o.fit || '' });
     const min = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Required (optional)' });
     const price = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', placeholder: 'Supplier price (optional)' });
-    const body = h('div', { class: 'addform', hidden: true }, cat, newCat, size, fit, min, price,
+    const body = h('div', { class: 'addform', hidden: !o.open }, cat, newCat, size, fit, min, price,
       h('button', { class: 'btn', onclick: async () => {
         const c = cat.value === '__new' ? newCat.value.trim() : cat.value;
         try {
           await api('add', { cat: c, size: size.value.trim(), fit: fit.value.trim(), min: min.value, price: price.value });
-          await load(); toast('Product added and turned On'); render();
+          await load(); toast('Product added and turned On'); if (o.done) o.done(); render();
         } catch (e) { toast(e.message, null, true); }
       } }, 'Add product'));
+    if (o.open) return body;
     return h('div', { class: 'card' }, h('button', { class: 'btn light', style: 'margin-top:0', onclick: () => { body.hidden = !body.hidden; } }, '+ Add a new product'), body);
   }
 
@@ -870,18 +991,23 @@
     return bestScore >= 5 ? { id: best.id, sure: bestScore - second >= 2 } : { id: '', sure: false };
   }
 
-  function pickOne(title, cb) {
+  function pickOne(title, cb, opt) {
+    opt = opt || {};
     const list = h('div');
-    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search a product', style: 'border:1px solid #c9ced8' });
+    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search a product (Off ones too)', style: 'border:1px solid #c9ced8' });
+    const extraBox = h('div');
     const draw = () => {
       list.innerHTML = '';
-      const found = S.items.filter(it => matches(it, search.value)).slice(0, 80);
+      let found = S.items.filter(it => matches(it, search.value));
+      if (opt.first) found = found.filter(opt.first).concat(found.filter(it => !opt.first(it)));
+      found = found.slice(0, 80);
+      if (opt.extra) { extraBox.innerHTML = ''; extraBox.append(opt.extra(search.value.trim())); }
       if (!found.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'Nothing matches.'));
       found.forEach(it => list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)')))));
     };
     search.addEventListener('input', draw);
     const shade = h('div', { class: 'shade top2', onclick: ev => { if (ev.target === shade) shade.remove(); } },
-      h('div', { class: 'sheet' }, h('h2', null, title), search, list, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+      h('div', { class: 'sheet' }, h('h2', null, title), search, extraBox, list, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade);
     draw(); search.focus();
   }
@@ -1004,11 +1130,20 @@
   }
 
   // ---------- bottom bar ----------
+  let lastTap = { v: '', t: 0 };
+  function navTap(view) {
+    const now = Date.now();
+    const again = lastTap.v === view && now - lastTap.t < 450;   // double tap
+    lastTap = { v: view, t: now };
+    S.q = ''; S.editSetup = null; S.openEdit = null;
+    if (again || S.view === view) { S.openCats.clear(); S.openSizes.clear(); S.cat = 'All'; S.setup = null; }   // start the list over, groups closed
+    if (view === 'setups' && S.view !== 'setups') S.setup = null;
+    go(view);
+  }
   function bar() {
-    return h('nav', { class: 'bar' },
-      h('button', { onclick: () => { S.setup = null; go(S.view === 'setups' ? 'list' : 'setups'); } }, S.view === 'setups' ? 'Stock' : 'Setups'),
-      h('button', { class: 'main', onclick: () => go(S.view === 'order' ? 'list' : 'order') }, S.view === 'order' ? 'Back to stock' : 'Order list' + (S.order.length ? ' (' + S.order.length + ')' : '')),
-      h('button', { onclick: () => { S.editSetup = null; go(S.view === 'admin' ? 'list' : 'admin'); } }, S.view === 'admin' ? 'Stock' : 'Admin'));
+    const act = v => S.view === v || (v === 'list' && S.view === 'check');
+    const b = (v, txt) => h('button', { class: act(v) ? 'on' : '', onclick: () => navTap(v) }, txt);
+    return h('nav', { class: 'bar' }, b('list', 'Stock'), b('order', 'Order list' + (S.order.length ? ' (' + S.order.length + ')' : '')), b('setups', 'Job setups'));
   }
 
   // ---------- start ----------
