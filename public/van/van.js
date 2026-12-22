@@ -1,7 +1,7 @@
 // Van stock app. Talks to /van/api.php; the Google Sheet is the store.
 (function () {
   'use strict';
-  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: [], setup: null, openEdit: null, adminTab: 'products', editSetup: null, photoV: Date.now(), billMap: {} };
+  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: [], setup: null, openEdit: null, adminTab: 'products', editSetup: null, photoV: Date.now(), billMap: {}, openCats: new Set(), openSizes: new Set() };
   const app = document.getElementById('app');
 
   // ---------- helpers ----------
@@ -62,6 +62,7 @@
   function saveField(it, field, value, before) {
     const prev = it[field];
     it[field] = value;
+    if (field === 'cur' && value > 0) it.on = true;   // stock in the van turns a product On
     clearTimeout(pending[it.id + field]);
     pending[it.id + field] = setTimeout(async () => {
       try {
@@ -144,10 +145,33 @@
         main.append(h('div', { class: 'empty' }, onCount ? 'Nothing matches.' : 'No products are On yet. Tick "Include Off products" to see all, or turn products On in Admin.'));
         return;
       }
-      let last = '';
-      for (const it of list) {
-        if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; }
-        main.append(itemRow(it));
+      if (S.q.trim()) {   // searching: plain list
+        let last = '';
+        for (const it of list) {
+          if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; }
+          main.append(itemRow(it));
+        }
+        return;
+      }
+      // not searching: folding groups, first by type (ABS, PVC...), then by size
+      const cats = [];
+      for (const it of list) { let c = cats.find(x => x.name === it.cat); if (!c) cats.push(c = { name: it.cat, items: [] }); c.items.push(it); }
+      const lowTxt = arr => { const n = arr.filter(isLow).length; return n ? h('span', { class: 'glow' }, n + ' low') : ''; };
+      for (const c of cats) {
+        const open = S.cat === c.name || S.openCats.has(c.name);
+        main.append(h('button', { class: 'ghead' + (open ? ' open' : ''), onclick: () => { S.openCats.has(c.name) ? S.openCats.delete(c.name) : S.openCats.add(c.name); drawRows(); } },
+          h('span', { class: 'arrow' }, open ? '▾' : '▸'), c.name, h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items)));
+        if (!open) continue;
+        const sizes = [];
+        for (const it of c.items) { let g = sizes.find(x => x.name === it.size); if (!g) sizes.push(g = { name: it.size, items: [] }); g.items.push(it); }
+        if (sizes.length === 1) { c.items.forEach(it => main.append(itemRow(it))); continue; }
+        for (const g of sizes) {
+          const key = c.name + '|' + g.name;
+          const sOpen = S.openSizes.has(key);
+          main.append(h('button', { class: 'shead' + (sOpen ? ' open' : ''), onclick: () => { S.openSizes.has(key) ? S.openSizes.delete(key) : S.openSizes.add(key); drawRows(); } },
+            h('span', { class: 'arrow' }, sOpen ? '▾' : '▸'), g.name || 'Other', h('span', { class: 'gcount' }, g.items.length), lowTxt(g.items)));
+          if (sOpen) g.items.forEach(it => main.append(itemRow(it)));
+        }
       }
     }
     drawRows();
@@ -167,10 +191,41 @@
     if (!it.on) sub.push(h('span', { class: 'badge' }, 'Off'));
     sub.push('Need ' + fmtN(it.min));
     if (it.price !== null) sub.push(' · $' + it.price.toFixed(2));
+    const inSets = S.setups.filter(s => s.items.some(x => x.id === it.id)).length;
     return h('div', { class: 'row' + (it.on ? '' : ' off') + (isLow(it) ? ' low' : '') },
       thumbEl(it),
-      h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub)),
+      h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
+        h('button', { class: 'setbtn' + (inSets ? ' has' : ''), onclick: () => setupsFor(it) }, 'Setups' + (inSets ? ' (' + inSets + ')' : ''))),
       h('button', { class: 'qty', 'data-q': it.id, onclick: () => qtySheet(it) }, fmtN(it.cur), h('small', null, 'in stock')));
+  }
+
+  // Tick which setups (jobs) this product belongs to. One product can be in many setups.
+  function setupsFor(it) {
+    const list = h('div');
+    const draw = () => {
+      list.innerHTML = '';
+      if (!S.setups.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'No setups yet. Make one in Admin → Setups.'));
+      for (const s of S.setups) {
+        const x = s.items.find(y => y.id === it.id);
+        const box = h('input', { type: 'checkbox', class: 'otick', checked: !!x });
+        box.addEventListener('change', async () => {
+          const before = S.setups.map(z => ({ name: z.name, note: z.note, items: z.items.map(y => ({ id: y.id, qty: y.qty })) }));
+          if (box.checked) s.items.push({ id: it.id, qty: 1 }); else s.items = s.items.filter(y => y.id !== it.id);
+          draw();
+          try {
+            await api('setups', { setups: S.setups });
+            if (box.checked) { it.on = true; toast('Added to ' + s.name + ' and turned On'); } else toast('Taken out of ' + s.name);
+          } catch (e) { S.setups = before; draw(); toast(e.message, null, true); }
+        });
+        list.append(h('label', { class: 'oline', style: 'cursor:pointer' }, box, h('div', { class: 'info' }, h('div', { class: 'name' }, s.name),
+          x ? h('div', { class: 'sub' }, 'Need ' + x.qty + ' (change it on the setup page)') : '')));
+      }
+    };
+    draw();
+    const shade = h('div', { class: 'shade', onclick: ev => { if (ev.target === shade) { shade.remove(); render(); } } },
+      h('div', { class: 'sheet' }, h('h2', null, label(it)), h('p', { class: 'note' }, 'Tick every job setup this goes in. Untick to take it out.'), list,
+        h('button', { class: 'btn', onclick: () => { shade.remove(); render(); } }, 'Done')));
+    document.body.append(shade);
   }
 
   function qtySheet(it) {
@@ -366,6 +421,7 @@
   }
 
   let setupSaveTimer;
+  function markSetupItemsOn(setups) { setups.forEach(s => s.items.forEach(x => { const it = byId(x.id); if (it) it.on = true; })); }
   function saveSetupsSoon() {
     clearTimeout(setupSaveTimer);
     setupSaveTimer = setTimeout(async () => {
@@ -405,7 +461,8 @@
     return frag;
   }
 
-  function setupRow(s, x, onChange) {
+  function setupRow(s, x, onChange, opt) {
+    opt = opt || {};
     const it = byId(x.id);
     const haveN = h('b'), needN = h('b'), ordN = h('b'), ordLab = h('span');
     const ordBox = h('button', { class: 'nbox ord' }, ordLab, ordN);
@@ -435,15 +492,17 @@
     const stockIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
     const needIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: x.qty });
     const setStock = v => { v = Math.max(0, Math.round(v)); stockIn.value = v; saveField(it, 'cur', v); draw(); };
-    const setNeed = v => { v = Math.max(1, Math.round(v)); needIn.value = v; x.qty = v; saveSetupsSoon(); draw(); };
+    const needSaved = () => { if (!opt.draft) saveSetupsSoon(); };
+    const setNeed = v => { v = Math.max(1, Math.round(v)); needIn.value = v; x.qty = v; needSaved(); draw(); };
     stockIn.addEventListener('input', () => { if (stockIn.value === '') { saveField(it, 'cur', null); draw(); } else if (+stockIn.value >= 0) { saveField(it, 'cur', Math.round(+stockIn.value)); draw(); } });
-    needIn.addEventListener('input', () => { if (+needIn.value >= 1) { x.qty = Math.round(+needIn.value); saveSetupsSoon(); draw(); } });
+    needIn.addEventListener('input', () => { if (+needIn.value >= 1) { x.qty = Math.round(+needIn.value); needSaved(); draw(); } });
     const step = (inp, fn, d) => h('button', { class: 'stp', onclick: () => fn((+inp.value || 0) + d) }, d > 0 ? '+' : '−');
     const editor = h('div', { class: 'sedit', hidden: S.openEdit !== it.id },
       h('div', { class: 'erow' }, h('span', null, 'In the van now'), h('div', { class: 'estep' }, step(stockIn, setStock, -1), stockIn, step(stockIn, setStock, 1))),
       h('div', { class: 'erow' }, h('span', null, 'Need for this setup'), h('div', { class: 'estep' }, step(needIn, setNeed, -1), needIn, step(needIn, setNeed, 1))),
       h('button', { class: 'smallbtn done', onclick: () => { S.openEdit = null; editor.hidden = true; } }, 'Done'));
-    row.append(h('div', { class: 'stop' }, thumbEl(it, 'big'), h('div', { class: 'info' }, nameBtn, needSmall), nums), editor);
+    row.append(h('div', { class: 'stop' }, thumbEl(it, 'big'), h('div', { class: 'info' }, nameBtn, needSmall), nums,
+      opt.onRemove ? h('button', { class: 'x', 'aria-label': 'Take out of the setup', onclick: opt.onRemove }, '×') : ''), editor);
     draw();
     return row;
   }
@@ -532,14 +591,13 @@
     name.addEventListener('input', () => { e.name = name.value; });
     const note = h('textarea', { placeholder: 'Note (optional)', style: 'min-height:70px;margin-top:8px' }); note.value = e.note || '';
     note.addEventListener('input', () => { e.note = note.value; });
-    const box = h('div', { class: 'card', style: 'margin-top:10px' });
+    const box = h('div', { class: 'slist', style: 'margin:10px -12px 0' });
     e.items.forEach((x, idx) => {
-      const it = byId(x.id); if (!it) return;
-      const q = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: x.qty });
-      q.addEventListener('input', () => { x.qty = Math.max(1, Math.round(+q.value || 1)); });
-      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q, h('button', { class: 'x', onclick: () => { e.items.splice(idx, 1); render(); } }, '×')));
+      if (!byId(x.id)) return;
+      box.append(setupRow(null, x, null, { draft: true, onRemove: () => { e.items.splice(idx, 1); render(); } }));
     });
-    if (!e.items.length) box.append(h('div', { class: 'sub' }, 'No products yet. Tap + Add product.'));
+    if (!e.items.length) box.append(h('div', { class: 'sub', style: 'padding:10px 12px' }, 'No products yet. Tap + Add products.'));
+    else box.prepend(h('p', { class: 'note', style: 'margin:8px 12px' }, 'Tap a name to set van stock and need. Stock saves right away; need saves when you tap Save setup.'));
     wrap.append(name, note, box,
       h('button', { class: 'btn light', onclick: () => pickProducts(e.items.map(x => x.id), ids => { ids.forEach(id => { if (!e.items.find(x => x.id === id)) e.items.push({ id, qty: 1 }); }); render(); }) }, '+ Add products'),
       h('button', { class: 'btn', onclick: async () => {
@@ -548,7 +606,7 @@
         if (S.setups.some(s => s.name === nm && s.name !== e.oldName)) return toast('A setup with that name already exists', null, true);
         const one = { name: nm, note: e.note || '', items: e.items };
         const all = e.isNew ? S.setups.concat([one]) : S.setups.map(s => s.name === e.oldName ? one : s);
-        try { await api('setups', { setups: all }); S.setups = all; S.editSetup = null; toast('Setup saved'); render(); } catch (err) { toast(err.message, null, true); }
+        try { await api('setups', { setups: all }); S.setups = all; markSetupItemsOn(all); S.editSetup = null; toast('Setup saved'); render(); } catch (err) { toast(err.message, null, true); }
       } }, 'Save setup'),
       h('button', { class: 'btn light', onclick: () => { S.editSetup = null; render(); } }, 'Cancel'));
     return wrap;
@@ -626,9 +684,11 @@
     const known = [['home depot', 'Home Depot'], ['lowe', "Lowe's"], ['aar', 'AAR Plumbing'], ['rona', 'RONA'], ['emco', 'EMCO'], ['wolseley', 'Wolseley'], ['ferguson', 'Ferguson'], ['noble', 'Noble'], ['canadian tire', 'Canadian Tire'], ['home hardware', 'Home Hardware']];
     const low = text.toLowerCase();
     for (const [k, v] of known) if (low.includes(k)) { res.supplier = v; break; }
+    let prevItem = false, ended = false;
     for (const raw of text.split(/\n/)) {
       const l = raw.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
       if (!l) continue;
+      const wasItem = prevItem; prevItem = false;
       if (!res.supplier && /[a-z]{3}/i.test(l) && !/\d{3}/.test(l)) res.supplier = l.slice(0, 40);
       if (!res.date) {
         let m = l.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
@@ -641,9 +701,16 @@
         }
       }
       const money = [...l.matchAll(MONEY)].map(m => +m[1].replace(',', '.'));
-      if (/sub\s*-?\s*tot/i.test(l)) { if (money.length) res.subtotal = money[money.length - 1]; continue; }
-      if (/\b(hst|gst|pst|qst|tax)\b/i.test(l)) { if (money.length) res.tax = round2(res.tax + money[money.length - 1]); continue; }
-      if (/\btotal\b|amount due|balance due/i.test(l)) { if (money.length && res.total === null) res.total = money[money.length - 1]; continue; }
+      // AAR prints a second line under each item (more of the name, "PER PC", "11.5%Customer"): add the name part to the item above
+      if (!money.length && wasItem && !ended && res.lines.length) {
+        const more = l.replace(/\d+(?:[.,]\d+)?\s*%\s*customer/ig, ' ').replace(/\bper\s*pc\b/ig, ' ').replace(/\s+/g, ' ').trim();
+        if (/[a-z]{2}/i.test(more)) res.lines[res.lines.length - 1].text = (res.lines[res.lines.length - 1].text + ' ' + more).slice(0, 80);
+        continue;
+      }
+      if (/sub\s*-?\s*tot/i.test(l)) { ended = true; if (money.length) res.subtotal = money[money.length - 1]; continue; }
+      if (/\b(hst|gst|pst|qst|tax)\b/i.test(l)) { ended = true; if (money.length) res.tax = round2(res.tax + money[money.length - 1]); continue; }
+      if (/discount/i.test(l)) continue;
+      if ((/\btotal\b/i.test(l) && money.length === 1) || /amount due|balance due/i.test(l)) { ended = true; if (money.length && res.total === null) res.total = money[money.length - 1]; continue; }
       if (/visa|master|debit|interac|change due|\bcash\b|tender|approv|auth|\bcard\b|you saved|savings|points|rewards|account #/i.test(l)) continue;
       const firstMoney = l.search(/-?\$?\s?\d{1,5}[.,]\d{2}(?!\d)/);
       let desc = firstMoney > 0 ? l.slice(0, firstMoney).trim() : '';
@@ -660,13 +727,18 @@
       let unit = money.length > 1 ? money[money.length - 2] : null, qty = null;
       const qm = desc.match(/(?:^|\s)(\d{1,4})\s*(?:@|x\b|×|ea\b|pcs?\b)/i);
       if (qm) qty = +qm[1];
+      const tq = desc.match(/\s(\d{1,4})$/);
+      if (!qty && tq && unit && Math.abs(+tq[1] * unit - lineTotal) <= 0.03 + +tq[1] * 0.006) { qty = +tq[1]; unit = lineTotal / qty; desc = desc.slice(0, -tq[0].length); }
+      else if (!qty && tq && !unit && +tq[1] === 1) desc = desc.slice(0, -tq[0].length);
       if (!qty && unit) { const q = lineTotal / unit; if (q >= 1 && q < 10000 && Math.abs(q - Math.round(q)) < 0.02) qty = Math.round(q); }
       if (!qty) qty = 1;
       if (!unit || Math.abs(unit * qty - lineTotal) > 0.05) unit = lineTotal / qty;
       // wholesale bills start lines with "ordered shipped": drop those numbers when they equal the qty
       desc = desc.replace(new RegExp('^(?:' + qty + '\\s+){1,2}'), '');
       const sku = (desc.match(/\b\d{6,}\b/) || [''])[0];
-      res.lines.push({ text: desc.replace(/\s*<[a-z]>\s*$/i, '').slice(0, 80), sku, qty, price: round2(unit), total: lineTotal });
+      desc = desc.replace(/\s+\d{1,4}$/, (m) => (+m.trim() === qty ? '' : m));
+      prevItem = true;
+      res.lines.push({ text: desc.replace(/\s*<[a-z]>\s*$/i, '').replace(/^s(?=\d)/i, '').slice(0, 80), sku, qty, price: round2(unit), total: lineTotal });
     }
     return res;
   }
@@ -680,6 +752,7 @@
     ['bushing', /bush/], ['reducer', /reduc|\bred\b|\brdcr\b/], ['union', /union/], ['valve', /valve|\bvlv\b/], ['nipple', /nipple|\bnip\b/],
     ['street', /street|\bst\b|\bstr\b/], ['longsweep', /long ?sweep|\bls\b|long ?turn/], ['pipe', /\bpipe\b|\bft\b/],
     ['cement', /cement|glue/], ['primer', /primer/], ['stub', /stub/], ['crimp', /crimp|ring/], ['clamp', /clamp/], ['fernco', /fernco|flex ?coup|rubber/],
+    ['double', /\bdbl\b|double/], ['bleeder', /bleed|w\/? ?drain|with drain/], ['jclamp', /\bj ?clamp|j-?hook/],
     ['abs', /\babs\b/], ['pvc', /\bpvc\b/], ['pex', /\bpex\b/], ['copper', /copper|\bcu\b|\bcop\b|\bcopr\b/], ['brass', /brass|\bbr\b/], ['xfr', /\bxfr\b/],
   ];
   function featsOf(t) {
@@ -690,7 +763,7 @@
     return f;
   }
   function billSizes(t) {
-    const out = new Set(); t = t.toLowerCase();
+    const out = new Set(); t = t.toLowerCase().replace(/(\d)\s*["”]?\s*[x×]\s*(\d)/g, '$1 $2');   // AAR writes 4X3, 2X1.5
     t = t.replace(/(\d)\s*-\s*(\d)\/(\d)/g, (m, a, b, c) => { out.add(+a + b / c); return ' '; });
     t = t.replace(/\b(\d) (\d)\/(\d)\b/g, (m, a, b, c) => { out.add(+a + b / c); return ' '; });
     t = t.replace(/\b11\/2\b/g, () => { out.add(1.5); return ' '; });
@@ -699,15 +772,30 @@
     return out;
   }
   const billKey = l => (l.sku || l.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 60);
+  // Short names AAR Plumbing prints on its receipts, matched by hand from bill #729440 (Dec 21).
+  const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
+    ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V046'],
+    ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
+    ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258']];
+  const AAR_MAP = {}; AAR_NAMES.forEach(([t, id]) => { AAR_MAP[billKey({ text: t, sku: '' })] = id; });
+  function aarMatch(text) {
+    const k = billKey({ text, sku: '' });
+    if (AAR_MAP[k]) return AAR_MAP[k];
+    if (/^pex pipe 1 2/.test(k)) return /red/.test(k) ? 'V098' : (/white|blue/.test(k) ? 'V099' : '');
+    for (const key in AAR_MAP) if (k.startsWith(key + ' ') && key.length >= 6) return AAR_MAP[key];
+    return '';
+  }
   function matchLine(l) {
     const remembered = S.billMap[billKey(l)];
     if (remembered && byId(remembered)) return { id: remembered, sure: true };
+    const aar = aarMatch(l.text);
+    if (aar && byId(aar)) return { id: aar, sure: true };
     const bf = featsOf(l.text), bs = billSizes(l.text);
     let best = null, bestScore = 0, second = 0;
     for (const it of S.items) {
       const f = featsOf(label(it) + ' ' + it.cat), sz = sizeNums(it.size);
       let sc = 0;
-      if (sz.length) { if (sz.every(n => bs.has(n))) sc += 4; else if (bs.size) continue; }
+      if (sz.length) { if (sz.every(n => bs.has(n))) sc += 4 + (sz.length === bs.size ? 2 : 0); else if (bs.size) continue; }
       for (const k of f) if (bf.has(k)) sc += ['abs', 'pvc', 'pex', 'copper', 'brass', 'xfr'].includes(k) ? 3 : 2; else sc -= 1;
       if (sc > bestScore) { second = bestScore; bestScore = sc; best = it; } else if (sc > second) second = sc;
     }

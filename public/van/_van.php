@@ -246,6 +246,8 @@ function van_update_item(string $id, array $f): void {
   $row = van_row_of($id);
   if (!$row) throw new RuntimeException('Item not found in the sheet');
   $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M']];
+  // His rule (Dec 22): putting stock on a product turns it On.
+  if (isset($f['cur']) && is_numeric($f['cur']) && $f['cur'] > 0 && !isset($f['on'])) $f['on'] = true;
   $data = [];
   foreach ($f as $k => $v) {
     if (!isset($col[$k])) continue;
@@ -297,11 +299,19 @@ function van_save_setups(array $setups): void {
     }
   }
   if (count($names) > 98 || count($items) > 498) throw new RuntimeException('Too many setups or items');
-  if (bk_mock()) { $d = van_mock_get(); $d['setups'] = array_values($names); $d['setupItems'] = $items; van_mock_put($d); return; }
+  if (bk_mock()) {
+    $d = van_mock_get(); $d['setups'] = array_values($names); $d['setupItems'] = $items;
+    $inSetup = array_flip(array_column($items, 1));
+    foreach ($d['items'] as $i => $r) if (isset($inSetup[$r[VC_ID] ?? ''])) $d['items'][$i][VC_ON] = true;
+    van_mock_put($d); return;
+  }
   bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_SETUPS_TAB) . '!A2:B100', van_q(VAN_SETUP_ITEMS) . '!A2:C500']]);
   $data = [];
   if ($names) $data[] = ['range' => van_q(VAN_SETUPS_TAB) . '!A2:B' . (count($names) + 1), 'values' => array_values($names)];
   if ($items) $data[] = ['range' => van_q(VAN_SETUP_ITEMS) . '!A2:C' . (count($items) + 1), 'values' => $items];
+  // His rule (Dec 22): a product put in any setup is turned On (its stock is left as it is).
+  $inSetup = array_flip(array_column($items, 1));
+  foreach (van_load()['items'] as $it) if (!$it['on'] && isset($inSetup[$it['id']])) $data[] = ['range' => van_q(VAN_TAB) . '!L' . $it['row'], 'values' => [[true]]];
   van_write_ranges($data);
 }
 
@@ -315,7 +325,7 @@ function van_mark_photo(string $key): void {
 
 // ---------------- Supplier bills ----------------
 const VAN_PURCHASES = 'Purchases';
-const VAN_PURCHASE_HEAD = ['Date', 'Supplier', 'Bill', 'Item', 'Item ID', 'Qty', 'Price each', 'Line total', 'As read on the bill', 'Added at', 'Photo'];
+const VAN_PURCHASE_HEAD = ['Date', 'Supplier', 'Bill', 'Item', 'Item ID', 'Qty', 'Price each', 'Line total', 'As read on the bill', 'Added at', 'Photo', 'Bill subtotal', 'Tax', 'Bill total'];
 
 function van_bill_dir(): ?string {
   $d = van_dir();
@@ -334,7 +344,7 @@ function van_ensure_purchases_tab(): void {
   $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties.title']));
   foreach ($r['sheets'] ?? [] as $s) if (($s['properties']['title'] ?? '') === VAN_PURCHASES) return;
   bk_api('POST', van_url(':batchUpdate'), ['requests' => [['addSheet' => ['properties' => ['title' => VAN_PURCHASES, 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
-  van_write_ranges([['range' => van_q(VAN_PURCHASES) . '!A1:K1', 'values' => [VAN_PURCHASE_HEAD]]]);
+  van_write_ranges([['range' => van_q(VAN_PURCHASES) . '!A1:N1', 'values' => [VAN_PURCHASE_HEAD]]]);
 }
 
 /**
@@ -393,13 +403,15 @@ function van_add_bill(array $in): array {
     }
     $mat = in_array($it['cat'], ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'], true) ? $it['cat'] : '';
     $name = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']])));
-    foreach ($a['lines'] as $l) $log[] = [$date, $supplier, $bill, $name, $id, $l['qty'], $l['price'] ?? '', $l['price'] === null ? '' : round($l['qty'] * $l['price'], 2), $l['text'], $now, $photo];
+    foreach ($a['lines'] as $l) $log[] = [$date, $supplier, $bill, $name, $id, $l['qty'], $l['price'] ?? '', $l['price'] === null ? '' : round($l['qty'] * $l['price'], 2), $l['text'], $now, $photo, '', '', ''];
   }
+  $sub = $in['billTotal'] ?? null;
+  if ($log && is_numeric($sub)) $log[0][11] = round((float) $sub, 2);   // the bill's subtotal goes on the bill's first line
   if (bk_mock()) { $d = van_mock_get(); $d['purchases'] = array_merge($d['purchases'] ?? [], $log); van_mock_put($d); }
   else {
     van_write_ranges($data);
     van_ensure_purchases_tab();
-    bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_PURCHASES) . '!A1:K1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $log]);
+    bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_PURCHASES) . '!A1:N1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $log]);
   }
 
   // Remember which product each bill line was, so the next bill from the same supplier matches by itself.
@@ -426,7 +438,9 @@ function van_purchases(): array {
   foreach ($rows as $r) {
     $b = (string) ($r[2] ?? '');
     if ($b === '') continue;
-    if (!isset($bills[$b])) $bills[$b] = ['bill' => $b, 'date' => (string) ($r[0] ?? ''), 'supplier' => (string) ($r[1] ?? ''), 'total' => 0.0, 'items' => [], 'photo' => (string) ($r[10] ?? '')];
+    $dt = $r[0] ?? '';
+    if (is_numeric($dt)) $dt = gmdate('Y-m-d', (int) round(((float) $dt - 25569) * 86400));   // a date the sheet stored as a number
+    if (!isset($bills[$b])) $bills[$b] = ['bill' => $b, 'date' => (string) $dt, 'supplier' => (string) ($r[1] ?? ''), 'total' => 0.0, 'items' => [], 'photo' => (string) ($r[10] ?? '')];
     $price = is_numeric($r[6] ?? '') ? (float) $r[6] : null;
     $bills[$b]['items'][] = ['name' => (string) ($r[3] ?? ''), 'qty' => (int) ($r[5] ?? 0), 'price' => $price];
     $bills[$b]['total'] += is_numeric($r[7] ?? '') ? (float) $r[7] : 0;

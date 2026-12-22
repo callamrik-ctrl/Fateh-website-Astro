@@ -166,3 +166,15 @@ main.pad.flush > .note, main.pad.flush > .ssum, main.pad.flush > .btn, main.pad.
 .stick { position: sticky; bottom: -18px; background: #fff; padding: 4px 0 8px; }
 .pickrow { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; }
 .tabs button { padding: 9px 4px; }
+
+/* Stock page: folding groups */
+.ghead, .shead { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: #fff; padding: 14px 14px; font-size: 17px; font-weight: 700; color: var(--blue); }
+.ghead.open { background: #eef3fd; }
+.shead { padding: 11px 14px 11px 30px; font-size: 15px; font-weight: 600; color: #333; background: #f7f9fc; }
+.shead.open { background: #e9eef8; }
+.arrow { width: 14px; color: var(--muted); }
+.gcount { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--muted); background: #eef1f6; border-radius: 10px; padding: 1px 8px; }
+.glow { font-size: 12px; font-weight: 700; color: #fff; background: var(--red); border-radius: 10px; padding: 1px 7px; }
+.setbtn { margin-top: 5px; border: 1px solid #c9d6f2; background: #fff; color: var(--blue); border-radius: 14px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+.setbtn.has { background: #e8eefb; }
+.srow .x { flex: none; }
