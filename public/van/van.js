@@ -774,7 +774,7 @@
   const billKey = l => (l.sku || l.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 60);
   // Short names AAR Plumbing prints on its receipts, matched by hand from bill #729440 (Dec 21).
   const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
-    ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V046'],
+    ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V259'],
     ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
     ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258']];
   const AAR_MAP = {}; AAR_NAMES.forEach(([t, id]) => { AAR_MAP[billKey({ text: t, sku: '' })] = id; });
