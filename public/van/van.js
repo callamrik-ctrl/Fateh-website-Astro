@@ -56,7 +56,7 @@
   // ---------- data ----------
   async function load() {
     const j = await api('data');
-    S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {};
+    S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {}; S.check = j.check || [];
   }
   const pending = {};
   function saveField(it, field, value, before) {
@@ -86,6 +86,7 @@
     if (S.view === 'order') app.append(orderView());
     if (S.view === 'setups') app.append(setupsView());
     if (S.view === 'admin') app.append(adminView());
+    if (S.view === 'check') app.append(checkView());
     if (S.view !== 'login') app.append(bar());
   }
   function go(view) { S.view = view; render(); window.scrollTo(0, 0); }
@@ -135,6 +136,7 @@
       h('h1', null, 'Van Stock', h('small', null, lowCount ? lowCount + ' below required' : '')),
       search,
       h('div', { class: 'opts' }, h('label', null, off, 'Include Off products'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
+      h('button', { class: 'checkbtn', onclick: () => go('check') }, '✓ Van check (minimum list)'),
       h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))));
     const main = h('main');
     function drawRows() {
@@ -437,12 +439,19 @@
     const entries = s.items.filter(x => byId(x.id));
     if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in Admin → Setups.'));
     const summary = h('div', { class: 'ssum' });
+    const banner = h('div', { class: 'ready' });
     const addAll = h('button', { class: 'btn' });
     const shortLines = () => entries.map(x => ({ id: x.id, qty: Math.max(0, x.qty - stockOf(byId(x.id))) })).filter(l => l.qty > 0);
     const drawSummary = () => {
       const sl = shortLines();
       const ready = entries.length - sl.length;
       summary.textContent = ready + ' of ' + entries.length + ' ready' + (sl.length ? ' · ' + sl.length + ' short' : '');
+      // Job call: can he go right now with what is in the van?
+      banner.className = 'ready ' + (sl.length ? 'no' : 'yes');
+      banner.innerHTML = '';
+      if (!sl.length) banner.append(h('b', null, '✓ Ready to go'), h('div', null, 'Everything for this job is in the van.'));
+      else banner.append(h('b', null, '✗ ' + sl.length + ' item' + (sl.length === 1 ? '' : 's') + ' short for this job'),
+        h('div', null, sl.slice(0, 6).map(l => label(byId(l.id)) + ' (need ' + l.qty + ' more)').join(', ') + (sl.length > 6 ? ' and ' + (sl.length - 6) + ' more' : '') + '. Short items are red below.'));
       const notAdded = sl.filter(l => !inOrder(l.id));
       addAll.hidden = !notAdded.length;
       addAll.textContent = 'Add all short items to the order (' + notAdded.length + ')';
@@ -451,7 +460,7 @@
       const n = addToOrder(shortLines().filter(l => !inOrder(l.id)));
       toast(n + ' added to the order list'); render();
     });
-    if (entries.length) main.append(summary, h('p', { class: 'note' }, 'Tap a name to change stock or need. Tap the red Order box to add it to the order list.'));
+    if (entries.length) main.append(banner, summary, h('p', { class: 'note' }, 'Tap a name to change stock or need. Tap the red Order box to add it to the order list.'));
     const list = h('div', { class: 'slist' });
     for (const x of entries) list.append(setupRow(s, x, drawSummary));
     main.append(list, addAll);
@@ -505,6 +514,65 @@
       opt.onRemove ? h('button', { class: 'x', 'aria-label': 'Take out of the setup', onclick: opt.onRemove }, '×') : ''), editor);
     draw();
     return row;
+  }
+
+  // ---------- van check (his minimum list, counted at the van) ----------
+  const CHECK_KEY = 'fpe-van-check';
+  function checkView() {
+    const frag = document.createDocumentFragment();
+    let ticks;
+    try { ticks = new Set(JSON.parse(localStorage.getItem(CHECK_KEY) || '[]')); } catch (e) { ticks = new Set(); }
+    const saveTicks = () => { try { localStorage.setItem(CHECK_KEY, JSON.stringify([...ticks])); } catch (e) {} };
+    frag.append(top('Van check', h('button', { class: 'back', onclick: () => go('list') }, '‹ Back')));
+    const main = h('main', { class: 'pad flush' });
+    const entries = (S.check || []).map(c => ({ sec: c.section, it: byId(c.id) })).filter(e => e.it);
+    if (!entries.length) { main.append(h('div', { class: 'empty' }, 'The van check list is empty. It lives in the "Van Check" tab of the sheet.')); frag.append(main); return frag; }
+    const pieces = entries.reduce((a, e) => a + (e.it.min || 0), 0);
+    const sum = h('div', { class: 'ssum' });
+    const ta = h('textarea');
+    const addBtn = h('button', { class: 'btn' });
+    const below = () => entries.filter(e => e.it.min !== null && stockOf(e.it) < e.it.min).map(e => ({ id: e.it.id, qty: e.it.min - stockOf(e.it) }));
+    const drawSum = () => {
+      const b = below(), done = entries.filter(e => ticks.has(e.it.id)).length;
+      sum.textContent = done + ' of ' + entries.length + ' checked · ' + b.length + ' below minimum';
+      ta.value = b.length ? orderText(b).replace('Plumbing Material List', 'Van stock: below minimum') : 'Everything is at minimum or more.';
+      const notIn = b.filter(l => !inOrder(l.id));
+      addBtn.hidden = !notIn.length;
+      addBtn.textContent = 'Add the ' + notIn.length + ' short item' + (notIn.length === 1 ? '' : 's') + ' to the order list';
+    };
+    addBtn.addEventListener('click', () => { const n = addToOrder(below().filter(l => !inOrder(l.id))); toast(n + ' added to the order list'); drawSum(); });
+    main.append(h('p', { class: 'note' }, entries.length + ' items · minimum ' + pieces + ' pieces. Count each one in the van, fix the number with − +, then tick it.'), sum);
+    let lastSec = null, box = null;
+    for (const e of entries) {
+      if (e.sec !== lastSec) { main.append(h('div', { class: 'chead' }, e.sec)); box = h('div', { class: 'slist' }); main.append(box); lastSec = e.sec; }
+      const it = e.it;
+      const inp = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
+      const state = h('span', { class: 'cstate' });
+      const row = h('div', { class: 'crow' });
+      const tick = h('input', { type: 'checkbox', class: 'otick', checked: ticks.has(it.id) });
+      const draw = () => {
+        const short = it.min !== null ? Math.max(0, it.min - stockOf(it)) : 0;
+        state.textContent = short ? 'Short ' + short : '✓';
+        state.className = 'cstate ' + (short ? 'short' : 'ok');
+        row.classList.toggle('done', tick.checked);
+        row.classList.toggle('isshort', short > 0);
+      };
+      const set = v => { v = Math.max(0, Math.round(v)); inp.value = v; saveField(it, 'cur', v); draw(); drawSum(); };
+      inp.addEventListener('input', () => { if (inp.value !== '' && +inp.value >= 0) { saveField(it, 'cur', Math.round(+inp.value)); draw(); drawSum(); } });
+      tick.addEventListener('change', () => { tick.checked ? ticks.add(it.id) : ticks.delete(it.id); saveTicks(); draw(); drawSum(); });
+      row.append(tick, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'Minimum ' + fmtN(it.min))),
+        h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) + 1) }, '+')), state);
+      draw();
+      box.append(row);
+    }
+    main.append(h('div', { class: 'chead' }, 'Below minimum'), h('div', { style: 'padding:0 12px' }, ta,
+      h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
+      h('button', { class: 'btn light', onclick: async () => { try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (e) { ta.select(); document.execCommand('copy'); toast('Copied'); } } }, 'Copy text'),
+      addBtn,
+      h('button', { class: 'btn light', onclick: () => { if (!confirm('Untick everything and start a new check?')) return; ticks.clear(); saveTicks(); render(); } }, 'Start a new check (clear ticks)')));
+    drawSum();
+    frag.append(main);
+    return frag;
   }
 
   // ---------- admin ----------

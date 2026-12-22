@@ -12,6 +12,7 @@ const VAN_SHEET_ID     = '1WJDnxyz_Pzzf6_hAvyXb02k3IWaxeTvpyLhrAeoFHBA';
 const VAN_TAB          = 'Van Stock';
 const VAN_SETUPS_TAB   = 'Job Checklists';
 const VAN_SETUP_ITEMS  = 'Setup Items';
+const VAN_CHECK_TAB    = 'Van Check';      // his minimum list: Section | Item ID, in his order
 const VAN_SMS_TO       = BK_OWNER_SMS;      // login codes go to this phone only
 const VAN_COOKIE       = 'fpe_van';
 const VAN_DEVICE_DAYS  = 90;                // phone stays logged in this long after its last use
@@ -162,12 +163,12 @@ function van_mock_put(array $d): void { @mkdir(sys_get_temp_dir() . '/van-mock',
 
 /** Raw rows: [items, setups, setupItems] */
 function van_sheet_rows(): array {
-  if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems']]; }
-  $ranges = [van_q(VAN_TAB) . '!A2:N', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C'];
+  if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems'], $d['check'] ?? []]; }
+  $ranges = [van_q(VAN_TAB) . '!A2:N', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B'];
   $r = bk_api('GET', van_url('/values:batchGet') . '?' . implode('&', array_map(fn($x) => 'ranges=' . rawurlencode($x), $ranges))
     . '&valueRenderOption=UNFORMATTED_VALUE');
   $v = $r['valueRanges'] ?? [];
-  return [$v[0]['values'] ?? [], $v[1]['values'] ?? [], $v[2]['values'] ?? []];
+  return [$v[0]['values'] ?? [], $v[1]['values'] ?? [], $v[2]['values'] ?? [], $v[3]['values'] ?? []];
 }
 
 /** Writes several ranges at once: [['range' => "'Van Stock'!F5", 'values' => [[3]]], ...] */
@@ -194,7 +195,7 @@ function van_has_photo(string $key): bool {
 
 /** Everything the app needs, read fresh from the sheet. Rows with no ID get one. */
 function van_load(): array {
-  [$rows, $setRows, $siRows] = van_sheet_rows();
+  [$rows, $setRows, $siRows, $checkRows] = van_sheet_rows();
   $items = []; $ids = []; $missing = [];
   $maxId = 0;
   foreach ($rows as $r) if (preg_match('/^V(\d+)$/', (string) ($r[VC_ID] ?? ''), $m)) $maxId = max($maxId, (int) $m[1]);
@@ -232,7 +233,12 @@ function van_load(): array {
     if (!isset($setups[$n])) $setups[$n] = ['name' => $n, 'note' => '', 'items' => []];
     $setups[$n]['items'][] = ['id' => $id, 'qty' => $q ?? 1];
   }
-  return ['items' => $items, 'setups' => array_values($setups)];
+  $check = [];
+  foreach ($checkRows as $r) {
+    $sec = trim((string) ($r[0] ?? '')); $id = trim((string) ($r[1] ?? ''));
+    if ($sec !== '' && isset($ids[$id])) $check[] = ['section' => $sec, 'id' => $id];
+  }
+  return ['items' => $items, 'setups' => array_values($setups), 'check' => $check];
 }
 
 /** Row number of an item ID (checks the sheet right now, so rows moved by hand are still found). */
