@@ -1,7 +1,7 @@
 // Van stock app. Talks to /van/api.php; the Google Sheet is the store.
 (function () {
   'use strict';
-  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: null, orderTitle: '', setup: null, adminTab: 'products', editSetup: null, photoV: Date.now() };
+  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: [], setup: null, openEdit: null, adminTab: 'products', editSetup: null, photoV: Date.now(), billMap: {} };
   const app = document.getElementById('app');
 
   // ---------- helpers ----------
@@ -56,7 +56,7 @@
   // ---------- data ----------
   async function load() {
     const j = await api('data');
-    S.items = j.items; S.setups = j.setups;
+    S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {};
   }
   const pending = {};
   function saveField(it, field, value, before) {
@@ -133,7 +133,7 @@
     const header = h('div', { class: 'top' },
       h('h1', null, 'Van Stock', h('small', null, lowCount ? lowCount + ' below required' : '')),
       search,
-      h('div', { class: 'opts' }, h('label', null, off, 'Include Off products')),
+      h('div', { class: 'opts' }, h('label', null, off, 'Include Off products'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
       h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))));
     const main = h('main');
     function drawRows() {
@@ -155,10 +155,10 @@
     return frag;
   }
 
-  function thumbEl(it) {
-    const t = h('button', { class: 'thumb', 'aria-label': 'Photo', onclick: () => showPhoto(it) });
+  function thumbEl(it, size) {
+    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', onclick: () => showPhoto(it) });
     if (it.photo) t.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")';
-    else t.textContent = 'Coming soon';
+    else t.append(h('span', { class: 'cam' }, '📷'), 'Add photo');
     return t;
   }
 
@@ -215,19 +215,24 @@
     document.body.append(ov);
   }
 
-  function resize(img, max) {
+  // Phone photos are shrunk on the phone before upload: small (320 px) for lists, 1000 px for the big view.
+  function resize(img, max, quality) {
     const r = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.82);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality || 0.72);
+  }
+  function fileToImage(f) {
+    const url = URL.createObjectURL(f);
+    return new Promise((ok, bad) => { const i = new Image(); i.onload = () => { ok(i); URL.revokeObjectURL(url); }; i.onerror = () => bad(new Error("Couldn't read that photo")); i.src = url; });
   }
   async function uploadPhoto(it, f) {
-    const url = URL.createObjectURL(f);
-    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("Couldn't read that photo")); i.src = url; });
+    const img = await fileToImage(f);
     const key = photoKey(it);
-    const j = await api('photo', { key, thumb: resize(img, 220), full: resize(img, 1200) });
-    URL.revokeObjectURL(url);
+    const j = await api('photo', { key, thumb: resize(img, 320, 0.7), full: resize(img, 1000, 0.72) });
     S.photoV = Date.now();
     S.items.forEach(x => { if (photoKey(x) === j.key) x.photo = j.key; });
   }
@@ -237,8 +242,33 @@
 
   // ---------- order ----------
   function groupName(it) { return [it.size, it.cat].filter(Boolean).join(' '); }
-  function orderFromStock() {
+  function lowStockLines() {
     return S.items.filter(isLow).map(it => ({ id: it.id, qty: it.min - stockOf(it) }));
+  }
+  // The order list is kept on this phone until it is cleared by hand (Back or adding more never clears it).
+  const ORDER_KEY = 'fpe-van-order';
+  function saveOrder() { try { localStorage.setItem(ORDER_KEY, JSON.stringify(S.order)); } catch (e) {} }
+  function loadOrder() {
+    try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); S.order = Array.isArray(o) ? o.filter(l => l && l.id) : []; }
+    catch (e) { S.order = []; }
+  }
+  const inOrder = id => S.order.some(l => l.id === id);
+  function addToOrder(lines) {
+    let n = 0;
+    for (const l of lines) {
+      if (!(l.qty > 0)) continue;
+      const have = S.order.find(x => x.id === l.id);
+      if (have) { if (l.qty > have.qty) have.qty = l.qty; } else { S.order.push({ id: l.id, qty: l.qty }); n++; }
+    }
+    saveOrder();
+    return n;
+  }
+  function removeFromOrder(id) {
+    const idx = S.order.findIndex(l => l.id === id);
+    if (idx < 0) return null;
+    const [l] = S.order.splice(idx, 1);
+    saveOrder();
+    return { l, idx };
   }
   // "1-1/2"" -> 1.5, "3" × 2"" -> [3, 2]
   function sizeNums(size) {
@@ -273,32 +303,39 @@
     }
     return out.join('\n');
   }
-  function openOrder(lines, title) { S.order = lines; S.orderTitle = title || ''; go('order'); }
 
   function orderView() {
     const frag = document.createDocumentFragment();
-    if (!S.order) S.order = orderFromStock();
-    frag.append(top('Order list', h('small', null, S.orderTitle)));
+    frag.append(top('Order list', h('small', null, S.order.length ? S.order.length + ' item' + (S.order.length === 1 ? '' : 's') : '')));
     const main = h('main', { class: 'pad' });
     const ta = h('textarea');
     const refresh = () => { ta.value = orderText(S.order); };
-    if (!S.order.length) main.append(h('div', { class: 'empty' }, 'Nothing is below required right now.'));
+    const low = lowStockLines().filter(l => !inOrder(l.id));
+    if (!S.order.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
     const box = h('div', { class: 'card' });
-    S.order.forEach((l, idx) => {
+    S.order.forEach(l => {
       const it = byId(l.id); if (!it) return;
       const q = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
-      q.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+q.value || 0)); refresh(); });
-      box.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q,
-        h('button', { class: 'x', 'aria-label': 'Remove', onclick: () => { S.order.splice(idx, 1); render(); } }, '×')));
+      q.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+q.value || 0)); saveOrder(); refresh(); });
+      const tick = h('input', { type: 'checkbox', class: 'otick', checked: true, 'aria-label': 'In the order', onchange: () => {
+        const r = removeFromOrder(l.id); render();
+        if (r) toast('Removed from the order', () => { S.order.splice(r.idx, 0, r.l); saveOrder(); render(); });
+      } });
+      box.append(h('div', { class: 'oline' }, tick, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q));
     });
-    if (S.order.length) main.append(box);
+    if (S.order.length) main.append(h('p', { class: 'note' }, 'Untick an item to take it off the order. The list stays saved on this phone until you tap Clear list.'), box);
     refresh();
-    main.append(h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
+    if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
+    if (S.order.length) main.append(h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
       h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
       h('button', { class: 'btn light', onclick: async () => {
         try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (e) { ta.select(); document.execCommand('copy'); toast('Copied'); }
       } }, 'Copy text'),
-      h('button', { class: 'btn light', onclick: () => { S.order = orderFromStock(); S.orderTitle = ''; render(); } }, 'Start again from stock'));
+      h('button', { class: 'btn red', onclick: () => {
+        if (!confirm('Clear the whole order list?')) return;
+        const old = S.order.slice(); S.order = []; saveOrder(); render();
+        toast('Order list cleared', () => { S.order = old; saveOrder(); render(); });
+      } }, 'Clear list'));
     frag.append(main);
     return frag;
   }
@@ -314,22 +351,7 @@
     if (S.setup) {
       const s = S.setups.find(x => x.name === S.setup);
       if (!s) { S.setup = null; return setupsView(); }
-      const st = setupStatus(s);
-      frag.append(top(s.name, h('button', { class: 'back', onclick: () => { S.setup = null; render(); } }, '‹ Back')));
-      const main = h('main', { class: 'pad' });
-      if (s.note) main.append(h('p', { class: 'note' }, s.note));
-      if (!st.rows.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in Admin → Setups.'));
-      const box = h('div', { class: 'card' });
-      for (const r of st.rows) {
-        const short = r.need - r.have;
-        box.append(h('div', { class: 'oline' }, thumbEl(r.it), h('div', { class: 'info' }, h('div', { class: 'name' }, label(r.it)), h('div', { class: 'sub' }, 'Need ' + r.need + ' · In stock ' + r.have)),
-          short > 0 ? h('span', { class: 'short' }, 'Short ' + short) : h('span', { class: 'ok' }, '✓')));
-      }
-      if (st.rows.length) main.append(box);
-      const missing = st.rows.filter(r => r.need > r.have).map(r => ({ id: r.it.id, qty: r.need - r.have }));
-      if (missing.length) main.append(h('button', { class: 'btn', onclick: () => openOrder(missing, s.name) }, 'Order what is missing (' + missing.length + ')'));
-      frag.append(main);
-      return frag;
+      return setupDetail(s);
     }
     frag.append(top('Setups'));
     const main = h('main', { class: 'pad' });
@@ -343,6 +365,89 @@
     return frag;
   }
 
+  let setupSaveTimer;
+  function saveSetupsSoon() {
+    clearTimeout(setupSaveTimer);
+    setupSaveTimer = setTimeout(async () => {
+      try { await api('setups', { setups: S.setups }); toast('Saved'); } catch (e) { toast(e.message, null, true); }
+    }, 900);
+  }
+
+  function setupDetail(s) {
+    const frag = document.createDocumentFragment();
+    frag.append(top(s.name, h('button', { class: 'back', onclick: () => { S.setup = null; S.openEdit = null; render(); } }, '‹ Back')));
+    const main = h('main', { class: 'pad flush' });
+    if (s.note) main.append(h('p', { class: 'note' }, s.note));
+    const entries = s.items.filter(x => byId(x.id));
+    if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in Admin → Setups.'));
+    const summary = h('div', { class: 'ssum' });
+    const addAll = h('button', { class: 'btn' });
+    const shortLines = () => entries.map(x => ({ id: x.id, qty: Math.max(0, x.qty - stockOf(byId(x.id))) })).filter(l => l.qty > 0);
+    const drawSummary = () => {
+      const sl = shortLines();
+      const ready = entries.length - sl.length;
+      summary.textContent = ready + ' of ' + entries.length + ' ready' + (sl.length ? ' · ' + sl.length + ' short' : '');
+      const notAdded = sl.filter(l => !inOrder(l.id));
+      addAll.hidden = !notAdded.length;
+      addAll.textContent = 'Add all short items to the order (' + notAdded.length + ')';
+    };
+    addAll.addEventListener('click', () => {
+      const n = addToOrder(shortLines().filter(l => !inOrder(l.id)));
+      toast(n + ' added to the order list'); render();
+    });
+    if (entries.length) main.append(summary, h('p', { class: 'note' }, 'Tap a name to change stock or need. Tap the red Order box to add it to the order list.'));
+    const list = h('div', { class: 'slist' });
+    for (const x of entries) list.append(setupRow(s, x, drawSummary));
+    main.append(list, addAll);
+    if (S.order.length) main.append(h('button', { class: 'btn light', onclick: () => go('order') }, 'Open the order list (' + S.order.length + ')'));
+    drawSummary();
+    frag.append(main);
+    return frag;
+  }
+
+  function setupRow(s, x, onChange) {
+    const it = byId(x.id);
+    const haveN = h('b'), needN = h('b'), ordN = h('b'), ordLab = h('span');
+    const ordBox = h('button', { class: 'nbox ord' }, ordLab, ordN);
+    const nums = h('div', { class: 'nums' },
+      h('div', { class: 'nbox' }, h('span', null, 'In stock'), haveN),
+      h('div', { class: 'nbox' }, h('span', null, 'Need'), needN),
+      ordBox);
+    const needSmall = h('div', { class: 'sub' });
+    const row = h('div', { class: 'srow' });
+    const draw = () => {
+      const have = stockOf(it), short = Math.max(0, x.qty - have), added = inOrder(it.id);
+      haveN.textContent = have; needN.textContent = x.qty; ordN.textContent = short;
+      ordLab.textContent = short ? (added ? '✓ Added' : 'Order') : 'Order';
+      ordBox.className = 'nbox ord' + (short ? (added ? ' added' : ' short') : ' zero');
+      ordBox.disabled = !short && !added;
+      needSmall.textContent = 'Need ' + x.qty + (it.min !== null ? ' · Van minimum ' + it.min : '');
+      row.classList.toggle('isshort', short > 0);
+      if (onChange) onChange();
+    };
+    ordBox.addEventListener('click', () => {
+      if (inOrder(it.id)) { removeFromOrder(it.id); toast('Taken off the order'); }
+      else { const short = Math.max(0, x.qty - stockOf(it)); if (!short) return; addToOrder([{ id: it.id, qty: short }]); toast('Added to the order list'); }
+      draw();
+    });
+    const nameBtn = h('button', { class: 'sname', onclick: () => { S.openEdit = S.openEdit === it.id ? null : it.id; editor.hidden = S.openEdit !== it.id; } }, label(it), h('span', { class: 'pen' }, ' ✎'));
+    // Small edit box that opens right inside the row
+    const stockIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
+    const needIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: x.qty });
+    const setStock = v => { v = Math.max(0, Math.round(v)); stockIn.value = v; saveField(it, 'cur', v); draw(); };
+    const setNeed = v => { v = Math.max(1, Math.round(v)); needIn.value = v; x.qty = v; saveSetupsSoon(); draw(); };
+    stockIn.addEventListener('input', () => { if (stockIn.value === '') { saveField(it, 'cur', null); draw(); } else if (+stockIn.value >= 0) { saveField(it, 'cur', Math.round(+stockIn.value)); draw(); } });
+    needIn.addEventListener('input', () => { if (+needIn.value >= 1) { x.qty = Math.round(+needIn.value); saveSetupsSoon(); draw(); } });
+    const step = (inp, fn, d) => h('button', { class: 'stp', onclick: () => fn((+inp.value || 0) + d) }, d > 0 ? '+' : '−');
+    const editor = h('div', { class: 'sedit', hidden: S.openEdit !== it.id },
+      h('div', { class: 'erow' }, h('span', null, 'In the van now'), h('div', { class: 'estep' }, step(stockIn, setStock, -1), stockIn, step(stockIn, setStock, 1))),
+      h('div', { class: 'erow' }, h('span', null, 'Need for this setup'), h('div', { class: 'estep' }, step(needIn, setNeed, -1), needIn, step(needIn, setNeed, 1))),
+      h('button', { class: 'smallbtn done', onclick: () => { S.openEdit = null; editor.hidden = true; } }, 'Done'));
+    row.append(h('div', { class: 'stop' }, thumbEl(it, 'big'), h('div', { class: 'info' }, nameBtn, needSmall), nums), editor);
+    draw();
+    return row;
+  }
+
   // ---------- admin ----------
   function adminView() {
     const frag = document.createDocumentFragment();
@@ -350,8 +455,9 @@
     const main = h('main', { class: 'pad' });
     main.append(h('div', { class: 'tabs' },
       h('button', { class: S.adminTab === 'products' ? 'on' : '', onclick: () => { S.adminTab = 'products'; S.editSetup = null; render(); } }, 'Products'),
-      h('button', { class: S.adminTab === 'setups' ? 'on' : '', onclick: () => { S.adminTab = 'setups'; render(); } }, 'Setups')));
-    if (S.adminTab === 'products') main.append(adminProducts()); else main.append(adminSetups());
+      h('button', { class: S.adminTab === 'setups' ? 'on' : '', onclick: () => { S.adminTab = 'setups'; render(); } }, 'Setups'),
+      h('button', { class: S.adminTab === 'bills' ? 'on' : '', onclick: () => { S.adminTab = 'bills'; S.editSetup = null; render(); } }, 'Bills')));
+    if (S.adminTab === 'products') main.append(adminProducts()); else if (S.adminTab === 'bills') main.append(adminBills()); else main.append(adminSetups());
     frag.append(main);
     return frag;
   }
@@ -474,17 +580,284 @@
     draw(); count(); search.focus();
   }
 
+  // ---------- supplier bill (photo -> stock) ----------
+  // Text reading runs on the phone with Tesseract (free, open source, no account or key). Nothing is added until he confirms.
+  const OCR = window.VAN_OCR || {
+    script: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+    langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+  };
+  function loadScript(src) {
+    if (window.Tesseract) return Promise.resolve();
+    return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => bad(new Error("Couldn't load the bill reader. Check the internet and try again.")); document.head.append(sc); });
+  }
+  function billCanvas(img) {
+    const w = Math.min(img.width, 1600), r = w / img.width;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < p.length; i += 4) { const v = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; p[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const span = Math.max(1, hi - lo);
+    for (let i = 0; i < p.length; i += 4) { const v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / span)); p[i] = p[i + 1] = p[i + 2] = v; }
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+  async function readBillText(img, progress) {
+    await loadScript(OCR.script);
+    const worker = await window.Tesseract.createWorker('eng', 1, {
+      workerPath: OCR.workerPath, corePath: OCR.corePath, langPath: OCR.langPath,
+      logger: m => { if (m.status === 'recognizing text') progress(Math.round(m.progress * 100)); },
+    });
+    try {
+      await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+      const r = await worker.recognize(billCanvas(img));
+      return r.data.text || '';
+    } finally { worker.terminate(); }
+  }
+
+  const round2 = n => Math.round(n * 100) / 100;
+  const MONEY = /-?\$?\s?(\d{1,5}[.,]\d{2})(?![\d])/g;
+  function parseBill(text) {
+    const res = { lines: [], subtotal: null, tax: 0, total: null, date: '', supplier: '' };
+    const known = [['home depot', 'Home Depot'], ['lowe', "Lowe's"], ['aar', 'AAR Plumbing'], ['rona', 'RONA'], ['emco', 'EMCO'], ['wolseley', 'Wolseley'], ['ferguson', 'Ferguson'], ['noble', 'Noble'], ['canadian tire', 'Canadian Tire'], ['home hardware', 'Home Hardware']];
+    const low = text.toLowerCase();
+    for (const [k, v] of known) if (low.includes(k)) { res.supplier = v; break; }
+    for (const raw of text.split(/\n/)) {
+      const l = raw.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!l) continue;
+      if (!res.supplier && /[a-z]{3}/i.test(l) && !/\d{3}/.test(l)) res.supplier = l.slice(0, 40);
+      if (!res.date) {
+        let m = l.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
+        if (m) res.date = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+        else if ((m = l.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\b/))) {
+          const y = m[3].length === 2 ? '20' + m[3] : m[3];
+          let a = +m[1], b = +m[2];             // Canada: usually MM/DD; if the first number is over 12 it is the day
+          if (a > 12) [a, b] = [b, a];
+          if (a >= 1 && a <= 12 && b >= 1 && b <= 31) res.date = y + '-' + String(a).padStart(2, '0') + '-' + String(b).padStart(2, '0');
+        }
+      }
+      const money = [...l.matchAll(MONEY)].map(m => +m[1].replace(',', '.'));
+      if (/sub\s*-?\s*tot/i.test(l)) { if (money.length) res.subtotal = money[money.length - 1]; continue; }
+      if (/\b(hst|gst|pst|qst|tax)\b/i.test(l)) { if (money.length) res.tax = round2(res.tax + money[money.length - 1]); continue; }
+      if (/\btotal\b|amount due|balance due/i.test(l)) { if (money.length && res.total === null) res.total = money[money.length - 1]; continue; }
+      if (/visa|master|debit|interac|change due|\bcash\b|tender|approv|auth|\bcard\b|you saved|savings|points|rewards|account #/i.test(l)) continue;
+      const firstMoney = l.search(/-?\$?\s?\d{1,5}[.,]\d{2}(?!\d)/);
+      let desc = firstMoney > 0 ? l.slice(0, firstMoney).trim() : '';
+      // "2 @ 1.24" on its own line belongs to the line above
+      const at = l.match(/^(\d{1,4})\s*[@x×]\s*\$?(\d{1,5}[.,]\d{2})/i);
+      if (at && (!desc || /^\d{1,4}\s*[@x×]$/i.test(desc)) && res.lines.length) {
+        const prev = res.lines[res.lines.length - 1];
+        prev.qty = +at[1]; prev.price = +at[2].replace(',', '.');
+        continue;
+      }
+      if (!money.length || desc.replace(/[^a-z]/gi, '').length < 2) continue;
+      const lineTotal = money[money.length - 1];
+      if (lineTotal <= 0) continue;
+      let unit = money.length > 1 ? money[money.length - 2] : null, qty = null;
+      const qm = desc.match(/(?:^|\s)(\d{1,4})\s*(?:@|x\b|×|ea\b|pcs?\b)/i);
+      if (qm) qty = +qm[1];
+      if (!qty && unit) { const q = lineTotal / unit; if (q >= 1 && q < 10000 && Math.abs(q - Math.round(q)) < 0.02) qty = Math.round(q); }
+      if (!qty) qty = 1;
+      if (!unit || Math.abs(unit * qty - lineTotal) > 0.05) unit = lineTotal / qty;
+      // wholesale bills start lines with "ordered shipped": drop those numbers when they equal the qty
+      desc = desc.replace(new RegExp('^(?:' + qty + '\\s+){1,2}'), '');
+      const sku = (desc.match(/\b\d{6,}\b/) || [''])[0];
+      res.lines.push({ text: desc.replace(/\s*<[a-z]>\s*$/i, '').slice(0, 80), sku, qty, price: round2(unit), total: lineTotal });
+    }
+    return res;
+  }
+
+  // ---- matching a bill line to a product ----
+  const FEAT = [
+    ['90', /\b90\b|1\/4 ?bend|qtr ?bend|\bell\b|\bells\b|elbow/], ['45', /\b45\b|1\/8 ?bend/], ['22', /\b22\b|1\/16 ?bend/],
+    ['santee', /san(itary)?\.? ?tee|\bst ?tee/], ['tee', /\btee\b/], ['wye', /\bwye\b|\by\b/], ['combo', /combo|comb\b/],
+    ['coupling', /coup|cplg|\bcpl\b/], ['adapter', /adapt|adpt|\bad\b/], ['mip', /\bmip\b|\bmale\b|\bmpt\b|mnpt|\bm\b/], ['fip', /\bfip\b|female|\bfpt\b|fnpt/],
+    ['cap', /\bcap\b/], ['plug', /\bplug\b/], ['cleanout', /clean ?out|\bc\/?o\b/], ['trap', /\btrap\b/], ['flange', /flange|\bflg\b/],
+    ['bushing', /bush/], ['reducer', /reduc|\bred\b|\brdcr\b/], ['union', /union/], ['valve', /valve|\bvlv\b/], ['nipple', /nipple|\bnip\b/],
+    ['street', /street|\bst\b|\bstr\b/], ['longsweep', /long ?sweep|\bls\b|long ?turn/], ['pipe', /\bpipe\b|\bft\b/],
+    ['cement', /cement|glue/], ['primer', /primer/], ['stub', /stub/], ['crimp', /crimp|ring/], ['clamp', /clamp/], ['fernco', /fernco|flex ?coup|rubber/],
+    ['abs', /\babs\b/], ['pvc', /\bpvc\b/], ['pex', /\bpex\b/], ['copper', /copper|\bcu\b|\bcop\b|\bcopr\b/], ['brass', /brass|\bbr\b/], ['xfr', /\bxfr\b/],
+  ];
+  function featsOf(t) {
+    t = ' ' + t.toLowerCase().replace(/["”°]/g, ' ') + ' ';
+    const f = new Set(FEAT.filter(([, re]) => re.test(t)).map(([k]) => k));
+    if ((f.has('45') || f.has('22')) && !/\b90\b/.test(t)) f.delete('90');   // "45 ELL" is a 45, not a 90
+    if (f.has('santee')) f.delete('tee');
+    return f;
+  }
+  function billSizes(t) {
+    const out = new Set(); t = t.toLowerCase();
+    t = t.replace(/(\d)\s*-\s*(\d)\/(\d)/g, (m, a, b, c) => { out.add(+a + b / c); return ' '; });
+    t = t.replace(/\b(\d) (\d)\/(\d)\b/g, (m, a, b, c) => { out.add(+a + b / c); return ' '; });
+    t = t.replace(/\b11\/2\b/g, () => { out.add(1.5); return ' '; });
+    t = t.replace(/\b(\d)\/(\d)\b/g, (m, a, b) => { if (+b > +a) out.add(a / b); return ' '; });
+    t.replace(/\b(\d(?:\.\d+)?)(?![\d\/.])/g, (m, a) => { if (+a > 0 && +a <= 8) out.add(+a); return ''; });
+    return out;
+  }
+  const billKey = l => (l.sku || l.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 60);
+  function matchLine(l) {
+    const remembered = S.billMap[billKey(l)];
+    if (remembered && byId(remembered)) return { id: remembered, sure: true };
+    const bf = featsOf(l.text), bs = billSizes(l.text);
+    let best = null, bestScore = 0, second = 0;
+    for (const it of S.items) {
+      const f = featsOf(label(it) + ' ' + it.cat), sz = sizeNums(it.size);
+      let sc = 0;
+      if (sz.length) { if (sz.every(n => bs.has(n))) sc += 4; else if (bs.size) continue; }
+      for (const k of f) if (bf.has(k)) sc += ['abs', 'pvc', 'pex', 'copper', 'brass', 'xfr'].includes(k) ? 3 : 2; else sc -= 1;
+      if (sc > bestScore) { second = bestScore; bestScore = sc; best = it; } else if (sc > second) second = sc;
+    }
+    return bestScore >= 5 ? { id: best.id, sure: bestScore - second >= 2 } : { id: '', sure: false };
+  }
+
+  function pickOne(title, cb) {
+    const list = h('div');
+    const search = h('input', { class: 'search', type: 'search', placeholder: 'Search a product', style: 'border:1px solid #c9ced8' });
+    const draw = () => {
+      list.innerHTML = '';
+      const found = S.items.filter(it => matches(it, search.value)).slice(0, 80);
+      if (!found.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'Nothing matches.'));
+      found.forEach(it => list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)')))));
+    };
+    search.addEventListener('input', draw);
+    const shade = h('div', { class: 'shade top2', onclick: ev => { if (ev.target === shade) shade.remove(); } },
+      h('div', { class: 'sheet' }, h('h2', null, title), search, list, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+    draw(); search.focus();
+  }
+
+  function scanBill() {
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; file.remove(); if (!f) return;
+      const msg = h('p', null, 'Reading the bill… 0%');
+      const wait = h('div', { class: 'bigphoto' }, h('div', { class: 'soon' }, '🧾'), msg, h('p', { class: 'note', style: 'color:#ccc' }, 'This can take up to a minute the first time.'));
+      document.body.append(wait);
+      try {
+        const img = await fileToImage(f);
+        const text = await readBillText(img, p => { msg.textContent = 'Reading the bill… ' + p + '%'; });
+        wait.remove();
+        billReview(parseBill(text), resize(img, 1400, 0.6), text);
+      } catch (e) { wait.remove(); toast(e.message || 'Could not read the bill', null, true); }
+    });
+    document.body.append(file);
+    file.click();
+  }
+
+  function billReview(bill, photo, rawText) {
+    const today = new Date(); const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    const lines = bill.lines.map(l => { const m = matchLine(l); return Object.assign({}, l, { id: m.id, sure: m.sure, use: !!m.id }); });
+    const billAmt = bill.subtotal !== null ? bill.subtotal : (bill.total !== null ? round2(bill.total - bill.tax) : null);
+    const date = h('input', { type: 'date', value: bill.date || iso });
+    const supplier = h('input', { type: 'text', value: bill.supplier, placeholder: 'Supplier, e.g. Home Depot' });
+    const billIn = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', value: billAmt === null ? '' : billAmt.toFixed(2) });
+    const sum = h('div', { class: 'billsum' });
+    const box = h('div');
+    const saveBtn = h('button', { class: 'btn' });
+    const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const totals = () => {
+      const used = lines.filter(l => l.use && l.id && l.qty > 0);
+      const t = round2(used.reduce((a, l) => a + l.qty * l.price, 0));
+      const pcs = used.reduce((a, l) => a + l.qty, 0);
+      return { used, t, pcs };
+    };
+    const drawSum = () => {
+      const { used, t, pcs } = totals();
+      const b = billIn.value === '' ? null : +billIn.value;
+      const allBill = round2(lines.reduce((a, l) => a + l.qty * l.price, 0));
+      const skipped = lines.filter(l => !(l.use && l.id)).length;
+      sum.innerHTML = '';
+      sum.append(h('div', null, 'Adding ', h('b', null, used.length + ' items'), ' (' + pcs + ' pieces) worth ', h('b', null, '$' + t.toFixed(2))));
+      if (skipped) sum.append(h('div', { class: 'sub' }, skipped + ' line(s) not added (no product picked or unticked): $' + round2(allBill - t).toFixed(2)));
+      if (b === null) sum.append(h('div', { class: 'warn' }, 'The bill total was not read. Type the bill subtotal (before tax) above to check.'));
+      else if (Math.abs(allBill - b) <= 0.05) sum.append(h('div', { class: 'ok' }, '✓ All lines add up to the bill: $' + allBill.toFixed(2)));
+      else sum.append(h('div', { class: 'warn' }, '⚠ Lines add up to $' + allBill.toFixed(2) + ' but the bill says $' + b.toFixed(2) + '. Check the quantities and prices.'));
+      saveBtn.textContent = 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
+      saveBtn.disabled = !used.length;
+    };
+    const drawLines = () => {
+      box.innerHTML = '';
+      if (!lines.length) box.append(h('div', { class: 'empty' }, "No item lines could be read. Add them by hand below, or take a clearer, straight photo."));
+      lines.forEach((l, i) => {
+        const it = l.id ? byId(l.id) : null;
+        const use = h('input', { type: 'checkbox', class: 'otick', checked: l.use, onchange: e => { l.use = e.target.checked; drawSum(); } });
+        const prod = h('button', { class: 'bprod' + (it ? (l.sure ? '' : ' guess') : ' none'), onclick: () => pickOne('Which product is this?', id => { l.id = id; l.sure = true; l.use = true; drawLines(); drawSum(); }) },
+          it ? label(it) + (l.sure ? '' : '  (check)') : 'Pick product…');
+        const qty = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
+        const price = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: l.price.toFixed(2) });
+        const lt = h('span', { class: 'lt' }, '$' + (l.qty * l.price).toFixed(2));
+        qty.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+qty.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
+        price.addEventListener('input', () => { l.price = Math.max(0, round2(+price.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
+        box.append(h('div', { class: 'bline' },
+          h('div', { class: 'btop' }, use, h('div', { class: 'info' }, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
+            h('button', { class: 'x', 'aria-label': 'Remove line', onclick: () => { lines.splice(i, 1); drawLines(); drawSum(); } }, '×')),
+          h('div', { class: 'bnums' }, h('label', null, 'Qty', qty), h('label', null, 'Price each $', price), lt)));
+      });
+    };
+    saveBtn.addEventListener('click', async () => {
+      const { used, t } = totals();
+      const b = billIn.value === '' ? null : +billIn.value;
+      const allBill = round2(lines.reduce((a, l) => a + l.qty * l.price, 0));
+      if ((b === null || Math.abs(allBill - b) > 0.05) && !confirm('The lines do not match the bill total. Add them to stock anyway?')) return;
+      saveBtn.disabled = true; saveBtn.textContent = 'Adding…';
+      try {
+        const j = await api('bill', { nonce, date: date.value, supplier: supplier.value.trim(), billTotal: b, linesTotal: t, photo,
+          lines: used.map(l => ({ id: l.id, qty: l.qty, price: l.price, text: l.text, key: billKey(l) })) });
+        shade.remove();
+        await load(); render();
+        toast(j.added + ' items added to stock and saved in Purchases');
+      } catch (e) { toast(e.message, null, true); drawSum(); }
+    });
+    billIn.addEventListener('input', drawSum);
+    const shade = h('div', { class: 'shade full' },
+      h('div', { class: 'sheet billsheet' },
+        h('h2', null, 'Check the bill'),
+        h('p', { class: 'note' }, 'Nothing changes until you tap Add. Fix any line that was read wrong.'),
+        h('div', { class: 'field' }, h('span', null, 'Date'), date),
+        h('div', { class: 'field' }, h('span', null, 'Supplier'), supplier),
+        h('div', { class: 'field' }, h('span', null, 'Bill subtotal (before tax) $'), billIn),
+        sum, box,
+        h('button', { class: 'btn light', onclick: () => pickOne('Add a line', id => { const it = byId(id); lines.push({ text: '', sku: '', qty: 1, price: it.price || 0, id, sure: true, use: true }); drawLines(); drawSum(); }) }, '+ Add a line by hand'),
+        h('details', { class: 'raw' }, h('summary', null, 'Show the text that was read'), h('pre', null, rawText)),
+        h('div', { class: 'stick' }, saveBtn, h('button', { class: 'btn light', onclick: () => { if (confirm('Close without adding anything?')) shade.remove(); } }, 'Cancel'))));
+    document.body.append(shade);
+    drawLines(); drawSum();
+  }
+
+  function adminBills() {
+    const wrap = h('div');
+    wrap.append(h('button', { class: 'btn', style: 'margin:0 0 10px', onclick: scanBill }, '📷 Scan a supplier bill'),
+      h('p', { class: 'note' }, 'Take a straight, well-lit photo. You check every line before anything is added. Each bill is kept in the sheet tab "Purchases".'));
+    const list = h('div', null, h('div', { class: 'sub' }, 'Loading past bills…'));
+    wrap.append(list);
+    api('purchases').then(j => {
+      list.innerHTML = '';
+      if (!j.bills.length) { list.append(h('div', { class: 'empty' }, 'No bills added yet.')); return; }
+      for (const b of j.bills) {
+        list.append(h('div', { class: 'card' }, h('h3', null, b.date + ' · ' + (b.supplier || 'Supplier')),
+          h('div', { class: 'sub' }, b.items.length + ' items · $' + b.total.toFixed(2)),
+          h('details', null, h('summary', { class: 'sub' }, 'Show items'), h('div', { class: 'sub' }, b.items.map(x => h('div', null, x.name + ' × ' + x.qty + (x.price !== null ? ' @ $' + x.price.toFixed(2) : ''))))),
+          b.photo ? h('a', { class: 'smallbtn', href: '/van/photo.php?b=' + encodeURIComponent(b.photo), target: '_blank', style: 'display:inline-block;margin-top:6px;text-decoration:none' }, 'View bill photo') : ''));
+      }
+    }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'err' }, e.message)); });
+    return wrap;
+  }
+
   // ---------- bottom bar ----------
   function bar() {
-    const low = S.items.filter(isLow).length;
     return h('nav', { class: 'bar' },
       h('button', { onclick: () => { S.setup = null; go(S.view === 'setups' ? 'list' : 'setups'); } }, S.view === 'setups' ? 'Stock' : 'Setups'),
-      h('button', { class: 'main', onclick: () => { if (S.view === 'order') go('list'); else openOrder(orderFromStock()); } }, S.view === 'order' ? 'Back to stock' : 'Order list' + (low ? ' (' + low + ')' : '')),
+      h('button', { class: 'main', onclick: () => go(S.view === 'order' ? 'list' : 'order') }, S.view === 'order' ? 'Back to stock' : 'Order list' + (S.order.length ? ' (' + S.order.length + ')' : '')),
       h('button', { onclick: () => { S.editSetup = null; go(S.view === 'admin' ? 'list' : 'admin'); } }, S.view === 'admin' ? 'Stock' : 'Admin'));
   }
 
   // ---------- start ----------
   async function start() {
+    loadOrder();
     try {
       const st = await api('status');
       if (!st.in) { S.view = 'login'; return render(); }

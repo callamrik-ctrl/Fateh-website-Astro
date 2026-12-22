@@ -2,12 +2,12 @@
 // Van stock app (Sprinter). Phone-first page; data lives in the "Van Stock - Sprinter" Google Sheet.
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
-$v = '4';
+$v = '5';
 ?><!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1c3a73">
 <meta name="apple-mobile-web-app-capable" content="yes">

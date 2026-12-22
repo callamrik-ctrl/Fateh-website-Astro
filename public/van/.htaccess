@@ -1,0 +1,4 @@
+# Van stock app: never show anything in this folder in Google or other search engines.
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>

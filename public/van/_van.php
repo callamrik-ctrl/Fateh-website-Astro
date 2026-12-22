@@ -312,3 +312,127 @@ function van_mark_photo(string $key): void {
   foreach (van_load()['items'] as $it) if (van_photo_key($it['cat'], $it['fit']) === $key) $data[] = ['range' => van_q(VAN_TAB) . '!D' . $it['row'], 'values' => [['Photo added']]];
   van_write_ranges($data);
 }
+
+// ---------------- Supplier bills ----------------
+const VAN_PURCHASES = 'Purchases';
+const VAN_PURCHASE_HEAD = ['Date', 'Supplier', 'Bill', 'Item', 'Item ID', 'Qty', 'Price each', 'Line total', 'As read on the bill', 'Added at', 'Photo'];
+
+function van_bill_dir(): ?string {
+  $d = van_dir();
+  if (!$d) return null;
+  $p = "$d/van-bills";
+  if (!is_dir($p)) @mkdir($p, 0700, true);
+  return is_dir($p) ? $p : null;
+}
+function van_text(string $t, int $max): string {
+  $t = mb_substr(trim(preg_replace('/\s+/', ' ', $t)), 0, $max);
+  return preg_match('/^[=+\-@]/', $t) ? "'" . $t : $t;
+}
+
+/** Makes the "Purchases" tab the first time a bill is added. */
+function van_ensure_purchases_tab(): void {
+  $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties.title']));
+  foreach ($r['sheets'] ?? [] as $s) if (($s['properties']['title'] ?? '') === VAN_PURCHASES) return;
+  bk_api('POST', van_url(':batchUpdate'), ['requests' => [['addSheet' => ['properties' => ['title' => VAN_PURCHASES, 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
+  van_write_ranges([['range' => van_q(VAN_PURCHASES) . '!A1:K1', 'values' => [VAN_PURCHASE_HEAD]]]);
+}
+
+/**
+ * Adds a confirmed bill: stock goes up by each qty, price is set to the bill's price, the item is turned On,
+ * and every line is written to the "Purchases" tab. A bill (nonce) is only ever added once.
+ */
+function van_add_bill(array $in): array {
+  $nonce = preg_replace('/[^a-z0-9]/', '', (string) ($in['nonce'] ?? ''));
+  if (strlen($nonce) < 8) throw new RuntimeException('Bad request');
+  $done = van_read('van-bill-done.json');
+  if (isset($done[$nonce])) throw new RuntimeException('This bill was already added.');
+
+  $date = (string) ($in['date'] ?? '');
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = date('Y-m-d');
+  $supplier = van_text((string) ($in['supplier'] ?? ''), 60);
+
+  $items = [];
+  foreach (van_load()['items'] as $it) $items[$it['id']] = $it;
+  $add = [];   // id => [qty, price, texts]
+  foreach (array_slice((array) ($in['lines'] ?? []), 0, 200) as $l) {
+    $id = (string) ($l['id'] ?? '');
+    if (!isset($items[$id])) continue;
+    $q = (int) round((float) ($l['qty'] ?? 0));
+    if ($q < 1 || $q > 10000) continue;
+    $p = $l['price'] ?? null;
+    $p = ($p === null || $p === '' || !is_numeric($p) || $p < 0 || $p > 100000) ? null : round((float) $p, 2);
+    if (!isset($add[$id])) $add[$id] = ['qty' => 0, 'price' => null, 'lines' => []];
+    $add[$id]['qty'] += $q;
+    if ($p !== null) $add[$id]['price'] = $p;
+    $add[$id]['lines'][] = ['qty' => $q, 'price' => $p, 'text' => van_text((string) ($l['text'] ?? ''), 100), 'key' => mb_substr(trim((string) ($l['key'] ?? '')), 0, 60)];
+  }
+  if (!$add) throw new RuntimeException('No items to add');
+
+  $bill = 'B' . date('ymd-His');
+  $photo = '';
+  $raw = (string) ($in['photo'] ?? '');
+  if (preg_match('#^data:image/jpeg;base64,#', $raw) && ($dir = van_bill_dir())) {
+    $bytes = base64_decode(substr($raw, 23), true);
+    $info = $bytes !== false && strlen($bytes) <= 4 * 1024 * 1024 ? @getimagesizefromstring($bytes) : false;
+    if ($info && $info[2] === IMAGETYPE_JPEG) { file_put_contents("$dir/$bill.jpg", $bytes, LOCK_EX); @chmod("$dir/$bill.jpg", 0600); $photo = $bill; }
+  }
+
+  $data = []; $log = []; $now = date('Y-m-d H:i');
+  foreach ($add as $id => $a) {
+    $it = $items[$id];
+    $row = $it['row'];
+    $newCur = (int) ($it['cur'] ?? 0) + $a['qty'];
+    if (bk_mock()) {
+      $d = van_mock_get(); $d['items'][$row - 2][VC_CUR] = $newCur; $d['items'][$row - 2][VC_ON] = true;
+      if ($a['price'] !== null) $d['items'][$row - 2][VC_PRICE] = $a['price'];
+      van_mock_put($d);
+    } else {
+      $data[] = ['range' => van_q(VAN_TAB) . "!F$row", 'values' => [[$newCur]]];
+      $data[] = ['range' => van_q(VAN_TAB) . "!L$row", 'values' => [[true]]];
+      if ($a['price'] !== null) $data[] = ['range' => van_q(VAN_TAB) . "!M$row", 'values' => [[$a['price']]]];
+    }
+    $mat = in_array($it['cat'], ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'], true) ? $it['cat'] : '';
+    $name = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']])));
+    foreach ($a['lines'] as $l) $log[] = [$date, $supplier, $bill, $name, $id, $l['qty'], $l['price'] ?? '', $l['price'] === null ? '' : round($l['qty'] * $l['price'], 2), $l['text'], $now, $photo];
+  }
+  if (bk_mock()) { $d = van_mock_get(); $d['purchases'] = array_merge($d['purchases'] ?? [], $log); van_mock_put($d); }
+  else {
+    van_write_ranges($data);
+    van_ensure_purchases_tab();
+    bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_PURCHASES) . '!A1:K1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $log]);
+  }
+
+  // Remember which product each bill line was, so the next bill from the same supplier matches by itself.
+  $map = van_read('van-bill-map.json');
+  foreach ($add as $id => $a) foreach ($a['lines'] as $l) if ($l['key'] !== '') $map[$l['key']] = $id;
+  if (count($map) > 3000) $map = array_slice($map, -3000, null, true);
+  van_write('van-bill-map.json', $map);
+  $done[$nonce] = time();
+  $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
+  van_write('van-bill-done.json', $done);
+  return ['added' => count($add), 'bill' => $bill];
+}
+
+/** Past bills from the "Purchases" tab, newest first. */
+function van_purchases(): array {
+  if (bk_mock()) $rows = van_mock_get()['purchases'] ?? [];
+  else {
+    try {
+      $r = bk_api('GET', van_url('/values/' . rawurlencode(van_q(VAN_PURCHASES) . '!A2:K'), ['valueRenderOption' => 'UNFORMATTED_VALUE']));
+      $rows = $r['values'] ?? [];
+    } catch (Throwable $e) { if (stripos($e->getMessage(), 'Unable to parse range') !== false) return []; throw $e; }
+  }
+  $bills = [];
+  foreach ($rows as $r) {
+    $b = (string) ($r[2] ?? '');
+    if ($b === '') continue;
+    if (!isset($bills[$b])) $bills[$b] = ['bill' => $b, 'date' => (string) ($r[0] ?? ''), 'supplier' => (string) ($r[1] ?? ''), 'total' => 0.0, 'items' => [], 'photo' => (string) ($r[10] ?? '')];
+    $price = is_numeric($r[6] ?? '') ? (float) $r[6] : null;
+    $bills[$b]['items'][] = ['name' => (string) ($r[3] ?? ''), 'qty' => (int) ($r[5] ?? 0), 'price' => $price];
+    $bills[$b]['total'] += is_numeric($r[7] ?? '') ? (float) $r[7] : 0;
+  }
+  $bills = array_values($bills);
+  foreach ($bills as &$b) $b['total'] = round($b['total'], 2);
+  usort($bills, fn($a, $b) => strcmp($b['bill'], $a['bill']));
+  return array_slice($bills, 0, 60);
+}
