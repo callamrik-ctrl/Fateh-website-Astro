@@ -192,7 +192,37 @@ function van_photo_key(string $cat, string $fit): string {
 }
 function van_has_photo(string $key): bool {
   $d = van_photo_dir();
-  return $d && is_readable("$d/$key-t.jpg");
+  return $d && (is_readable("$d/$key-t.webp") || is_readable("$d/$key-t.jpg"));
+}
+/** Path of a saved photo (WebP first, older ones are JPG), or '' */
+function van_photo_file(string $dir, string $name): string {
+  foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$name.$ext")) return "$dir/$name.$ext";
+  return '';
+}
+/**
+ * Saves a product photo on our own server under our own name (product key), as a small WebP.
+ * The picture is decoded and drawn again, so nothing of the source (file name, address, camera or
+ * site details in the metadata) is kept. Without GD on the server the (already redrawn) JPEG is kept.
+ */
+function van_save_photo(string $dir, string $name, string $bytes): void {
+  $out = ''; $ext = 'jpg';
+  if (function_exists('imagecreatefromstring') && function_exists('imagewebp')) {
+    $im = @imagecreatefromstring($bytes);
+    if ($im) {
+      $w = imagesx($im); $h = imagesy($im);
+      $c = imagecreatetruecolor($w, $h);
+      imagefill($c, 0, 0, imagecolorallocate($c, 255, 255, 255));
+      imagecopy($c, $im, 0, 0, 0, 0, $w, $h);
+      ob_start(); imagewebp($c, null, 78); $out = (string) ob_get_clean();
+      imagedestroy($im); imagedestroy($c);
+      if ($out !== '') $ext = 'webp';
+    }
+  }
+  if ($out === '') $out = $bytes;
+  file_put_contents("$dir/$name.$ext", $out, LOCK_EX);
+  @chmod("$dir/$name.$ext", 0600);
+  $other = $ext === 'webp' ? 'jpg' : 'webp';
+  if (is_file("$dir/$name.$other")) @unlink("$dir/$name.$other");   // the newest photo wins
 }
 
 /** Everything the app needs, read fresh from the sheet. Rows with no ID get one. */
@@ -301,7 +331,7 @@ function van_update_items(array $ids, array $f): array {
     $it = $byId[$id];
     $old = van_photo_key($it['cat'], $it['fit']); $new = van_photo_key($clean['cat'] ?? $it['cat'], $clean['fit'] ?? $it['fit']);
     $dir = van_photo_dir();
-    if ($dir && $old !== $new && van_has_photo($old) && !van_has_photo($new)) foreach (['t', 'f'] as $sx) if (is_readable("$dir/$old-$sx.jpg")) { @copy("$dir/$old-$sx.jpg", "$dir/$new-$sx.jpg"); @chmod("$dir/$new-$sx.jpg", 0600); }
+    if ($dir && $old !== $new && van_has_photo($old) && !van_has_photo($new)) foreach (['t', 'f'] as $sx) foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$old-$sx.$ext")) { @copy("$dir/$old-$sx.$ext", "$dir/$new-$sx.$ext"); @chmod("$dir/$new-$sx.$ext", 0600); }
   }
   // His wish (Dec 23): giving a product a minimum puts it on the Van check list.
   if (isset($clean['min']) && is_int($clean['min']) && $clean['min'] > 0) return van_check_add($found);
@@ -659,4 +689,45 @@ function van_jobs(): array {
   $jobs = array_values($jobs);
   usort($jobs, fn($a, $b) => strcmp($b['job'], $a['job']));
   return array_slice($jobs, 0, 100);
+}
+
+// ---------------- Photo dragged from a web page (Chrome sends its address, not a file) ----------------
+/** True when every address the host name points to is a public internet address. */
+function van_public_host(string $host): bool {
+  if (bk_mock() && $host === '127.0.0.1') return true;   // local testing only (BOOKING_MOCK is never set on the live site)
+  if ($host === '' || preg_match('/^(localhost|.*\.local|.*\.internal)$/i', $host)) return false;
+  $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+  if (!$ips) return false;
+  foreach ($ips as $ip) if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return false;
+  return true;
+}
+
+/** Downloads one picture (up to 8 MB) from a public web address and returns it as a data URL. */
+function van_fetch_image(string $url): string {
+  $max = 8 * 1024 * 1024;
+  for ($hop = 0; $hop < 4; $hop++) {
+    $p = parse_url($url);
+    if (!$p || !in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || !van_public_host((string) ($p['host'] ?? ''))) throw new RuntimeException("That picture's address can't be used. Save the photo to the computer and drag the file.");
+    $body = ''; $too = false;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+      CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HEADER => false,
+      CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+      CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+      CURLOPT_HTTPHEADER => ['Accept: image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8'],
+      CURLOPT_WRITEFUNCTION => function ($c, $chunk) use (&$body, &$too, $max) { $body .= $chunk; if (strlen($body) > $max) { $too = true; return 0; } return strlen($chunk); },
+    ]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $next = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+    curl_close($ch);
+    if ($too) throw new RuntimeException('That picture is too big (over 8 MB).');
+    if ($code >= 300 && $code < 400 && $next !== '') { $url = $next; continue; }
+    if ($code !== 200 || $body === '') throw new RuntimeException("The picture didn't download from that site. Save it to the computer and drag the file.");
+    $info = @getimagesizefromstring($body);
+    $mime = $info['mime'] ?? '';
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp'], true)) throw new RuntimeException("That isn't a photo the page can read (JPG, PNG or WebP).");
+    return 'data:' . $mime . ';base64,' . base64_encode($body);
+  }
+  throw new RuntimeException('Too many redirects for that picture.');
 }

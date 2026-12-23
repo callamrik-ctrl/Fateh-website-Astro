@@ -58,19 +58,23 @@ try {
     van_log('setups saved');
     bk_json(['ok' => true]);
   }
+  if ($a === 'imgfetch' && $post) {
+    $url = trim((string) ($in['url'] ?? ''));
+    if ($url === '' || strlen($url) > 2000) bk_json(['ok' => false, 'error' => 'No picture address'], 400);
+    bk_json(['ok' => true, 'data' => van_fetch_image($url)]);
+  }
   if ($a === 'photo' && $post) {
     $key = preg_replace('/[^a-z0-9-]/', '', (string) ($in['key'] ?? ''));
     $dir = van_photo_dir();
     if ($key === '' || strlen($key) > 120 || !$dir) bk_json(['ok' => false, 'error' => 'Photo not saved'], 400);
     foreach (['t' => 'thumb', 'f' => 'full'] as $suffix => $field) {
       $raw = (string) ($in[$field] ?? '');
-      if (!preg_match('#^data:image/jpeg;base64,#', $raw)) bk_json(['ok' => false, 'error' => 'Photo must be JPEG'], 400);
-      $bytes = base64_decode(substr($raw, 23), true);
+      if (!preg_match('#^data:image/(jpeg|webp);base64,#', $raw, $m)) bk_json(['ok' => false, 'error' => 'Photo must be JPEG or WebP'], 400);
+      $bytes = base64_decode(substr($raw, strlen($m[0])), true);
       if ($bytes === false || strlen($bytes) > 3 * 1024 * 1024) bk_json(['ok' => false, 'error' => 'Photo too big'], 400);
       $info = @getimagesizefromstring($bytes);
-      if (!$info || $info[2] !== IMAGETYPE_JPEG) bk_json(['ok' => false, 'error' => 'Not a photo'], 400);
-      file_put_contents("$dir/$key-$suffix.jpg", $bytes, LOCK_EX);
-      @chmod("$dir/$key-$suffix.jpg", 0600);
+      if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) bk_json(['ok' => false, 'error' => 'Not a photo'], 400);
+      van_save_photo($dir, "$key-$suffix", $bytes);
     }
     try { van_mark_photo($key); } catch (Throwable $e) { van_log('photo mark failed: ' . $e->getMessage()); }
     van_log("photo $key");

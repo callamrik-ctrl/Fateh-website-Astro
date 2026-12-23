@@ -274,22 +274,44 @@
   }
   // Computer: drag a photo file onto a product (its row, its picture or the photo box) to save it
   function dropPhoto(el, it, after) {
-    const has = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-    el.addEventListener('dragover', e => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); el.classList.add('dropon'); });
-    el.addEventListener('dragleave', () => el.classList.remove('dropon'));
+    // A file from the computer, or a picture dragged from another browser window (that comes as its web address)
+    const has = e => { const t = [...((e.dataTransfer && e.dataTransfer.types) || [])]; return t.includes('Files') || t.includes('text/uri-list') || t.includes('text/html'); };
+    el.addEventListener('dragenter', e => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); el.classList.add('dropon'); });
+    el.addEventListener('dragover', e => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('dropon'); });
+    el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('dropon'); });
     el.addEventListener('drop', async e => {
       if (!has(e)) return;
       e.preventDefault(); e.stopPropagation(); el.classList.remove('dropon');
-      const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type));
-      if (!f) return toast('Drop a photo file (JPG or PNG)', null, true);
+      document.querySelectorAll('.dropon').forEach(x => x.classList.remove('dropon'));
+      const dt = e.dataTransfer;
+      let f = [...(dt.files || [])].find(x => /^image\//.test(x.type) || /\.(jpe?g|jfif|png|webp|gif|bmp|avif)$/i.test(x.name));
+      const url = f ? '' : droppedImageUrl(dt);
+      if (!f && !url) return toast('Drop a photo (JPG, PNG or WebP)', null, true);
       toast('Saving photo…');
       try {
+        if (!f) f = await imageFromUrl(url);
         await uploadPhoto(it, f);
         document.querySelectorAll('.thumb[data-pid="' + it.id + '"]').forEach(x => { x.innerHTML = ''; x.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")'; });
         if (after) after(); else if (!document.querySelector('.shade, .bigphoto')) render();
         toast('Photo saved for ' + label(it));
       } catch (err) { toast(err.message, null, true); }
     });
+  }
+  // The picture's address from a drag out of a web page
+  function droppedImageUrl(dt) {
+    const html = dt.getData('text/html') || '';
+    const m = html.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
+    let u = m ? m[1].replace(/&amp;/g, '&') : '';
+    if (!u) u = (dt.getData('text/uri-list') || '').split(/\r?\n/).find(l => l && l[0] !== '#') || '';
+    if (!u) u = (dt.getData('text/plain') || '').trim();
+    // Google Images and similar wrap the real picture address in their own link
+    try { const p = new URL(u, location.href); const inner = p.searchParams.get('imgurl') || p.searchParams.get('mediaurl'); if (inner) u = inner; } catch (e) {}
+    return /^(https?:|data:image\/)/i.test(u) ? u : '';
+  }
+  async function imageFromUrl(u) {
+    if (/^data:image\//i.test(u)) return await (await fetch(u)).blob();
+    const j = await api('imgfetch', { url: u });   // the website downloads it (the browser is not allowed to)
+    return await (await fetch(j.data)).blob();
   }
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => e.preventDefault());
@@ -547,7 +569,7 @@
   }
   function fileToImage(f) {
     const url = URL.createObjectURL(f);
-    return new Promise((ok, bad) => { const i = new Image(); i.onload = () => { ok(i); URL.revokeObjectURL(url); }; i.onerror = () => bad(new Error("Couldn't read that photo")); i.src = url; });
+    return new Promise((ok, bad) => { const i = new Image(); i.onload = () => { ok(i); URL.revokeObjectURL(url); }; i.onerror = () => bad(new Error("Couldn't read that photo. Use a JPG or PNG.")); i.src = url; });
   }
   async function uploadPhoto(it, f) {
     const img = await fileToImage(f);

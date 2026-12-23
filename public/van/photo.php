@@ -13,9 +13,9 @@ if (isset($_GET['b'])) {   // a supplier bill photo
 $key = preg_replace('/[^a-z0-9-]/', '', (string) ($_GET['k'] ?? ''));
 $s = ($_GET['s'] ?? 't') === 'f' ? 'f' : 't';
 $dir = van_photo_dir();
-$f = $dir ? "$dir/$key-$s.jpg" : '';
-if ($key === '' || !$f || !is_readable($f)) { http_response_code(404); exit; }
-header('Content-Type: image/jpeg');
+$f = ($dir && $key !== '') ? van_photo_file($dir, "$key-$s") : '';
+if ($f === '') { http_response_code(404); exit; }
+header('Content-Type: ' . (substr($f, -5) === '.webp' ? 'image/webp' : 'image/jpeg'));
 header('Cache-Control: private, max-age=300');
 header('X-Robots-Tag: noindex, nofollow');
 readfile($f);
