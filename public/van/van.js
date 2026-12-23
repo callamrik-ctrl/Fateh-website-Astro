@@ -1,7 +1,7 @@
 // Van stock app. Talks to /van/api.php; the Google Sheet is the store.
 (function () {
   'use strict';
-  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: [], setup: null, openEdit: null, adminTab: 'products', editSetup: null, photoV: Date.now(), billMap: {}, openCats: new Set(), openSizes: new Set() };
+  const S = { items: [], setups: [], view: 'list', q: '', showOff: false, cat: 'All', order: [], setup: null, openEdit: null, adminTab: 'products', editSetup: null, photoV: Date.now(), billMap: {}, openCats: new Set(), openSizes: new Set(), dom: 'plumb', size: '', sel: null };
   const app = document.getElementById('app');
 
   // ---------- helpers ----------
@@ -59,14 +59,17 @@
     S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {}; S.check = j.check || [];
   }
   const pending = {};
+  const lastEdit = {};
   function saveField(it, field, value, before) {
     const prev = it[field];
     it[field] = value;
-    if (field === 'cur' && value > 0) it.on = true;   // stock in the van turns a product On
+    if ((field === 'cur' || field === 'sto') && value > 0) it.on = true;   // stock in the van or garage turns a product On
+    lastEdit[it.id] = Date.now();
     clearTimeout(pending[it.id + field]);
     pending[it.id + field] = setTimeout(async () => {
       try {
-        await api('update', { id: it.id, fields: { [field]: value === null ? '' : value } });
+        const j = await api('update', { id: it.id, fields: { [field]: value === null ? '' : value } });
+        if (j.checkAdded && j.checkAdded.length) { S.check.push(...j.checkAdded); toast(label(it) + ' added to Van check'); }
         markSaved(it.id);
         if (before !== undefined) toast('Saved', () => { saveField(it, field, before); render(); });
       } catch (e) { it[field] = prev; toast(e.message, null, true); render(); }
@@ -83,6 +86,7 @@
     app.innerHTML = '';
     if (S.view === 'login') return app.append(loginView());
     if (S.view === 'list') app.append(listView());
+    if (S.view === 'garage') app.append(listView(true));
     if (S.view === 'order') app.append(orderView());
     if (S.view === 'setups') app.append(setupsView());
     if (S.view === 'admin') app.append(adminView());
@@ -149,67 +153,116 @@
     });
   }
 
-  function listView() {
+  // ---------- Plumbing | Electrical, sizes, storage ----------
+  const ELEC_CATS = new Set(['Electrical', 'Wire', 'Boxes', 'Devices', 'Breakers', 'Connectors', 'Lighting']);
+  const isElec = it => ELEC_CATS.has(it.cat);
+  const inDom = it => (S.dom === 'elec') === isElec(it);
+  const stoOf = it => (it.sto === null || it.sto === undefined) ? 0 : it.sto;
+  const simpleSize = s => s && !/×|x\d/i.test(s) && sizeNums(s).length === 1;
+
+  function listView(garage) {
     const frag = document.createDocumentFragment();
-    const cats = ['All', ...new Set(S.items.filter(it => it.on || S.showOff).map(it => it.cat))];
+    const shown = it => inDom(it) && (garage ? stoOf(it) > 0 : (it.on || S.showOff));
+    const cats = ['All', ...new Set(S.items.filter(shown).map(it => it.cat))];
     if (!cats.includes(S.cat)) S.cat = 'All';
-    const search = searchBox('Search all products: 2 90, pex tee…', () => drawRows());
+    const sizes = [...new Set(S.items.filter(it => shown(it) && simpleSize(it.size)).map(it => it.size))].sort((a, b) => sizeNums(a)[0] - sizeNums(b)[0]);
+    if (S.size && !sizes.includes(S.size)) S.size = '';
+    const search = searchBox(garage ? 'Search garage storage…' : 'Search all products: 2 90, pex tee…', () => drawRows());
     const off = h('input', { type: 'checkbox', checked: S.showOff, onchange: e => { S.showOff = e.target.checked; render(); } });
-    const lowCount = S.items.filter(isLow).length;
-    const header = h('div', { class: 'top' },
-      h('h1', null, 'Van Stock', h('span', { class: 'hright' }, h('small', null, lowCount ? lowCount + ' below required' : ''), gearBtn())),
+    const lowCount = S.items.filter(it => inDom(it) && isLow(it)).length;
+    const domBtn = (d, txt) => h('button', { class: S.dom === d ? 'on' : '', onclick: () => { if (S.dom === d) return; S.dom = d; S.cat = 'All'; S.size = ''; S.sel = null; render(); } }, txt);
+    const selBtn = h('button', { class: 'selbtn' + (S.sel ? ' on' : ''), onclick: () => { S.sel = S.sel ? null : new Set(); render(); } }, S.sel ? 'Cancel select' : 'Select');
+    const header = h('div', { class: 'top' + (garage ? ' garage' : '') },
+      h('h1', null, garage ? 'Garage storage' : 'Van Stock', h('span', { class: 'hright' }, h('small', null, !garage && lowCount ? lowCount + ' below required' : ''), gearBtn())),
+      h('div', { class: 'dom' }, domBtn('plumb', 'Plumbing'), domBtn('elec', 'Electrical')),
       search,
-      h('div', { class: 'opts' }, h('label', null, off, 'Include Off products'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
-      h('button', { class: 'checkbtn', onclick: () => { S.q = ''; go('check'); } }, '✓ Van check (minimum list)'),
+      garage ? h('div', { class: 'opts' }, h('span', null, 'Only products with pieces in the garage.'), selBtn)
+        : h('div', { class: 'opts' }, h('label', null, off, 'Include Off'), selBtn, h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
+      garage ? '' : h('button', { class: 'checkbtn', onclick: () => { S.q = ''; go('check'); } }, '✓ Van check (minimum list)'),
+      sizes.length ? h('div', { class: 'chips sizes' }, h('button', { class: 'chip' + (!S.size ? ' on' : ''), onclick: () => { S.size = ''; render(); } }, 'All sizes'),
+        sizes.map(z => h('button', { class: 'chip' + (S.size === z ? ' on' : ''), onclick: () => { S.size = S.size === z ? '' : z; render(); } }, z.replace('1-1/2"', '1½"').replace('1-1/4"', '1¼"')))) : '',
       h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))));
     const main = h('main');
     function drawRows() {
       main.innerHTML = '';
-      const list = S.items.filter(it => (it.on || S.showOff) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat));
-      if (S.q.trim()) {   // searching: plain list, then matching Off products, then "add new"
+      const list = S.items.filter(it => shown(it) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat) && (!S.size || it.size === S.size));
+      if (S.q.trim() || S.size) {
+        // searching or one size picked: plain list by type (fast counting)
         let last = '';
-        for (const it of list) {
-          if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; }
-          main.append(itemRow(it));
-        }
+        for (const it of list) { if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; } main.append(itemRow(it, garage)); }
+        if (garage || !S.q.trim()) { if (!list.length) main.append(h('div', { class: 'empty' }, 'Nothing here.')); return; }
         const offHits = S.showOff ? [] : S.items.filter(it => !it.on && matches(it, S.q)).slice(0, 40);
-        if (offHits.length) {
-          main.append(h('div', { class: 'cathead' }, 'Off products (tap Turn On, or swipe right)'));
-          offHits.forEach(it => main.append(itemRow(it)));
-        }
+        if (offHits.length) { main.append(h('div', { class: 'cathead' }, 'Off products (tap Turn On, or swipe right)')); offHits.forEach(it => main.append(itemRow(it))); }
         if (!list.length && !offHits.length) main.append(h('div', { class: 'empty' }, 'Not in the list.'));
-        main.append(h('div', { style: 'padding:10px 12px' }, h('button', { class: 'btn light', onclick: () => addSheet({ fit: S.q.trim() }) }, '+ Add "' + S.q.trim() + '" as a new product')));
+        main.append(h('div', { style: 'padding:10px 12px' }, h('button', { class: 'btn light', onclick: () => addSheet({ fit: S.q.trim(), cat: S.dom === 'elec' ? 'Electrical' : undefined }) }, '+ Add "' + S.q.trim() + '" as a new product')));
         return;
       }
       if (!list.length) {
-        const onCount = S.items.filter(i => i.on).length;
-        main.append(h('div', { class: 'empty' }, onCount ? 'Nothing matches.' : 'No products are On yet. Search above to find and turn products On.'));
+        main.append(h('div', { class: 'empty' }, garage ? 'Nothing in garage storage yet. Open a product and use the Garage storage − + under the van number.'
+          : S.dom === 'elec' ? 'No electrical products are On yet. Search above to find and turn them On.'
+          : (S.items.some(i => i.on) ? 'Nothing matches.' : 'No products are On yet. Search above to find and turn products On.')));
         return;
       }
-      // not searching: folding groups, first by type (ABS, PVC...), then by size
+      // folding groups, first by type (ABS, PVC...), then by size
       const cats = [];
       for (const it of list) { let c = cats.find(x => x.name === it.cat); if (!c) cats.push(c = { name: it.cat, items: [] }); c.items.push(it); }
-      const lowTxt = arr => { const n = arr.filter(isLow).length; return n ? h('span', { class: 'glow' }, n + ' low') : ''; };
+      const lowTxt = arr => { const n = garage ? 0 : arr.filter(isLow).length; return n ? h('span', { class: 'glow' }, n + ' low') : ''; };
       for (const c of cats) {
         const open = S.cat === c.name || S.openCats.has(c.name);
         main.append(h('button', { class: 'ghead' + (open ? ' open' : ''), onclick: () => { S.openCats.has(c.name) ? S.openCats.delete(c.name) : S.openCats.add(c.name); drawRows(); } },
           h('span', { class: 'arrow' }, open ? '▾' : '▸'), c.name, h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items)));
         if (!open) continue;
-        const sizes = [];
-        for (const it of c.items) { let g = sizes.find(x => x.name === it.size); if (!g) sizes.push(g = { name: it.size, items: [] }); g.items.push(it); }
-        if (sizes.length === 1) { c.items.forEach(it => main.append(itemRow(it))); main.append(addHereRow(c.name, '')); continue; }
-        for (const g of sizes) {
+        const gs = [];
+        for (const it of c.items) { let g = gs.find(x => x.name === it.size); if (!g) gs.push(g = { name: it.size, items: [] }); g.items.push(it); }
+        if (gs.length === 1) { c.items.forEach(it => main.append(itemRow(it, garage))); if (!garage) main.append(addHereRow(c.name, '')); continue; }
+        for (const g of gs) {
           const key = c.name + '|' + g.name;
           const sOpen = S.openSizes.has(key);
           main.append(h('button', { class: 'shead' + (sOpen ? ' open' : ''), onclick: () => { S.openSizes.has(key) ? S.openSizes.delete(key) : S.openSizes.add(key); drawRows(); } },
             h('span', { class: 'arrow' }, sOpen ? '▾' : '▸'), g.name || 'Other', h('span', { class: 'gcount' }, g.items.length), lowTxt(g.items)));
-          if (sOpen) { g.items.forEach(it => main.append(itemRow(it))); main.append(addHereRow(c.name, g.name)); }
+          if (sOpen) { g.items.forEach(it => main.append(itemRow(it, garage))); if (!garage) main.append(addHereRow(c.name, g.name)); }
         }
       }
     }
     drawRows();
     frag.append(header, main);
+    if (S.sel) frag.append(bulkBar());
     return frag;
+  }
+
+  // Bulk select: tick many products, then change them together
+  function bulkBar() {
+    const n = S.sel.size;
+    const ids = () => [...S.sel];
+    const run = async (fields, msg) => {
+      if (!n) return toast('Tick some products first', null, true);
+      try {
+        const j = await api('bulk', { ids: ids(), fields });
+        ids().forEach(id => { const it = byId(id); if (it) Object.assign(it, fields); });
+        if (j.checkAdded && j.checkAdded.length) S.check.push(...j.checkAdded);
+        toast(msg); S.sel = null; render();
+      } catch (e) { toast(e.message, null, true); }
+    };
+    const numAsk = (title, cb) => {
+      const inp = h('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: '0' });
+      const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' }, h('h2', null, title), h('p', { class: 'note' }, n + ' products'), inp,
+        h('button', { class: 'btn', onclick: () => { if (inp.value === '' || +inp.value < 0) return; shade.remove(); cb(Math.round(+inp.value)); } }, 'Set for all'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+      document.body.append(shade); inp.focus();
+    };
+    const catAsk = () => {
+      const cats = [...new Set(S.items.map(i => i.cat))];
+      const sel = h('select', { style: 'width:100%;padding:10px;font-size:16px' }, cats.map(c => h('option', null, c)));
+      const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' }, h('h2', null, 'Move to group'), h('p', { class: 'note' }, n + ' products'), sel,
+        h('button', { class: 'btn', onclick: () => { shade.remove(); run({ cat: sel.value }, n + ' moved to ' + sel.value); } }, 'Move'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+      document.body.append(shade);
+    };
+    return h('div', { class: 'bulkbar' }, h('div', { class: 'bcount' }, n + ' selected'),
+      h('div', { class: 'bbtns' },
+        h('button', { onclick: () => run({ on: true }, n + ' turned On') }, 'Turn On'),
+        h('button', { onclick: () => run({ on: false }, n + ' turned Off') }, 'Turn Off'),
+        h('button', { onclick: () => numAsk('Required (minimum)', v => run({ min: v }, 'Minimum ' + v + ' set for ' + n)) }, 'Minimum'),
+        h('button', { onclick: () => { if (!n) return; const c = addToOrder(ids().map(id => { const it = byId(id); return { id, qty: Math.max(1, (it.min || 0) - stockOf(it)) }; })); toast(c + ' added to the order list'); S.sel = null; render(); } }, 'Add to order'),
+        h('button', { onclick: catAsk }, 'Move group')));
   }
 
   function thumbEl(it, size) {
@@ -218,23 +271,31 @@
     else t.append(h('span', { class: 'cam' }, '📷'), 'Add photo');
     return t;
   }
-
-  function itemRow(it) {
+  function itemRow(it, garage) {
     const sub = [];
     if (!it.on) sub.push(h('span', { class: 'badge' }, 'Off'));
-    sub.push('Need ' + fmtN(it.min));
+    if (garage) sub.push('Van ' + fmtN(it.cur));
+    else { sub.push('Need ' + fmtN(it.min)); if (stoOf(it) > 0) sub.push(h('span', { class: 'stotag' }, ' · Garage ' + stoOf(it))); }
     if (it.price !== null) sub.push(' · $' + it.price.toFixed(2));
     const inSets = S.setups.filter(s => s.items.some(x => x.id === it.id)).length;
     const stop = fn => e => { e.stopPropagation(); fn(); };
-    const row = h('div', { class: 'row' + (it.on ? '' : ' off') + (isLow(it) ? ' low' : '') },
-      thumbEl(it),
-      h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
-        h('div', { class: 'rowbtns' },
+    const selecting = !!S.sel;
+    const box = selecting ? h('input', { type: 'checkbox', class: 'otick', checked: S.sel.has(it.id), onclick: e => e.stopPropagation(), onchange: e => { e.target.checked ? S.sel.add(it.id) : S.sel.delete(it.id); refreshBulk(); } }) : '';
+    const row = h('div', { class: 'row' + (it.on ? '' : ' off') + (!garage && isLow(it) ? ' low' : '') + (selecting && S.sel.has(it.id) ? ' picked' : ''),
+      onclick: selecting ? () => { box.checked = !box.checked; box.dispatchEvent(new Event('change')); row.classList.toggle('picked', box.checked); } : null },
+      box, thumbEl(it),
+      h('div', { class: 'info tap', onclick: selecting ? null : () => itemSheet(it) },
+        h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
+        selecting ? '' : h('div', { class: 'rowbtns' },
           h('button', { class: 'setbtn' + (inSets ? ' has' : ''), onclick: stop(() => setupsFor(it)) }, 'Setups' + (inSets ? ' (' + inSets + ')' : '')),
           it.on ? '' : h('button', { class: 'setbtn onbtn', onclick: stop(() => { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); render(); }) }, 'Turn On'))),
-      h('button', { class: 'qty', 'data-q': it.id, onclick: () => qtySheet(it) }, fmtN(it.cur), h('small', null, 'in stock')));
-    addSwipe(row, it, () => setTimeout(render, 0));
+      h('button', { class: 'qty' + (garage ? ' sto' : ''), 'data-q': it.id, onclick: selecting ? null : () => garage ? itemSheet(it) : qtySheet(it) }, fmtN(garage ? it.sto : it.cur), h('small', null, garage ? 'in garage' : 'in stock')));
+    if (!selecting) addSwipe(row, it, () => setTimeout(render, 0));
     return row;
+  }
+  function refreshBulk() {
+    const old = document.querySelector('.bulkbar');
+    if (old && S.sel) old.replaceWith(bulkBar());
   }
 
   // "+ Add a product here" at the end of an open group: turn on an Off product of this group, move another one in, or add a new one
@@ -281,7 +342,31 @@
     const set = v => { v = Math.max(0, v); inp.value = v; saveField(it, 'cur', v); };
     inp.addEventListener('input', () => { if (inp.value === '' || +inp.value >= 0) saveField(it, 'cur', inp.value === '' ? null : Math.round(+inp.value)); });
     minInp.addEventListener('input', () => { if (minInp.value === '' || +minInp.value >= 0) saveField(it, 'min', minInp.value === '' ? null : Math.round(+minInp.value)); });
-    const close = () => { shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin) toast('Saved'); };
+    const stoIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.sto === null || it.sto === undefined ? '' : it.sto });
+    const moveN = h('input', { type: 'number', inputmode: 'numeric', min: '1', placeholder: '0' });
+    const moveBtn = h('button', { class: 'smallbtn' }, 'Move to van');
+    const moveBox = h('div', { class: 'moveline' }, h('span', null, 'From garage to van:'), moveN, moveBtn);
+    const drawMove = () => { moveBox.hidden = stoOf(it) < 1; };
+    const setSto = v => { v = Math.max(0, Math.round(v)); stoIn.value = v; saveField(it, 'sto', v); drawMove(); };
+    stoIn.addEventListener('input', () => { if (stoIn.value === '' || +stoIn.value >= 0) { saveField(it, 'sto', stoIn.value === '' ? null : Math.round(+stoIn.value)); drawMove(); } });
+    moveBtn.addEventListener('click', async () => {
+      const n = Math.round(+moveN.value || 0);
+      if (n < 1) return toast('Type how many to move', null, true);
+      if (n > stoOf(it)) return toast('Only ' + stoOf(it) + ' in the garage', null, true);
+      moveBtn.disabled = true;
+      const wait = 1600 - (Date.now() - (lastEdit[it.id] || 0));   // let a number just typed save first
+      if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      try {
+        const r = await api('move', { id: it.id, n });
+        it.cur = r.cur; it.sto = r.sto; it.on = true;
+        inp.value = r.cur; stoIn.value = r.sto; moveN.value = '';
+        toast(n + ' moved from the garage to the van');
+      } catch (e) { toast(e.message, null, true); }
+      moveBtn.disabled = false; drawMove();
+    });
+    drawMove();
+    const startSto = it.sto;
+    const close = () => { shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
     const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
       h('div', { class: 'sheet' },
         h('div', { class: 'dtop' }, thumbEl(it, 'big'), h('div', null, h('h2', null, label(it)), h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off')))),
@@ -289,6 +374,8 @@
         h('div', { class: 'field' }, h('span', null, 'Price at this store $'), store), cmpOut,
         h('p', { class: 'note', style: 'margin-top:12px' }, 'How many are in the van now?'),
         h('div', { class: 'stepper' }, h('button', { onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { onclick: () => set((+inp.value || 0) + 1) }, '+')),
+        h('div', { class: 'stoline' }, h('span', null, 'Garage storage'), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => setSto((+stoIn.value || 0) - 1) }, '−'), stoIn, h('button', { class: 'stp', onclick: () => setSto((+stoIn.value || 0) + 1) }, '+'))),
+        moveBox,
         h('div', { class: 'field' }, h('span', null, 'Required (minimum)'), minInp),
         h('div', { class: 'field' }, h('span', null, 'Change our supplier price $'), priceIn),
         h('div', { style: 'display:flex;gap:8px' },
@@ -433,7 +520,8 @@
     for (const l of lines) {
       if (!(l.qty > 0)) continue;
       const have = S.order.find(x => x.id === l.id);
-      if (have) { if (l.qty > have.qty) have.qty = l.qty; } else { S.order.push({ id: l.id, qty: l.qty }); n++; }
+      if (have) { if (l.qty > have.qty) have.qty = l.qty; }
+      else { const it = byId(l.id); S.order.push({ id: l.id, qty: l.qty, skip: !!(it && stoOf(it) > 0) }); n++; }
     }
     saveOrder();
     return n;
@@ -470,7 +558,7 @@
       return [x.pipe ? 1 : 0, n.length ? 0 : 1, n[0] || 0, n.length > 1 ? 1 : 0, n[1] || 0, mat < 0 ? 99 : mat];
     };
     groups.sort((a, b) => { const ra = rank(a), rb = rank(b); for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i]; return 0; });
-    const out = ['Plumbing Material List', ''];
+    const out = [lines.some(l => { const it = byId(l.id); return it && isElec(it); }) ? 'Material List' : 'Plumbing Material List', ''];
     let n = 0, pipeHead = false;
     for (const x of groups) {
       if (x.pipe && !pipeHead) { out.push('', 'Pipe'); pipeHead = true; }
@@ -481,10 +569,22 @@
 
   function orderView() {
     const frag = document.createDocumentFragment();
-    frag.append(top('Order list', h('small', null, S.order.length ? S.order.length + ' item' + (S.order.length === 1 ? '' : 's') : '')));
+    const ticked = () => S.order.filter(l => !l.skip);
+    frag.append(top('Order list', h('small', null, ticked().length ? ticked().length + ' item' + (ticked().length === 1 ? '' : 's') : '')));
     const main = h('main', { class: 'pad' });
     const ta = h('textarea');
-    const refresh = () => { ta.value = orderText(S.order); };
+    const sum = h('div', { class: 'osum' });
+    const refresh = () => {
+      ta.value = orderText(ticked());
+      const t = ticked().map(l => ({ l, it: byId(l.id) })).filter(x => x.it && x.l.qty > 0);
+      const pcs = t.reduce((a, x) => a + x.l.qty, 0);
+      const priced = t.filter(x => x.it.price !== null);
+      const cost = priced.reduce((a, x) => a + x.l.qty * x.it.price, 0);
+      const noPrice = t.filter(x => x.it.price === null);
+      sum.innerHTML = '';
+      sum.append(h('div', null, h('b', null, t.length + ' product' + (t.length === 1 ? '' : 's')), ' · ' + pcs + ' pieces · about ', h('b', null, '$' + cost.toFixed(2))));
+      if (noPrice.length) sum.append(h('div', { class: 'nop' }, 'Price not available for ' + noPrice.length + ': ' + noPrice.slice(0, 4).map(x => label(x.it)).join(', ') + (noPrice.length > 4 ? '…' : '')));
+    };
     const low = lowStockLines().filter(l => !inOrder(l.id));
     if (!S.order.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
     const box = h('div', { class: 'card' });
@@ -492,16 +592,23 @@
       const it = byId(l.id); if (!it) return;
       const q = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
       q.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+q.value || 0)); saveOrder(); refresh(); });
-      const tick = h('input', { type: 'checkbox', class: 'otick', checked: true, 'aria-label': 'In the order', onchange: () => {
+      const inStore = stoOf(it) > 0;
+      const tick = h('input', { type: 'checkbox', class: 'otick', checked: !l.skip, 'aria-label': 'In the order', onchange: () => {
+        if (tick.checked) { l.skip = false; saveOrder(); render(); return; }
+        if (inStore) { l.skip = true; saveOrder(); render(); return; }   // stays on the list, unticked (blue)
         const r = removeFromOrder(l.id); render();
         if (r) toast('Removed from the order', () => { S.order.splice(r.idx, 0, r.l); saveOrder(); render(); });
       } });
-      box.append(h('div', { class: 'oline' }, tick, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'In stock ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + ' · Order:')), q));
+      const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (inStore ? ' · Garage ' + stoOf(it) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
+      box.append(h('div', { class: 'oline orow' + (inStore ? ' instore' : '') + (l.skip ? ' skip' : '') }, thumbEl(it),
+        h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub), inStore && l.skip ? h('div', { class: 'stonote' }, 'In garage storage. Tick it to order anyway.') : ''),
+        q, tick,
+        l.skip ? h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => { removeFromOrder(l.id); render(); } }, '×') : ''));
     });
-    if (S.order.length) main.append(h('p', { class: 'note' }, 'Untick an item to take it off the order. The list stays saved on this phone until you tap Clear list.'), box);
+    if (S.order.length) main.append(h('p', { class: 'note' }, 'Untick an item to take it off the order. Blue = some are in garage storage, so it is not ordered unless you tick it. The list stays on this phone until you tap Clear list.'), box);
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
-    if (S.order.length) main.append(h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
+    if (S.order.length) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
       h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
       h('button', { class: 'btn light', onclick: async () => {
         try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (e) { ta.select(); document.execCommand('copy'); toast('Copied'); }
@@ -551,7 +658,7 @@
 
   function setupDetail(s) {
     const frag = document.createDocumentFragment();
-    frag.append(top(s.name, h('button', { class: 'back', onclick: () => { S.setup = null; S.openEdit = null; render(); } }, '‹ Back')));
+    frag.append(top(s.name, h('span', { class: 'hbtns' }, h('button', { class: 'jobbtn', onclick: () => jobFlow(s) }, '✓ Job done'), h('button', { class: 'back', onclick: () => { S.setup = null; S.openEdit = null; render(); } }, '‹ Back'))));
     const main = h('main', { class: 'pad flush' });
     if (s.note) main.append(h('p', { class: 'note' }, s.note));
     const entries = s.items.filter(x => byId(x.id));
@@ -643,8 +750,10 @@
     const saveTicks = () => { try { localStorage.setItem(CHECK_KEY, JSON.stringify([...ticks])); } catch (e) {} };
     frag.append(top('Van check', h('button', { class: 'back', onclick: () => go('list') }, '‹ Back')));
     const main = h('main', { class: 'pad flush' });
-    const entries = (S.check || []).map(c => ({ sec: c.section, it: byId(c.id) })).filter(e => e.it);
-    if (!entries.length) { main.append(h('div', { class: 'empty' }, 'The van check list is empty. It lives in the "Van Check" tab of the sheet.')); frag.append(main); return frag; }
+    const secOrder = [];
+    (S.check || []).forEach(c => { if (!secOrder.includes(c.section)) secOrder.push(c.section); });
+    const entries = (S.check || []).map(c => ({ sec: c.section, it: byId(c.id) })).filter(e => e.it).sort((a, b) => secOrder.indexOf(a.sec) - secOrder.indexOf(b.sec));
+    if (!entries.length) { main.append(h('div', { class: 'empty' }, 'The van check list is empty. Give a product a minimum and it shows here.')); frag.append(main); return frag; }
     const pieces = entries.reduce((a, e) => a + (e.it.min || 0), 0);
     const sum = h('div', { class: 'ssum' });
     const ta = h('textarea');
@@ -701,8 +810,9 @@
     main.append(h('div', { class: 'tabs' },
       h('button', { class: S.adminTab === 'products' ? 'on' : '', onclick: () => { S.adminTab = 'products'; S.editSetup = null; S.q = ''; render(); } }, 'Products'),
       h('button', { class: S.adminTab === 'setups' ? 'on' : '', onclick: () => { S.adminTab = 'setups'; render(); } }, 'Setups'),
-      h('button', { class: S.adminTab === 'bills' ? 'on' : '', onclick: () => { S.adminTab = 'bills'; S.editSetup = null; render(); } }, 'Bills')));
-    if (S.adminTab === 'products') main.append(adminProducts()); else if (S.adminTab === 'bills') main.append(adminBills()); else main.append(adminSetups());
+      h('button', { class: S.adminTab === 'bills' ? 'on' : '', onclick: () => { S.adminTab = 'bills'; S.editSetup = null; render(); } }, 'Bills'),
+      h('button', { class: S.adminTab === 'jobs' ? 'on' : '', onclick: () => { S.adminTab = 'jobs'; S.editSetup = null; render(); } }, 'Jobs')));
+    if (S.adminTab === 'products') main.append(adminProducts()); else if (S.adminTab === 'bills') main.append(adminBills()); else if (S.adminTab === 'jobs') main.append(adminJobs()); else main.append(adminSetups());
     frag.append(main);
     return frag;
   }
@@ -1129,21 +1239,170 @@
     return wrap;
   }
 
+  // ---------- Job done: what was used on a job, one item at a time ----------
+  function jobFlow(s) {
+    const lines = s.items.filter(x => byId(x.id)).map(x => ({ id: x.id, qty: x.qty, extra: false }));
+    let idx = 0;
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const st = { job: '', date: today };
+    const ov = h('div', { class: 'jobflow' });
+    const close = () => { if (!confirm('Leave Job done? Nothing is saved yet.')) return; ov.remove(); };
+    ov.closeAsk = close;
+    const head = () => h('div', { class: 'jhead' }, h('button', { class: 'jx', 'aria-label': 'Close', onclick: close }, '×'), h('div', null, h('b', null, 'Job done'), h('div', { class: 'sub' }, s.name)));
+    const addExtra = () => pickOne('Add an item used on this job', id => {
+      const have = lines.findIndex(l => l.id === id);
+      if (have >= 0) idx = have; else { lines.push({ id, qty: 1, extra: true }); idx = lines.length - 1; }
+      draw();
+    });
+    function card() {
+      const l = lines[idx], it = byId(l.id);
+      const inp = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
+      const warn = h('div', { class: 'jwarn' });
+      const drawWarn = () => { warn.textContent = l.qty > stockOf(it) ? 'The van shows only ' + stockOf(it) + '. Van stock will go to 0.' : ''; };
+      const set = v => { l.qty = Math.max(0, Math.round(v)); inp.value = l.qty; drawWarn(); };
+      inp.addEventListener('input', () => { if (inp.value !== '' && +inp.value >= 0) l.qty = Math.round(+inp.value); drawWarn(); });
+      drawWarn();
+      const c = h('div', { class: 'jcard' },
+        h('div', { class: 'jprog' }, (idx + 1) + ' of ' + lines.length + (l.extra ? ' · added' : '')),
+        thumbEl(it, 'jbig'),
+        h('div', { class: 'jname' }, label(it)),
+        h('div', { class: 'sub' }, 'In the van now: ' + stockOf(it) + (l.extra ? '' : ' · Setup says ' + (s.items.find(x => x.id === l.id) || { qty: l.qty }).qty)),
+        warn,
+        h('p', { class: 'jq' }, 'How many used?'),
+        h('div', { class: 'stepper' }, h('button', { onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { onclick: () => set((+inp.value || 0) + 1) }, '+')),
+        h('div', { class: 'jnav' },
+          h('button', { class: 'btn light', disabled: idx === 0, onclick: () => { idx--; draw(); } }, '‹ Back'),
+          h('button', { class: 'btn', onclick: () => { idx++; draw(); } }, idx === lines.length - 1 ? 'Finish ›' : 'Next ›')),
+        h('button', { class: 'smallbtn jadd', onclick: addExtra }, '+ Add an item not in this setup'),
+        h('p', { class: 'sub', style: 'text-align:center' }, 'Swipe left for next, right to go back.'));
+      // swipe left = next, right = back
+      let x0 = 0, y0 = 0;
+      c.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+      c.addEventListener('touchend', e => {
+        const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+        if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+        if (document.activeElement === inp && inp.value !== '') l.qty = Math.max(0, Math.round(+inp.value));
+        if (dx < 0) { idx++; draw(); } else if (idx > 0) { idx--; draw(); }
+      });
+      return c;
+    }
+    function summary() {
+      const used = lines.filter(l => l.qty > 0);
+      const name = h('input', { type: 'text', placeholder: 'Job name or number, e.g. 12 Oak St basement', value: st.job, maxlength: '80' });
+      name.addEventListener('input', () => { st.job = name.value; });
+      const date = h('input', { type: 'date', value: st.date });
+      date.addEventListener('change', () => { st.date = date.value; });
+      const pcs = used.reduce((a, l) => a + l.qty, 0);
+      const save = h('button', { class: 'btn', onclick: async () => {
+        if (!st.job.trim()) { toast('Type the job name or number', null, true); name.focus(); return; }
+        if (!used.length) { toast('Nothing used. Go back and enter the numbers.', null, true); return; }
+        if (!confirm('Save this job? It takes ' + pcs + ' pieces off van stock.')) return;
+        save.disabled = true;
+        try {
+          const r = await api('jobdone', { nonce: Math.random().toString(36).slice(2) + Date.now().toString(36), job: st.job.trim(), date: st.date, lines: used.map(l => ({ id: l.id, qty: l.qty })) });
+          for (const id in r.after) { const it = byId(id); if (it) it.cur = r.after[id]; }
+          ov.remove(); render();
+          toast('Job saved. ' + pcs + ' pieces taken off van stock.', () => undoJob(r.job));
+        } catch (e) { save.disabled = false; toast(e.message, null, true); }
+      } }, 'Save job');
+      return h('div', { class: 'jcard jsum' },
+        h('h2', null, 'Check and save'),
+        h('label', { class: 'jfield' }, h('span', null, 'Job'), name),
+        h('label', { class: 'jfield' }, h('span', null, 'Date'), date),
+        h('div', { class: 'jbill' },
+          used.length ? used.map(l => h('div', { class: 'jline' }, h('span', null, label(byId(l.id))), h('b', null, '× ' + l.qty))) : h('div', { class: 'sub' }, 'Nothing used yet.'),
+          h('div', { class: 'jline jtot' }, h('span', null, used.length + ' items'), h('b', null, pcs + ' pieces'))),
+        lines.length > used.length ? h('div', { class: 'sub' }, (lines.length - used.length) + ' setup items not used (0).') : '',
+        h('div', { class: 'jnav' }, h('button', { class: 'btn light', onclick: () => { idx = Math.max(0, lines.length - 1); draw(); } }, '‹ Back to fix'), save),
+        h('button', { class: 'smallbtn jadd', onclick: addExtra }, '+ Add an item not in this setup'));
+    }
+    function draw() {
+      ov.innerHTML = '';
+      ov.append(head(), idx >= lines.length ? summary() : card());
+    }
+    if (!lines.length) idx = 0;
+    document.body.append(ov);
+    draw();
+  }
+  async function undoJob(job) {
+    try {
+      const r = await api('jobundo', { job });
+      for (const id in r.after) { const it = byId(id); if (it) it.cur = r.after[id]; }
+      render(); toast('Job undone. The pieces are back in van stock.');
+    } catch (e) { toast(e.message, null, true); }
+  }
+  function adminJobs() {
+    const wrap = h('div', null, h('p', { class: 'note' }, 'Every "Job done" is kept in the sheet tab "Jobs Used". Undo puts the pieces back in van stock.'));
+    const list = h('div', null, h('div', { class: 'sub' }, 'Loading jobs…'));
+    wrap.append(list);
+    api('jobs').then(j => {
+      list.innerHTML = '';
+      if (!j.jobs.length) { list.append(h('div', { class: 'empty' }, 'No jobs saved yet. Use "Job done" on a job setup.')); return; }
+      for (const b of j.jobs) {
+        const pcs = b.items.reduce((a, x) => a + x.qty, 0);
+        list.append(h('div', { class: 'card' + (b.undone ? ' undone' : '') }, h('h3', null, b.date + ' · ' + b.name),
+          h('div', { class: 'sub' }, b.items.length + ' items · ' + pcs + ' pieces' + (b.undone ? ' · Undone' : '')),
+          h('details', null, h('summary', { class: 'sub' }, 'Show items'), h('div', { class: 'sub' }, b.items.map(x => h('div', null, x.name + ' × ' + x.qty)))),
+          b.undone ? '' : h('button', { class: 'smallbtn', style: 'margin-top:6px', onclick: async () => { if (!confirm('Undo this job? ' + pcs + ' pieces go back into van stock.')) return; await undoJob(b.job); } }, 'Undo')));
+      }
+    }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'err' }, e.message)); });
+    return wrap;
+  }
+
+  // ---------- phone Back button stays inside the app ----------
+  function handleBack() {
+    const layers = [...document.querySelectorAll('.shade, .bigphoto, .jobflow')];
+    const top = layers[layers.length - 1];
+    if (top) {
+      if (top.classList.contains('jobflow')) { top.closeAsk(); return; }
+      top.remove();
+      if (top.classList.contains('shade') && !top.classList.contains('top2')) render();
+      return;
+    }
+    if (S.view === 'login' || S.view === 'error') return;
+    if (S.sel) { S.sel = null; render(); return; }
+    if (S.view === 'setups' && S.setup) { S.setup = null; S.openEdit = null; render(); return; }
+    if (S.view === 'admin' && S.editSetup) { S.editSetup = null; render(); return; }
+    if (S.view !== 'list') { S.q = ''; go('list'); }
+  }
+  let backTrap = false;
+  function trapBack() {
+    if (backTrap) return;
+    backTrap = true;
+    try {
+      history.replaceState({ van: 0 }, '');
+      history.pushState({ van: 1 }, '');
+      window.addEventListener('popstate', () => { handleBack(); history.pushState({ van: 1 }, ''); });
+    } catch (e) {}
+  }
+
   // ---------- bottom bar ----------
   let lastTap = { v: '', t: 0 };
   function navTap(view) {
     const now = Date.now();
     const again = lastTap.v === view && now - lastTap.t < 450;   // double tap
     lastTap = { v: view, t: now };
-    S.q = ''; S.editSetup = null; S.openEdit = null;
-    if (again || S.view === view) { S.openCats.clear(); S.openSizes.clear(); S.cat = 'All'; S.setup = null; }   // start the list over, groups closed
+    S.q = ''; S.editSetup = null; S.openEdit = null; S.sel = null;
+    if (again || S.view === view) { S.openCats.clear(); S.openSizes.clear(); S.cat = 'All'; S.size = ''; S.setup = null; }   // start the list over, groups closed
     if (view === 'setups' && S.view !== 'setups') S.setup = null;
     go(view);
   }
   function bar() {
-    const act = v => S.view === v || (v === 'list' && S.view === 'check');
+    const act = v => S.view === v || (v === 'list' && (S.view === 'check' || S.view === 'garage'));
     const b = (v, txt) => h('button', { class: act(v) ? 'on' : '', onclick: () => navTap(v) }, txt);
-    return h('nav', { class: 'bar' }, b('list', 'Stock'), b('order', 'Order list' + (S.order.length ? ' (' + S.order.length + ')' : '')), b('setups', 'Job setups'));
+    const vs = b('list', 'Van stock');
+    // long press "Van stock" = Garage storage
+    let t = null, fired = false;
+    const startLP = () => { fired = false; clearTimeout(t); t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(20); S.q = ''; S.sel = null; S.size = ''; go('garage'); }, 550); };
+    const stopLP = () => clearTimeout(t);
+    vs.addEventListener('touchstart', startLP, { passive: true });
+    vs.addEventListener('mousedown', startLP);
+    ['touchend', 'touchmove', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => vs.addEventListener(ev, stopLP));
+    vs.addEventListener('click', e => { if (fired) { fired = false; e.stopImmediatePropagation(); } }, true);
+    vs.addEventListener('contextmenu', e => e.preventDefault());
+    if (S.view === 'garage') vs.textContent = 'Garage';
+    const n = S.order.filter(l => !l.skip).length;
+    return h('nav', { class: 'bar' }, vs, b('order', 'Order list' + (n ? ' (' + n + ')' : '')), b('setups', 'Job setups'));
   }
 
   // ---------- start ----------
@@ -1153,7 +1412,7 @@
       const st = await api('status');
       if (!st.in) { S.view = 'login'; return render(); }
       await load();
-      S.view = 'list'; render();
+      S.view = 'list'; render(); trapBack();
     } catch (e) {
       if (e.message === 'Please log in again.') return;
       S.view = 'error';

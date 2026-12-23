@@ -13,6 +13,8 @@ const VAN_TAB          = 'Van Stock';
 const VAN_SETUPS_TAB   = 'Job Checklists';
 const VAN_SETUP_ITEMS  = 'Setup Items';
 const VAN_CHECK_TAB    = 'Van Check';      // his minimum list: Section | Item ID, in his order
+const VAN_JOBS_TAB     = 'Jobs Used';      // one row per item used on a job ("Job done")
+const VAN_JOBS_HEAD    = ['Date', 'Job', 'Item', 'Item ID', 'Qty used', 'Van stock after', 'Saved at', 'Job ID', 'Status', 'Taken off van'];
 const VAN_SMS_TO       = BK_OWNER_SMS;      // login codes go to this phone only
 const VAN_COOKIE       = 'fpe_van';
 const VAN_DEVICE_DAYS  = 90;                // phone stays logged in this long after its last use
@@ -23,7 +25,7 @@ const VAN_FAIL_WINDOW  = 15 * 60;
 
 // Columns in "Van Stock" (A..N)
 const VC_CAT = 0, VC_SIZE = 1, VC_FIT = 2, VC_PHOTO = 3, VC_MIN = 4, VC_CUR = 5, VC_BUY = 6,
-      VC_MUST = 7, VC_NOTES = 8, VC_ON = 11, VC_PRICE = 12, VC_ID = 13;
+      VC_MUST = 7, VC_NOTES = 8, VC_ON = 11, VC_PRICE = 12, VC_ID = 13, VC_STO = 14;   // O = Garage storage
 
 // ---------------- Private folder ----------------
 function van_dir(): ?string {
@@ -164,7 +166,7 @@ function van_mock_put(array $d): void { @mkdir(sys_get_temp_dir() . '/van-mock',
 /** Raw rows: [items, setups, setupItems] */
 function van_sheet_rows(): array {
   if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems'], $d['check'] ?? []]; }
-  $ranges = [van_q(VAN_TAB) . '!A2:N', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B'];
+  $ranges = [van_q(VAN_TAB) . '!A2:O', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B'];
   $r = bk_api('GET', van_url('/values:batchGet') . '?' . implode('&', array_map(fn($x) => 'ranges=' . rawurlencode($x), $ranges))
     . '&valueRenderOption=UNFORMATTED_VALUE');
   $v = $r['valueRanges'] ?? [];
@@ -211,7 +213,7 @@ function van_load(): array {
     $on = $r[VC_ON] ?? false;
     $items[] = [
       'id' => $id, 'row' => $row, 'cat' => $cat, 'size' => trim((string) ($r[VC_SIZE] ?? '')), 'fit' => $fit,
-      'min' => van_num($r[VC_MIN] ?? ''), 'cur' => van_num($r[VC_CUR] ?? ''),
+      'min' => van_num($r[VC_MIN] ?? ''), 'cur' => van_num($r[VC_CUR] ?? ''), 'sto' => van_num($r[VC_STO] ?? ''),
       'on' => $on === true || strtoupper((string) $on) === 'TRUE',
       'price' => van_num($r[VC_PRICE] ?? ''), 'notes' => trim((string) ($r[VC_NOTES] ?? '')),
       'photo' => van_has_photo($key) ? $key : '',
@@ -247,14 +249,17 @@ function van_row_of(string $id): int {
   return 0;
 }
 
-/** Changes allowed fields of one item: cur, min, on, price. */
-function van_update_item(string $id, array $f): void {
-  $row = van_row_of($id);
-  if (!$row) throw new RuntimeException('Item not found in the sheet');
-  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A']];
-  // His rule (Dec 22): putting stock on a product turns it On.
-  if (isset($f['cur']) && is_numeric($f['cur']) && $f['cur'] > 0 && !isset($f['on'])) $f['on'] = true;
-  $data = [];
+/** Changes allowed fields of one item: cur, min, on, price, cat, sto. Returns Van check rows it added. */
+function van_update_item(string $id, array $f): array { return van_update_items([$id], $f); }
+
+/** Same change for many items at once (bulk select). */
+function van_update_items(array $ids, array $f): array {
+  $byId = [];
+  foreach (van_load()['items'] as $it) $byId[$it['id']] = $it;
+  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A'], 'sto' => [VC_STO, 'O']];
+  // His rule (Dec 22): putting stock on a product (van or storage) turns it On.
+  foreach (['cur', 'sto'] as $k) if (isset($f[$k]) && is_numeric($f[$k]) && $f[$k] > 0 && !isset($f['on'])) $f['on'] = true;
+  $clean = [];
   foreach ($f as $k => $v) {
     if (!isset($col[$k])) continue;
     if ($k === 'on') $v = $v ? true : false;
@@ -264,10 +269,67 @@ function van_update_item(string $id, array $f): void {
     }
     elseif ($v === '' || $v === null) $v = '';
     else { if (!is_numeric($v) || $v < 0 || $v > 100000) throw new RuntimeException('Bad number'); $v = $k === 'price' ? round((float) $v, 2) : (int) round((float) $v); }
-    if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2][$col[$k][0]] = $v; van_mock_put($d); continue; }
-    $data[] = ['range' => van_q(VAN_TAB) . '!' . $col[$k][1] . $row, 'values' => [[$v]]];
+    $clean[$k] = $v;
   }
+  $data = []; $found = [];
+  foreach (array_slice($ids, 0, 400) as $id) {
+    if (!isset($byId[$id])) continue;
+    $row = $byId[$id]['row']; $found[] = $id;
+    foreach ($clean as $k => $v) {
+      if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2][$col[$k][0]] = $v; van_mock_put($d); continue; }
+      $data[] = ['range' => van_q(VAN_TAB) . '!' . $col[$k][1] . $row, 'values' => [[$v]]];
+    }
+  }
+  if (!$found) throw new RuntimeException('Item not found in the sheet');
   van_write_ranges($data);
+  // His wish (Dec 23): giving a product a minimum puts it on the Van check list.
+  if (isset($clean['min']) && is_int($clean['min']) && $clean['min'] > 0) return van_check_add($found);
+  return [];
+}
+
+/** Adds products to the "Van check" tab (in the section where the same type/size already is). Returns [{section,id}]. */
+function van_check_add(array $ids): array {
+  $load = van_load();
+  $byId = []; foreach ($load['items'] as $it) $byId[$it['id']] = $it;
+  $have = []; foreach ($load['check'] as $c) $have[$c['id']] = $c['section'];
+  $new = [];
+  foreach ($ids as $id) {
+    if (isset($have[$id]) || !isset($byId[$id])) continue;
+    $it = $byId[$id]; $sec = '';
+    foreach ([true, false] as $sameSize) {
+      foreach ($load['check'] as $c) {
+        $o = $byId[$c['id']] ?? null;
+        if ($o && $o['cat'] === $it['cat'] && (!$sameSize || $o['size'] === $it['size'])) { $sec = $c['section']; break 2; }
+      }
+    }
+    if ($sec === '') $sec = $it['cat'] !== '' ? $it['cat'] : 'Other';
+    $new[] = ['section' => $sec, 'id' => $id];
+    $have[$id] = $sec;
+  }
+  if (!$new) return [];
+  $rows = array_map(fn($n) => [van_text($n['section'], 60), $n['id'], 'Added when its minimum was set'], $new);
+  if (bk_mock()) { $d = van_mock_get(); $d['check'] = array_merge($d['check'] ?? [], array_map(fn($r) => [$r[0], $r[1]], $rows)); van_mock_put($d); }
+  else bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_CHECK_TAB) . '!A1:C1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $rows]);
+  return $new;
+}
+
+/** Moves N pieces from garage storage into the van. */
+function van_move_to_van(string $id, $n): array {
+  $n = (int) $n;
+  if ($n < 1 || $n > 10000) throw new RuntimeException('Bad number');
+  foreach (van_load()['items'] as $it) if ($it['id'] === $id) {
+    $sto = (int) ($it['sto'] ?? 0);
+    if ($n > $sto) throw new RuntimeException('Only ' . $sto . ' in storage');
+    $cur = (int) ($it['cur'] ?? 0) + $n; $sto -= $n;
+    if (bk_mock()) { $d = van_mock_get(); $d['items'][$it['row'] - 2][VC_CUR] = $cur; $d['items'][$it['row'] - 2][VC_STO] = $sto; $d['items'][$it['row'] - 2][VC_ON] = true; van_mock_put($d); }
+    else van_write_ranges([
+      ['range' => van_q(VAN_TAB) . '!F' . $it['row'], 'values' => [[$cur]]],
+      ['range' => van_q(VAN_TAB) . '!O' . $it['row'], 'values' => [[$sto]]],
+      ['range' => van_q(VAN_TAB) . '!L' . $it['row'], 'values' => [[true]]],
+    ]);
+    return ['cur' => $cur, 'sto' => $sto];
+  }
+  throw new RuntimeException('Item not found in the sheet');
 }
 
 /** Adds a product at the bottom of the list. Returns its new ID. */
@@ -459,4 +521,110 @@ function van_purchases(): array {
   foreach ($bills as &$b) $b['total'] = round($b['total'], 2);
   usort($bills, fn($a, $b) => strcmp($b['bill'], $a['bill']));
   return array_slice($bills, 0, 200);
+}
+
+// ---------------- Job done (items used on a job) ----------------
+/** Makes a tab with a header row the first time it is needed. */
+function van_ensure_tab(string $title, array $head): void {
+  $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties.title']));
+  foreach ($r['sheets'] ?? [] as $s) if (($s['properties']['title'] ?? '') === $title) return;
+  bk_api('POST', van_url(':batchUpdate'), ['requests' => [['addSheet' => ['properties' => ['title' => $title, 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
+  $last = chr(ord('A') + count($head) - 1);
+  van_write_ranges([['range' => van_q($title) . "!A1:{$last}1", 'values' => [$head]]]);
+}
+
+/** Saves a finished job: takes the used pieces off van stock and writes one dated line per item to "Jobs Used". */
+function van_job_done(array $in): array {
+  $nonce = preg_replace('/[^a-z0-9]/', '', (string) ($in['nonce'] ?? ''));
+  if (strlen($nonce) < 8) throw new RuntimeException('Bad request');
+  $done = van_read('van-job-done.json');
+  if (isset($done[$nonce])) throw new RuntimeException('This job was already saved.');
+  $job = van_text((string) ($in['job'] ?? ''), 80);
+  if ($job === '') throw new RuntimeException('Type the job name or number');
+  $date = (string) ($in['date'] ?? '');
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = date('Y-m-d');
+
+  $items = []; foreach (van_load()['items'] as $it) $items[$it['id']] = $it;
+  $use = [];
+  foreach (array_slice((array) ($in['lines'] ?? []), 0, 200) as $l) {
+    $id = (string) ($l['id'] ?? ''); $q = (int) round((float) ($l['qty'] ?? 0));
+    if (!isset($items[$id]) || $q < 1 || $q > 10000) continue;
+    $use[$id] = ($use[$id] ?? 0) + $q;
+  }
+  if (!$use) throw new RuntimeException('No items used');
+  $jobId = 'J' . date('ymd-His');
+  $now = date('Y-m-d H:i');
+  $data = []; $log = []; $after = [];
+  foreach ($use as $id => $q) {
+    $it = $items[$id];
+    $before = (int) ($it['cur'] ?? 0);
+    $cur = max(0, $before - $q);
+    $after[$id] = $cur;
+    if (bk_mock()) { $d = van_mock_get(); $d['items'][$it['row'] - 2][VC_CUR] = $cur; van_mock_put($d); }
+    else $data[] = ['range' => van_q(VAN_TAB) . '!F' . $it['row'], 'values' => [[$cur]]];
+    $mat = in_array($it['cat'], ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'], true) ? $it['cat'] : '';
+    $log[] = [$date, $job, trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']]))), $id, $q, $cur, $now, $jobId, 'Saved', $before - $cur];
+  }
+  if (bk_mock()) { $d = van_mock_get(); $d['jobs'] = array_merge($d['jobs'] ?? [], $log); van_mock_put($d); }
+  else {
+    van_write_ranges($data);
+    van_ensure_tab(VAN_JOBS_TAB, VAN_JOBS_HEAD);
+    bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_JOBS_TAB) . '!A1:J1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $log]);
+  }
+  $done[$nonce] = time();
+  $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
+  van_write('van-job-done.json', $done);
+  return ['job' => $jobId, 'after' => $after];
+}
+
+function van_job_rows(): array {
+  if (bk_mock()) return van_mock_get()['jobs'] ?? [];
+  try {
+    $r = bk_api('GET', van_url('/values/' . rawurlencode(van_q(VAN_JOBS_TAB) . '!A2:J'), ['valueRenderOption' => 'UNFORMATTED_VALUE']));
+    return $r['values'] ?? [];
+  } catch (Throwable $e) { if (stripos($e->getMessage(), 'Unable to parse range') !== false) return []; throw $e; }
+}
+
+/** Undo a saved job: puts the pieces back in van stock and marks its lines "Undone". */
+function van_job_undo(string $jobId): array {
+  if (!preg_match('/^J\d{6}-\d{6}$/', $jobId)) throw new RuntimeException('Bad job');
+  $rows = van_job_rows();
+  $back = []; $mark = [];
+  foreach ($rows as $i => $r) {
+    if ((string) ($r[7] ?? '') !== $jobId || (string) ($r[8] ?? '') === 'Undone') continue;
+    $took = is_numeric($r[9] ?? '') ? (int) $r[9] : (int) $r[4];   // only what was really taken off the van
+    $back[(string) $r[3]] = ($back[(string) $r[3]] ?? 0) + $took;
+    $mark[] = $i;
+  }
+  if (!$back) throw new RuntimeException('Nothing to undo for this job');
+  $data = []; $after = [];
+  foreach (van_load()['items'] as $it) if (isset($back[$it['id']])) {
+    $cur = (int) ($it['cur'] ?? 0) + $back[$it['id']];
+    $after[$it['id']] = $cur;
+    if (bk_mock()) { $d = van_mock_get(); $d['items'][$it['row'] - 2][VC_CUR] = $cur; van_mock_put($d); }
+    else $data[] = ['range' => van_q(VAN_TAB) . '!F' . $it['row'], 'values' => [[$cur]]];
+  }
+  if (bk_mock()) { $d = van_mock_get(); foreach ($mark as $i) $d['jobs'][$i][8] = 'Undone'; van_mock_put($d); }
+  else {
+    foreach ($mark as $i) $data[] = ['range' => van_q(VAN_JOBS_TAB) . '!I' . ($i + 2), 'values' => [['Undone']]];
+    van_write_ranges($data);
+  }
+  return ['after' => $after];
+}
+
+/** Past jobs, newest first. */
+function van_jobs(): array {
+  $jobs = [];
+  foreach (van_job_rows() as $r) {
+    $j = (string) ($r[7] ?? '');
+    if ($j === '') continue;
+    $dt = $r[0] ?? '';
+    if (is_numeric($dt)) $dt = gmdate('Y-m-d', (int) round(((float) $dt - 25569) * 86400));
+    if (!isset($jobs[$j])) $jobs[$j] = ['job' => $j, 'name' => (string) ($r[1] ?? ''), 'date' => (string) $dt, 'undone' => false, 'items' => []];
+    if ((string) ($r[8] ?? '') === 'Undone') $jobs[$j]['undone'] = true;
+    $jobs[$j]['items'][] = ['name' => (string) ($r[2] ?? ''), 'id' => (string) ($r[3] ?? ''), 'qty' => (int) ($r[4] ?? 0)];
+  }
+  $jobs = array_values($jobs);
+  usort($jobs, fn($a, $b) => strcmp($b['job'], $a['job']));
+  return array_slice($jobs, 0, 100);
 }

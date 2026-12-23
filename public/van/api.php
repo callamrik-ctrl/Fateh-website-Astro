@@ -27,10 +27,27 @@ try {
   if ($a === 'update' && $post) {
     $id = (string) ($in['id'] ?? '');
     if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
-    van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1, 'cat' => 1]));
+    $added = van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1, 'cat' => 1, 'sto' => 1]));
     van_log("update $id " . json_encode($in['fields'] ?? []));
-    bk_json(['ok' => true]);
+    bk_json(['ok' => true, 'checkAdded' => $added]);
   }
+  if ($a === 'bulk' && $post) {
+    $ids = array_values(array_filter(array_map('strval', (array) ($in['ids'] ?? [])), fn($x) => preg_match('/^V\d+$/', $x)));
+    if (!$ids) bk_json(['ok' => false, 'error' => 'Nothing selected'], 400);
+    $added = van_update_items($ids, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'on' => 1, 'cat' => 1, 'price' => 1, 'cur' => 1, 'sto' => 1]));
+    van_log('bulk ' . count($ids) . ' ' . json_encode($in['fields'] ?? []));
+    bk_json(['ok' => true, 'checkAdded' => $added]);
+  }
+  if ($a === 'move' && $post) {
+    $id = (string) ($in['id'] ?? '');
+    if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
+    $r = van_move_to_van($id, $in['n'] ?? 0);
+    van_log("move $id " . (int) ($in['n'] ?? 0));
+    bk_json(['ok' => true] + $r);
+  }
+  if ($a === 'jobdone' && $post) { $r = van_job_done($in); van_log('job ' . $r['job']); bk_json(['ok' => true] + $r); }
+  if ($a === 'jobundo' && $post) { $r = van_job_undo((string) ($in['job'] ?? '')); van_log('job undo ' . ($in['job'] ?? '')); bk_json(['ok' => true] + $r); }
+  if ($a === 'jobs') bk_json(['ok' => true, 'jobs' => van_jobs()]);
   if ($a === 'add' && $post) {
     $id = van_add_item((string) ($in['cat'] ?? ''), (string) ($in['size'] ?? ''), (string) ($in['fit'] ?? ''), $in['min'] ?? '', $in['price'] ?? '');
     van_log("add $id");
