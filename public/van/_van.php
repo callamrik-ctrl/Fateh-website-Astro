@@ -240,6 +240,16 @@ function van_load(): array {
     $sec = trim((string) ($r[0] ?? '')); $id = trim((string) ($r[1] ?? ''));
     if ($sec !== '' && isset($ids[$id])) $check[] = ['section' => $sec, 'id' => $id];
   }
+  // His rule (Dec 23): every product with a van minimum shows in Van check, in its own group.
+  $inCheck = array_flip(array_column($check, 'id'));
+  $byId = []; foreach ($items as $it) $byId[$it['id']] = $it;
+  $add = [];
+  foreach ($items as $it) {
+    if (isset($inCheck[$it['id']]) || !($it['min'] > 0)) continue;
+    $n = ['section' => van_check_section($it, $check, $byId), 'id' => $it['id']];
+    $check[] = $n; $add[] = $n; $inCheck[$it['id']] = true;
+  }
+  if ($add) van_check_write($add);
   return ['items' => $items, 'setups' => array_values($setups), 'check' => $check];
 }
 
@@ -256,7 +266,7 @@ function van_update_item(string $id, array $f): array { return van_update_items(
 function van_update_items(array $ids, array $f): array {
   $byId = [];
   foreach (van_load()['items'] as $it) $byId[$it['id']] = $it;
-  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A'], 'sto' => [VC_STO, 'O']];
+  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A'], 'sto' => [VC_STO, 'O'], 'size' => [VC_SIZE, 'B'], 'fit' => [VC_FIT, 'C']];
   // His rule (Dec 22): putting stock on a product (van or storage) turns it On.
   foreach (['cur', 'sto'] as $k) if (isset($f[$k]) && is_numeric($f[$k]) && $f[$k] > 0 && !isset($f['on'])) $f['on'] = true;
   $clean = [];
@@ -266,6 +276,10 @@ function van_update_items(array $ids, array $f): array {
     elseif ($k === 'cat') {   // move a product into another group (category)
       $v = mb_substr(trim((string) $v), 0, 40);
       if ($v === '' || preg_match('/^[=+\-@]/', $v)) throw new RuntimeException('Bad category');
+    }
+    elseif ($k === 'fit' || $k === 'size') {   // product name (edited with the pencil)
+      $v = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $v)), 0, $k === 'fit' ? 80 : 40);
+      if (($k === 'fit' && $v === '') || preg_match('/^[=+\-@]/', $v)) throw new RuntimeException($k === 'fit' ? 'The name cannot be empty' : 'Bad size');
     }
     elseif ($v === '' || $v === null) $v = '';
     else { if (!is_numeric($v) || $v < 0 || $v > 100000) throw new RuntimeException('Bad number'); $v = $k === 'price' ? round((float) $v, 2) : (int) round((float) $v); }
@@ -282,6 +296,13 @@ function van_update_items(array $ids, array $f): array {
   }
   if (!$found) throw new RuntimeException('Item not found in the sheet');
   van_write_ranges($data);
+  // Renamed: the photo follows the product (photos are kept per type + name)
+  if (isset($clean['fit']) || isset($clean['cat'])) foreach ($found as $id) {
+    $it = $byId[$id];
+    $old = van_photo_key($it['cat'], $it['fit']); $new = van_photo_key($clean['cat'] ?? $it['cat'], $clean['fit'] ?? $it['fit']);
+    $dir = van_photo_dir();
+    if ($dir && $old !== $new && van_has_photo($old) && !van_has_photo($new)) foreach (['t', 'f'] as $sx) if (is_readable("$dir/$old-$sx.jpg")) { @copy("$dir/$old-$sx.jpg", "$dir/$new-$sx.jpg"); @chmod("$dir/$new-$sx.jpg", 0600); }
+  }
   // His wish (Dec 23): giving a product a minimum puts it on the Van check list.
   if (isset($clean['min']) && is_int($clean['min']) && $clean['min'] > 0) return van_check_add($found);
   return [];
@@ -295,22 +316,33 @@ function van_check_add(array $ids): array {
   $new = [];
   foreach ($ids as $id) {
     if (isset($have[$id]) || !isset($byId[$id])) continue;
-    $it = $byId[$id]; $sec = '';
-    foreach ([true, false] as $sameSize) {
-      foreach ($load['check'] as $c) {
-        $o = $byId[$c['id']] ?? null;
-        if ($o && $o['cat'] === $it['cat'] && (!$sameSize || $o['size'] === $it['size'])) { $sec = $c['section']; break 2; }
-      }
-    }
-    if ($sec === '') $sec = $it['cat'] !== '' ? $it['cat'] : 'Other';
+    $sec = van_check_section($byId[$id], $load['check'], $byId);
     $new[] = ['section' => $sec, 'id' => $id];
     $have[$id] = $sec;
   }
-  if (!$new) return [];
-  $rows = array_map(fn($n) => [van_text($n['section'], 60), $n['id'], 'Added when its minimum was set'], $new);
-  if (bk_mock()) { $d = van_mock_get(); $d['check'] = array_merge($d['check'] ?? [], array_map(fn($r) => [$r[0], $r[1]], $rows)); van_mock_put($d); }
-  else bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_CHECK_TAB) . '!A1:C1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $rows]);
-  return $new;
+  if ($new) van_check_write($new);
+  // Return the Van check rows of these products (also ones the load above just filled in), so the phone can show them
+  $want = array_flip($ids); $out = [];
+  foreach (array_merge($load['check'], $new) as $c) if (isset($want[$c['id']])) $out[$c['id']] = $c;
+  return array_values($out);
+}
+
+/** Group for a product on the Van check list: where the same type and size already are, else the same type, else its category. */
+function van_check_section(array $it, array $check, array $byId): string {
+  foreach ([true, false] as $sameSize) {
+    foreach ($check as $c) {
+      $o = $byId[$c['id']] ?? null;
+      if ($o && $o['id'] !== $it['id'] && $o['cat'] === $it['cat'] && (!$sameSize || $o['size'] === $it['size'])) return $c['section'];
+    }
+  }
+  return $it['cat'] !== '' ? $it['cat'] : 'Other';
+}
+function van_check_write(array $new): void {
+  $rows = array_map(fn($n) => [van_text($n['section'], 60), $n['id'], 'Added because it has a minimum'], $new);
+  try {
+    if (bk_mock()) { $d = van_mock_get(); $d['check'] = array_merge($d['check'] ?? [], array_map(fn($r) => [$r[0], $r[1]], $rows)); van_mock_put($d); }
+    else bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_CHECK_TAB) . '!A1:C1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $rows]);
+  } catch (Throwable $e) { van_log('Van check write failed: ' . $e->getMessage()); }
 }
 
 /** Moves N pieces from garage storage into the van. */

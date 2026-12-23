@@ -69,7 +69,7 @@
     pending[it.id + field] = setTimeout(async () => {
       try {
         const j = await api('update', { id: it.id, fields: { [field]: value === null ? '' : value } });
-        if (j.checkAdded && j.checkAdded.length) { S.check.push(...j.checkAdded); toast(label(it) + ' added to Van check'); }
+        const fresh = (j.checkAdded || []).filter(c => !S.check.some(x => x.id === c.id)); if (fresh.length) { S.check.push(...fresh); toast(label(it) + ' added to Van check'); }
         markSaved(it.id);
         if (before !== undefined) toast('Saved', () => { saveField(it, field, before); render(); });
       } catch (e) { it[field] = prev; toast(e.message, null, true); render(); }
@@ -239,7 +239,7 @@
       try {
         const j = await api('bulk', { ids: ids(), fields });
         ids().forEach(id => { const it = byId(id); if (it) Object.assign(it, fields); });
-        if (j.checkAdded && j.checkAdded.length) S.check.push(...j.checkAdded);
+        (j.checkAdded || []).forEach(c => { if (!S.check.some(x => x.id === c.id)) S.check.push(c); });
         toast(msg); S.sel = null; render();
       } catch (e) { toast(e.message, null, true); }
     };
@@ -266,11 +266,33 @@
   }
 
   function thumbEl(it, size) {
-    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', onclick: () => showPhoto(it) });
+    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', 'data-pid': it.id, onclick: () => showPhoto(it) });
     if (it.photo) t.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")';
     else t.append(h('span', { class: 'cam' }, '📷'), 'Add photo');
+    dropPhoto(t, it);
     return t;
   }
+  // Computer: drag a photo file onto a product (its row, its picture or the photo box) to save it
+  function dropPhoto(el, it, after) {
+    const has = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+    el.addEventListener('dragover', e => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); el.classList.add('dropon'); });
+    el.addEventListener('dragleave', () => el.classList.remove('dropon'));
+    el.addEventListener('drop', async e => {
+      if (!has(e)) return;
+      e.preventDefault(); e.stopPropagation(); el.classList.remove('dropon');
+      const f = [...e.dataTransfer.files].find(x => /^image\//.test(x.type));
+      if (!f) return toast('Drop a photo file (JPG or PNG)', null, true);
+      toast('Saving photo…');
+      try {
+        await uploadPhoto(it, f);
+        document.querySelectorAll('.thumb[data-pid="' + it.id + '"]').forEach(x => { x.innerHTML = ''; x.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")'; });
+        if (after) after(); else if (!document.querySelector('.shade, .bigphoto')) render();
+        toast('Photo saved for ' + label(it));
+      } catch (err) { toast(err.message, null, true); }
+    });
+  }
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
   function itemRow(it, garage) {
     const sub = [];
     if (!it.on) sub.push(h('span', { class: 'badge' }, 'Off'));
@@ -291,6 +313,7 @@
           it.on ? '' : h('button', { class: 'setbtn onbtn', onclick: stop(() => { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); render(); }) }, 'Turn On'))),
       h('button', { class: 'qty' + (garage ? ' sto' : ''), 'data-q': it.id, onclick: selecting ? null : () => garage ? itemSheet(it) : qtySheet(it) }, fmtN(garage ? it.sto : it.cur), h('small', null, garage ? 'in garage' : 'in stock')));
     if (!selecting) addSwipe(row, it, () => setTimeout(render, 0));
+    dropPhoto(row, it);
     return row;
   }
   function refreshBulk() {
@@ -369,7 +392,7 @@
     const close = () => { shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
     const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
       h('div', { class: 'sheet' },
-        h('div', { class: 'dtop' }, thumbEl(it, 'big'), h('div', null, h('h2', null, label(it)), h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off')))),
+        h('div', { class: 'dtop' }, thumbEl(it, 'big'), nameBox(it)),
         priceBox, hist,
         h('div', { class: 'field' }, h('span', null, 'Price at this store $'), store), cmpOut,
         h('p', { class: 'note', style: 'margin-top:12px' }, 'How many are in the van now?'),
@@ -394,6 +417,39 @@
       rows.slice(0, 3).forEach(r => hist.append(h('div', null, r.b.date + ' · ' + (r.b.supplier || 'Supplier') + ' · ' + (r.x.price !== null ? '$' + r.x.price.toFixed(2) + ' each' : 'no price') + ' · ' + r.x.qty + ' pcs (' + r.b.bill + ')')));
     }).catch(() => { hist.textContent = "Couldn't load past bills."; });
   }
+  // Name with a pencil: tap it to change the size or the name of the product
+  function nameBox(it) {
+    const box = h('div', { class: 'namebox' });
+    const show = () => {
+      box.innerHTML = '';
+      box.append(h('h2', null, label(it), h('button', { class: 'pencil', 'aria-label': 'Edit name', title: 'Edit name', onclick: edit }, '✎')),
+        h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off')));
+    };
+    const edit = () => {
+      const size = h('input', { type: 'text', value: it.size, placeholder: 'Size, e.g. 2" (can be empty)', maxlength: '40' });
+      const fit = h('input', { type: 'text', value: it.fit, placeholder: 'Name, e.g. Cleanout tee with plug', maxlength: '80' });
+      const save = h('button', { class: 'smallbtn done', onclick: async () => {
+        const f = { size: size.value.trim(), fit: fit.value.trim() };
+        if (!f.fit) return toast('The name cannot be empty', null, true);
+        if (f.size === it.size && f.fit === it.fit) return show();
+        save.disabled = true;
+        try {
+          const hadPhoto = it.photo;
+          await api('update', { id: it.id, fields: f });
+          it.size = f.size; it.fit = f.fit;
+          if (hadPhoto) it.photo = photoKey(it);   // the photo moves with the new name
+          show(); toast('Name saved');
+        } catch (e) { save.disabled = false; toast(e.message, null, true); }
+      } }, 'Save name');
+      box.innerHTML = '';
+      box.append(h('div', { class: 'nameedit' }, h('label', null, 'Size', size), h('label', null, 'Name', fit),
+        h('div', { style: 'display:flex;gap:6px' }, save, h('button', { class: 'smallbtn done', onclick: show }, 'Cancel'))));
+      fit.focus();
+    };
+    show();
+    return box;
+  }
+
   let purchasesP = null;
   function loadPurchases() { if (!purchasesP) purchasesP = api('purchases').then(j => j.bills).catch(e => { purchasesP = null; throw e; }); return purchasesP; }
 
@@ -473,7 +529,9 @@
       it.photo ? h('img', { src: photoUrl(it.photo, 'f'), alt: label(it) }) : h('div', { class: 'soon' }, 'Photo coming soon'),
       h('p', null, label(it)),
       h('button', { class: 'btn light', onclick: () => file.click() }, it.photo ? 'Change photo' : 'Add photo'),
-      h('button', { class: 'btn', onclick: () => ov.remove() }, 'Close'), file);
+      h('button', { class: 'btn', onclick: () => ov.remove() }, 'Close'), file,
+      h('p', { class: 'ondesk dropnote' }, 'On a computer you can also drag a photo file here.'));
+    dropPhoto(ov, it, () => { ov.remove(); render(); });
     document.body.append(ov);
   }
 
