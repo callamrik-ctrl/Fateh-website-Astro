@@ -27,14 +27,14 @@ try {
   if ($a === 'update' && $post) {
     $id = (string) ($in['id'] ?? '');
     if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
-    $added = van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1, 'cat' => 1, 'sto' => 1, 'size' => 1, 'fit' => 1]));
+    $added = van_update_item($id, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'cur' => 1, 'on' => 1, 'price' => 1, 'cat' => 1, 'sto' => 1, 'size' => 1, 'fit' => 1, 'sub' => 1]));
     van_log("update $id " . json_encode($in['fields'] ?? []));
     bk_json(['ok' => true, 'checkAdded' => $added]);
   }
   if ($a === 'bulk' && $post) {
     $ids = array_values(array_filter(array_map('strval', (array) ($in['ids'] ?? [])), fn($x) => preg_match('/^V\d+$/', $x)));
     if (!$ids) bk_json(['ok' => false, 'error' => 'Nothing selected'], 400);
-    $added = van_update_items($ids, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'on' => 1, 'cat' => 1, 'price' => 1, 'cur' => 1, 'sto' => 1]));
+    $added = van_update_items($ids, array_intersect_key((array) ($in['fields'] ?? []), ['min' => 1, 'on' => 1, 'cat' => 1, 'price' => 1, 'cur' => 1, 'sto' => 1, 'sub' => 1]));
     van_log('bulk ' . count($ids) . ' ' . json_encode($in['fields'] ?? []));
     bk_json(['ok' => true, 'checkAdded' => $added]);
   }
@@ -49,7 +49,7 @@ try {
   if ($a === 'jobundo' && $post) { $r = van_job_undo((string) ($in['job'] ?? '')); van_log('job undo ' . ($in['job'] ?? '')); bk_json(['ok' => true] + $r); }
   if ($a === 'jobs') bk_json(['ok' => true, 'jobs' => van_jobs()]);
   if ($a === 'add' && $post) {
-    $id = van_add_item((string) ($in['cat'] ?? ''), (string) ($in['size'] ?? ''), (string) ($in['fit'] ?? ''), $in['min'] ?? '', $in['price'] ?? '');
+    $id = van_add_item((string) ($in['cat'] ?? ''), (string) ($in['size'] ?? ''), (string) ($in['fit'] ?? ''), $in['min'] ?? '', $in['price'] ?? '', (string) ($in['sub'] ?? ''));
     van_log("add $id");
     bk_json(['ok' => true, 'id' => $id]);
   }
@@ -58,6 +58,14 @@ try {
     van_log('setups saved');
     bk_json(['ok' => true]);
   }
+  if ($a === 'groups' && $post) { van_save_groups((array) ($in['groups'] ?? [])); van_log('groups saved'); bk_json(['ok' => true]); }
+  if ($a === 'arrange' && $post) { van_arrange(array_values(array_filter(array_map('strval', (array) ($in['ids'] ?? [])), fn($x) => preg_match('/^V\d+$/', $x)))); van_log('arrange'); bk_json(['ok' => true]); }
+  if ($a === 'dup' && $post) {
+    $id = (string) ($in['id'] ?? '');
+    if (!preg_match('/^V\d+$/', $id)) bk_json(['ok' => false, 'error' => 'Bad item'], 400);
+    $new = van_duplicate($id); van_log("dup $id -> $new"); bk_json(['ok' => true, 'id' => $new]);
+  }
+  if ($a === 'delete' && $post) { $n = van_delete_items((array) ($in['ids'] ?? [])); van_log('delete ' . json_encode($in['ids'] ?? [])); bk_json(['ok' => true, 'deleted' => $n]); }
   if ($a === 'imgfetch' && $post) {
     $url = trim((string) ($in['url'] ?? ''));
     if ($url === '' || strlen($url) > 2000) bk_json(['ok' => false, 'error' => 'No picture address'], 400);

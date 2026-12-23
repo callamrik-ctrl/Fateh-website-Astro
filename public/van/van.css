@@ -306,3 +306,25 @@ main.pad.flush > .note, main.pad.flush > .ssum, main.pad.flush > .btn, main.pad.
 .nameedit input { display: block; width: 100%; padding: 8px; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; margin-top: 2px; }
 .dropon { outline: 3px dashed var(--blue2) !important; outline-offset: -3px; background-color: #e8f0ff !important; }
 .dropnote { font-size: 13px; opacity: .8; }
+
+/* Round 7: sub-groups, arrange, delete/duplicate, storage, home icon */
+.ghead, .shead { cursor: pointer; user-select: none; }
+.subpen { border: 0; background: none; color: var(--blue2); font-size: 15px; padding: 0 6px; opacity: .75; }
+.subpen:hover { opacity: 1; }
+.arrbtns { display: inline-flex; gap: 4px; margin-left: 8px; flex: none; }
+.arrb { width: 34px; height: 30px; border: 1px solid #c9d6f2; background: #fff; color: var(--blue); border-radius: 8px; font-size: 13px; padding: 0; }
+.row .arrbtns { flex-direction: column; margin-left: 0; }
+.row .arrb { height: 26px; }
+.arrtip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff8d6; font-size: 13px; color: #5c4a00; border-bottom: 1px solid var(--line); }
+.selwrap { display: inline-flex; gap: 6px; margin-left: auto; }
+.selwrap .selbtn { margin-left: 0; }
+.setbtn.offbtn { border-color: #9aa1ad; color: #6b7280; }
+.bulkbar .bcount { display: flex; align-items: center; gap: 10px; }
+.selall { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 8px; padding: 3px 9px; font-size: 13px; }
+.bulkbar .bbtns button.bdel { background: #fdecea; color: var(--red); }
+.glab { display: block; font-size: 13px; color: var(--muted); margin: 8px 0; }
+.glab select, .glab input { display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px; border: 1px solid #c9ced8; border-radius: 8px; }
+.glab input[hidden] { display: none; }
+.gname { color: #111; font-weight: 600; }
+.homei { width: 17px; height: 17px; fill: currentColor; vertical-align: -3px; margin-right: 6px; }
+.gtools .addhere { padding-left: 14px; }

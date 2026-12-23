@@ -13,6 +13,7 @@ const VAN_TAB          = 'Van Stock';
 const VAN_SETUPS_TAB   = 'Job Checklists';
 const VAN_SETUP_ITEMS  = 'Setup Items';
 const VAN_CHECK_TAB    = 'Van Check';      // his minimum list: Section | Item ID, in his order
+const VAN_GROUPS_TAB   = 'Group Order';    // his order of categories / sub-groups, and which side (plumb/elec) a new category is on
 const VAN_JOBS_TAB     = 'Jobs Used';      // one row per item used on a job ("Job done")
 const VAN_JOBS_HEAD    = ['Date', 'Job', 'Item', 'Item ID', 'Qty used', 'Van stock after', 'Saved at', 'Job ID', 'Status', 'Taken off van'];
 const VAN_SMS_TO       = BK_OWNER_SMS;      // login codes go to this phone only
@@ -25,7 +26,7 @@ const VAN_FAIL_WINDOW  = 15 * 60;
 
 // Columns in "Van Stock" (A..N)
 const VC_CAT = 0, VC_SIZE = 1, VC_FIT = 2, VC_PHOTO = 3, VC_MIN = 4, VC_CUR = 5, VC_BUY = 6,
-      VC_MUST = 7, VC_NOTES = 8, VC_ON = 11, VC_PRICE = 12, VC_ID = 13, VC_STO = 14;   // O = Garage storage
+      VC_MUST = 7, VC_NOTES = 8, VC_ON = 11, VC_PRICE = 12, VC_ID = 13, VC_STO = 14, VC_SUB = 15, VC_SORT = 16;   // O = Storage, P = Sub-group, Q = Sort
 
 // ---------------- Private folder ----------------
 function van_dir(): ?string {
@@ -165,12 +166,12 @@ function van_mock_put(array $d): void { @mkdir(sys_get_temp_dir() . '/van-mock',
 
 /** Raw rows: [items, setups, setupItems] */
 function van_sheet_rows(): array {
-  if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems'], $d['check'] ?? []]; }
-  $ranges = [van_q(VAN_TAB) . '!A2:O', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B'];
+  if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems'], $d['check'] ?? [], $d['groups'] ?? []]; }
+  $ranges = [van_q(VAN_TAB) . '!A2:Q', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B', van_q(VAN_GROUPS_TAB) . '!A2:B'];
   $r = bk_api('GET', van_url('/values:batchGet') . '?' . implode('&', array_map(fn($x) => 'ranges=' . rawurlencode($x), $ranges))
     . '&valueRenderOption=UNFORMATTED_VALUE');
   $v = $r['valueRanges'] ?? [];
-  return [$v[0]['values'] ?? [], $v[1]['values'] ?? [], $v[2]['values'] ?? [], $v[3]['values'] ?? []];
+  return [$v[0]['values'] ?? [], $v[1]['values'] ?? [], $v[2]['values'] ?? [], $v[3]['values'] ?? [], $v[4]['values'] ?? []];
 }
 
 /** Writes several ranges at once: [['range' => "'Van Stock'!F5", 'values' => [[3]]], ...] */
@@ -227,9 +228,9 @@ function van_save_photo(string $dir, string $name, string $bytes): void {
 
 /** Everything the app needs, read fresh from the sheet. Rows with no ID get one. */
 function van_load(): array {
-  [$rows, $setRows, $siRows, $checkRows] = van_sheet_rows();
+  [$rows, $setRows, $siRows, $checkRows, $groupRows] = van_sheet_rows();
   $items = []; $ids = []; $missing = [];
-  $maxId = 0;
+  $maxId = van_last_id();   // never give out an ID again after its product was deleted
   foreach ($rows as $r) if (preg_match('/^V(\d+)$/', (string) ($r[VC_ID] ?? ''), $m)) $maxId = max($maxId, (int) $m[1]);
   foreach ($rows as $i => $r) {
     $fit = trim((string) ($r[VC_FIT] ?? ''));
@@ -244,6 +245,7 @@ function van_load(): array {
     $items[] = [
       'id' => $id, 'row' => $row, 'cat' => $cat, 'size' => trim((string) ($r[VC_SIZE] ?? '')), 'fit' => $fit,
       'min' => van_num($r[VC_MIN] ?? ''), 'cur' => van_num($r[VC_CUR] ?? ''), 'sto' => van_num($r[VC_STO] ?? ''),
+      'sub' => trim((string) ($r[VC_SUB] ?? '')), 'sort' => van_num($r[VC_SORT] ?? ''),
       'on' => $on === true || strtoupper((string) $on) === 'TRUE',
       'price' => van_num($r[VC_PRICE] ?? ''), 'notes' => trim((string) ($r[VC_NOTES] ?? '')),
       'photo' => van_has_photo($key) ? $key : '',
@@ -280,7 +282,9 @@ function van_load(): array {
     $check[] = $n; $add[] = $n; $inCheck[$it['id']] = true;
   }
   if ($add) van_check_write($add);
-  return ['items' => $items, 'setups' => array_values($setups), 'check' => $check];
+  $groups = [];
+  foreach ($groupRows as $r) { $k = trim((string) ($r[0] ?? '')); if ($k !== '') $groups[] = ['key' => $k, 'dom' => trim((string) ($r[1] ?? ''))]; }
+  return ['items' => $items, 'setups' => array_values($setups), 'check' => $check, 'groups' => $groups];
 }
 
 /** Row number of an item ID (checks the sheet right now, so rows moved by hand are still found). */
@@ -296,7 +300,7 @@ function van_update_item(string $id, array $f): array { return van_update_items(
 function van_update_items(array $ids, array $f): array {
   $byId = [];
   foreach (van_load()['items'] as $it) $byId[$it['id']] = $it;
-  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A'], 'sto' => [VC_STO, 'O'], 'size' => [VC_SIZE, 'B'], 'fit' => [VC_FIT, 'C']];
+  $col = ['min' => [VC_MIN, 'E'], 'cur' => [VC_CUR, 'F'], 'on' => [VC_ON, 'L'], 'price' => [VC_PRICE, 'M'], 'cat' => [VC_CAT, 'A'], 'sto' => [VC_STO, 'O'], 'size' => [VC_SIZE, 'B'], 'fit' => [VC_FIT, 'C'], 'sub' => [VC_SUB, 'P'], 'sort' => [VC_SORT, 'Q']];
   // His rule (Dec 22): putting stock on a product (van or storage) turns it On.
   foreach (['cur', 'sto'] as $k) if (isset($f[$k]) && is_numeric($f[$k]) && $f[$k] > 0 && !isset($f['on'])) $f['on'] = true;
   $clean = [];
@@ -307,6 +311,11 @@ function van_update_items(array $ids, array $f): array {
       $v = mb_substr(trim((string) $v), 0, 40);
       if ($v === '' || preg_match('/^[=+\-@]/', $v)) throw new RuntimeException('Bad category');
     }
+    elseif ($k === 'sub') {   // sub-group inside a category ('' = by size)
+      $v = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $v)), 0, 40);
+      if (preg_match('/^[=+\-@]/', $v)) throw new RuntimeException('Bad sub-group name');
+    }
+    elseif ($k === 'sort') { $v = ($v === '' || $v === null) ? '' : (is_numeric($v) ? round((float) $v, 2) : ''); }
     elseif ($k === 'fit' || $k === 'size') {   // product name (edited with the pencil)
       $v = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $v)), 0, $k === 'fit' ? 80 : 40);
       if (($k === 'fit' && $v === '') || preg_match('/^[=+\-@]/', $v)) throw new RuntimeException($k === 'fit' ? 'The name cannot be empty' : 'Bad size');
@@ -395,24 +404,28 @@ function van_move_to_van(string $id, $n): array {
 }
 
 /** Adds a product at the bottom of the list. Returns its new ID. */
-function van_add_item(string $cat, string $size, string $fit, $min, $price): string {
+function van_add_item(string $cat, string $size, string $fit, $min, $price, string $sub = '', $sort = ''): string {
+  $sub = mb_substr(trim($sub), 0, 40);
+  if (preg_match('/^[=+\-@]/', $sub)) throw new RuntimeException('Text cannot start with = + - or @');
+  $sort = is_numeric($sort) ? round((float) $sort, 2) : '';
   $cat = mb_substr(trim($cat), 0, 40); $size = mb_substr(trim($size), 0, 40); $fit = mb_substr(trim($fit), 0, 80);
   if ($cat === '' || $fit === '') throw new RuntimeException('Category and fitting are needed');
   foreach ([$cat, $size, $fit] as $t) if (preg_match('/^[=+\-@]/', $t)) throw new RuntimeException('Text cannot start with = + - or @');
   $min = ($min === '' || $min === null) ? '' : (int) $min;
   $price = ($price === '' || $price === null) ? '' : round((float) $price, 2);
   $rows = van_sheet_rows()[0];
-  $max = 0; $last = 1;
+  $max = van_last_id(); $last = 1;
   foreach ($rows as $i => $r) {
     if (trim((string) ($r[VC_FIT] ?? '')) !== '' || trim((string) ($r[VC_CAT] ?? '')) !== '') $last = $i + 2;
     if (preg_match('/^V(\d+)$/', (string) ($r[VC_ID] ?? ''), $m)) $max = max($max, (int) $m[1]);
   }
   $id = sprintf('V%03d', $max + 1);
   $row = $last + 1;
-  if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2] = [$cat, $size, $fit, 'Coming soon', $min, '', '', '', '', '', '', true, $price, $id]; van_mock_put($d); return $id; }
+  if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2] = [$cat, $size, $fit, 'Coming soon', $min, '', '', '', '', '', '', true, $price, $id, '', $sub, $sort]; $d['items'] = array_values($d['items']); van_mock_put($d); return $id; }
   van_write_ranges([
     ['range' => van_q(VAN_TAB) . "!A$row:F$row", 'values' => [[$cat, $size, $fit, 'Coming soon', $min, '']]],
     ['range' => van_q(VAN_TAB) . "!L$row:N$row", 'values' => [[true, $price, $id]]],
+    ['range' => van_q(VAN_TAB) . "!P$row:Q$row", 'values' => [[$sub, $sort]]],
   ]);
   return $id;
 }
@@ -730,4 +743,94 @@ function van_fetch_image(string $url): string {
     return 'data:' . $mime . ';base64,' . base64_encode($body);
   }
   throw new RuntimeException('Too many redirects for that picture.');
+}
+
+
+// ---------------- Round 7: groups, order, delete, duplicate ----------------
+/** Highest product ID ever given out (so a deleted product's ID is never used again). */
+function van_last_id(): int { return (int) (van_read('van-ids.json')['last'] ?? 0); }
+function van_set_last_id(int $n): void { if ($n > van_last_id()) van_write('van-ids.json', ['last' => $n]); }
+
+/** Saves his order of categories and sub-groups: [{key, dom}] in order. key = "Category" or "Category|Sub-group". */
+function van_save_groups(array $groups): void {
+  $rows = []; $seen = [];
+  foreach (array_slice($groups, 0, 290) as $g) {
+    $k = mb_substr(trim((string) ($g['key'] ?? '')), 0, 90);
+    $dom = in_array($g['dom'] ?? '', ['plumb', 'elec'], true) ? $g['dom'] : '';
+    if ($k === '' || isset($seen[$k]) || preg_match('/^[=+\-@]/', $k)) continue;
+    $seen[$k] = true; $rows[] = [$k, $dom];
+  }
+  if (bk_mock()) { $d = van_mock_get(); $d['groups'] = $rows; van_mock_put($d); return; }
+  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_GROUPS_TAB) . '!A2:B300']]);
+  if ($rows) van_write_ranges([['range' => van_q(VAN_GROUPS_TAB) . '!A2:B' . (count($rows) + 1), 'values' => $rows]]);
+}
+
+/** Order of products inside a group: the IDs in the order he set. */
+function van_arrange(array $ids): void {
+  $byId = []; foreach (van_load()['items'] as $it) $byId[$it['id']] = $it;
+  $data = [];
+  foreach (array_values(array_slice($ids, 0, 300)) as $i => $id) {
+    if (!isset($byId[$id])) continue;
+    $row = $byId[$id]['row'];
+    if (bk_mock()) { $d = van_mock_get(); $d['items'][$row - 2][VC_SORT] = $i + 1; van_mock_put($d); continue; }
+    $data[] = ['range' => van_q(VAN_TAB) . '!Q' . $row, 'values' => [[$i + 1]]];
+  }
+  van_write_ranges($data);
+}
+
+/** Copy of a product right under it (name gets " copy"), with its photo; stock and minimum start empty. */
+function van_duplicate(string $id): string {
+  foreach (van_load()['items'] as $it) if ($it['id'] === $id) {
+    $fit = mb_substr($it['fit'] . ' copy', 0, 80);
+    $sort = ($it['sort'] ?? null) !== null ? $it['sort'] + 0.5 : $it['row'] + 0.5;
+    $new = van_add_item($it['cat'], $it['size'], $fit, '', $it['price'] ?? '', $it['sub'] ?? '', $sort);
+    $dir = van_photo_dir();
+    $old = van_photo_key($it['cat'], $it['fit']); $nk = van_photo_key($it['cat'], $fit);
+    if ($dir && van_has_photo($old)) foreach (['t', 'f'] as $sx) foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$old-$sx.$ext")) { @copy("$dir/$old-$sx.$ext", "$dir/$nk-$sx.$ext"); @chmod("$dir/$nk-$sx.$ext", 0600); }
+    return $new;
+  }
+  throw new RuntimeException('Item not found in the sheet');
+}
+
+/** Deletes products for good: their sheet rows, and their lines in setups and Van check. Bill and job records stay. */
+function van_delete_items(array $ids): int {
+  $want = array_flip(array_filter(array_map('strval', $ids), fn($x) => preg_match('/^V\d+$/', $x)));
+  $load = van_load();
+  $rows = [];
+  $maxSeen = 0;
+  foreach ($load['items'] as $it) {
+    if (preg_match('/^V(\d+)$/', $it['id'], $m)) $maxSeen = max($maxSeen, (int) $m[1]);
+    if (isset($want[$it['id']])) $rows[] = $it['row'];
+  }
+  if (!$rows) throw new RuntimeException('Nothing to delete');
+  van_set_last_id($maxSeen);
+  rsort($rows);
+  // setups and Van check without these products
+  $setups = $load['setups'];
+  foreach ($setups as &$st) $st['items'] = array_values(array_filter($st['items'], fn($x) => !isset($want[$x['id']])));
+  unset($st);
+  $check = array_values(array_filter($load['check'], fn($c) => !isset($want[$c['id']])));
+  if (bk_mock()) {
+    $d = van_mock_get();
+    foreach ($rows as $r) array_splice($d['items'], $r - 2, 1);
+    $d['setupItems'] = array_values(array_filter($d['setupItems'], fn($x) => !isset($want[$x[1]])));
+    $d['check'] = array_values(array_filter($d['check'] ?? [], fn($x) => !isset($want[$x[1]])));
+    van_mock_put($d);
+    return count($rows);
+  }
+  $sid = null;
+  $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties']));
+  foreach ($r['sheets'] ?? [] as $sh) if (($sh['properties']['title'] ?? '') === VAN_TAB) $sid = $sh['properties']['sheetId'];
+  if ($sid === null) throw new RuntimeException('Van Stock tab not found');
+  $req = [];
+  foreach ($rows as $row) {
+    if ($row === 2) continue;   // row 2 holds the sheet's To buy / Order formulas: that row is emptied, not removed
+    $req[] = ['deleteDimension' => ['range' => ['sheetId' => $sid, 'dimension' => 'ROWS', 'startIndex' => $row - 1, 'endIndex' => $row]]];
+  }
+  if (in_array(2, $rows, true)) bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_TAB) . '!A2:F2', van_q(VAN_TAB) . '!H2:I2', van_q(VAN_TAB) . '!L2:Q2']]);
+  if ($req) bk_api('POST', van_url(':batchUpdate'), ['requests' => $req]);
+  van_save_setups($setups);
+  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_CHECK_TAB) . '!A2:C400']]);
+  if ($check) van_write_ranges([['range' => van_q(VAN_CHECK_TAB) . '!A2:B' . (count($check) + 1), 'values' => array_map(fn($c) => [$c['section'], $c['id']], $check)]]);
+  return count($rows);
 }
