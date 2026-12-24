@@ -1,13 +1,14 @@
 <?php
 // Shared code for the worker hours dashboard (/hours/). No secrets in this file.
 // Data lives in the worker hours Google Sheet (the booking service account must be an Editor on it).
-//   Time Log        what workers check in / out. This page only READS it, it never changes it.
+//   Time Log        what workers check in / out (written by /hours/checkin.php). The dashboard only READS it.
 //   Workers         name, PIN, active, role, pay type, rate (the check-in page uses it).
 //   Worker Settings pay settings with the date they start from, start / end date, status.
-//   Day Changes     corrected times, override amounts, added days, notes.
-//   Pay Periods     totals per pay period, confirmed or not, period note.
+//   Day Changes     corrected times, changed amounts, added days, notes, "time is right".
+//   Pay Periods     totals per pay period, period note.
 //   Payments        up to where each worker is paid.
 //   Days - <name>   clean list per worker, rebuilt by this page, one blank line after each pay period.
+//   Start Here      what every tab is for. Grey tabs are the old ones, nothing here uses them.
 // Login: 6-digit code by SMS to the owner's phone, same kind as /van/.
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit; }
@@ -27,18 +28,24 @@ const WH_BREAK_AFTER = 6;              // 30 min break only when the day is long
 const WH_SHORT_MIN   = 15;             // a day shorter than this is a wrong entry: shown red until fixed
 const WH_COOKIE = 'fpe_hours', WH_DEVICE_DAYS = 90, WH_CODE_MINUTES = 10, WH_CODES_PER_HOUR = 5, WH_MAX_FAILS = 5, WH_FAIL_WINDOW = 900;
 
+const WH_NOTE_NEAR = 15;               // minutes: a time in a worker's note closer than this to the check in / out is the same time
+
 // Our own tabs: column => type
 const WH_COLS = [
-  WH_SET_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'Paid as' => 'TEXT', 'Pay type' => 'TEXT', 'Rate' => 'CURRENCY', 'Pay period' => 'TEXT',
-                 'Role' => 'TEXT', 'Start date' => 'DATE', 'End date' => 'DATE', 'Status' => 'TEXT'],
-  WH_DAY_TAB => ['Worker' => 'TEXT', 'Date' => 'DATE', 'Start' => 'TIME', 'End' => 'TIME', 'Override amount' => 'CURRENCY', 'Not worked' => 'TEXT',
-                 'Note' => 'TEXT', 'Saved on' => 'TEXT'],
-  WH_PER_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'To' => 'DATE', 'Days' => 'INT', 'Hours' => 'DOUBLE', 'Amount' => 'CURRENCY',
-                 'Status' => 'TEXT', 'Confirmed on' => 'DATE', 'Paid' => 'TEXT', 'Note' => 'TEXT'],
-  WH_PAY_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'To' => 'DATE', 'Amount' => 'CURRENCY', 'Status' => 'TEXT', 'Paid on' => 'DATE', 'Note' => 'TEXT'],
+  WH_SET_TAB => ['Worker' => 'TEXT', 'Starts from' => 'DATE', 'Paid as' => 'TEXT', 'Pay type' => 'TEXT', 'Rate' => 'CURRENCY', 'Pay period' => 'TEXT',
+                 'Role' => 'TEXT', 'First day' => 'DATE', 'Last day' => 'DATE', 'Status' => 'TEXT'],
+  WH_DAY_TAB => ['Worker' => 'TEXT', 'Day' => 'DATE', 'New check in' => 'TIME', 'New check out' => 'TIME', 'New amount' => 'CURRENCY', 'Not a work day' => 'TEXT',
+                 'Worker note checked' => 'TEXT', 'Your note' => 'TEXT', 'Changed on' => 'TEXT'],
+  WH_PER_TAB => ['Worker' => 'TEXT', 'Period from' => 'DATE', 'Period to' => 'DATE', 'Days worked' => 'INT', 'Total hours' => 'DOUBLE', 'Total amount' => 'CURRENCY',
+                 'Paid' => 'TEXT', 'Your note' => 'TEXT'],
+  WH_PAY_TAB => ['Worker' => 'TEXT', 'Paid from' => 'DATE', 'Paid up to' => 'DATE', 'Amount' => 'CURRENCY', 'Status' => 'TEXT', 'Marked on' => 'DATE', 'Your note' => 'TEXT'],
 ];
-const WH_VIEW_COLS = ['Date' => 'DATE', 'Start' => 'TIME', 'End' => 'TIME', 'Break' => 'MINUTES', 'Hours' => 'DOUBLE', 'Calculated' => 'CURRENCY',
-                      'Override' => 'CURRENCY', 'Amount' => 'CURRENCY', 'Paid' => 'TEXT', 'Note' => 'TEXT'];
+// Names these columns had before; a tab is read by its headings, so both are understood
+const WH_OLD_NAMES = ['Starts from' => 'From', 'First day' => 'Start date', 'Last day' => 'End date', 'Day' => 'Date', 'New check in' => 'Start', 'New check out' => 'End', 'New amount' => 'Override amount',
+                      'Not a work day' => 'Not worked', 'Your note' => 'Note', 'Changed on' => 'Saved on', 'Period from' => 'From', 'Period to' => 'To', 'Paid from' => 'From', 'Paid up to' => 'To', 'Marked on' => 'Paid on'];
+const WH_VIEW_COLS = ['Day' => 'DATE', 'Check in' => 'TIME', 'Check out' => 'TIME', 'Break' => 'MINUTES', 'Hours' => 'DOUBLE', 'Calculated amount' => 'CURRENCY',
+                      'Changed amount' => 'CURRENCY', 'Final amount' => 'BOLDCASH', 'Paid' => 'TEXT', 'To review' => 'TEXT', 'Notes' => 'TEXT'];
+const WH_GUIDE_TAB = 'Start Here';
 
 // ---------------- Private folder (same place as the van stock app) ----------------
 function wh_dir(): ?string {
@@ -200,21 +207,23 @@ function wh_meta(): array {
 function wh_cell($v, string $type, ?array $bg = null): array {
   $f = ['textFormat' => ['fontSize' => 10], 'verticalAlignment' => 'MIDDLE'];
   if ($bg) $f['backgroundColorStyle'] = ['rgbColor' => $bg];
-  $fmt = ['DATE' => ['DATE', 'ddd, mmm d, yyyy'], 'TIME' => ['TIME', 'h:mm am/pm'], 'CURRENCY' => ['CURRENCY', '"$"#,##0.00'], 'DOUBLE' => ['NUMBER', '0.00'], 'INT' => ['NUMBER', '0'], 'MINUTES' => ['NUMBER', '0" min"']][$type] ?? null;
+  $fmt = ['DATE' => ['DATE', 'ddd, mmm d, yyyy'], 'TIME' => ['TIME', 'h:mm am/pm'], 'CURRENCY' => ['CURRENCY', '"$"#,##0.00'], 'DOUBLE' => ['NUMBER', '0.00'], 'INT' => ['NUMBER', '0'], 'MINUTES' => ['NUMBER', '0" min"'], 'BOLDCASH' => ['CURRENCY', '"$"#,##0.00']][$type] ?? null;
+  if ($type === 'BOLDCASH') $f['textFormat']['bold'] = true;
   if ($fmt) { $f['numberFormat'] = ['type' => $fmt[0], 'pattern' => $fmt[1]]; $f['horizontalAlignment'] = $type === 'DATE' ? 'LEFT' : 'RIGHT'; }
   $c = ['userEnteredFormat' => $f];
   if ($v === null || $v === '') return $c;
   if ($type === 'DATE') $c['userEnteredValue'] = ['numberValue' => wh_serial((string) $v)];
   elseif ($type === 'TIME') $c['userEnteredValue'] = ['numberValue' => round(wh_min((string) $v) / 1440, 8)];
-  elseif (in_array($type, ['CURRENCY', 'DOUBLE', 'INT', 'MINUTES'], true)) $c['userEnteredValue'] = ['numberValue' => (float) $v];
+  elseif (in_array($type, ['CURRENCY', 'BOLDCASH', 'DOUBLE', 'INT', 'MINUTES'], true)) $c['userEnteredValue'] = ['numberValue' => (float) $v];
   else $c['userEnteredValue'] = ['stringValue' => (string) $v];
   return $c;
 }
 /**
  * Requests that make a tab hold exactly these rows as a Google table (creates the tab / table when missing).
  * A row is a list of values, or null for a blank line. $red = row numbers (0-based) shown in red.
+ * $fresh = the look has changed: set the widths again and empty the columns to the right of the table.
  */
-function wh_table_requests(array $meta, string $tab, array $cols, array $rows, array $red = [], array $widths = [], string $side = ''): array {
+function wh_table_requests(array $meta, string $tab, array $cols, array $rows, array $red = [], array $widths = [], string $side = '', bool $fresh = false): array {
   $names = array_keys($cols); $types = array_values($cols); $n = count($names);
   $req = [];
   $m = $meta[$tab] ?? null;
@@ -222,11 +231,13 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
   if (!$m) {
     $id = crc32('fpe-hours-' . $tab) & 0x3fffffff;
     $m = ['id' => $id, 'rows' => $need + 30, 'cols' => $n + 3, 'table' => '', 'end' => 0];
-    $req[] = ['addSheet' => ['properties' => ['sheetId' => $id, 'title' => $tab, 'gridProperties' => ['rowCount' => $m['rows'], 'columnCount' => $m['cols'], 'frozenRowCount' => 1],
+    $req[] = ['addSheet' => ['properties' => ['sheetId' => $id, 'title' => $tab, 'index' => $tab === WH_GUIDE_TAB ? 0 : 1, 'gridProperties' => ['rowCount' => $m['rows'], 'columnCount' => $m['cols'], 'frozenRowCount' => 1],
               'tabColorStyle' => ['rgbColor' => ['red' => 0.016, 'green' => 0.48, 'blue' => 0.41]]]]];
   }
   if ($m['rows'] < $need + 5) $req[] = ['appendDimension' => ['sheetId' => $m['id'], 'dimension' => 'ROWS', 'length' => $need + 30 - $m['rows']]];
-  if (!$m['table']) {
+  if ($m['cols'] < $n + 3) { $req[] = ['appendDimension' => ['sheetId' => $m['id'], 'dimension' => 'COLUMNS', 'length' => $n + 3 - $m['cols']]]; $m['cols'] = $n + 3; }
+  if ($fresh) $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 0, 'startColumnIndex' => $n, 'endColumnIndex' => $m['cols']], 'fields' => 'userEnteredValue,userEnteredFormat']];
+  if (!$m['table'] || $fresh) {
     foreach ($widths ?: array_fill(0, $n, 120) as $i => $w) $req[] = ['updateDimensionProperties' => ['range' => ['sheetId' => $m['id'], 'dimension' => 'COLUMNS', 'startIndex' => $i, 'endIndex' => $i + 1], 'properties' => ['pixelSize' => $w], 'fields' => 'pixelSize']];
     $req[] = ['updateCells' => ['start' => ['sheetId' => $m['id'], 'rowIndex' => 0, 'columnIndex' => 0], 'fields' => 'userEnteredValue',
               'rows' => [['values' => array_map(fn($x) => ['userEnteredValue' => ['stringValue' => $x]], $names)]]]];
@@ -236,7 +247,7 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
   $range = ['sheetId' => $m['id'], 'startRowIndex' => 0, 'endRowIndex' => $need, 'startColumnIndex' => 0, 'endColumnIndex' => $n];
   // Dates, times and numbers get no table type: with one, Google shows its own format (12/23/2026, 9:39:00 AM) instead of ours
   $cp = [];
-  foreach ($names as $i => $x) $cp[] = ['columnIndex' => $i, 'columnName' => $x] + (in_array($types[$i], ['TEXT', 'CURRENCY'], true) ? ['columnType' => $types[$i]] : []);
+  foreach ($names as $i => $x) $cp[] = ['columnIndex' => $i, 'columnName' => $x] + (in_array($types[$i], ['TEXT', 'CURRENCY', 'BOLDCASH'], true) ? ['columnType' => $types[$i] === 'BOLDCASH' ? 'CURRENCY' : $types[$i]] : []);
   if ($m['table']) $req[] = ['updateTable' => ['table' => ['tableId' => $m['table'], 'range' => $range, 'columnProperties' => $cp], 'fields' => 'range,columnProperties']];
   else $req[] = ['addTable' => ['table' => ['name' => trim(preg_replace('/[^A-Za-z0-9]+/', '_', $tab), '_'), 'range' => $range, 'columnProperties' => $cp,
       'rowsProperties' => ['headerColorStyle' => ['rgbColor' => ['red' => 0.016, 'green' => 0.42, 'blue' => 0.36]], 'firstBandColorStyle' => ['rgbColor' => ['red' => 1, 'green' => 1, 'blue' => 1]],
@@ -247,7 +258,7 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
   $data = [];
   foreach ($rows as $i => $r) {
     $bg = in_array($i, $red, true) ? ['red' => 0.98, 'green' => 0.86, 'blue' => 0.85] : null;
-    $data[] = ['values' => array_map(fn($k) => $r === null ? new stdClass() : wh_cell($r[$k] ?? '', $types[$k], $bg), range(0, $n - 1))];
+    $data[] = ['values' => array_map(fn($k) => $r === null ? ['userEnteredFormat' => ['backgroundColorStyle' => ['rgbColor' => ['red' => 0.85, 'green' => 0.89, 'blue' => 0.88]]]] : wh_cell($r[$k] ?? '', $types[$k], $bg), range(0, $n - 1))];
   }
   $clear = max($need, (int) $m['end']);
   $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 1, 'endRowIndex' => $clear, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
@@ -259,7 +270,7 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
 function wh_load(): array {
   $have = array_keys(wh_meta());
   $want = [WH_LOG_TAB => 'A:W', WH_WORKERS_TAB => 'A:I'];
-  foreach (WH_COLS as $t => $c) if (in_array($t, $have, true)) $want[$t] = 'A:' . chr(64 + count($c));
+  foreach (WH_COLS as $t => $c) if (in_array($t, $have, true)) $want[$t] = 'A:L';
   $r = wh_api('GET', '/values:batchGet?' . implode('&', array_map(fn($t) => 'ranges=' . rawurlencode(wh_q($t) . '!' . $want[$t]), array_keys($want))));
   $v = [];
   foreach (array_keys($want) as $i => $t) $v[$t] = $r['valueRanges'][$i]['values'] ?? [];
@@ -289,16 +300,27 @@ function wh_load(): array {
     $st['workers'][wh_norm($name)] = ['name' => $name, 'row' => $i + 2, 'pin' => $g('pin'), 'active' => strtoupper($g('active')) !== 'FALSE', 'role' => $g('role'),
                                       'ptype' => $g('pay type'), 'rate' => wh_num($g('rate')), 'start' => wh_pdate($g('start date'))];
   }
-  // Our own tabs
-  $rows = fn(string $t) => array_values(array_filter(array_slice($v[$t] ?? [], 1), fn($r) => trim((string) ($r[0] ?? '')) !== ''));
-  $s = fn($r, $i) => trim((string) ($r[$i] ?? ''));
-  foreach ($rows(WH_SET_TAB) as $r) $st['settings'][] = ['worker' => $s($r, 0), 'from' => wh_pdate($s($r, 1)), 'as' => $s($r, 2), 'type' => $s($r, 3), 'rate' => wh_num($s($r, 4)),
-    'period' => $s($r, 5), 'role' => $s($r, 6), 'start' => wh_pdate($s($r, 7)), 'end' => wh_pdate($s($r, 8)), 'status' => $s($r, 9)];
-  foreach ($rows(WH_DAY_TAB) as $r) if (wh_pdate($s($r, 1)) !== '') $st['changes'][] = ['worker' => $s($r, 0), 'date' => wh_pdate($s($r, 1)), 'start' => wh_ptime($s($r, 2)), 'end' => wh_ptime($s($r, 3)),
-    'amount' => wh_num($s($r, 4)), 'skip' => $s($r, 5) !== '', 'note' => $s($r, 6), 'saved' => $s($r, 7)];
-  foreach ($rows(WH_PER_TAB) as $r) if (wh_pdate($s($r, 1)) !== '') $st['periods'][] = ['worker' => $s($r, 0), 'from' => wh_pdate($s($r, 1)), 'to' => wh_pdate($s($r, 2)), 'days' => wh_num($s($r, 3)) ?? 0, 'hours' => wh_num($s($r, 4)) ?? 0,
-    'amount' => wh_num($s($r, 5)), 'status' => $s($r, 6), 'on' => wh_pdate($s($r, 7)), 'paid' => $s($r, 8), 'note' => $s($r, 9)];
-  foreach ($rows(WH_PAY_TAB) as $r) if (wh_pdate($s($r, 2)) !== '') $st['payments'][] = ['worker' => $s($r, 0), 'from' => wh_pdate($s($r, 1)), 'to' => wh_pdate($s($r, 2)), 'amount' => wh_num($s($r, 3)), 'status' => $s($r, 4), 'on' => wh_pdate($s($r, 5)), 'note' => $s($r, 6)];
+  // Our own tabs, by their headings
+  $get = function (string $t) use ($v): array {
+    $head = array_map(fn($h) => trim((string) $h), $v[$t][0] ?? []); $out = [];
+    foreach (array_slice($v[$t] ?? [], 1) as $r) {
+      if (trim((string) ($r[0] ?? '')) === '') continue;
+      $x = [];
+      foreach (array_keys(WH_COLS[$t]) as $n) {
+        $i = array_search($n, $head, true);
+        if ($i === false && isset(WH_OLD_NAMES[$n])) $i = array_search(WH_OLD_NAMES[$n], $head, true);
+        $x[$n] = $i === false ? '' : trim((string) ($r[$i] ?? ''));
+      }
+      $out[] = $x;
+    }
+    return $out;
+  };
+  foreach ($get(WH_SET_TAB) as $r) $st['settings'][] = ['worker' => $r['Worker'], 'from' => wh_pdate($r['Starts from']), 'as' => $r['Paid as'], 'type' => $r['Pay type'], 'rate' => wh_num($r['Rate']),
+    'period' => $r['Pay period'], 'role' => $r['Role'], 'start' => wh_pdate($r['First day']), 'end' => wh_pdate($r['Last day']), 'status' => $r['Status']];
+  foreach ($get(WH_DAY_TAB) as $r) if (wh_pdate($r['Day']) !== '') $st['changes'][] = ['worker' => $r['Worker'], 'date' => wh_pdate($r['Day']), 'start' => wh_ptime($r['New check in']), 'end' => wh_ptime($r['New check out']),
+    'amount' => wh_num($r['New amount']), 'skip' => $r['Not a work day'] !== '', 'ok' => $r['Worker note checked'] !== '', 'note' => $r['Your note'], 'saved' => $r['Changed on']];
+  foreach ($get(WH_PER_TAB) as $r) if (wh_pdate($r['Period from']) !== '' && $r['Your note'] !== '') $st['periods'][] = ['worker' => $r['Worker'], 'from' => wh_pdate($r['Period from']), 'to' => wh_pdate($r['Period to']), 'note' => $r['Your note']];
+  foreach ($get(WH_PAY_TAB) as $r) if (wh_pdate($r['Paid up to']) !== '') $st['payments'][] = ['worker' => $r['Worker'], 'from' => wh_pdate($r['Paid from']), 'to' => wh_pdate($r['Paid up to']), 'amount' => wh_num($r['Amount']), 'status' => $r['Status'], 'on' => wh_pdate($r['Marked on']), 'note' => $r['Your note']];
   return $st;
 }
 
@@ -344,6 +366,57 @@ function wh_calc(?float $hours, array $s): ?float {
   if ($hours <= WH_FULL_OVER) return wh_r2($hours * $r / WH_FULL_DAY);
   return wh_r2($r);
 }
+/**
+ * Times a worker wrote in a note, in whatever way: "Ended 3.30", "Started 1030", "10-8pm", "Done around 6".
+ * Returns [which side: 'in', 'out' or '', possible times in minutes] for each number that looks like a time.
+ */
+function wh_note_times(string $note): array {
+  $t = strtolower($note); $out = []; $side = '';
+  $t = preg_replace('/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(st|nd|rd|th)?,?(\s+20\d\d)?/', ' ', $t);   // dates are not times
+  $t = preg_replace('#\b\d{1,2}/\d{1,2}(/\d{2,4})?\b|\b20[2-3]\d-\d\d-\d\d\b|\b202[4-9]\b#', ' ', $t);
+  preg_match_all('/([a-z]+)|(\$?)(\d+)(?:\s*[:.;]\s*(\d{1,2})(?!\d))?\s*(am|pm|a\.m|p\.m|a|p)?(?![a-z\d])|(\d+[a-z]*)/', $t, $m, PREG_SET_ORDER);
+  $prev = '';
+  foreach ($m as $i => $x) {
+    if (($x[1] ?? '') !== '') {
+      $w = $x[1];
+      if (preg_match('/^(st[ae]r|began|begin|arriv|came|reach|in$)/', $w)) $side = 'in';
+      elseif (preg_match('/^(end|fin|done|left|leave|out$|stop|till|until|til$)/', $w)) $side = 'out';
+      elseif ($w === 'to' && $side === 'in') $side = 'out';
+      elseif (preg_match('/^(from|work)/', $w)) $side = '';
+      $prev = $w; continue;
+    }
+    $num = $x[3] ?? ''; $next = $m[$i + 1][1] ?? ''; $was = $prev; $prev = '';
+    if ($num === '' || ($x[2] ?? '') === '$' || strlen($num) > 4) continue;
+    if (preg_match('/^(h|hr|hrs|hour|hours|min|mins|minute|minutes|day|days|dollar|dollars|bucks|km|unit|units|feet|ft|inch|people|guys|extra)$/', $next)) continue;
+    if (preg_match('/^(paid|pay|unit|apt|suite|phone|call|him|her|them|house|number|no)$/', $was)) continue;
+    $ap = substr($x[5] ?? '', 0, 1); $frac = $x[4] ?? '';
+    if ($frac !== '') { $h = (int) $num; $ms = strlen($frac) === 2 ? [(int) $frac] : ($frac === '5' ? [50, 30, 5] : [(int) $frac * 10, (int) $frac]); }
+    elseif (strlen($num) >= 3) { $h = (int) substr($num, 0, -2); $ms = [(int) substr($num, -2)]; }
+    else { $h = (int) $num; $ms = [0]; }
+    if ($h > 23 || $h < 1) continue;
+    $c = [];
+    foreach ($ms as $n) if ($n < 60) {
+      if ($h > 12) $c[] = $h * 60 + $n;
+      elseif ($ap === 'a') $c[] = ($h % 12) * 60 + $n;
+      elseif ($ap === 'p') $c[] = ($h % 12 + 12) * 60 + $n;
+      else { $c[] = ($h % 12) * 60 + $n; $c[] = ($h % 12 + 12) * 60 + $n; }
+    }
+    if ($c) $out[] = [$side, $c];
+  }
+  return $out;
+}
+/** True when a time in the worker's own note is not one of the check in / out times of that day. */
+function wh_note_differs(array $log): bool {
+  $at = ['in' => [], 'out' => []];
+  foreach ($log as $e) $at[$e['action'] === 'Check In' ? 'in' : 'out'][] = wh_min($e['time']);
+  $at[''] = array_merge($at['in'], $at['out']);
+  foreach (array_unique(array_column($log, 'notes')) as $n) foreach (wh_note_times($n) as [$side, $times]) {
+    $hit = false;
+    foreach ($at[$side] as $a) foreach ($times as $t) if (abs($a - $t) <= WH_NOTE_NEAR) $hit = true;
+    if (!$hit) return true;
+  }
+  return false;
+}
 /** One day from its log entries + correction. */
 function wh_day(string $date, array $log, ?array $ch, array $s): array {
   usort($log, fn($a, $b) => strcmp($a['time'], $b['time']) ?: $a['row'] <=> $b['row']);
@@ -368,22 +441,24 @@ function wh_day(string $date, array $log, ?array $ch, array $s): array {
     if ($multi) { $x = $ses; $x[0][0] = $start; $x[count($x) - 1][1] = $end; $mins = $sum($x); }
     else $mins = max(0, wh_min($end) - wh_min($start));
   } elseif ($log && !$bad) $mins = $sum($ses);
-  if ($mins !== null && $mins < WH_SHORT_MIN) { $mins = null; $need = 'Check the times'; }
+  if ($mins !== null && $mins < WH_SHORT_MIN) { $mins = null; $need = 'Check the time'; }
   if ($mins === null && !$need) {
-    if (!$log && !$fixed) $need = 'Enter the amount or times';
-    elseif ($start !== '' && $end === '') $need = $date === wh_today() ? 'Working now' : 'Check out missing';
-    elseif ($start === '' && $end !== '') $need = 'Check in missing';
-    else $need = 'Check the times';
+    if (!$log && !$fixed) $need = 'Add the time';
+    elseif ($start !== '' && $end === '') $need = $date === wh_today() ? 'Working now' : 'Forgot check out';
+    elseif ($start === '' && $end !== '') $need = 'Forgot check in';
+    else $need = 'Check the time';
   }
   $hours = $mins === null ? null : wh_r2($mins / 60);
   $calc = wh_calc($hours, $s);
   $ovr = $s['as'] === 'Paid' && $ch ? $ch['amount'] : null;
   if ($ovr !== null && $need !== 'Working now') $need = '';   // he entered the amount himself
   $uniq = fn(string $k) => implode('; ', array_unique(array_filter(array_column($log, $k), fn($x) => $x !== '' && $x !== 'Manual Entry')));
-  return ['date' => $date, 'start' => substr($start, 0, 5), 'end' => substr($end, 0, 5), 'logStart' => substr($logStart, 0, 5), 'logEnd' => substr($logEnd, 0, 5),
+  $differs = wh_note_differs($log);
+  return ['date' => $date, 'differs' => $differs, 'ok' => !empty($ch['ok']), 'start' => substr($start, 0, 5), 'end' => substr($end, 0, 5), 'logStart' => substr($logStart, 0, 5), 'logEnd' => substr($logEnd, 0, 5),
           'mins' => $mins === null ? null : round($mins, 4), 's' => $start !== '' ? round(wh_min($start), 4) : null, 'e' => $end !== '' ? round(wh_min($end), 4) : null, 'inLog' => (bool) $log, 'multi' => $multi,
           'break' => $hours !== null && $hours > WH_BREAK_AFTER ? 0.5 : 0, 'hours' => $hours, 'calc' => $calc, 'ovr' => $ovr, 'amount' => $ovr ?? $calc,
-          'need' => $need, 'note' => $ch['note'] ?? '', 'logNote' => trim($uniq('job') . ($uniq('job') && $uniq('notes') ? ' · ' : '') . $uniq('notes')),
+          'need' => $need, 'review' => $differs && !$fixed && empty($ch['ok']) && $need === '',
+          'note' => $ch['note'] ?? '', 'logNote' => $uniq('notes'), 'job' => $uniq('job'),
           'edited' => (bool) $fixed];
 }
 /** Everything the page shows for one worker. */
@@ -404,6 +479,7 @@ function wh_worker(array $st, string $key): array {
     if (!empty($ch[$d]['skip'])) { $skipped[] = $d; continue; }
     $x = wh_day($d, $log[$d] ?? [], $ch[$d] ?? null, wh_setting_at($set, $d));
     $x['paid'] = $paidTo !== '' && $d <= $paidTo && !array_filter($missed, fn($m) => $m['from'] <= $d && $d <= $m['to']);
+    if ($x['paid']) $x['review'] = false;   // a paid day is finished
     $days[] = $x;
   }
   $saved = [];
@@ -417,12 +493,7 @@ function wh_worker(array $st, string $key): array {
     $in = array_filter($days, fn($x) => $x['date'] >= $a && $x['date'] <= $b);
     $p = ['from' => $a, 'to' => $b, 'len' => wh_diff($a, $b) + 1, 'days' => count(array_filter($in, fn($x) => $x['need'] === '')),
           'hours' => round(array_sum(array_column($in, 'hours')), 2), 'amount' => round(array_sum(array_column($in, 'amount')), 2)];
-    $s = $saved[$a . $b] ?? null;
-    $p['note'] = $s['note'] ?? '';
-    $same = $s && abs(($s['amount'] ?? 0) - $p['amount']) < 0.005 && abs($s['hours'] - $p['hours']) < 0.005 && (int) $s['days'] === $p['days'];
-    $p['confirmed'] = $s && $s['status'] === 'Confirmed' && $same;
-    $p['on'] = $p['confirmed'] ? $s['on'] : '';
-    $p['changed'] = $s && $s['status'] === 'Confirmed' && !$same;
+    $p['note'] = $saved[$a . $b]['note'] ?? '';
     $periods[] = $p;
     $d = wh_add($b, 1);
   }
@@ -443,6 +514,7 @@ function wh_payload(array $st): array {
   $u = wh_read('hours-undo.json');
   return ['workers' => wh_all($st), 'today' => wh_today(), 'copy' => WH_IS_COPY, 'cheque' => WH_CHEQUE_URL,
           'sheet' => 'https://docs.google.com/spreadsheets/d/' . WH_SHEET_ID . '/edit',
+          'view' => (object) wh_read('hours-view.json'),
           'undo' => $u && empty($u['used']) ? ['label' => $u['label'], 'at' => $u['at']] : null];
 }
 
@@ -452,42 +524,58 @@ function wh_rows(array $st): array {
   $per = [];
   foreach (wh_all($st) as $w) foreach (array_reverse($w['periods']) as $p) {
     if (!$p['days'] && $p['note'] === '' && !array_filter($w['days'], fn($d) => $d['date'] >= $p['from'] && $d['date'] <= $p['to'])) continue;
-    $per[] = [$w['name'], $p['from'], $p['to'], $p['days'], $p['hours'], $w['now']['as'] === 'Paid' ? $p['amount'] : '', $p['confirmed'] ? 'Confirmed' : 'Estimated', $p['on'],
+    $per[] = [$w['name'], $p['from'], $p['to'], $p['days'], $p['hours'], $w['now']['as'] === 'Paid' ? $p['amount'] : '',
               $w['paidTo'] !== '' && $p['to'] <= $w['paidTo'] ? 'Paid' : ($w['paidTo'] >= $p['from'] ? 'Part paid' : ''), $p['note']];
   }
   return [
     WH_SET_TAB => array_map(fn($s) => [$s['worker'], $s['from'], $s['as'], $s['type'], $s['rate'], $s['period'], $s['role'], $s['start'], $s['end'], $s['status']], $by($st['settings'], 'from')),
-    WH_DAY_TAB => array_map(fn($c) => [$c['worker'], $c['date'], $c['start'], $c['end'], $c['amount'], $c['skip'] ? 'Not worked' : '', $c['note'], $c['saved']], $by($st['changes'], 'date')),
+    WH_DAY_TAB => array_map(fn($c) => [$c['worker'], $c['date'], $c['start'], $c['end'], $c['amount'], $c['skip'] ? 'Not a work day' : '', !empty($c['ok']) ? 'Time is right' : '', $c['note'], $c['saved']], $by($st['changes'], 'date')),
     WH_PAY_TAB => array_map(fn($p) => [$p['worker'], $p['from'], $p['to'], $p['amount'], $p['status'], $p['on'], $p['note']], $by($st['payments'], 'to')),
     WH_PER_TAB => $per,
   ];
 }
-const WH_FORMAT = 4;   // raise it when the look of the tabs changes: every tab is then written again once
-const WH_WIDTHS = [WH_SET_TAB => [150, 130, 110, 90, 90, 100, 150, 130, 130, 100], WH_DAY_TAB => [150, 140, 90, 90, 120, 100, 340, 130],
-                   WH_PER_TAB => [150, 140, 140, 60, 70, 100, 100, 130, 80, 300], WH_PAY_TAB => [150, 140, 140, 100, 90, 140, 380]];
+const WH_FORMAT = 5;   // raise it when the look of the tabs changes: every tab is then written again once
+const WH_WIDTHS = [WH_SET_TAB => [140, 140, 110, 90, 90, 100, 150, 140, 140, 90], WH_DAY_TAB => [140, 140, 110, 110, 110, 120, 160, 300, 130],
+                   WH_PER_TAB => [140, 140, 140, 100, 95, 110, 80, 300], WH_PAY_TAB => [140, 140, 140, 100, 80, 140, 380]];
+const WH_GUIDE = [
+  ['Days - (worker name)', 'Every day this worker worked: check in, check out, hours and amount. Newest on top, a grey line after each pay period. Red = please review.'],
+  [WH_PER_TAB, 'One line for each worker and pay period: days, hours and amount.'],
+  [WH_PAY_TAB, 'Up to which day each worker is paid.'],
+  [WH_DAY_TAB, 'Only what you changed on the dashboard: times, amounts, your notes.'],
+  [WH_SET_TAB, 'Pay settings of each worker, and from which day they count.'],
+  [WH_WORKERS_TAB, 'Names and check-in PINs. The check-in page uses this list.'],
+  [WH_LOG_TAB, 'Every check in and check out, exactly as the worker sent it.'],
+  null,
+  ['How to change something', 'Use the dashboard: fatehplumelec.com/hours. The tabs above then change by themselves.'],
+  ['Grey tabs', 'Old tabs from the earlier sheet. Nothing uses them any more.'],
+];
 
 /** Keeps the clean tabs in step with the data. Writes only the tabs that changed. */
 function wh_sync(array $st): int {
   $meta = wh_meta(); $sig = wh_read('hours-sync.json'); $req = []; $n = 0;
-  $want = [WH_PER_TAB => [WH_COLS[WH_PER_TAB], wh_rows($st)[WH_PER_TAB], [], WH_WIDTHS[WH_PER_TAB], '']];
+  $fresh = ($sig['format'] ?? 0) !== WH_FORMAT; $all = wh_rows($st);
+  $want = [];
   foreach (wh_all($st) as $w) {
     $rows = []; $red = []; $prev = '';
     foreach (array_reverse($w['days']) as $d) {
       $p = wh_period($w['settings'], $d['date'])[0];
       if ($prev !== '' && $p !== $prev) $rows[] = null;   // one blank line after each pay period
       $prev = $p;
-      if ($d['need'] !== '' && $d['need'] !== 'Working now') $red[] = count($rows);
-      $note = implode(' · ', array_filter([$d['need'] ? '⚠ ' . $d['need'] : '', $d['note'], $d['logNote']]));
-      $rows[] = [$d['date'], $d['start'], $d['end'], $d['break'] ? $d['break'] * 60 : '', $d['hours'], $d['calc'], $d['ovr'], $d['amount'], $d['paid'] ? 'Paid' : '', $note];
+      $look = $d['need'] !== '' ? $d['need'] : ($d['review'] ? 'Review note' : '');
+      if ($look !== '' && $look !== 'Working now') $red[] = count($rows);
+      $rows[] = [$d['date'], $d['start'], $d['end'], $d['break'] ? $d['break'] * 60 : '', $d['hours'], $d['calc'], $d['ovr'], $d['amount'], $d['paid'] ? 'Paid' : '', $look,
+                 implode(' · ', array_filter([$d['note'], $d['job'], $d['logNote']]))];
     }
-    $want[wh_view_tab($w['name'])] = [WH_VIEW_COLS, $rows, $red, [150, 85, 85, 60, 65, 95, 95, 95, 65, 420], 'Made by the dashboard. Change days on the dashboard: anything typed here is replaced.'];
+    $want[wh_view_tab($w['name'])] = [WH_VIEW_COLS, $rows, $red, [140, 85, 85, 65, 65, 125, 115, 105, 60, 120, 380]];
   }
-  // Our data tabs are written when something is saved; here only if one is missing or not a table yet
-  foreach (WH_STORE as $t) if (empty($meta[$t]['table']) || ($sig['format'] ?? 0) !== WH_FORMAT) { $req = array_merge($req, wh_table_requests($meta, $t, WH_COLS[$t], wh_rows($st)[$t], [], WH_WIDTHS[$t])); $n++; }
-  foreach ($want as $tab => [$cols, $rows, $red, $widths, $side]) {
+  $want[WH_PER_TAB] = [WH_COLS[WH_PER_TAB], $all[WH_PER_TAB], [], WH_WIDTHS[WH_PER_TAB]];
+  // Our data tabs are written when something is saved; here only if one is missing, not a table yet, or has the old look
+  foreach (WH_STORE as $t) if (empty($meta[$t]['table']) || $fresh) { $req = array_merge($req, wh_table_requests($meta, $t, WH_COLS[$t], $all[$t], [], WH_WIDTHS[$t], '', $fresh)); $n++; }
+  $want[WH_GUIDE_TAB] = [['Tab' => 'TEXT', 'What is in it' => 'TEXT'], WH_GUIDE, [], [220, 820]];
+  foreach ($want as $tab => [$cols, $rows, $red, $widths]) {
     $h = sha1(json_encode([WH_FORMAT, $rows, $red]));
     if (isset($meta[$tab]) && ($sig[$tab] ?? '') === $h) continue;
-    $req = array_merge($req, wh_table_requests($meta, $tab, $cols, $rows, $red, $widths, $side));
+    $req = array_merge($req, wh_table_requests($meta, $tab, $cols, $rows, $red, $widths, '', $fresh));
     $sig[$tab] = $h; $n++;
   }
   $sig['format'] = WH_FORMAT;
@@ -562,13 +650,14 @@ function wh_save_days(array $in): array {
   return wh_commit(function (array $st) use ($in) {
     $k = wh_need_worker($st, $in['worker'] ?? ''); $name = $st['workers'][$k]['name'];
     $list = array_slice((array) ($in['days'] ?? []), 0, 400);
-    if (!$list) throw new RuntimeException('Nothing to save.');
+    $pn = is_array($in['period'] ?? null) ? $in['period'] : null;   // the note of a pay period
+    if (!$list && !$pn) throw new RuntimeException('Nothing to save.');
     foreach ($list as $x) {
       $d = wh_pdate($x['date'] ?? '');
       if ($d === '' || $d > wh_today()) throw new RuntimeException('Check the date: a day in the future cannot be saved.');
       $at = null;
       foreach ($st['changes'] as $i => $c) if (wh_norm($c['worker']) === $k && $c['date'] === $d) $at = $i;
-      $c = $at === null ? ['worker' => $name, 'date' => $d, 'start' => '', 'end' => '', 'amount' => null, 'skip' => false, 'note' => '', 'saved' => ''] : $st['changes'][$at];
+      $c = $at === null ? ['worker' => $name, 'date' => $d, 'start' => '', 'end' => '', 'amount' => null, 'skip' => false, 'ok' => false, 'note' => '', 'saved' => ''] : $st['changes'][$at];
       $log = $st['log'][$k][$d] ?? [];
       $raw = wh_day($d, $log, null, wh_setting_at(wh_settings($st, $k), $d));
       foreach (['start' => 'logStart', 'end' => 'logEnd'] as $f => $orig) if (array_key_exists($f, $x)) {
@@ -583,37 +672,31 @@ function wh_save_days(array $in): array {
       }
       if (array_key_exists('note', $x)) $c['note'] = wh_text($x['note']);
       if (array_key_exists('skip', $x)) $c['skip'] = (bool) $x['skip'];
+      if (array_key_exists('ok', $x)) $c['ok'] = (bool) $x['ok'];
       $s = $c['start'] !== '' ? $c['start'] : substr($raw['logStart'], 0, 5); $e = $c['end'] !== '' ? $c['end'] : substr($raw['logEnd'], 0, 5);
       if (($c['start'] !== '' || $c['end'] !== '') && $s !== '' && $e !== '' && wh_min($e) <= wh_min($s)) throw new RuntimeException('End time must be after the start time on ' . $d . '.');
       $c['saved'] = bk_sheet_now();
-      $empty = $c['start'] === '' && $c['end'] === '' && $c['amount'] === null && $c['note'] === '' && !$c['skip'];
+      $empty = $c['start'] === '' && $c['end'] === '' && $c['amount'] === null && $c['note'] === '' && !$c['skip'] && !$c['ok'];
       if (!$log && $c['skip']) $empty = true;   // an added day that is removed again
       if ($at !== null) array_splice($st['changes'], $at, 1);
       if (!$empty) $st['changes'][] = $c;
     }
-    return [$st, $name . ': ' . count($list) . (count($list) === 1 ? ' day' : ' days') . ' changed'];
+    if ($pn) {
+      $from = wh_pdate($pn['from'] ?? ''); $to = wh_pdate($pn['to'] ?? '');
+      if (!array_filter(wh_worker($st, $k)['periods'], fn($p) => $p['from'] === $from && $p['to'] === $to)) throw new RuntimeException('Pay period not found. Reload the page.');
+      $st['periods'] = array_values(array_filter($st['periods'], fn($r) => !(wh_norm($r['worker']) === $k && $r['from'] === $from && $r['to'] === $to)));
+      if (($note = wh_text($pn['note'] ?? '', 500)) !== '') $st['periods'][] = ['worker' => $name, 'from' => $from, 'to' => $to, 'note' => $note];
+    }
+    return [$st, $name . ': ' . ($list ? count($list) . (count($list) === 1 ? ' day' : ' days') . ' changed' : 'period note')];
   });
 }
-/** Confirm / reopen a period, or save its note. */
-function wh_save_period(array $in): array {
-  return wh_commit(function (array $st) use ($in) {
-    $k = wh_need_worker($st, $in['worker'] ?? ''); $name = $st['workers'][$k]['name'];
-    $w = wh_worker($st, $k); $p = null;
-    foreach ($w['periods'] as $x) if ($x['from'] === ($in['from'] ?? '') && $x['to'] === ($in['to'] ?? '')) $p = $x;
-    if (!$p) throw new RuntimeException('Pay period not found. Reload the page.');
-    $at = null;
-    foreach ($st['periods'] as $i => $r) if (wh_norm($r['worker']) === $k && $r['from'] === $p['from'] && $r['to'] === $p['to']) $at = $i;
-    $r = ['worker' => $name, 'from' => $p['from'], 'to' => $p['to'], 'days' => $p['days'], 'hours' => $p['hours'], 'amount' => $p['amount'],
-          'status' => $p['confirmed'] ? 'Confirmed' : 'Estimated', 'on' => $p['on'], 'paid' => '', 'note' => $p['note']];
-    $what = 'note';
-    if (array_key_exists('note', $in)) $r['note'] = wh_text($in['note'], 500);
-    if (array_key_exists('confirm', $in)) {
-      if ($in['confirm'] && $p['to'] >= wh_today()) throw new RuntimeException('This period is not finished yet.');
-      if ($in['confirm'] && array_filter($w['days'], fn($d) => $d['need'] !== '' && $d['date'] >= $p['from'] && $d['date'] <= $p['to'])) throw new RuntimeException('Fix the red days first.');
-      $r['status'] = $in['confirm'] ? 'Confirmed' : 'Estimated'; $r['on'] = $in['confirm'] ? wh_today() : ''; $what = $in['confirm'] ? 'confirmed' : 'reopened';
-    }
-    if ($at === null) $st['periods'][] = $r; else $st['periods'][$at] = $r;
-    return [$st, $name . ': ' . wh_dt($p['from'])->format('M j') . ' - ' . wh_dt($p['to'])->format('M j') . ' ' . $what];
+/** Which sections of the page he left open or closed; phone and computer each have their own. */
+function wh_save_view(array $in): void {
+  $kind = ($in['kind'] ?? '') === 'phone' ? 'phone' : 'desk';
+  wh_locked(function () use ($in, $kind) {
+    $v = wh_read('hours-view.json');
+    foreach (['period', 'days', 'more', 'job', 'tools'] as $x) if (isset($in['open'][$x])) $v[$kind][$x] = (bool) $in['open'][$x];
+    wh_write('hours-view.json', $v);
   });
 }
 /** "Paid up to": one row in Payments from the last paid day to this date. */

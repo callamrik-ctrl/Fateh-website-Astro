@@ -20,7 +20,7 @@ try {
   if ($a === 'sync' && $post) bk_json(['ok' => true, 'tabs' => wh_locked(fn() => wh_sync(wh_load()))]);
   if ($a === 'pin' && $post) { $st = wh_load(); bk_json(['ok' => true, 'pin' => $st['workers'][wh_need_worker($st, $in['worker'] ?? '')]['pin']]); }
   if ($a === 'days' && $post) bk_json(['ok' => true] + wh_save_days($in));
-  if ($a === 'period' && $post) bk_json(['ok' => true] + wh_save_period($in));
+  if ($a === 'view' && $post) { wh_save_view($in); bk_json(['ok' => true]); }
   if ($a === 'paid' && $post) bk_json(['ok' => true] + wh_save_paid($in));
   if ($a === 'worker' && $post) bk_json(['ok' => true] + wh_save_worker($in));
   if ($a === 'undo' && $post) bk_json(['ok' => true] + wh_undo());
