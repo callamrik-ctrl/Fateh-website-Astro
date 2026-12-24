@@ -317,7 +317,11 @@
     const main = h('main');
     function drawRows() {
       main.innerHTML = '';
-      const list = S.items.filter(it => shown(it) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat) && (!S.size || it.size === S.size));
+      let list = S.items.filter(it => shown(it) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat) && (!S.size || bigSize(it.size) === S.size));
+      if (S.size) {   // one size picked: per category, the plain fittings first, then reducers/bushings (4" × 3") after them
+        const catAt = {}; list.forEach((it, i) => { if (!(it.cat in catAt)) catAt[it.cat] = i; });
+        list = list.map((it, i) => [it, i]).sort((x, y) => catAt[x[0].cat] - catAt[y[0].cat] || (x[0].size !== S.size) - (y[0].size !== S.size) || x[1] - y[1]).map(x => x[0]);
+      }
       S.lastList = list;
       if (S.q.trim() || S.size) {
         // searching or one size picked: plain list by type (fast counting)
@@ -923,6 +927,15 @@
     return { l, idx };
   }
   // "1-1/2"" -> 1.5, "3" × 2"" -> [3, 2]
+  // the bigger size of a reducer/bushing (4" × 3" → 4"), so it shows under the 4" chip only
+  function bigSize(size) {
+    if (!size) return '';
+    const parts = size.split(/\s*×\s*|\s+x\s+/i).map(x => x.trim()).filter(Boolean);
+    if (parts.length < 2) return size;
+    let best = parts[0], bn = (sizeNums(parts[0])[0] || 0);
+    for (const p of parts.slice(1)) { const n = sizeNums(p)[0] || 0; if (n > bn) { best = p; bn = n; } }
+    return best;
+  }
   function sizeNums(size) {
     return (size.match(/\d+(?:-\d+\/\d+|\/\d+)?/g) || []).map(t => {
       const m = t.match(/^(\d+)-(\d+)\/(\d+)$/); if (m) return +m[1] + m[2] / m[3];
