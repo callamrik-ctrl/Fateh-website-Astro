@@ -367,3 +367,40 @@ body.dragmode { user-select: none; -webkit-user-select: none; touch-action: none
 .check .thumb, .chk .thumb { flex: 0 0 auto; }
 .pickrow { display: flex; align-items: center; gap: 10px; }
 .pickrow .pthumb { width: 46px; height: 46px; font-size: 9px; }
+
+/* ---- phone fit (Dec 24) ---- */
+.sheet.hasbar { padding-top: 0; }
+.sbar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 -16px 8px; padding: 10px 12px 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+.shade.full .sbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+.sbtitle { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; color: var(--blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbx { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #e8eefb; color: var(--blue); font-size: 18px; font-weight: 700; line-height: 36px; padding: 0; }
+.crow { align-items: flex-start; padding: 8px 10px; gap: 8px; }
+.crow .otick { margin-top: 10px; }
+.crow .thumb { width: 46px; height: 46px; }
+.cbody { flex: 1; min-width: 0; }
+.crow .name { font-size: 15px; line-height: 1.25; }
+.cctl { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.cctl .sub { margin: 0; flex: 1; white-space: nowrap; }
+.crow .estep input { width: 46px; height: 34px; font-size: 17px; }
+.crow .stp { width: 34px; height: 34px; font-size: 20px; }
+.crow .cstate { width: auto; min-width: 54px; font-size: 13px; text-align: right; }
+.pickrow { padding: 6px 0; }
+.pickrow .pthumb { width: 40px; height: 40px; }
+@media (max-width: 799px) {
+  .sheet { padding-left: 14px; padding-right: 14px; }
+  .sbar { margin-left: -14px; margin-right: -14px; padding-left: 14px; }
+  .sheet h2 { font-size: 17px; }
+  .stepper { margin: 8px 0; gap: 10px; }
+  .stepper button { width: 46px; height: 46px; font-size: 26px; }
+  .stepper input { width: 84px; height: 46px; font-size: 24px; }
+  .field { padding: 5px 0; font-size: 15px; }
+  .field input[type=number], .field input[type=text], .field select { width: 96px; padding: 6px 8px; }
+  .btn { padding: 10px; font-size: 15px; margin-top: 8px; }
+  .pbig { padding: 7px 10px; }
+  .pbig b { font-size: 21px; }
+  .stoline .stp { width: 30px; height: 30px; font-size: 17px; }
+  .stoline .estep input { width: 50px; height: 30px; }
+  .thumb.big { width: 60px; height: 60px; }
+  .dtop { margin-bottom: 6px; }
+}
+.shade.full .sheet.hasbar { padding-top: 0; }

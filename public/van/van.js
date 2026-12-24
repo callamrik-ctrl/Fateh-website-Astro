@@ -1189,8 +1189,11 @@
       const set = v => { v = Math.max(0, Math.round(v)); inp.value = v; saveField(it, 'cur', v); draw(); drawSum(); };
       inp.addEventListener('input', () => { if (inp.value !== '' && +inp.value >= 0) { saveField(it, 'cur', Math.round(+inp.value)); draw(); drawSum(); } });
       tick.addEventListener('change', () => { tick.checked ? ticks.add(it.id) : ticks.delete(it.id); saveTicks(); draw(); drawSum(); });
-      row.append(tick, thumbEl(it), h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'Minimum ' + fmtN(it.min))),
-        h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) + 1) }, '+')), state);
+      // compact: name on top, then "Minimum N", − count + and Short on one line under it
+      row.append(tick, thumbEl(it), h('div', { class: 'cbody' },
+        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it))),
+        h('div', { class: 'cctl' }, h('span', { class: 'sub' }, 'Min ' + fmtN(it.min)),
+          h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) + 1) }, '+')), state)));
       draw();
       box.append(row);
     }
@@ -1772,6 +1775,25 @@
   }
 
   // ---------- phone Back button stays inside the app ----------
+  // Every popup keeps its name and a ✕ at the top while scrolling (phone)
+  function addSheetBar(shade) {
+    const sheet = shade.querySelector(':scope > .sheet');
+    if (!sheet || sheet.querySelector(':scope > .sbar')) return;
+    const h2 = sheet.querySelector('h2');
+    const close = () => {
+      const btns = [...sheet.querySelectorAll('button')].filter(b => !b.closest('.sbar'));
+      const done = btns.reverse().find(b => /^(Done|Cancel|Close)$/i.test(b.textContent.trim()));
+      if (done) { done.click(); if (!shade.isConnected) return; }
+      if (shade.isConnected) { shade.remove(); if (!shade.classList.contains('top2')) render(); }
+    };
+    const bar = h('div', { class: 'sbar' }, h('span', { class: 'sbtitle' }, h2 ? h2.textContent.replace('✎', '').trim() : ''),
+      h('button', { class: 'sbx', 'aria-label': 'Close', onclick: close }, '✕'));
+    sheet.classList.add('hasbar');
+    sheet.prepend(bar);
+  }
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('shade')) addSheetBar(n); })))
+    .observe(document.body, { childList: true });
+
   function handleBack() {
     const layers = [...document.querySelectorAll('.shade, .bigphoto, .jobflow')];
     const top = layers[layers.length - 1];
