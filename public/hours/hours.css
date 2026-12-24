@@ -60,7 +60,7 @@ input::placeholder { color: #7b8494; }
 .tw.days { max-height: 500px; } .tw.tall { max-height: 62vh; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.days th { position: sticky; top: 0; z-index: 1; background: var(--gl); text-align: left; font-weight: 650; padding: 8px 12px; white-space: nowrap; }
-table.days td { padding: 4px 12px; border-top: 1px solid #ece8e1; height: 42px; }
+table.days td { padding: 4px 12px; border-top: 1px solid #ece8e1; height: 42px; } table.days td:nth-child(4) { white-space: nowrap; }
 table.days .num { text-align: right; } table.days .off { color: #757d8b; text-decoration: line-through; }
 td.date { max-width: 330px; } .dd { display: flex; align-items: center; gap: 8px; font-weight: 550; }
 .pd { font-size: 12px; font-weight: 600; color: var(--g2); background: var(--gl); border-radius: 6px; padding: 0 6px; }
