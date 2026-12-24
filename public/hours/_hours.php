@@ -236,7 +236,6 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
   }
   if ($m['rows'] < $need + 5) $req[] = ['appendDimension' => ['sheetId' => $m['id'], 'dimension' => 'ROWS', 'length' => $need + 30 - $m['rows']]];
   if ($m['cols'] < $n + 3) { $req[] = ['appendDimension' => ['sheetId' => $m['id'], 'dimension' => 'COLUMNS', 'length' => $n + 3 - $m['cols']]]; $m['cols'] = $n + 3; }
-  if ($fresh) $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 0, 'startColumnIndex' => $n, 'endColumnIndex' => $m['cols']], 'fields' => 'userEnteredValue,userEnteredFormat']];
   if (!$m['table'] || $fresh) {
     foreach ($widths ?: array_fill(0, $n, 120) as $i => $w) $req[] = ['updateDimensionProperties' => ['range' => ['sheetId' => $m['id'], 'dimension' => 'COLUMNS', 'startIndex' => $i, 'endIndex' => $i + 1], 'properties' => ['pixelSize' => $w], 'fields' => 'pixelSize']];
     $req[] = ['updateCells' => ['start' => ['sheetId' => $m['id'], 'rowIndex' => 0, 'columnIndex' => 0], 'fields' => 'userEnteredValue',
@@ -263,6 +262,8 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
   $clear = max($need, (int) $m['end']);
   $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 1, 'endRowIndex' => $clear, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
             'fields' => 'userEnteredValue,userEnteredFormat', 'rows' => $data]];
+  // Last, when the table has its new width: emptying a heading inside a table only gives it a made-up name
+  if ($fresh) $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 0, 'startColumnIndex' => $n, 'endColumnIndex' => $m['cols']], 'fields' => 'userEnteredValue,userEnteredFormat']];
   return $req;
 }
 
@@ -534,7 +535,7 @@ function wh_rows(array $st): array {
     WH_PER_TAB => $per,
   ];
 }
-const WH_FORMAT = 5;   // raise it when the look of the tabs changes: every tab is then written again once
+const WH_FORMAT = 6;   // raise it when the look of the tabs changes: every tab is then written again once
 const WH_WIDTHS = [WH_SET_TAB => [140, 140, 110, 90, 90, 100, 150, 140, 140, 90], WH_DAY_TAB => [140, 140, 110, 110, 110, 120, 160, 300, 130],
                    WH_PER_TAB => [140, 140, 140, 100, 95, 110, 80, 300], WH_PAY_TAB => [140, 140, 140, 100, 80, 140, 380]];
 const WH_GUIDE = [
