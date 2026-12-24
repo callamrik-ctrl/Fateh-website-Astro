@@ -1775,7 +1775,7 @@
   }
 
   // ---------- phone Back button stays inside the app ----------
-  // Every popup keeps its name and a ✕ at the top while scrolling (phone)
+  // Every popup: a fixed top (name, search, ✕) that never scrolls away; only the part under it scrolls (iPhone)
   function addSheetBar(shade) {
     const sheet = shade.querySelector(':scope > .sheet');
     if (!sheet || sheet.querySelector(':scope > .sbar')) return;
@@ -1786,12 +1786,21 @@
       if (done) { done.click(); if (!shade.isConnected) return; }
       if (shade.isConnected) { shade.remove(); if (!shade.classList.contains('top2')) render(); }
     };
-    const bar = h('div', { class: 'sbar' }, h('span', { class: 'sbtitle' }, h2 ? h2.textContent.replace('✎', '').trim() : ''),
-      h('button', { class: 'sbx', 'aria-label': 'Close', onclick: close }, '✕'));
+    const bar = h('div', { class: 'sbar' }, h('div', { class: 'sbrow' }, h('span', { class: 'sbtitle' }, h2 ? h2.textContent.replace('✎', '').trim() : ''),
+      h('button', { class: 'sbx', 'aria-label': 'Close', onclick: close }, '✕')));
+    const body = h('div', { class: 'sbody' });
+    [...sheet.childNodes].forEach(n => {
+      if (n.nodeType === 1 && (n.classList.contains('search') || n.classList.contains('sbox'))) bar.append(n);   // search box stays on top
+      else body.append(n);
+    });
     sheet.classList.add('hasbar');
-    sheet.prepend(bar);
+    sheet.append(bar, body);
+    // anything added to the popup later goes in the scrolling part
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n !== bar && n !== body && n.parentNode === sheet) body.append(n); })))
+      .observe(sheet, { childList: true });
   }
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('shade')) addSheetBar(n); })))
+  const lockPage = () => document.documentElement.classList.toggle('modal', !!document.querySelector('.shade'));
+  new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('shade')) addSheetBar(n); })); lockPage(); })
     .observe(document.body, { childList: true });
 
   function handleBack() {

@@ -369,9 +369,16 @@ body.dragmode { user-select: none; -webkit-user-select: none; touch-action: none
 .pickrow .pthumb { width: 46px; height: 46px; font-size: 9px; }
 
 /* ---- phone fit (Dec 24) ---- */
-.sheet.hasbar { padding-top: 0; }
-.sbar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 -16px 8px; padding: 10px 12px 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
-.shade.full .sbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+html, body { overscroll-behavior-y: none; }
+html.modal, html.modal body { overflow: hidden; }
+.sbody > h2:first-child { display: none; }
+.sheet.hasbar { display: flex; flex-direction: column; overflow: hidden; padding: 0; max-height: 92vh; max-height: 92dvh; }
+.shade.full .sheet.hasbar { height: 100%; max-height: 100vh; max-height: 100dvh; padding: 0; }
+.sbar { flex: none; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 14px 8px 16px; border-radius: 16px 16px 0 0; }
+.shade.full .sbar { padding-top: calc(10px + env(safe-area-inset-top)); border-radius: 0; }
+.sbar .search, .sbar .sbox { margin-top: 8px; }
+.sbrow { display: flex; align-items: center; gap: 10px; }
+.sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); }
 .sbtitle { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; color: var(--blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbx { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #e8eefb; color: var(--blue); font-size: 18px; font-weight: 700; line-height: 36px; padding: 0; }
 .crow { align-items: flex-start; padding: 8px 10px; gap: 8px; }
@@ -387,8 +394,8 @@ body.dragmode { user-select: none; -webkit-user-select: none; touch-action: none
 .pickrow { padding: 6px 0; }
 .pickrow .pthumb { width: 40px; height: 40px; }
 @media (max-width: 799px) {
-  .sheet { padding-left: 14px; padding-right: 14px; }
-  .sbar { margin-left: -14px; margin-right: -14px; padding-left: 14px; }
+  .sbody { padding-left: 14px; padding-right: 14px; }
+  .sbar { padding-left: 14px; }
   .sheet h2 { font-size: 17px; }
   .stepper { margin: 8px 0; gap: 10px; }
   .stepper button { width: 46px; height: 46px; font-size: 26px; }
@@ -403,4 +410,3 @@ body.dragmode { user-select: none; -webkit-user-select: none; touch-action: none
   .thumb.big { width: 60px; height: 60px; }
   .dtop { margin-bottom: 6px; }
 }
-.shade.full .sheet.hasbar { padding-top: 0; }
