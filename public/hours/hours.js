@@ -219,7 +219,7 @@
     const w = W(), a = r2(sum(w.days, 'amount')), n = shownTotal(w);
     const paid = Object.keys(S.pend).filter(d => (w.days.find(x => x.date === d) || {}).paid).length;
     dialog('Confirm changes', [h('p', null, w.name), h('div', { class: 'tw' }, h('table', { class: 'chg' }, h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Old'), h('th', null, 'New'))), h('tbody', null, changeList(w)))),
-      a !== n && w.now.as === 'Paid' ? h('p', { class: 'strong' }, 'Total: ' + money(a) + ' → ' + money(n)) : null,
+      a !== n && w.now.as === 'Paid' ? h('p', { class: 'strong' }, 'All days: ' + money(a) + ' → ' + money(n)) : null,
       paid ? h('p', { class: 'err' }, plural(paid, 'day') + ' here already paid.') : null],
       [['ghost', 'Back'], ['green', 'Confirm', async () => {
         const q = { worker: w.key, days: Object.keys(S.pend).map(d => Object.assign({ date: d }, S.pend[d])) };
@@ -495,6 +495,7 @@
     if (!on) { if (old) old.remove(); return; }
     if (old) { old.firstChild.textContent = pendText(); return; }
     document.body.append(h('div', { class: 'savebar', role: 'status' }, h('span', null, pendText()), h('button', { type: 'button', class: 'link', onclick: () => { S.pend = {}; S.note = null; render(); } }, 'Discard'), h('span', { class: 'grow' }), btn('green big', saveDialog, 'Confirm changes')));
+    const b = document.querySelector('.box'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });   // not behind the bar
   }
   function render() {
     if (fin) { const ed = S.ed; fin(true); S.ed = ed; }   // a box still open: what was typed is kept
