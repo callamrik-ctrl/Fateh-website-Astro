@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
-#app { max-width: 1260px; margin: 0 auto; padding: 14px 20px 90px; }
+#app { max-width: 1260px; margin: 0 auto; padding: 14px 20px 90px; } body { overflow-anchor: none; }
 h1, h2, h3, p { margin: 0; }
 b { font-weight: 650; }
 .grow { flex: 1; }
@@ -57,7 +57,7 @@ input::placeholder { color: #7b8494; }
 .panel { margin-bottom: 9px; padding: 10px 12px; }
 .ph { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 4px 9px; } .ph h2 { font-size: 19px; }
 .tw { overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
-.tw.days { max-height: 430px; } .tw.tall { max-height: 62vh; }
+.tw.days { max-height: 500px; } .tw.tall { max-height: 62vh; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.days th { position: sticky; top: 0; z-index: 1; background: var(--gl); text-align: left; font-weight: 650; padding: 8px 12px; white-space: nowrap; }
 table.days td { padding: 4px 12px; border-top: 1px solid #ece8e1; height: 42px; }

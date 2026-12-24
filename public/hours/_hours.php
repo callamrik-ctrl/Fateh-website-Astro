@@ -233,14 +233,6 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
     if ($side) $req[] = ['updateCells' => ['start' => ['sheetId' => $m['id'], 'rowIndex' => 0, 'columnIndex' => $n + 1], 'fields' => 'userEnteredValue,userEnteredFormat',
               'rows' => [['values' => [['userEnteredValue' => ['stringValue' => $side], 'userEnteredFormat' => ['textFormat' => ['italic' => true, 'fontSize' => 9], 'wrapStrategy' => 'OVERFLOW_CELL']]]]]]];
   }
-  $data = [];
-  foreach ($rows as $i => $r) {
-    $bg = in_array($i, $red, true) ? ['red' => 0.98, 'green' => 0.86, 'blue' => 0.85] : null;
-    $data[] = ['values' => array_map(fn($k) => $r === null ? new stdClass() : wh_cell($r[$k] ?? '', $types[$k], $bg), range(0, $n - 1))];
-  }
-  $clear = max($need, (int) $m['end']);
-  $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 1, 'endRowIndex' => $clear, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
-            'fields' => 'userEnteredValue,userEnteredFormat', 'rows' => $data]];
   $range = ['sheetId' => $m['id'], 'startRowIndex' => 0, 'endRowIndex' => $need, 'startColumnIndex' => 0, 'endColumnIndex' => $n];
   if ($m['table']) { if ((int) $m['end'] !== $need) $req[] = ['updateTable' => ['table' => ['tableId' => $m['table'], 'range' => $range], 'fields' => 'range']]; }
   else {
@@ -250,6 +242,17 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
       'rowsProperties' => ['headerColorStyle' => ['rgbColor' => ['red' => 0.016, 'green' => 0.42, 'blue' => 0.36]], 'firstBandColorStyle' => ['rgbColor' => ['red' => 1, 'green' => 1, 'blue' => 1]],
                            'secondBandColorStyle' => ['rgbColor' => ['red' => 0.95, 'green' => 0.98, 'blue' => 0.97]]]]]];
   }
+  // The cells come after the table: making a table resets the number formats of its columns
+  $req[] = ['repeatCell' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 0, 'endRowIndex' => 1, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
+            'cell' => ['userEnteredFormat' => ['textFormat' => ['bold' => true, 'fontSize' => 10, 'foregroundColorStyle' => ['rgbColor' => ['red' => 1, 'green' => 1, 'blue' => 1]]]]], 'fields' => 'userEnteredFormat.textFormat']];
+  $data = [];
+  foreach ($rows as $i => $r) {
+    $bg = in_array($i, $red, true) ? ['red' => 0.98, 'green' => 0.86, 'blue' => 0.85] : null;
+    $data[] = ['values' => array_map(fn($k) => $r === null ? new stdClass() : wh_cell($r[$k] ?? '', $types[$k], $bg), range(0, $n - 1))];
+  }
+  $clear = max($need, (int) $m['end']);
+  $req[] = ['updateCells' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 1, 'endRowIndex' => $clear, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
+            'fields' => 'userEnteredValue,userEnteredFormat', 'rows' => $data]];
   return $req;
 }
 
@@ -460,6 +463,7 @@ function wh_rows(array $st): array {
     WH_PER_TAB => $per,
   ];
 }
+const WH_FORMAT = 2;   // raise it when the look of the tabs changes: every tab is then written again once
 const WH_WIDTHS = [WH_SET_TAB => [150, 130, 110, 90, 90, 100, 150, 130, 130, 100], WH_DAY_TAB => [150, 140, 90, 90, 120, 100, 340, 130],
                    WH_PER_TAB => [150, 140, 140, 60, 70, 100, 100, 130, 80, 300], WH_PAY_TAB => [150, 140, 140, 100, 90, 140, 380]];
 
@@ -480,13 +484,14 @@ function wh_sync(array $st): int {
     $want[wh_view_tab($w['name'])] = [WH_VIEW_COLS, $rows, $red, [150, 85, 85, 60, 65, 95, 95, 95, 65, 420], 'Made by the dashboard. Change days on the dashboard: anything typed here is replaced.'];
   }
   // Our data tabs are written when something is saved; here only if one is missing or not a table yet
-  foreach (WH_STORE as $t) if (empty($meta[$t]['table'])) { $req = array_merge($req, wh_table_requests($meta, $t, WH_COLS[$t], wh_rows($st)[$t], [], WH_WIDTHS[$t])); $n++; }
+  foreach (WH_STORE as $t) if (empty($meta[$t]['table']) || ($sig['format'] ?? 0) !== WH_FORMAT) { $req = array_merge($req, wh_table_requests($meta, $t, WH_COLS[$t], wh_rows($st)[$t], [], WH_WIDTHS[$t])); $n++; }
   foreach ($want as $tab => [$cols, $rows, $red, $widths, $side]) {
-    $h = sha1(json_encode([$rows, $red]));
+    $h = sha1(json_encode([WH_FORMAT, $rows, $red]));
     if (isset($meta[$tab]) && ($sig[$tab] ?? '') === $h) continue;
     $req = array_merge($req, wh_table_requests($meta, $tab, $cols, $rows, $red, $widths, $side));
     $sig[$tab] = $h; $n++;
   }
+  $sig['format'] = WH_FORMAT;
   if ($req) { wh_api('POST', ':batchUpdate', ['requests' => $req]); wh_write('hours-sync.json', $sig); }
   return $n;
 }
