@@ -44,6 +44,14 @@
   const MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
   const label = it => [it.size, MATERIALS.includes(it.cat) ? it.cat : '', it.fit].filter(Boolean).join(' ');
   const byId = id => S.items.find(i => i.id === id);
+  // iPhone "smart" quotes and inch marks (″ ” “ ’ ‘ ′) become plain " and ' while typing, so 4″ and 4" stay one size
+  const normQ = v => v.replace(/[″”“„‟]/g, '"').replace(/[′’‘‚‛]/g, "'");
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (!t || !('value' in t) || (t.type !== 'text' && t.type !== 'search' && t.tagName !== 'TEXTAREA')) return;
+    const v = normQ(t.value); if (v === t.value) return;
+    const p = t.selectionStart; t.value = v; try { t.setSelectionRange(p, p); } catch (err) {}
+  }, true);
   const stockOf = it => it.cur === null ? 0 : it.cur;
   const isLow = it => it.on && it.min !== null && stockOf(it) < it.min;
   const photoUrl = (key, s) => '/van/photo.php?k=' + encodeURIComponent(key) + '&s=' + s + '&v=' + S.photoV;
@@ -1510,7 +1518,11 @@
       found = found.slice(0, 80);
       if (opt.extra) { extraBox.innerHTML = ''; extraBox.append(opt.extra(search.value.trim())); }
       if (!found.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'Nothing matches.'));
-      found.forEach(it => list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)')))));
+      found.forEach(it => {
+        const ph = h('span', { class: 'thumb pthumb' });
+        if (it.photo) ph.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")'; else ph.append(h('span', { class: 'cam' }, '📷'), 'No photo');
+        list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, ph, h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)'))));
+      });
     };
     search.addEventListener('input', draw);
     const shade = h('div', { class: 'shade top2', onclick: ev => { if (ev.target === shade) shade.remove(); } },

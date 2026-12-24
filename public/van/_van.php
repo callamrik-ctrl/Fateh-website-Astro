@@ -186,6 +186,10 @@ function van_num($v): ?float {
 }
 
 /** Photo key: one photo per fitting type (category + fitting), shared by every size. */
+/** iPhone "smart" quotes and inch marks (″ ” “ ’ ‘ ′) become the plain keyboard ones, so 4″ and 4" are the same size. */
+function van_norm(string $s): string {
+  return str_replace(['″', '”', '“', '„', '‟', '′', '’', '‘', '‚', '‛'], ['"', '"', '"', '"', '"', "'", "'", "'", "'", "'"], $s);
+}
 function van_photo_key(string $cat, string $fit): string {
   $s = strtolower(trim($cat) . '-' . trim($fit));
   $s = str_replace(['°', '"', '×'], ['deg', 'in', 'x'], $s);
@@ -229,12 +233,18 @@ function van_save_photo(string $dir, string $name, string $bytes): void {
 /** Everything the app needs, read fresh from the sheet. Rows with no ID get one. */
 function van_load(): array {
   [$rows, $setRows, $siRows, $checkRows, $groupRows] = van_sheet_rows();
-  $items = []; $ids = []; $missing = [];
+  $items = []; $ids = []; $missing = []; $fixRows = [];
   $maxId = van_last_id();   // never give out an ID again after its product was deleted
   foreach ($rows as $r) if (preg_match('/^V(\d+)$/', (string) ($r[VC_ID] ?? ''), $m)) $maxId = max($maxId, (int) $m[1]);
   foreach ($rows as $i => $r) {
     $fit = trim((string) ($r[VC_FIT] ?? ''));
     if ($fit === '') continue;
+    $rawCat = trim((string) ($r[VC_CAT] ?? '')); $rawSize = trim((string) ($r[VC_SIZE] ?? '')); $rawSub = trim((string) ($r[VC_SUB] ?? ''));
+    $nFit = van_norm($fit); $nCat = van_norm($rawCat); $nSize = van_norm($rawSize); $nSub = van_norm($rawSub);
+    if ($nFit !== $fit || $nCat !== $rawCat || $nSize !== $rawSize || $nSub !== $rawSub) {
+      $fixRows[] = ['row' => $i + 2, 'abc' => [$nCat, $nSize, $nFit], 'sub' => $nSub, 'oldKey' => van_photo_key($rawCat, $fit), 'newKey' => van_photo_key($nCat, $nFit)];
+      $r[VC_CAT] = $nCat; $r[VC_SIZE] = $nSize; $r[VC_SUB] = $nSub; $fit = $nFit;
+    }
     $row = $i + 2;
     $id = trim((string) ($r[VC_ID] ?? ''));
     if ($id === '' || isset($ids[$id])) { $id = sprintf('V%03d', ++$maxId); $missing[] = ['range' => van_q(VAN_TAB) . "!N$row", 'values' => [[$id]]]; }
@@ -255,6 +265,7 @@ function van_load(): array {
     if (bk_mock()) { $d = van_mock_get(); foreach ($items as $it) $d['items'][$it['row'] - 2][VC_ID] = $it['id']; van_mock_put($d); }
     else { try { van_write_ranges($missing); } catch (Throwable $e) { van_log('ID write failed: ' . $e->getMessage()); } }
   }
+  if ($fixRows) van_fix_quotes($fixRows);
   $setups = [];
   foreach ($setRows as $r) {
     $n = trim((string) ($r[0] ?? ''));
@@ -283,8 +294,34 @@ function van_load(): array {
   }
   if ($add) van_check_write($add);
   $groups = [];
-  foreach ($groupRows as $r) { $k = trim((string) ($r[0] ?? '')); if ($k !== '') $groups[] = ['key' => $k, 'dom' => trim((string) ($r[1] ?? ''))]; }
+  $gFix = false; $gSeen = [];
+  foreach ($groupRows as $r) {
+    $k0 = trim((string) ($r[0] ?? '')); $k = van_norm($k0); if ($k !== $k0) $gFix = true;
+    if ($k === '' || isset($gSeen[$k])) { if ($k !== '') $gFix = true; continue; }
+    $gSeen[$k] = true; $groups[] = ['key' => $k, 'dom' => trim((string) ($r[1] ?? ''))];
+  }
+  if ($gFix) { try { van_save_groups($groups); } catch (Throwable $e) { van_log('group quote fix failed: ' . $e->getMessage()); } }
   return ['items' => $items, 'setups' => array_values($setups), 'check' => $check, 'groups' => $groups];
+}
+
+/** Writes the plain-quote names back to the sheet and moves photos to the fixed name. */
+function van_fix_quotes(array $fix): void {
+  $dir = van_photo_dir();
+  foreach ($fix as $f) {
+    $old = $f['oldKey']; $new = $f['newKey'];
+    if ($dir && $old !== $new && van_has_photo($old) && !van_has_photo($new)) foreach (['t', 'f'] as $sx) foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$old-$sx.$ext")) { @copy("$dir/$old-$sx.$ext", "$dir/$new-$sx.$ext"); @chmod("$dir/$new-$sx.$ext", 0600); }
+  }
+  if (bk_mock()) {
+    $d = van_mock_get();
+    foreach ($fix as $f) { $i = $f['row'] - 2; $d['items'][$i] = array_pad($d['items'][$i], 17, ''); [$d['items'][$i][VC_CAT], $d['items'][$i][VC_SIZE], $d['items'][$i][VC_FIT]] = $f['abc']; $d['items'][$i][VC_SUB] = $f['sub']; }
+    van_mock_put($d); return;
+  }
+  $data = [];
+  foreach ($fix as $f) {
+    $data[] = ['range' => van_q(VAN_TAB) . '!A' . $f['row'] . ':C' . $f['row'], 'values' => [$f['abc']]];
+    $data[] = ['range' => van_q(VAN_TAB) . '!P' . $f['row'], 'values' => [[$f['sub']]]];
+  }
+  try { van_write_ranges($data); van_log('quote fix: ' . count($fix) . ' rows'); } catch (Throwable $e) { van_log('quote fix failed: ' . $e->getMessage()); }
 }
 
 /** Row number of an item ID (checks the sheet right now, so rows moved by hand are still found). */
@@ -306,6 +343,7 @@ function van_update_items(array $ids, array $f): array {
   $clean = [];
   foreach ($f as $k => $v) {
     if (!isset($col[$k])) continue;
+    if (in_array($k, ['cat', 'sub', 'fit', 'size'], true)) $v = van_norm((string) $v);
     if ($k === 'on') $v = $v ? true : false;
     elseif ($k === 'cat') {   // move a product into another group (category)
       $v = mb_substr(trim((string) $v), 0, 40);
@@ -405,6 +443,7 @@ function van_move_to_van(string $id, $n): array {
 
 /** Adds a product at the bottom of the list. Returns its new ID. */
 function van_add_item(string $cat, string $size, string $fit, $min, $price, string $sub = '', $sort = ''): string {
+  $cat = van_norm($cat); $size = van_norm($size); $fit = van_norm($fit); $sub = van_norm($sub);
   $sub = mb_substr(trim($sub), 0, 40);
   if (preg_match('/^[=+\-@]/', $sub)) throw new RuntimeException('Text cannot start with = + - or @');
   $sort = is_numeric($sort) ? round((float) $sort, 2) : '';
@@ -755,7 +794,7 @@ function van_set_last_id(int $n): void { if ($n > van_last_id()) van_write('van-
 function van_save_groups(array $groups): void {
   $rows = []; $seen = [];
   foreach (array_slice($groups, 0, 290) as $g) {
-    $k = mb_substr(trim((string) ($g['key'] ?? '')), 0, 90);
+    $k = mb_substr(trim(van_norm((string) ($g['key'] ?? ''))), 0, 90);
     $dom = in_array($g['dom'] ?? '', ['plumb', 'elec'], true) ? $g['dom'] : '';
     if ($k === '' || isset($seen[$k]) || preg_match('/^[=+\-@]/', $k)) continue;
     $seen[$k] = true; $rows[] = [$k, $dom];
