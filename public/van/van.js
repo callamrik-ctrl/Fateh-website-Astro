@@ -141,6 +141,7 @@
     row.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; row.style.transition = 'none'; }, { passive: true });
     row.addEventListener('touchmove', e => {
       if (!on) return;
+      if (row.classList.contains('dragging')) { on = false; row.style.transform = ''; return; }
       const t = e.touches[0]; dx = t.clientX - x0;
       if (Math.abs(t.clientY - y0) > Math.abs(dx)) { on = false; row.style.transform = ''; return; }
       if (Math.abs(dx) > 12) { row.style.transform = 'translateX(' + Math.max(-90, Math.min(90, dx)) + 'px)'; row.classList.toggle('sw-on', dx > 0); row.classList.toggle('sw-off', dx < 0); }
@@ -275,7 +276,7 @@
       const nu = byId(j.id);
       if (after) after();
       render();
-      if (nu) { itemSheet(nu); const p = document.querySelector('.sheet .pencil'); if (p) p.click(); }
+      if (nu) { itemSheet(nu); const nb = document.querySelector('.sheet .namebox'); if (nb && nb.edit) nb.edit(); }
       toast('Copy made. Change its name and save.');
     } catch (e) { toast(e.message, null, true); }
   }
@@ -285,8 +286,8 @@
 
   function listView(garage) {
     const frag = document.createDocumentFragment();
-    const shown = it => inDom(it) && (garage ? stoOf(it) > 0 : (it.on || S.showOff));
-    const cats = ['All', ...new Set(S.items.filter(shown).map(it => it.cat))];
+    const shown = it => inDom(it) && (garage ? stoOf(it) > 0 : (it.on || S.showOff || stoOf(it) > 0));
+    const cats = ['All', ...[...new Set(S.items.filter(shown).map(it => it.cat))].sort((a, b) => gIndex(a) - gIndex(b))];
     if (!cats.includes(S.cat)) S.cat = 'All';
     const sizes = [...new Set(S.items.filter(it => shown(it) && simpleSize(it.size)).map(it => it.size))].sort((a, b) => sizeNums(a)[0] - sizeNums(b)[0]);
     if (S.size && !sizes.includes(S.size)) S.size = '';
@@ -294,19 +295,17 @@
     const off = h('input', { type: 'checkbox', checked: S.showOff, onchange: e => { S.showOff = e.target.checked; render(); } });
     const lowCount = S.items.filter(it => inDom(it) && isLow(it)).length;
     const domBtn = (d, txt) => h('button', { class: S.dom === d ? 'on' : '', onclick: () => { if (S.dom === d) return; S.dom = d; S.cat = 'All'; S.size = ''; S.sel = null; render(); } }, txt);
-    const selBtn = h('span', { class: 'selwrap' },
-      h('button', { class: 'selbtn' + (S.arr ? ' on' : ''), onclick: () => { S.arr = !S.arr; S.sel = null; render(); } }, S.arr ? 'Done arranging' : '↕ Arrange'),
-      h('button', { class: 'selbtn' + (S.sel ? ' on' : ''), onclick: () => { S.sel = S.sel ? null : new Set(); S.arr = false; render(); } }, S.sel ? 'Cancel select' : 'Select'));
+    const selBtn = h('button', { class: 'selbtn' + (S.sel ? ' on' : ''), onclick: () => { S.sel = S.sel ? null : new Set(); render(); } }, S.sel ? 'Cancel select' : 'Select');
     const header = h('div', { class: 'top' + (garage ? ' garage' : '') },
-      h('h1', null, garage ? 'Storage' : 'Van Stock', h('span', { class: 'hright' }, h('small', null, !garage && lowCount ? lowCount + ' below required' : ''), gearBtn())),
+      h('h1', null, garage ? 'Storage' : 'Stock list', h('span', { class: 'hright' }, h('small', null, !garage && lowCount ? lowCount + ' below required' : ''), gearBtn())),
       h('div', { class: 'dom' }, domBtn('plumb', 'Plumbing'), domBtn('elec', 'Electrical')),
       search,
       garage ? h('div', { class: 'opts' }, h('span', null, 'Only products with pieces in storage.'), selBtn)
         : h('div', { class: 'opts' }, h('label', null, off, 'Include Off'), selBtn, h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill')),
-      garage ? '' : h('button', { class: 'checkbtn', onclick: () => { S.q = ''; go('check'); } }, '✓ Van check (minimum list)'),
+      garage ? '' : h('button', { class: 'checkbtn', onclick: () => { S.q = ''; go('check'); } }, '✓ Van stock (minimum list)'),
+      h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))),
       sizes.length ? h('div', { class: 'chips sizes' }, h('button', { class: 'chip' + (!S.size ? ' on' : ''), onclick: () => { S.size = ''; render(); } }, 'All sizes'),
-        sizes.map(z => h('button', { class: 'chip' + (S.size === z ? ' on' : ''), onclick: () => { S.size = S.size === z ? '' : z; render(); } }, z.replace('1-1/2"', '1½"').replace('1-1/4"', '1¼"')))) : '',
-      h('div', { class: 'chips' }, cats.map(c => h('button', { class: 'chip' + (S.cat === c ? ' on' : ''), onclick: () => { S.cat = c; render(); } }, c))));
+        sizes.map(z => h('button', { class: 'chip' + (S.size === z ? ' on' : ''), onclick: () => { S.size = S.size === z ? '' : z; render(); } }, z.replace('1-1/2"', '1½"').replace('1-1/4"', '1¼"')))) : '');
     const main = h('main');
     function drawRows() {
       main.innerHTML = '';
@@ -317,7 +316,7 @@
         let last = '';
         for (const it of list) { if (it.cat !== last) { main.append(h('div', { class: 'cathead' }, it.cat)); last = it.cat; } main.append(itemRow(it, garage)); }
         if (garage || !S.q.trim()) { if (!list.length) main.append(h('div', { class: 'empty' }, 'Nothing here.')); return; }
-        const offHits = S.showOff ? [] : S.items.filter(it => !it.on && matches(it, S.q)).slice(0, 40);
+        const offHits = S.showOff ? [] : S.items.filter(it => !it.on && stoOf(it) === 0 && matches(it, S.q)).slice(0, 40);
         if (offHits.length) { main.append(h('div', { class: 'cathead' }, 'Off products (tap Turn On, or swipe right)')); offHits.forEach(it => main.append(itemRow(it))); }
         if (!list.length && !offHits.length) main.append(h('div', { class: 'empty' }, 'Not in the list.'));
         main.append(h('div', { style: 'padding:10px 12px' }, h('button', { class: 'btn light', onclick: () => addSheet({ fit: S.q.trim(), cat: S.dom === 'elec' ? 'Electrical' : undefined }) }, '+ Add "' + S.q.trim() + '" as a new product')));
@@ -333,36 +332,53 @@
       const cats = [];
       for (const it of list) { let c = cats.find(x => x.name === it.cat); if (!c) cats.push(c = { name: it.cat, items: [], first: cats.length }); c.items.push(it); }
       cats.sort((x, y) => gIndex(x.name) - gIndex(y.name) || x.first - y.first);
-      const catKeys = cats.map(c => c.name);
       const lowTxt = arr => { const n = garage ? 0 : arr.filter(isLow).length; return n ? h('span', { class: 'glow' }, n + ' low') : ''; };
-      if (S.arr && !garage) main.append(h('div', { class: 'arrtip' }, h('span', null, '▲▼ move groups and products. ✎ renames a sub-group.'), h('button', { class: 'smallbtn', onclick: newCategory }, '+ New category')));
       for (const c of cats) {
         const open = S.cat === c.name || S.openCats.has(c.name);
-        main.append(h('div', { class: 'ghead' + (open ? ' open' : ''), role: 'button', onclick: () => { S.openCats.has(c.name) ? S.openCats.delete(c.name) : S.openCats.add(c.name); drawRows(); } },
-          h('span', { class: 'arrow' }, open ? '▾' : '▸'), c.name, h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items),
-          S.arr ? arrows(() => moveGroup(catKeys, c.name, -1), () => moveGroup(catKeys, c.name, 1)) : ''));
+        const head = h('div', { class: 'ghead' + (open ? ' open' : ''), role: 'button', 'data-dk': 'cat', 'data-key': c.name },
+          h('span', { class: 'arrow' }, open ? '▾' : '▸'), h('span', { class: 'gname' }, c.name), h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items));
+        tapOrRename(head, head.querySelector('.gname'), () => { S.openCats.has(c.name) ? S.openCats.delete(c.name) : S.openCats.add(c.name); drawRows(); },
+          garage ? null : () => inlineRename(head.querySelector('.gname'), [{ v: c.name, ph: 'Category name' }], v => renameCat(c.name, v[0])));
+        if (!garage) holdDrag(head, 'cat');
+        main.append(head);
         if (!open) continue;
         c.items.sort((x, y) => effSort(x) - effSort(y));
         const gs = [];
         for (const it of c.items) { const k = subOf(it); let g = gs.find(x => x.name === k); if (!g) gs.push(g = { name: k, items: [], first: gs.length }); g.items.push(it); }
         gs.sort((x, y) => gIndex(c.name + '|' + x.name) - gIndex(c.name + '|' + y.name) || x.first - y.first);
-        const subKeys = gs.map(g => c.name + '|' + g.name);
-        const rowOf = (it, grp) => itemRow(it, garage, S.arr ? arrows(() => moveItem(grp, it, -1), () => moveItem(grp, it, 1)) : null);
-        const tools = withAdd => garage ? '' : h('div', { class: 'gtools' }, withAdd ? addHereRow(c.name, '') : '', h('button', { class: 'addhere', onclick: () => newSub(c.name) }, '+ New sub-group in ' + c.name));
-        if (gs.length === 1 && !gs[0].name) { c.items.forEach(it => main.append(rowOf(it, c.items))); main.append(tools(true)); continue; }
+        const rowOf = (it, grpKey) => { const r = itemRow(it, garage); r.dataset.cat = c.name; r.dataset.grp = grpKey; r.dataset.dk = 'row'; r.dataset.key = it.id; if (!garage) holdDrag(r, 'row'); return r; };
+        const tools = withAdd => garage ? '' : h('div', { class: 'gtools', 'data-cat': c.name }, withAdd ? addHereRow(c.name, '') : '', h('button', { class: 'addhere', onclick: () => newSub(c.name) }, '+ New sub-group in ' + c.name));
+        if (gs.length === 1 && !gs[0].name) { c.items.forEach(it => main.append(rowOf(it, c.name + '|'))); main.append(tools(true)); continue; }
         for (const g of gs) {
           const key = c.name + '|' + g.name;
           const sOpen = S.openSizes.has(key);
           const named = g.items.some(it => it.sub);
-          main.append(h('div', { class: 'shead' + (sOpen ? ' open' : ''), role: 'button', onclick: () => { S.openSizes.has(key) ? S.openSizes.delete(key) : S.openSizes.add(key); drawRows(); } },
-            h('span', { class: 'arrow' }, sOpen ? '▾' : '▸'), subLabel(g.name),
-            garage ? '' : h('button', { class: 'subpen', 'aria-label': 'Rename sub-group', title: 'Rename', onclick: e => { e.stopPropagation(); renameSub(c.name, g.name); } }, '✎'),
-            h('span', { class: 'gcount' }, g.items.length), lowTxt(g.items),
-            S.arr ? arrows(() => moveGroup(subKeys, key, -1), () => moveGroup(subKeys, key, 1)) : ''));
-          if (sOpen) { g.items.forEach(it => main.append(rowOf(it, g.items))); if (!garage) main.append(addHereRow(c.name, g.name, named)); }
+          const sh = h('div', { class: 'shead' + (sOpen ? ' open' : ''), role: 'button', 'data-dk': 'sub', 'data-key': key, 'data-cat': c.name },
+            h('span', { class: 'arrow' }, sOpen ? '▾' : '▸'), h('span', { class: 'sname2' }, subLabel(g.name)),
+            h('span', { class: 'gcount' }, g.items.length), lowTxt(g.items));
+          tapOrRename(sh, sh.querySelector('.sname2'), () => { S.openSizes.has(key) ? S.openSizes.delete(key) : S.openSizes.add(key); drawRows(); },
+            garage ? null : () => inlineRename(sh.querySelector('.sname2'), [{ v: g.name, ph: 'Sub-group name' }], v => renameSubTo(c.name, g.name, v[0])));
+          if (!garage) holdDrag(sh, 'sub');
+          main.append(sh);
+          if (sOpen) { g.items.forEach(it => main.append(rowOf(it, key))); if (!garage) { const a = addHereRow(c.name, g.name, named); a.dataset.cat = c.name; main.append(a); } }
         }
         main.append(tools(false));
       }
+      // summary: one line per category (van + storage), on the home list
+      const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+      const sumBox = h('div', { class: 'catsum' }, h('div', { class: 'cshead' }, 'Summary' + (garage ? ' (storage)' : ' (van + storage)')));
+      let tp = 0, tq = 0, tv = 0, tn = 0;
+      for (const c of cats) {
+        const q = it => garage ? stoOf(it) : stockOf(it) + stoOf(it);
+        const pcs = c.items.reduce((a, it) => a + q(it), 0);
+        const val = c.items.reduce((a, it) => a + (it.price !== null ? q(it) * it.price : 0), 0);
+        const np = c.items.filter(it => it.price === null && q(it) > 0).length;
+        tp += c.items.length; tq += pcs; tv += val; tn += np;
+        sumBox.append(h('div', { class: 'csline' }, h('b', null, c.name + ':'), ' ' + plural(c.items.length, 'product') + ', ' + plural(pcs, 'piece') + ', $' + Math.round(val).toLocaleString('en-CA') + (np ? ' ' : ''), np ? h('span', { class: 'cnop' }, '(' + np + ' without price)') : ''));
+      }
+      sumBox.append(h('div', { class: 'csline cstot' }, h('b', null, 'Total:'), ' ' + plural(tp, 'product') + ', ' + plural(tq, 'piece') + ', $' + Math.round(tv).toLocaleString('en-CA') + (tn ? ' (' + tn + ' without price)' : '')));
+      if (!garage) main.append(h('div', { style: 'padding:10px 12px 0' }, h('button', { class: 'smallbtn', onclick: newCategory }, '+ New category')));
+      main.append(sumBox);
     }
     drawRows();
     frag.append(header, main);
@@ -458,28 +474,160 @@
   }
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => e.preventDefault());
+  // ---------- Round 8: tap / double-tap names, rename in place, hold-and-drag ----------
+  // one tap = open, two quick taps on the name = rename
+  function tapOrRename(el, nameEl, single, dbl) {
+    let t = null, last = 0;
+    el.addEventListener('click', e => {
+      if (e.target.closest('.renbox')) return;
+      if (el._noClick && Date.now() - el._noClick < 500) return;
+      const onName = dbl && nameEl && nameEl.contains(e.target);
+      if (!onName) { single(); return; }
+      const now = Date.now();
+      if (now - last < 320) { clearTimeout(t); last = 0; dbl(); return; }
+      last = now; clearTimeout(t); t = setTimeout(() => { last = 0; single(); }, 300);
+    });
+  }
+  // the name turns into a box right where it is, with "Save name"
+  function inlineRename(nameEl, fields, onSave) {
+    if (nameEl.querySelector('.renbox')) return;
+    const old = [...nameEl.childNodes];
+    const stopEv = e => e.stopPropagation();
+    const box = h('span', { class: 'renbox', onclick: stopEv });
+    const ins = fields.map(f => h('input', { type: 'text', value: f.v || '', placeholder: f.ph, maxlength: '80', class: f.small ? 'rsmall' : '' }));
+    const restore = () => { nameEl.innerHTML = ''; old.forEach(n => nameEl.append(n)); };
+    const save = h('button', { class: 'rsave', onclick: async e => {
+      e.stopPropagation();
+      const vals = ins.map(i => i.value.trim());
+      if (!vals[vals.length - 1]) return toast('The name cannot be empty', null, true);
+      if (vals.every((v, i) => v === (fields[i].v || ''))) return restore();
+      save.disabled = true;
+      try { await onSave(vals); } catch (err) { toast(err.message, null, true); save.disabled = false; }
+    } }, 'Save name');
+    const cancel = h('button', { class: 'rcancel', onclick: e => { e.stopPropagation(); restore(); } }, 'Cancel');
+    ins.forEach(i => {
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); if (e.key === 'Escape') cancel.click(); });
+      i.addEventListener('mousedown', stopEv); i.addEventListener('touchstart', stopEv, { passive: true });
+    });
+    box.append(...ins, save, cancel);
+    nameEl.innerHTML = ''; nameEl.append(box);
+    const f = ins[ins.length - 1]; f.focus(); f.select();
+  }
+  async function renameCat(old, name) {
+    if (name === old) return render();
+    const ids = S.items.filter(it => it.cat === old).map(it => it.id);
+    await api('bulk', { ids, fields: { cat: name } });
+    ids.forEach(id => { const it = byId(id); if (it) it.cat = name; });
+    const side = ELEC_CATS.has(old) || gdom(old) === 'elec' ? 'elec' : 'plumb';
+    let found = false;
+    S.groups.forEach(g => { if (g.key === old) { g.key = name; g.dom = side; found = true; } else if (g.key.startsWith(old + '|')) g.key = name + g.key.slice(old.length); });
+    if (!found) S.groups.push({ key: name, dom: side });
+    saveGroups();
+    if (S.openCats.has(old)) { S.openCats.delete(old); S.openCats.add(name); }
+    [...S.openSizes].forEach(k => { if (k.startsWith(old + '|')) { S.openSizes.delete(k); S.openSizes.add(name + k.slice(old.length)); } });
+    if (S.cat === old) S.cat = name;
+    toast('Category renamed to ' + name); render();
+  }
+  async function renameSubTo(cat, oldSub, name) {
+    const ids = S.items.filter(it => it.cat === cat && subOf(it) === oldSub).map(it => it.id);
+    const g = S.groups.find(x => x.key === cat + '|' + oldSub); if (g) { g.key = cat + '|' + name; saveGroups(); }
+    if (S.openSizes.has(cat + '|' + oldSub)) { S.openSizes.delete(cat + '|' + oldSub); S.openSizes.add(cat + '|' + name); }
+    await setGroupOf(ids, cat, name, 'Sub-group renamed to ' + name);
+  }
+  async function renameItem(it, size, fit) {
+    const hadPhoto = it.photo;
+    await api('update', { id: it.id, fields: { size, fit } });
+    it.size = size; it.fit = fit;
+    if (hadPhoto) it.photo = photoKey(it);
+    toast('Name saved'); render();
+  }
+
+  // Hold a line about half a second, then drag it up or down (phone and computer). Saved on drop.
+  function holdDrag(el, kind) {
+    let timer = null, sx = 0, sy = 0, active = false, moved = false, hidden = [];
+    const isSib = x => x !== el && x.dataset && x.dataset.dk === kind && !x.classList.contains('draghide') &&
+      (kind === 'cat' || (kind === 'sub' ? x.dataset.cat === el.dataset.cat : x.dataset.grp === el.dataset.grp));
+    const begin = () => {
+      if (S.sel || !el.parentNode) return;
+      active = true; moved = false;
+      if (navigator.vibrate) navigator.vibrate(15);
+      const all = [...el.parentNode.children];
+      hidden = all.filter(x => x !== el && !(x.dataset && x.dataset.dk === kind) && (kind === 'cat' || (kind === 'sub' && x.dataset && x.dataset.cat === el.dataset.cat)));
+      hidden.forEach(x => x.classList.add('draghide'));
+      el.classList.add('dragging'); document.body.classList.add('dragmode');
+    };
+    const start = (x, y) => { sx = x; sy = y; clearTimeout(timer); timer = setTimeout(begin, 500); };
+    const move = (x, y, e) => {
+      if (!active) { if (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8) clearTimeout(timer); return; }
+      if (e && e.cancelable) e.preventDefault();
+      const box = el.parentNode;
+      let prev = el.previousElementSibling; while (prev && !isSib(prev)) prev = prev.previousElementSibling;
+      let next = el.nextElementSibling; while (next && !isSib(next)) next = next.nextElementSibling;
+      if (prev) { const r = prev.getBoundingClientRect(); if (y < r.top + r.height / 2) { box.insertBefore(el, prev); moved = true; } }
+      if (next) { const r = next.getBoundingClientRect(); if (y > r.top + r.height / 2) { box.insertBefore(next, el); moved = true; } }
+      if (y < 90) window.scrollBy(0, -14); else if (y > window.innerHeight - 100) window.scrollBy(0, 14);
+    };
+    const end = () => {
+      clearTimeout(timer);
+      if (!active) return;
+      active = false; el._noClick = Date.now();
+      el.classList.remove('dragging'); document.body.classList.remove('dragmode');
+      hidden.forEach(x => x.classList.remove('draghide'));
+      if (!moved) return;
+      const keys = [...el.parentNode.children].filter(x => x === el || isSib(x)).map(x => x.dataset.key);
+      if (kind === 'row') {
+        keys.forEach((id, n) => { const it = byId(id); if (it) it.sort = n + 1; });
+        api('arrange', { ids: keys }).then(() => toast('Order saved')).catch(e => toast(e.message, null, true));
+      } else {
+        const keep = S.groups.filter(g => !keys.includes(g.key));
+        S.groups = keep.concat(keys.map(k => ({ key: k, dom: gdom(k) })));
+        api('groups', { groups: S.groups }).then(() => toast('Order saved')).catch(e => toast(e.message, null, true));
+      }
+      render();
+    };
+    el.addEventListener('touchstart', e => { if (e.touches.length === 1 && !e.target.closest('input,.renbox')) start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    el.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+    el.addEventListener('contextmenu', e => { if (active || timer) e.preventDefault(); });
+    el.addEventListener('mousedown', e => {
+      if (e.button !== 0 || e.target.closest('input,.renbox')) return;
+      start(e.clientX, e.clientY);
+      const mm = ev => move(ev.clientX, ev.clientY, ev);
+      const mu = () => { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); end(); };
+      document.addEventListener('mousemove', mm); document.addEventListener('mouseup', mu);
+    });
+    el.addEventListener('click', e => { if (el._noClick && Date.now() - el._noClick < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+
   function itemRow(it, garage, arr) {
     const sub = [];
     if (!it.on) sub.push(h('span', { class: 'badge' }, 'Off'));
     if (garage) sub.push('Van ' + fmtN(it.cur));
-    else { sub.push('Need ' + fmtN(it.min)); if (stoOf(it) > 0) sub.push(h('span', { class: 'stotag' }, ' · Storage ' + stoOf(it))); }
+    else sub.push('Need ' + fmtN(it.min));
     if (it.price !== null) sub.push(' · $' + it.price.toFixed(2));
     const inSets = S.setups.filter(s => s.items.some(x => x.id === it.id)).length;
     const stop = fn => e => { e.stopPropagation(); fn(); };
     const selecting = !!S.sel;
+    let info;
     const box = selecting ? h('input', { type: 'checkbox', class: 'otick', checked: S.sel.has(it.id), onclick: e => e.stopPropagation(), onchange: e => { e.target.checked ? S.sel.add(it.id) : S.sel.delete(it.id); refreshBulk(); } }) : '';
     const row = h('div', { 'data-id': it.id, class: 'row' + (it.on ? '' : ' off') + (!garage && isLow(it) ? ' low' : '') + (selecting && S.sel.has(it.id) ? ' picked' : ''),
       onclick: selecting ? () => { box.checked = !box.checked; box.dispatchEvent(new Event('change')); row.classList.toggle('picked', box.checked); } : null },
       box, thumbEl(it),
-      h('div', { class: 'info tap', onclick: selecting ? null : () => itemSheet(it) },
-        h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub),
+      info = h('div', { class: 'info tap' },
+        h('div', { class: 'name' }, h('span', { class: 'pname' }, label(it))), h('div', { class: 'sub' }, sub),
         selecting ? '' : h('div', { class: 'rowbtns' },
           h('button', { class: 'setbtn' + (inSets ? ' has' : ''), onclick: stop(() => setupsFor(it)) }, 'Setups' + (inSets ? ' (' + inSets + ')' : '')),
           it.on ? '' : h('button', { class: 'setbtn onbtn', onclick: stop(() => { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); render(); }) }, 'Turn On'),
           it.on && !garage && stockOf(it) === 0 ? h('button', { class: 'setbtn offbtn', onclick: stop(() => { saveField(it, 'on', false, true); toast(label(it) + ' turned Off'); render(); }) }, 'Turn Off') : '')),
       arr || '',
-      h('button', { class: 'qty' + (garage ? ' sto' : ''), 'data-q': it.id, onclick: selecting ? null : () => garage ? itemSheet(it) : qtySheet(it) }, fmtN(garage ? it.sto : it.cur), h('small', null, garage ? 'in storage' : 'in stock')));
-    if (!selecting) addSwipe(row, it, () => setTimeout(render, 0));
+      h('div', { class: 'qtys' },
+        h('button', { class: 'qty' + (garage ? ' sto' : ''), 'data-q': it.id, onclick: selecting ? null : () => garage ? itemSheet(it) : qtySheet(it) }, fmtN(garage ? it.sto : it.cur), h('small', null, garage ? 'in storage' : 'in van')),
+        !garage && stoOf(it) > 0 ? h('button', { class: 'qty stoq', onclick: selecting ? null : () => itemSheet(it) }, String(stoOf(it)), h('small', null, 'storage')) : ''));
+    if (!selecting) {
+      const nameEl = info.querySelector('.pname');
+      tapOrRename(info, nameEl, () => itemSheet(it), () => inlineRename(nameEl, [{ v: it.size, ph: 'Size', small: true }, { v: it.fit, ph: 'Name' }], v => renameItem(it, v[0], v[1])));
+      addSwipe(row, it, () => setTimeout(render, 0));
+    }
     dropPhoto(row, it);
     return row;
   }
@@ -594,8 +742,10 @@
     const box = h('div', { class: 'namebox' });
     const show = () => {
       box.innerHTML = '';
-      box.append(h('h2', null, label(it), h('button', { class: 'pencil', 'aria-label': 'Edit name', title: 'Edit name', onclick: edit }, '✎')),
-        h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off')));
+      const h2 = h('h2', { class: 'dtname', title: 'Double-tap to change the name' }, label(it));
+      let last = 0;
+      h2.addEventListener('click', () => { const n = Date.now(); if (n - last < 320) { last = 0; edit(); } else last = n; });
+      box.append(h2, h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off') + ' · double-tap the name to change it'));
     };
     const edit = () => {
       const size = h('input', { type: 'text', value: it.size, placeholder: 'Size, e.g. 2" (can be empty)', maxlength: '40' });
@@ -619,6 +769,7 @@
       fit.focus();
     };
     show();
+    box.edit = () => edit();
     return box;
   }
 
@@ -831,7 +982,7 @@
       } });
       const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (inStore ? ' · Storage ' + stoOf(it) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
       box.append(h('div', { class: 'oline orow' + (inStore ? ' instore' : '') + (l.skip ? ' skip' : '') }, thumbEl(it),
-        h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub), inStore && l.skip ? h('div', { class: 'stonote' }, 'In storage. Tick it to order anyway.') : ''),
+        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub), inStore && l.skip ? h('div', { class: 'stonote' }, 'In storage. Tick it to order anyway.') : ''),
         q, tick,
         l.skip ? h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => { removeFromOrder(l.id); render(); } }, '×') : ''));
     });
@@ -978,7 +1129,7 @@
     let ticks;
     try { ticks = new Set(JSON.parse(localStorage.getItem(CHECK_KEY) || '[]')); } catch (e) { ticks = new Set(); }
     const saveTicks = () => { try { localStorage.setItem(CHECK_KEY, JSON.stringify([...ticks])); } catch (e) {} };
-    frag.append(top('Van check', h('button', { class: 'back', onclick: () => go('list') }, '‹ Back')));
+    frag.append(top('Van stock (minimum list)', h('button', { class: 'back', onclick: () => go('list') }, '‹ Back')));
     const main = h('main', { class: 'pad flush' });
     const secOrder = [];
     (S.check || []).forEach(c => { if (!secOrder.includes(c.section)) secOrder.push(c.section); });
@@ -1017,7 +1168,7 @@
       const set = v => { v = Math.max(0, Math.round(v)); inp.value = v; saveField(it, 'cur', v); draw(); drawSum(); };
       inp.addEventListener('input', () => { if (inp.value !== '' && +inp.value >= 0) { saveField(it, 'cur', Math.round(+inp.value)); draw(); drawSum(); } });
       tick.addEventListener('change', () => { tick.checked ? ticks.add(it.id) : ticks.delete(it.id); saveTicks(); draw(); drawSum(); });
-      row.append(tick, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'Minimum ' + fmtN(it.min))),
+      row.append(tick, thumbEl(it), h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, 'Minimum ' + fmtN(it.min))),
         h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { class: 'stp', onclick: () => set((+inp.value || 0) + 1) }, '+')), state);
       draw();
       box.append(row);
@@ -1050,30 +1201,46 @@
   function adminProducts() {
     const wrap = h('div');
     const list = h('div');
+    const head = h('div', { class: 'asort' });
     const search = searchBox('Search all products', () => draw(), 'border:1px solid #c9ced8');
+    if (!S.asort) S.asort = { k: '', dir: 1 };
+    const cmp = (a, b) => {
+      const k = S.asort.k, d = S.asort.dir;
+      if (!k) return 0;
+      if (k === 'name') return d * label(a).localeCompare(label(b), undefined, { numeric: true });
+      const x = a[k], y = b[k];
+      if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+      return d * (x - y);
+    };
+    const drawHead = () => {
+      head.innerHTML = '';
+      const sb = (k, t) => h('button', { class: 'sbtn' + (S.asort.k === k ? ' on' : ''), onclick: () => { S.asort = S.asort.k === k ? { k, dir: -S.asort.dir } : { k, dir: 1 }; drawHead(); draw(); } }, t + (S.asort.k === k ? (S.asort.dir > 0 ? ' ▲' : ' ▼') : ''));
+      head.append(h('span', { class: 'slab' }, 'Sort:'), sb('name', 'Name'), sb('min', 'Need'), sb('price', 'Price'),
+        h('label', { class: 'onfirst' }, h('input', { type: 'checkbox', checked: !!S.onFirst, onchange: e => { S.onFirst = e.target.checked; draw(); } }), 'On on top, Off at the bottom'));
+    };
     const draw = () => {
       list.innerHTML = '';
-      const items = S.items.filter(it => matches(it, S.q)).slice(0, 300);
-      for (const it of items) {
-        const sw = h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: it.on, onchange: e => { saveField(it, 'on', e.target.checked, !e.target.checked); } }), h('span'));
+      const items = S.items.filter(it => matches(it, S.q));
+      items.sort((a, b) => (S.onFirst ? (b.on ? 1 : 0) - (a.on ? 1 : 0) : 0) || cmp(a, b));
+      for (const it of items.slice(0, 300)) {
+        const sw = h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: it.on, onchange: e => { saveField(it, 'on', e.target.checked, !e.target.checked); r.classList.toggle('ison', e.target.checked); r.querySelector('.onstate').textContent = e.target.checked ? 'On' : 'Off'; } }), h('span'));
         const num = (field, step) => {
           const i = h('input', { type: 'number', inputmode: 'decimal', min: '0', step, value: it[field] === null ? '' : it[field] });
           i.addEventListener('change', () => { const v = i.value === '' ? null : (field === 'price' ? Math.round(+i.value * 100) / 100 : Math.round(+i.value)); if (v === null || v >= 0) saveField(it, field, v); });
           return i;
         };
         const r = h('div', { class: 'arow' + (it.on ? ' ison' : ''), 'data-q': it.id }, sw, thumbEl(it),
-          h('div', { class: 'info' }, label(it), h('div', { class: 'onstate' }, it.on ? 'On' : 'Off')),
+          h('div', { class: 'info tap', title: 'Open the product', onclick: () => itemSheet(it) }, label(it), h('div', { class: 'onstate' }, it.on ? 'On' : 'Off')),
           h('div', null, num('min', '1'), h('div', { class: 'lab' }, 'Need')),
           h('div', null, num('price', '0.01'), h('div', { class: 'lab' }, 'Price $')));
         addSwipe(r, it, draw);
         list.append(r);
       }
     };
-    draw();
-    wrap.append(addForm(), search, h('p', { class: 'note' }, h('span', { class: 'onphone' }, 'Swipe a row right to turn it On, left to turn it Off. '), h('span', { class: 'ondesk' }, 'Switch = On (shows in the van list). '), 'Tap a picture to add a photo; it is used for every size.'), list);
+    drawHead(); draw();
+    wrap.append(addForm(), search, head, h('p', { class: 'note' }, h('span', { class: 'onphone' }, 'Swipe a row right to turn it On, left to turn it Off. '), h('span', { class: 'ondesk' }, 'Switch = On (shows in the van list). '), 'Tap a product to open it. Tap a picture to add a photo.'), list);
     return wrap;
   }
-
   function addForm(o) {
     o = o || {};
     const cats = [...new Set(S.items.map(i => i.cat))];
@@ -1620,7 +1787,7 @@
   function bar() {
     const act = v => S.view === v || (v === 'list' && (S.view === 'check' || S.view === 'garage'));
     const b = (v, txt) => h('button', { class: act(v) ? 'on' : '', onclick: () => navTap(v) }, txt);
-    const vs = b('list', 'Van stock');
+    const vs = b('list', 'Stock list');
     // long press "Van stock" = Storage
     let t = null, fired = false;
     const startLP = () => { fired = false; clearTimeout(t); t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(20); S.q = ''; S.sel = null; S.size = ''; go('garage'); }, 550); };
@@ -1631,7 +1798,7 @@
     vs.addEventListener('click', e => { if (fired) { fired = false; e.stopImmediatePropagation(); } }, true);
     vs.addEventListener('contextmenu', e => e.preventDefault());
     vs.innerHTML = '<svg class="homei" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>';
-    vs.append(S.view === 'garage' ? 'Storage' : 'Van stock');
+    vs.append(S.view === 'garage' ? 'Storage' : 'Stock list');
     const n = S.order.filter(l => !l.skip).length;
     return h('nav', { class: 'bar' }, vs, b('order', 'Order list' + (n ? ' (' + n + ')' : '')), b('setups', 'Job setups'));
   }
