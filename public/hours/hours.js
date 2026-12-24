@@ -128,6 +128,7 @@
   function years(w) { const y = new Set([Number(S.d.today.slice(0, 4))]); w.days.forEach(d => y.add(Number(d.date.slice(0, 4)))); return [...y].sort((a, b) => b - a); }
   // ---------- open / closed sections: remembered, phone and computer each on their own ----------
   const phone = () => window.matchMedia ? window.matchMedia('(max-width: 700px)').matches : false;
+  const touch = () => window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
   const OPEN = { phone: { period: true, days: true, more: false, job: false, tools: false }, desk: { period: true, days: true, more: true, job: true, tools: true } };
   const kind = () => phone() ? 'phone' : 'desk';
   const isOpen = k => { const v = (S.d.view || {})[kind()] || {}; return k in v ? v[k] : OPEN[kind()][k]; };
@@ -504,7 +505,7 @@
     app.append(page());
     const t = document.querySelector('.tw.days'); if (t && render.key === key) t.scrollTop = y;
     render.key = key; window.scrollTo(0, wy);
-    if (S.ed) { const i = app.querySelector('input.box'); if (i) { i.focus({ preventScroll: true }); if (i.type === 'text') i.select(); else if (phone() && i.showPicker) try { i.showPicker(); } catch (e) { /* the phone opens it on a tap */ } } else S.ed = null; }
+    if (S.ed) { const i = app.querySelector('input.box'); if (i) { i.focus({ preventScroll: true }); if (i.type === 'text') i.select(); else if (touch() && i.showPicker) try { i.showPicker(); } catch (e) { /* the phone opens it on a tap */ } } else S.ed = null; }
   }
   if (window.matchMedia) window.matchMedia('(max-width: 700px)').addEventListener('change', () => { if (S.d && !S.ed && !document.querySelector('.modal')) render(); });
   window.addEventListener('beforeunload', e => { if (nPend()) { e.preventDefault(); e.returnValue = ''; } });

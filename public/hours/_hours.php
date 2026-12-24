@@ -535,7 +535,7 @@ function wh_rows(array $st): array {
     WH_PER_TAB => $per,
   ];
 }
-const WH_FORMAT = 6;   // raise it when the look of the tabs changes: every tab is then written again once
+const WH_FORMAT = 7;   // raise it when the look of the tabs changes: every tab is then written again once
 const WH_WIDTHS = [WH_SET_TAB => [140, 140, 110, 90, 90, 100, 150, 140, 140, 90], WH_DAY_TAB => [140, 140, 110, 110, 110, 120, 160, 300, 130],
                    WH_PER_TAB => [140, 140, 140, 100, 95, 110, 80, 300], WH_PAY_TAB => [140, 140, 140, 100, 80, 140, 380]];
 const WH_GUIDE = [
@@ -548,6 +548,7 @@ const WH_GUIDE = [
   [WH_LOG_TAB, 'Every check in and check out, exactly as the worker sent it.'],
   null,
   ['How to change something', 'Use the dashboard: fatehplumelec.com/hours. The tabs above then change by themselves.'],
+  ['How pay is counted', 'Flat day: under 4 hours = half day, 4 to 6.5 hours = hours x (rate / 8), over 6.5 hours = full day. Hourly: 30 min break comes off when the day is over 6 hours.'],
   ['Grey tabs', 'Old tabs from the earlier sheet. Nothing uses them any more.'],
 ];
 
@@ -572,7 +573,7 @@ function wh_sync(array $st): int {
   $want[WH_PER_TAB] = [WH_COLS[WH_PER_TAB], $all[WH_PER_TAB], [], WH_WIDTHS[WH_PER_TAB]];
   // Our data tabs are written when something is saved; here only if one is missing, not a table yet, or has the old look
   foreach (WH_STORE as $t) if (empty($meta[$t]['table']) || $fresh) { $req = array_merge($req, wh_table_requests($meta, $t, WH_COLS[$t], $all[$t], [], WH_WIDTHS[$t], '', $fresh)); $n++; }
-  $want[WH_GUIDE_TAB] = [['Tab' => 'TEXT', 'What is in it' => 'TEXT'], WH_GUIDE, [], [220, 820]];
+  $want[WH_GUIDE_TAB] = [['Tab' => 'TEXT', 'What is in it' => 'TEXT'], WH_GUIDE, [], [220, 980]];
   foreach ($want as $tab => [$cols, $rows, $red, $widths]) {
     $h = sha1(json_encode([WH_FORMAT, $rows, $red]));
     if (isset($meta[$tab]) && ($sig[$tab] ?? '') === $h) continue;
