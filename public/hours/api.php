@@ -1,0 +1,33 @@
+<?php
+// JSON API for the worker hours dashboard. Everything except the login steps needs a remembered computer / phone.
+require __DIR__ . '/_hours.php';
+
+header('X-Robots-Tag: noindex, nofollow');
+$a = (string) ($_GET['a'] ?? '');
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+if ($post && (($_SERVER['HTTP_X_HOURS'] ?? '') !== '1' || !bk_origin_ok())) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
+$in = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
+
+try {
+  if ($a === 'status') bk_json(['ok' => true, 'in' => wh_logged_in()]);
+  if ($a === 'send_code' && $post) { $e = wh_send_code(); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'verify' && $post) { $e = wh_verify(trim((string) ($in['code'] ?? ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+
+  if (!wh_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
+
+  if ($a === 'logout' && $post) { wh_logout(); bk_json(['ok' => true]); }
+  if ($a === 'data') bk_json(['ok' => true] + wh_payload(wh_load()));
+  if ($a === 'sync' && $post) bk_json(['ok' => true, 'tabs' => wh_locked(fn() => wh_sync(wh_load()))]);
+  if ($a === 'pin' && $post) { $st = wh_load(); bk_json(['ok' => true, 'pin' => $st['workers'][wh_need_worker($st, $in['worker'] ?? '')]['pin']]); }
+  if ($a === 'days' && $post) bk_json(['ok' => true] + wh_save_days($in));
+  if ($a === 'period' && $post) bk_json(['ok' => true] + wh_save_period($in));
+  if ($a === 'paid' && $post) bk_json(['ok' => true] + wh_save_paid($in));
+  if ($a === 'worker' && $post) bk_json(['ok' => true] + wh_save_worker($in));
+  if ($a === 'undo' && $post) bk_json(['ok' => true] + wh_undo());
+  bk_json(['ok' => false, 'error' => 'Unknown action'], 404);
+} catch (Throwable $e) {
+  $msg = $e->getMessage();
+  wh_log("ERROR $a: $msg");
+  if (stripos($msg, 'permission') !== false || stripos($msg, 'not have') !== false) $msg = 'The website cannot open the worker hours sheet (sheet access is missing).';
+  bk_json(['ok' => false, 'error' => $msg], 500);
+}
