@@ -15,8 +15,8 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 
 require_once dirname(__DIR__) . '/api/_booking.php';
 
-const WH_SHEET_ID   = '1Oolw86C8ec4pepcb0ns19nAJro1F1YVztRnz2kSA0GE';   // TEST COPY ("Copy of Fateh Worker Hours")
-const WH_IS_COPY    = true;                                              // shows "Test copy" on the page
+const WH_SHEET_ID   = '1Oolw86C8ec4pepcb0ns19nAJro1F1YVztRnz2kSA0GE';   // the new sheet; the old one stays as it was, for reference
+const WH_IS_COPY    = false;                                             // true shows "Test copy" on the page
 const WH_CHEQUE_URL = 'https://docs.google.com/spreadsheets/d/1zwT_-4AbID59H-wsLWtmJ-xjPn8KOb4g9BDRwqgvtgA/edit';
 const WH_LOG_TAB = 'Time Log', WH_WORKERS_TAB = 'Workers', WH_SET_TAB = 'Worker Settings', WH_DAY_TAB = 'Day Changes',
       WH_PER_TAB = 'Pay Periods', WH_PAY_TAB = 'Payments', WH_VIEW_PREFIX = 'Days - ';
