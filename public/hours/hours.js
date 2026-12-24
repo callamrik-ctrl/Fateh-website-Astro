@@ -110,6 +110,7 @@
   const P = w => periods(w).find(p => p.from === S.from);
   function homePeriod(w) {   // the last finished pay period; the running one if there is no other
     const t = S.d.today, done = periods(w).filter(p => p.to < t);
+    if (!w.days.length) return periods(w)[periods(w).length - 1].from;
     const last = done[done.length - 1], worked = done.filter(p => p.days);
     if (last && !last.days && w.status !== 'Active' && worked.length) return worked[worked.length - 1].from;
     return (last || periods(w)[periods(w).length - 1]).from;

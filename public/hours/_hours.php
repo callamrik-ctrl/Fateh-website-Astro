@@ -234,14 +234,13 @@ function wh_table_requests(array $meta, string $tab, array $cols, array $rows, a
               'rows' => [['values' => [['userEnteredValue' => ['stringValue' => $side], 'userEnteredFormat' => ['textFormat' => ['italic' => true, 'fontSize' => 9], 'wrapStrategy' => 'OVERFLOW_CELL']]]]]]];
   }
   $range = ['sheetId' => $m['id'], 'startRowIndex' => 0, 'endRowIndex' => $need, 'startColumnIndex' => 0, 'endColumnIndex' => $n];
-  if ($m['table']) { if ((int) $m['end'] !== $need) $req[] = ['updateTable' => ['table' => ['tableId' => $m['table'], 'range' => $range], 'fields' => 'range']]; }
-  else {
-    $cp = [];
-    foreach ($names as $i => $x) $cp[] = ['columnIndex' => $i, 'columnName' => $x, 'columnType' => $types[$i]];
-    $req[] = ['addTable' => ['table' => ['name' => trim(preg_replace('/[^A-Za-z0-9]+/', '_', $tab), '_'), 'range' => $range, 'columnProperties' => $cp,
+  // Dates, times and numbers get no table type: with one, Google shows its own format (12/23/2026, 9:39:00 AM) instead of ours
+  $cp = [];
+  foreach ($names as $i => $x) $cp[] = ['columnIndex' => $i, 'columnName' => $x] + (in_array($types[$i], ['TEXT', 'CURRENCY'], true) ? ['columnType' => $types[$i]] : []);
+  if ($m['table']) $req[] = ['updateTable' => ['table' => ['tableId' => $m['table'], 'range' => $range, 'columnProperties' => $cp], 'fields' => 'range,columnProperties']];
+  else $req[] = ['addTable' => ['table' => ['name' => trim(preg_replace('/[^A-Za-z0-9]+/', '_', $tab), '_'), 'range' => $range, 'columnProperties' => $cp,
       'rowsProperties' => ['headerColorStyle' => ['rgbColor' => ['red' => 0.016, 'green' => 0.42, 'blue' => 0.36]], 'firstBandColorStyle' => ['rgbColor' => ['red' => 1, 'green' => 1, 'blue' => 1]],
                            'secondBandColorStyle' => ['rgbColor' => ['red' => 0.95, 'green' => 0.98, 'blue' => 0.97]]]]]];
-  }
   // The cells come after the table: making a table resets the number formats of its columns
   $req[] = ['repeatCell' => ['range' => ['sheetId' => $m['id'], 'startRowIndex' => 0, 'endRowIndex' => 1, 'startColumnIndex' => 0, 'endColumnIndex' => $n],
             'cell' => ['userEnteredFormat' => ['textFormat' => ['bold' => true, 'fontSize' => 10, 'foregroundColorStyle' => ['rgbColor' => ['red' => 1, 'green' => 1, 'blue' => 1]]]]], 'fields' => 'userEnteredFormat.textFormat']];
@@ -463,7 +462,7 @@ function wh_rows(array $st): array {
     WH_PER_TAB => $per,
   ];
 }
-const WH_FORMAT = 2;   // raise it when the look of the tabs changes: every tab is then written again once
+const WH_FORMAT = 3;   // raise it when the look of the tabs changes: every tab is then written again once
 const WH_WIDTHS = [WH_SET_TAB => [150, 130, 110, 90, 90, 100, 150, 130, 130, 100], WH_DAY_TAB => [150, 140, 90, 90, 120, 100, 340, 130],
                    WH_PER_TAB => [150, 140, 140, 60, 70, 100, 100, 130, 80, 300], WH_PAY_TAB => [150, 140, 140, 100, 90, 140, 380]];
 
@@ -542,6 +541,10 @@ function wh_undo(): array {
     $new = array_merge($old, $u['before']);
     $req = wh_store_requests($old, $new);
     if ($u['cells']) $req = array_merge($req, wh_worker_requests($old, $u['cells']['row'], $u['cells']['back']));
+    if (isset($u['cells']['set']['name'])) {   // a new worker taken back: their made-by-us tab goes too
+      $tab = wh_view_tab($u['cells']['set']['name']); $m = wh_meta()[$tab] ?? null;
+      if ($m) { $req[] = ['deleteSheet' => ['sheetId' => $m['id']]]; $sig = wh_read('hours-sync.json'); unset($sig[$tab]); wh_write('hours-sync.json', $sig); }
+    }
     if ($req) wh_api('POST', ':batchUpdate', ['requests' => $req]);
     $u['used'] = true; wh_write('hours-undo.json', $u);
     wh_log('undone: ' . $u['label']);
