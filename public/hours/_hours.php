@@ -33,11 +33,11 @@ const WH_COLS = [
                  'Role' => 'TEXT', 'Start date' => 'DATE', 'End date' => 'DATE', 'Status' => 'TEXT'],
   WH_DAY_TAB => ['Worker' => 'TEXT', 'Date' => 'DATE', 'Start' => 'TIME', 'End' => 'TIME', 'Override amount' => 'CURRENCY', 'Not worked' => 'TEXT',
                  'Note' => 'TEXT', 'Saved on' => 'TEXT'],
-  WH_PER_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'To' => 'DATE', 'Days' => 'DOUBLE', 'Hours' => 'DOUBLE', 'Amount' => 'CURRENCY',
+  WH_PER_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'To' => 'DATE', 'Days' => 'INT', 'Hours' => 'DOUBLE', 'Amount' => 'CURRENCY',
                  'Status' => 'TEXT', 'Confirmed on' => 'DATE', 'Paid' => 'TEXT', 'Note' => 'TEXT'],
   WH_PAY_TAB => ['Worker' => 'TEXT', 'From' => 'DATE', 'To' => 'DATE', 'Amount' => 'CURRENCY', 'Status' => 'TEXT', 'Paid on' => 'DATE', 'Note' => 'TEXT'],
 ];
-const WH_VIEW_COLS = ['Date' => 'DATE', 'Start' => 'TIME', 'End' => 'TIME', 'Break' => 'DOUBLE', 'Hours' => 'DOUBLE', 'Calculated' => 'CURRENCY',
+const WH_VIEW_COLS = ['Date' => 'DATE', 'Start' => 'TIME', 'End' => 'TIME', 'Break' => 'MINUTES', 'Hours' => 'DOUBLE', 'Calculated' => 'CURRENCY',
                       'Override' => 'CURRENCY', 'Amount' => 'CURRENCY', 'Paid' => 'TEXT', 'Note' => 'TEXT'];
 
 // ---------------- Private folder (same place as the van stock app) ----------------
@@ -200,13 +200,13 @@ function wh_meta(): array {
 function wh_cell($v, string $type, ?array $bg = null): array {
   $f = ['textFormat' => ['fontSize' => 10], 'verticalAlignment' => 'MIDDLE'];
   if ($bg) $f['backgroundColorStyle'] = ['rgbColor' => $bg];
-  $fmt = ['DATE' => ['DATE', 'ddd, mmm d, yyyy'], 'TIME' => ['TIME', 'h:mm am/pm'], 'CURRENCY' => ['CURRENCY', '"$"#,##0.00'], 'DOUBLE' => ['NUMBER', '0.##']][$type] ?? null;
+  $fmt = ['DATE' => ['DATE', 'ddd, mmm d, yyyy'], 'TIME' => ['TIME', 'h:mm am/pm'], 'CURRENCY' => ['CURRENCY', '"$"#,##0.00'], 'DOUBLE' => ['NUMBER', '0.00'], 'INT' => ['NUMBER', '0'], 'MINUTES' => ['NUMBER', '0" min"']][$type] ?? null;
   if ($fmt) { $f['numberFormat'] = ['type' => $fmt[0], 'pattern' => $fmt[1]]; $f['horizontalAlignment'] = $type === 'DATE' ? 'LEFT' : 'RIGHT'; }
   $c = ['userEnteredFormat' => $f];
   if ($v === null || $v === '') return $c;
   if ($type === 'DATE') $c['userEnteredValue'] = ['numberValue' => wh_serial((string) $v)];
   elseif ($type === 'TIME') $c['userEnteredValue'] = ['numberValue' => round(wh_min((string) $v) / 1440, 8)];
-  elseif ($type === 'CURRENCY' || $type === 'DOUBLE') $c['userEnteredValue'] = ['numberValue' => (float) $v];
+  elseif (in_array($type, ['CURRENCY', 'DOUBLE', 'INT', 'MINUTES'], true)) $c['userEnteredValue'] = ['numberValue' => (float) $v];
   else $c['userEnteredValue'] = ['stringValue' => (string) $v];
   return $c;
 }
@@ -462,7 +462,7 @@ function wh_rows(array $st): array {
     WH_PER_TAB => $per,
   ];
 }
-const WH_FORMAT = 3;   // raise it when the look of the tabs changes: every tab is then written again once
+const WH_FORMAT = 4;   // raise it when the look of the tabs changes: every tab is then written again once
 const WH_WIDTHS = [WH_SET_TAB => [150, 130, 110, 90, 90, 100, 150, 130, 130, 100], WH_DAY_TAB => [150, 140, 90, 90, 120, 100, 340, 130],
                    WH_PER_TAB => [150, 140, 140, 60, 70, 100, 100, 130, 80, 300], WH_PAY_TAB => [150, 140, 140, 100, 90, 140, 380]];
 
@@ -478,7 +478,7 @@ function wh_sync(array $st): int {
       $prev = $p;
       if ($d['need'] !== '' && $d['need'] !== 'Working now') $red[] = count($rows);
       $note = implode(' · ', array_filter([$d['need'] ? '⚠ ' . $d['need'] : '', $d['note'], $d['logNote']]));
-      $rows[] = [$d['date'], $d['start'], $d['end'], $d['break'] ?: '', $d['hours'], $d['calc'], $d['ovr'], $d['amount'], $d['paid'] ? 'Paid' : '', $note];
+      $rows[] = [$d['date'], $d['start'], $d['end'], $d['break'] ? $d['break'] * 60 : '', $d['hours'], $d['calc'], $d['ovr'], $d['amount'], $d['paid'] ? 'Paid' : '', $note];
     }
     $want[wh_view_tab($w['name'])] = [WH_VIEW_COLS, $rows, $red, [150, 85, 85, 60, 65, 95, 95, 95, 65, 420], 'Made by the dashboard. Change days on the dashboard: anything typed here is replaced.'];
   }
