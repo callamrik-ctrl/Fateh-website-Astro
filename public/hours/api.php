@@ -17,7 +17,11 @@ try {
 
   if ($a === 'logout' && $post) { wh_logout(); bk_json(['ok' => true]); }
   if ($a === 'data') bk_json(['ok' => true] + wh_payload(wh_load()));
-  if ($a === 'sync' && $post) bk_json(['ok' => true, 'tabs' => wh_locked(fn() => wh_sync(wh_load()))]);
+  if ($a === 'sync' && $post) {
+    $n = wh_locked(fn() => wh_sync(wh_load()));
+    try { require_once __DIR__ . '/_daily.php'; dm_run(); } catch (Throwable $e) { wh_log('ERROR summary email: ' . $e->getMessage()); }   // backup if the morning job is late
+    bk_json(['ok' => true, 'tabs' => $n]);
+  }
   if ($a === 'pin' && $post) { $st = wh_load(); bk_json(['ok' => true, 'pin' => $st['workers'][wh_need_worker($st, $in['worker'] ?? '')]['pin']]); }
   if ($a === 'days' && $post) bk_json(['ok' => true] + wh_save_days($in));
   if ($a === 'view' && $post) { wh_save_view($in); bk_json(['ok' => true]); }

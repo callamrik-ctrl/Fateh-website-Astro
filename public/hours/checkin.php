@@ -27,5 +27,6 @@ if (!empty($out['action'])) {
   if ($done || bk_mock()) {
     if ($done) $done();
     try { wh_locked(fn() => wh_sync(wh_load())); } catch (Throwable $e) { wh_log('ERROR sync after check in: ' . $e->getMessage()); }
+    try { require_once __DIR__ . '/_daily.php'; dm_run(); } catch (Throwable $e) { wh_log('ERROR summary email: ' . $e->getMessage()); }   // backup if the morning job is late
   }
 }
