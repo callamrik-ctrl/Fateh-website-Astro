@@ -625,14 +625,14 @@ function catsBody(m, E) {
   const on = srt(D.catList.filter(c => isOn(c) && has(c))), off = srt(D.catList.filter(c => !isOn(c) && has(c)));
   const row = c => {
     const i = ci(c), n = (k, cls) => { const v = val(c, k), o = cell && cell.c === c && cell.k === k, own = k === 'exp' && E.cats[c] && E.cats[c].own !== undefined;
-      if (k === 'exp' && editing === c) return '<td class="n"><input class="edit" inputmode="decimal" value="' + Math.round(v * 100) / 100 + '" onkeydown="if(event.key===\'Enter\')this.blur();if(event.key===\'Escape\'){editing=null;redraw()}" onblur="saveOwn(' + i + ',this.value)"></td>';
-      return '<td class="n ' + cls + '">' + (k === 'exp' ? '<button class="pen" title="Change" aria-label="Change expected ' + esc(cName(c)) + '" onclick="editExp(' + i + ')">✎</button>' : '') + '<button class="num' + (o ? ' on' : '') + (own ? ' own' : '') + (Math.abs(v) < 0.5 ? ' zero' : '') + (k === m && ex(c) && v > ex(c) + 0.5 ? ' over' : '') + '"' + ' onclick="tapCell(' + i + ',\'' + k + '\')">' + money0(v) + '</button></td>'; };
+      if (k === 'exp' && editing === c) return '<td class="n"><input class="edit" inputmode="decimal" value="' + Math.round(v * 100) / 100 + '" onkeydown="if(event.key===\'Enter\')this.blur();if(event.key===\'Escape\'){editing=cell=null;redraw()}" onblur="saveOwn(' + i + ',this.value)"></td>';
+      return '<td class="n ' + cls + '"><button class="num' + (k === 'exp' ? ' ed' : '') + (o ? ' on' : '') + (own ? ' own' : '') + (Math.abs(v) < 0.5 ? ' zero' : '') + (k === m && ex(c) && v > ex(c) + 0.5 ? ' over' : '') + '"' + ' onclick="tapCell(' + i + ',\'' + k + '\')">' + money0(v) + '</button></td>'; };
     let h = '<tr><td><button class="cn" onclick="tapCell(' + i + ',\'' + m + '\')"><i>' + cIcon(c) + '</i>' + esc(cName(c)) + '</button></td><td class="c"><button class="tg' + (catType(c) === 'Fixed' ? ' on' : '') + '" role="switch" aria-checked="' + (catType(c) === 'Fixed') + '" aria-label="' + esc(cName(c)) + ' fixed" onclick="setType(' + i + ')"></button></td>' +
       n('exp', '') + n(m, 'main') + old.map(k => n(k, 'old')).join('') + '<td class="c"><button class="eye" title="' + (isOn(c) ? 'Hide' : 'Show') + '" aria-label="' + (isOn(c) ? 'Hide ' : 'Show ') + esc(cName(c)) + '" onclick="toggleHide(' + i + ')">' + (isOn(c) ? EYE : EYEOFF) + '</button></td></tr>';
     if (cell && cell.c === c) {
       const exp = cell.k === 'exp', x = E.cats[c];
       h += '<tr class="bd"><td colspan="8">' + bdx(cIcon(c) + ' ' + esc(cName(c)) + ' · ' + (exp ? 'Expected in ' + mName(m) : 'Spent in ' + mName(cell.k)), 'cell=null;redraw()', exp ? expLines(c, m, E) : spentLines(c, cell.k, 'cell'),
-        exp ? '<button class="btn sm" onclick="editExp(' + i + ')">✎ Change</button> ' + (x && x.own !== undefined ? '<button class="btn sm" onclick="saveOwn(' + i + ',\'\')">Remove my number</button> ' : '') : '') + '</td></tr>';
+        exp ? (x && x.own !== undefined ? '<button class="btn sm" onclick="saveOwn(' + i + ',\'\')">Remove my number</button> ' : '') : '') + '</td></tr>';
     }
     return h;
   };
@@ -646,18 +646,16 @@ function catsBody(m, E) {
   if (off.length) h += '<button class="more" onclick="allRows.off=!allRows.off;redraw()">' + (allRows.off ? '▲' : '▼') + ' Hidden, not counted (' + off.length + ')</button>' + (allRows.off ? '<div class="scroll"><table>' + head + off.map(row).join('') + '</table></div>' : '');
   return h;
 }
-let tapT = 0, tapK = '';
 function tapCell(i, k) {
   const c = D.catList[i], go = () => { cell = cell && cell.c === c && cell.k === k ? null : {c: c, k: k}; delete allRows.cell; render(); };
-  const twice = k === 'exp' && tapK === c && Date.now() - tapT < 700;     // a slow double-click counts too
-  tapT = Date.now(); tapK = k === 'exp' ? c : '';
-  if (twice) editExp(i); else go();
+  if (k === 'exp') editExp(i); else go();
 }
-function editExp(i) { tapK = ''; editing = D.catList[i]; cell = null; render(); }
+// Click on an Expected number: it opens for typing, with its breakdown under it
+function editExp(i) { editing = D.catList[i]; cell = {c: editing, k: 'exp'}; delete allRows.cell; render(); }
 function saveOwn(i, v) {
   const c = D.catList[i], m = mSel(), n = amtOf(v), was = expected(m).cats[c], wasV = was ? was.total : 0, typed = editing === c;
   editing = null;
-  if (typed && n !== null && Math.abs(n - Math.round(wasV * 100) / 100) < 0.005) { render(); return; }          // nothing changed
+  if (typed && n !== null && Math.abs(n - Math.round(wasV * 100) / 100) < 0.005) { setTimeout(() => { if (!editing) render(); }, 200); return; }   // nothing changed; wait, so the click that left the box still lands
   const val = n === null || n < 0 ? 'auto' : String(n);
   (D.set.own[c] = D.set.own[c] || {})[m] = val;
   cell = null; render(); toast(val === 'auto' ? 'Worked out by itself again' : 'Saved from ' + mName(m) + ' on');

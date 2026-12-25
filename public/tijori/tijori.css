@@ -65,7 +65,7 @@
   tr.bd td{padding:0 0 10px;background:#fff}
   .cn{font-weight:600;white-space:nowrap;text-align:left} .cn i{font-style:normal;margin-right:9px}
   th.n button{padding-right:8px}
-  .pen{color:#9aa8bc;padding:3px 6px;border-radius:8px;font-size:15px} .pen:hover{color:var(--navy);background:#e8f0fd}
+  .num.ed{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;text-decoration-color:#8fb4f0}
   .edit{width:100px;text-align:right;padding:4px 8px;border:2px solid var(--blue);border-radius:8px}
   /* breakdown */
   .bdx{background:#f4f8fe;border-radius:14px;padding:12px 16px;margin:4px 0}
