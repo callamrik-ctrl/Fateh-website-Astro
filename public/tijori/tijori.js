@@ -473,13 +473,13 @@ async function load() {
 function showApp() { $('login').hidden = true; $('app').hidden = false; }
 function showLogin() { D = null; $('app').hidden = true; $('p1').innerHTML = $('p2').innerHTML = $('p3').innerHTML = $('drop').innerHTML = $('month').innerHTML = $('pbox').innerHTML = ''; closePop(); $('login').hidden = false; }
 async function loginStep(b, what, body, done) {
-  b.disabled = true; $('lmsg').textContent = '';
-  try { await api(what, body); done(); } catch (e) { $('lmsg').textContent = e.message; }
+  b.disabled = true; $('lmsg').textContent = 'Wait…'; $('lmsg').className = '';
+  try { await api(what, body); $('lmsg').textContent = ''; done(); } catch (e) { $('lmsg').textContent = e.message; $('lmsg').className = 'red'; }
   b.disabled = false;
 }
-function sendCode(b) { loginStep(b, 'send_code', {}, () => { $('lcode').hidden = false; $('lsend').textContent = 'Send again'; $('lsend').classList.remove('pri'); $('code').value = ''; $('code').focus(); }); }
+function sendCode(b) { loginStep(b, 'send_code', {}, () => { $('lmsg').textContent = 'Code sent. Type it above.'; $('lsend').textContent = 'Send again'; $('lsend').classList.remove('pri'); $('lgo').classList.add('pri'); $('code').value = ''; $('code').focus(); }); }
 function checkCode() {
-  const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { $('lmsg').textContent = 'The code has 6 numbers.'; return; }
+  const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { $('lmsg').textContent = 'The code has 6 numbers.'; $('lmsg').className = 'red'; return; }
   loginStep($('lgo'), 'verify', {code: c}, () => { $('code').value = ''; showApp(); $('p1').innerHTML = '<div class="load">Loading…</div>'; load(); });
 }
 async function logout() { try { await api('logout', {}); } catch (e) { toast(e.message, true); return; } showLogin(); }

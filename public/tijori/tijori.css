@@ -117,5 +117,5 @@
   [hidden]{display:none!important}
   .login{max-width:340px;margin:16vh auto 0;padding:28px 24px;background:#fff;border:1px solid var(--line);border-radius:18px;text-align:center}
   .login h1{margin-bottom:18px;font-size:24px} .login .btn{width:100%;padding:12px;font-size:16px}
-  .login .inp{width:100%;text-align:center;font-size:24px;letter-spacing:6px;margin-bottom:10px} .login #lcode{margin-bottom:10px}
-  .login #lmsg{color:var(--red);min-height:22px;margin-top:10px}
+  .login .inp{width:100%;text-align:center;font-size:24px;letter-spacing:6px;margin-bottom:10px} .login #lcode{margin-top:18px}
+  .login #lmsg{min-height:22px;margin-top:10px}

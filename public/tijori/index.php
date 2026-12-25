@@ -4,7 +4,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
-$v = '1';
+$v = '2';
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -20,11 +20,11 @@ $v = '1';
 <body>
 <div class="login" id="login" hidden>
   <h1>Tijori</h1>
-  <form id="lcode" hidden onsubmit="checkCode();return false">
-    <input class="inp" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code">
-    <button class="btn pri" id="lgo">Open</button>
-  </form>
   <button class="btn pri" id="lsend" onclick="sendCode(this)">Send code to my phone</button>
+  <form id="lcode" onsubmit="checkCode();return false">
+    <input class="inp" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code" aria-label="6-digit code">
+    <button class="btn" id="lgo">Open</button>
+  </form>
   <div id="lmsg" role="alert"></div>
 </div>
 <div id="app" hidden>
