@@ -15,11 +15,11 @@ const DM_PAGE  = 'https://fatehplumelec.com/hours/';
 /** Sends what is due. Safe to call at any time by anyone: the answer holds no figures, and nothing goes out twice. */
 function dm_run(): string {
   $s = wh_read('hours-mail.json');   // TEST-ONCE
-  if (empty($s['test'])) {   // TEST-ONCE
-    $s['test'] = wh_today(); if (!wh_write('hours-mail.json', $s)) return 'cannot save';   // TEST-ONCE
-    $m = dm_mail(wh_all(wh_load()), '2026-12-10'); $h = '<p style="font-family:Arial,sans-serif;text-align:center;"><b>TEST</b>: this is how the 9 AM email looks, with the figures of Dec 10.</p>';   // TEST-ONCE
-    $ok = bk_mail(DM_TO, 'TEST: ' . $m['subject'], "TEST: this is how the 9 AM email looks, with the figures of Dec 10.\n\n" . $m['text'], [], null, $h . $m['html']);   // TEST-ONCE
-    wh_log('summary email test: ' . ($ok ? 'taken by the mail server' : 'NOT taken')); return $ok ? 'test sent' : 'test not taken';   // TEST-ONCE
+  if (($s['test'] ?? '') !== 'two') {   // TEST-ONCE
+    $s['test'] = 'two'; if (!wh_write('hours-mail.json', $s)) return 'cannot save';   // TEST-ONCE
+    $m = dm_mail(wh_all(wh_load()), '2026-12-10');   // TEST-ONCE
+    $ok = bk_mail(DM_TO, 'TEST 2: ' . $m['subject'], $m['text'], [], null, $m['html']);   // TEST-ONCE
+    wh_log('summary email test 2: ' . ($ok ? 'taken by the mail server' : 'NOT taken')); return $ok ? 'test sent' : 'test not taken';   // TEST-ONCE
   }   // TEST-ONCE
   $now = new DateTimeImmutable('now', bk_tz()); $day = wh_add(wh_today(), -1);
   $s = wh_read('hours-mail.json');
@@ -82,7 +82,7 @@ function dm_mail(array $workers, string $date): ?array {
       . ($isPaid ? '<div style="margin-top:4px;">💵 Pay: <b>' . $money . '</b> <span style="color:#666;">(' . $e($why) . ')</span></div>' : '')
       . '<div style="margin-top:4px;">' . $e($what) . '</div>'
       . ($note !== '' ? '<div style="margin-top:4px;color:#555;">📝 ' . $e($note) . '</div>' : '')
-      . ($bad ? '<div style="margin-top:8px;padding:8px;border-radius:6px;background:#fdecea;"><a href="' . DM_PAGE . '" style="color:#b71c1c;font-weight:bold;">Fix it on the dashboard</a></div>' : '') . '</div>';
+      . ($bad ? '<div style="margin-top:8px;padding:8px;border-radius:6px;background:#fdecea;color:#b71c1c;font-weight:bold;">Please fix it on the Worker Hours dashboard.</div>' : '') . '</div>';
     $lines .= "\n" . $w['name'] . ($isPaid ? '' : ($coop ? ' (Co-op)' : ' (Unpaid)')) . "\nIn: " . $t($d['start']) . '  Out: ' . $t($d['end']) . "\n$hrs$netText\n" . ($isPaid ? "Pay: $money ($why)\n" : '') . "$what\n" . ($note !== '' ? "Note: $note\n" : '');
   }
   $c = count($list); $label = wh_dt($date)->format('l, M j Y');
@@ -97,7 +97,7 @@ function dm_mail(array $workers, string $date): ?array {
     'html' => '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;background:#f6f8fb;padding:16px;border-radius:10px;">'
       . '<div style="font-size:20px;font-weight:bold;color:#0b4ea2;">Good morning Fateh! ☀️</div><div style="margin-top:4px;color:#333;">Here\'s the work summary for <b>' . $label . '</b>:</div>'
       . '<div style="margin-top:10px;padding:10px;background:#e8f0fe;border-radius:8px;font-weight:bold;">📊 ' . $sum . '</div>' . $cards
-      . '<div style="margin-top:12px;color:#777;font-size:12px;">Sent automatically from your <a href="' . DM_PAGE . '" style="color:#0b4ea2;">Worker Hours dashboard</a>.</div></div>'];
+      . '<div style="margin-top:12px;color:#777;font-size:12px;">Sent automatically from Fateh Worker Hours. Dashboard: <a href="' . DM_PAGE . '">fatehplumelec.com/hours</a></div></div>'];
 }
 /** Why the pay is what it is, in the words of the old email. */
 function dm_rule(array $d, array $set, callable $n): string {
