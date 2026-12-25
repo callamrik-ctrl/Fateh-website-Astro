@@ -189,7 +189,7 @@
       box.append(h('div', { class: 'ask', role: 'alert' }, h('b', null, 'Not saved yet.'), h('span', { class: 'grow' }), btn('', stop, 'Keep editing'), btn('red', () => { stop(); go(); }, "Don't save")));
       box.querySelector('.ask .btn').focus();
     };
-    const box = h('div', { class: 'dlg' + (opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', null, title), who ? h('span', { class: 'dwho' }, who) : null, h('span', { class: 'grow' }), h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Close', onclick: () => leave(closeDialog) }, ic('x'))), main, err, row);
+    const box = h('div', { class: 'dlg' + (opt.wide ? ' wide' : '') + (opt.big ? ' xl' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', null, title), who ? h('span', { class: 'dwho' }, who) : null, h('span', { class: 'grow' }), h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Close', onclick: () => leave(closeDialog) }, ic('x'))), main, err, row);
     for (const [cls, text, act] of buttons) row.append(btn(cls, async e => {
       if (!act) return closeDialog();
       const b = e.currentTarget; err.textContent = '';
@@ -339,7 +339,7 @@
   /** One line for each pay period. A tap opens what was paid; a double tap on the note changes it there. */
   function paymentsDialog(open) {
     let edit = -1, noteAt = '', tap = ['', 0];
-    const list = h('div', { class: 'pays' }), dlg = dialog('Payments', [list], [['green', 'Close']], { wide: true, quiet: true, closed: () => { redraw = null; } });
+    const list = h('div', { class: 'pays' }), dlg = dialog('Payments', [list], [['green', 'Close']], { big: true, quiet: true, closed: () => { redraw = null; } });
     const go = f => dlg.leave(() => { f(); draw(); });
     const save = (btnEl, a, q, msg) => { btnEl.disabled = true; btnEl.classList.add('wait'); dlg.err.textContent = ''; api(a, Object.assign({ worker: W().key }, q)).then(j => { edit = -1; noteAt = ''; took(j, msg); draw(); }, e => { dlg.err.textContent = e.message; btnEl.disabled = false; btnEl.classList.remove('wait'); }); };
     function payRow(w, p, [i, share]) {
