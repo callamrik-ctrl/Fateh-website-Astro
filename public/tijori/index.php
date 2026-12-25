@@ -4,7 +4,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
-$v = '4';
+$v = '5';
 ?><!doctype html>
 <html lang="en">
 <head>

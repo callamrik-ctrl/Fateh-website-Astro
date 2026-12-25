@@ -429,7 +429,7 @@ function payments(m) {
 }
 // ==LOGIC END==
 
-let page = 'p1', cell = null, boxOpen = null, barOpen = '', allRows = {}, payOpen = -1, stFilter = 'Active', accOpen = '', byType = false, dropOn = false, sortBy = 'exp', editing = null;
+let page = 'p1', cell = null, boxOpen = null, barOpen = '', allRows = {}, payOpen = -1, stFilter = 'Active', accOpen = '', byType = false, dropOn = false, editing = null;
 const F = {type: 'Fixed', cat: '', acc: '', view: 'date'};
 const ICON = {'Mortgage & Rent': '🏠', Insurance: '🛡️', Utility: '💡', Phone: '📱', Grocery: '🛒', Food: '🍽️', Gas: '⛽', Storage: '📦', Subscription: '🔁', Bank: '🏦', WSIB: '🦺', Business: '💼', Uncategorized: '❔', 'Legal Expense': '⚖️'};
 const NAME = {'Mortgage & Rent': 'Rent', Bank: 'Bank fees', Uncategorized: 'No category yet', Transfer: 'Between my accounts', Income: 'Income'};
@@ -528,6 +528,25 @@ function win(id, icon, bg, title, side, body) {
     (o ? '<div class="wb">' + body() + '</div>' : '') + '</section>';
 }
 
+// ---------- Sorting: click a heading, click again to turn it around ----------
+const SORT = {}, TEXT = {name: 1, acc: 1, type: 1, st: 1, tag: 1};
+function setSort(id, k) {
+  const o = SORT[id];
+  SORT[id] = {k: k, up: o && o.k === k ? !o.up : !!TEXT[k]};               // names A to Z first, numbers and dates biggest / newest first
+  allRows = {}; render();
+}
+// keys = {name: row => value, ...}; def = the heading it is sorted by until you click ('' = the list's own order)
+function sorted(id, list, keys, def) {
+  const o = SORT[id] = SORT[id] && (keys[SORT[id].k] || !SORT[id].k) ? SORT[id] : {k: def, up: !!TEXT[def]}, f = keys[o.k];
+  if (!f) return list;
+  return list.map((x, i) => [f(x), i, x]).sort((a, b) => ((typeof a[0] === 'string' ? a[0].localeCompare(b[0]) : a[0] - b[0]) * (o.up ? 1 : -1)) || a[1] - b[1]).map(x => x[2]);
+}
+const sortBtn = (id, k, l) => { const o = SORT[id] || {}, on = o.k === k; return '<button class="so' + (on ? ' on' : '') + '" title="Sort" onclick="event.stopPropagation();setSort(\'' + id + '\',\'' + k + '\')">' + l + '<i>' + (on ? (o.up ? '▲' : '▼') : '⇅') + '</i></button>'; };
+const lnHead = (id, st, noDate) => '<div class="ln hd' + (st ? ' st' : '') + '"><span class="d">' + (noDate ? '' : sortBtn(id, 'date', 'Date')) + '</span><span class="nm">' + sortBtn(id, 'name', 'Name') + '</span><span class="a">' + sortBtn(id, 'acc', 'Card') + '</span>' + (st ? '<span class="sx">' + (st === 1 ? sortBtn(id, 'st', 'Status') : '') + '</span>' : '') + '<span class="m">' + sortBtn(id, 'amt', 'Amount') + '</span></div>';
+const TXK = {date: t => t.date, name: t => t.desc, acc: t => accName(t.acc), amt: t => t.val};
+// Entries as lines, with their headings
+function txList(id, list, cap, def) { const l = sorted('line' + id, list, TXK, def); return (l.length > 1 ? lnHead('line' + id) : '') + capped(id, l, txLine, cap); }
+
 // ---------- Lines: date, name, card, amount ----------
 const nameHtml = (n, org) => esc(n) + (org && norm(org) !== norm(n) ? '<span class="og">' + esc(org) + '</span>' : '');
 const txLine = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + '</span><span class="nm">' + nameHtml(t.desc, t.org) + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.val < 0 ? ' green' : '') + '">' + money(t.val) + '</span></button>';
@@ -537,15 +556,18 @@ function capped(id, list, f, cap) {
   return (all ? list : list.slice(0, cap)).map(f).join('') + (all ? '' : '<button class="more" onclick="allRows[\'' + id + '\']=1;redraw()">Show all ' + list.length + '</button>');
 }
 const txIn = (c, m) => D.tx.filter(t => t.exp && t.ecat === c && t.m === m).sort(byNew);
-const spentLines = (c, m, id) => { const l = txIn(c, m); return l.length ? capped(id, l, txLine, 10) + totLine('Total', sum(l, t => t.val)) : '<div class="empty">Nothing in ' + mName(m) + '.</div>'; };
+const spentLines = (c, m, id) => { const l = txIn(c, m); return l.length ? txList(id, l, 10, 'date') + totLine('Total', sum(l, t => t.val)) : '<div class="empty">Nothing in ' + mName(m) + '.</div>'; };
 // Where an Expected number comes from
 function expLines(c, m, E) {
   const x = E.cats[c]; let h = '';
   if (!x) return '<div class="empty">Nothing expected.</div>';
   const line = (d, n, a, v, cls) => '<div class="ln"><span class="d">' + d + '</span><span class="nm">' + n + '</span><span class="a">' + a + '</span><span class="m">' + money(v) + '</span></div>';
   const usualHdr = x.lines.length && x.usualMonths.length;
-  h += x.lines.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(l => line(dShort(l.date), esc(l.name), esc(accName(l.acc)), l.amt)).join('');
-  if (x.last) h += x.last.slice().sort(byOld).map(t => line('~ ' + (+t.date.slice(8)), nameHtml(t.desc) + ' <span class="muted small">same as ' + mShort(t.m) + '</span>', esc(accName(t.acc)), t.val)).join('');
+  const all = x.lines.map(l => ({date: l.date, name: l.name, acc: accName(l.acc), amt: l.amt, h: line(dShort(l.date), esc(l.name), esc(accName(l.acc)), l.amt)}))
+    .concat((x.last || []).map(t => ({date: m + t.date.slice(7), name: t.desc, acc: accName(t.acc), amt: t.val, h: line('~ ' + (+t.date.slice(8)), nameHtml(t.desc) + ' <span class="muted small">same as ' + mShort(t.m) + '</span>', esc(accName(t.acc)), t.val)})));
+  if (!SORT.exp) SORT.exp = {k: 'date', up: true};
+  const ls = sorted('exp', all, {date: r => r.date, name: r => r.name, acc: r => r.acc, amt: r => r.amt}, 'date');
+  h += (ls.length > 1 ? lnHead('exp') : '') + ls.map(r => r.h).join('');
   if (x.usualMonths.length && x.usual) {
     if (usualHdr) h += line('', 'Usual spending, average of ' + x.usualMonths.map(p => mShort(p.m)).join(', '), '', x.usual);
     else h += x.usualMonths.map(p => line(mShort(p.m), 'Spent in ' + mName(p.m), '', p.v)).join('');
@@ -577,8 +599,8 @@ function pageMain() {
   if (open.length) h += win('alerts', '🔔', '#fdf0d8', 'Things to check', open.length, () => alertsBody(open));
   h += win('chart', '📊', '#e3eefe', 'Expected and spent', '', () => chartBody(m, E));
   h += win('cats', '🗂️', '#efe9fd', 'Categories', '', () => catsBody(m, E));
-  const one = D.tx.filter(t => t.one && isOn(t.ecat) && t.m === m).sort((a, b) => b.val - a.val);
-  h += win('one', '☝️', '#fde6e3', 'One-time expenses', one.length ? money0(sum(one, t => t.val)) : 'none', () => one.length ? capped('one', one, txLine, 10) + totLine('Total', sum(one, t => t.val)) : '<div class="empty">None in ' + mName(m) + '.</div>');
+  const one = D.tx.filter(t => t.one && isOn(t.ecat) && t.m === m).sort(byNew);
+  h += win('one', '☝️', '#fde6e3', 'One-time expenses', one.length ? money0(sum(one, t => t.val)) : 'none', () => one.length ? txList('one', one, 10, 'amt') + totLine('Total', sum(one, t => t.val)) : '<div class="empty">None in ' + mName(m) + '.</div>');
   h += win('trend', '📅', '#dcf5ef', 'Spending each month', '', () => trendBody(m));
   h += win('stm', '💳', '#fdf0d8', 'Statement dates', D.activeAcc.length + ' active', stmBody);
   return h;
@@ -586,15 +608,16 @@ function pageMain() {
 function tapBox(id, type) { boxOpen = boxOpen && boxOpen.id === id && boxOpen.type === type ? null : {id: id, type: type, cat: ''}; allRows = {}; render(); }
 function boxPanel(m, E) {
   const b = boxOpen, k = b.id === 'last' ? prevMonth(m) : m, val = c => b.id === 'exp' ? (E.cats[c] ? E.cats[c].total : 0) : catSpent(c, k);
-  const l = D.catList.filter(c => isOn(c) && (!b.type || catType(c) === b.type) && Math.abs(val(c)) >= 0.005).sort((x, y) => val(y) - val(x));
+  const l = sorted('box', D.catList.filter(c => isOn(c) && (!b.type || catType(c) === b.type) && Math.abs(val(c)) >= 0.005), {name: cName, type: catType, amt: val}, 'amt');
   const t = (b.id === 'exp' ? 'Expected in ' : 'Spent in ') + mName(k) + (b.type ? ' · ' + b.type : '');
-  return bdx(t, 'boxOpen=null;redraw()', l.map(c => '<button class="ln" onclick="boxOpen.cat=boxOpen.cat===D.catList[' + ci(c) + ']?\'\':D.catList[' + ci(c) + '];redraw()"><span class="d">' + cIcon(c) + '</span><span class="nm"><b>' + esc(cName(c)) + '</b></span><span class="a">' + (b.cat === c ? '▲' : '▼') + '</span><span class="m">' + money(val(c)) + '</span></button>' +
+  return bdx(t, 'boxOpen=null;redraw()', '<div class="ln hd"><span class="d"></span><span class="nm">' + sortBtn('box', 'name', 'Category') + '</span><span class="a">' + (b.type ? '' : sortBtn('box', 'type', 'Type')) + '</span><span class="m">' + sortBtn('box', 'amt', 'Amount') + '</span></div>' + l.map(c => '<button class="ln" onclick="boxOpen.cat=boxOpen.cat===D.catList[' + ci(c) + ']?\'\':D.catList[' + ci(c) + '];redraw()"><span class="d">' + cIcon(c) + '</span><span class="nm"><b>' + esc(cName(c)) + '</b></span><span class="a">' + (b.type ? '' : catType(c) + ' ') + (b.cat === c ? '▲' : '▼') + '</span><span class="m">' + money(val(c)) + '</span></button>' +
     (b.cat === c ? '<div style="background:#fff;border-radius:12px;padding:4px 12px;margin:4px 0 8px">' + (b.id === 'exp' ? expLines(c, m, E) : spentLines(c, k, 'box')) + '</div>' : '')).join('') + totLine('Total', sum(l, val)));
 }
 
 // ---------- Things to check ----------
 function alertsBody(open) {
-  return open.map(x => { const i = D.alerts.indexOf(x);
+  const l = sorted('alerts', open, {name: x => x.t, tag: x => x.tag, amt: x => x.amt}, '');
+  return (l.length > 1 ? '<div class="hdl">' + sortBtn('alerts', 'name', 'Name') + sortBtn('alerts', 'tag', 'Reason') + '<span></span>' + sortBtn('alerts', 'amt', 'Amount') + '</div>' : '') + l.map(x => { const i = D.alerts.indexOf(x);
     return '<div class="al"><button style="text-align:left;min-width:0" onclick="showTx(' + x.tx + ')"><b>' + esc(x.t) + '</b> <span class="chip c-' + x.tone + '">' + esc(x.tag) + '</span><div class="muted small">' + esc(x.sub) + '</div></button><span class="x"><b>' + money(x.amt) + '</b><button class="btn sm" onclick="okAlert(' + i + ')">OK</button></span></div>'; }).join('');
 }
 function okAlert(i) {
@@ -606,9 +629,10 @@ function okAlert(i) {
 // ---------- Expected and spent (bars) ----------
 function chartBody(m, E) {
   const v = c => ({c: c, e: E.cats[c] ? Math.max(E.cats[c].total, 0) : 0, s: Math.max(catSpent(c, m), 0)});
-  const l = D.catList.filter(isOn).map(v).filter(x => x.e >= 1 || x.s >= 1).sort((a, b) => Math.max(b.e, b.s) - Math.max(a.e, a.s));
+  const l = sorted('chart', D.catList.filter(isOn).map(v).filter(x => x.e >= 1 || x.s >= 1).sort((a, b) => Math.max(b.e, b.s) - Math.max(a.e, a.s)), {name: x => cName(x.c), amt: x => x.s, exp: x => x.e, over: x => x.s - x.e}, '');
   const mx = Math.max.apply(null, l.map(x => Math.max(x.e, x.s)).concat([1])), w = n => (n / mx * 100).toFixed(2) + '%';
-  return '<div class="key"><span><i style="background:#e6ecf5"></i>Expected</span><span><i style="background:#8dbbf8"></i>Spent</span><span><i style="background:#f08b80"></i>Over</span></div>' +
+  const k = (id, col, t) => '<span><i style="background:' + col + '"></i>' + sortBtn('chart', id, t) + '</span>';
+  return '<div class="key"><span>' + sortBtn('chart', 'name', 'Category') + '</span>' + k('exp', '#e6ecf5', 'Expected') + k('amt', '#8dbbf8', 'Spent') + k('over', '#f08b80', 'Over') + '</div>' +
     l.map(x => '<button class="br" onclick="barOpen=barOpen===D.catList[' + ci(x.c) + ']?\'\':D.catList[' + ci(x.c) + '];redraw()"><span class="cn"><i>' + cIcon(x.c) + '</i>' + esc(cName(x.c)) + '</span><span class="trk"><i class="e" style="width:' + w(x.e) + '"></i><i class="s' + (x.s > x.e + 0.5 ? ' cut' : '') + '" style="width:' + w(Math.min(x.s, x.e)) + '"></i>' +
       (x.s > x.e + 0.5 ? '<i class="o" style="left:' + w(x.e) + ';width:' + w(x.s - x.e) + '"></i>' : '') + '</span><span class="r"><b class="' + (x.s > x.e + 0.5 ? 'red' : '') + '">' + money0(x.s) + '</b> <span class="muted">of ' + money0(x.e) + '</span></span></button>' +
       (barOpen === x.c ? bdx('Spent on ' + esc(cName(x.c)) + ' in ' + mName(m), 'barOpen=\'\';redraw()', spentLines(x.c, m, 'bar')) : '')).join('');
@@ -620,8 +644,7 @@ function catsBody(m, E) {
   const ex = c => E.cats[c] ? E.cats[c].total : 0;
   const has = c => [m].concat(old).some(k => Math.abs(catSpent(c, k)) >= 0.5) || ex(c) >= 0.5 || (E.cats[c] && E.cats[c].own !== undefined);
   const val = (c, k) => k === 'exp' ? ex(c) : catSpent(c, k);
-  const srt = l => l.sort((a, b) => sortBy === 'name' ? cName(a).localeCompare(cName(b)) : val(b, sortBy === 'exp' || sortBy === 'm' ? (sortBy === 'm' ? m : 'exp') : sortBy) - val(a, sortBy === 'm' ? m : sortBy));
-  if (sortBy !== 'exp' && sortBy !== 'm' && sortBy !== 'name' && old.indexOf(sortBy) < 0) sortBy = 'exp';
+  const keys = {name: cName, type: catType, exp: ex, m: c => catSpent(c, m), o1: c => catSpent(c, old[0]), o2: c => catSpent(c, old[1]), o3: c => catSpent(c, old[2])}, srt = l => sorted('cats', l, keys, 'exp');
   const on = srt(D.catList.filter(c => isOn(c) && has(c))), off = srt(D.catList.filter(c => !isOn(c) && has(c)));
   const row = c => {
     const i = ci(c), n = (k, cls) => { const v = val(c, k), o = cell && cell.c === c && cell.k === k, own = k === 'exp' && E.cats[c] && E.cats[c].own !== undefined;
@@ -637,8 +660,8 @@ function catsBody(m, E) {
     return h;
   };
   const tot = (label, l, cls) => '<tr class="' + cls + '"><td>' + label + '</td><td></td>' + ['exp', m].concat(old).map(k => '<td class="n"><span style="padding:0 8px">' + money0(sum(l, c => val(c, k))) + '</span></td>').join('') + '<td></td></tr>';
-  const th = (k, l, cls) => '<th class="' + (cls || 'n') + '"><button onclick="sortBy=\'' + k + '\';redraw()" title="Sort">' + l + (sortBy === k ? ' ↓' : '') + '</button></th>';
-  const head = '<tr>' + th('name', 'Category', ' ') + '<th class="c">Fixed</th>' + th('exp', 'Expected') + th('m', mShort(m) + (cur ? ' so far' : '')) + old.map(k => th(k, mShort(k))).join('') + '<th></th></tr>';
+  const th = (k, l, cls) => '<th class="' + (cls || 'n') + '">' + sortBtn('cats', k, l) + '</th>';
+  const head = '<tr>' + th('name', 'Category', ' ') + th('type', 'Fixed', 'c') + th('exp', 'Expected') + th('m', mShort(m) + (cur ? ' so far' : '')) + old.map((k, i) => th('o' + (i + 1), mShort(k))).join('') + '<th></th></tr>';
   let body;
   if (byType) body = ['Fixed', 'Variable'].map(t => { const l = on.filter(c => catType(c) === t); return l.length ? '<tr class="grp"><td colspan="8">' + t + '</td></tr>' + l.map(row).join('') + tot(t + ' total', l, 'sub') : ''; }).join('');
   else body = on.map(row).join('');
@@ -677,10 +700,11 @@ function trendBody(m) {
 
 // ---------- Statement dates ----------
 function stmBody() {
-  const l = stFilter === 'Active' ? D.activeAcc : stFilter === 'Inactive' ? D.inactiveAcc : D.activeAcc.concat(D.inactiveAcc);
+  const lastBal = a => D.tx.filter(t => t.acc === a && t.bal !== null).sort(byOld).pop();
+  const l = sorted('stm', stFilter === 'Active' ? D.activeAcc : stFilter === 'Inactive' ? D.inactiveAcc : D.activeAcc.concat(D.inactiveAcc), {name: accName, date: a => D.cover[a].to, amt: a => (lastBal(a) || {bal: -1e12}).bal}, '');
   return '<div class="seg" style="margin-bottom:8px">' + ['Active', 'Inactive', 'All'].map(x => '<button class="' + (stFilter === x ? 'on' : '') + '" onclick="stFilter=\'' + x + '\';redraw()">' + x + '</button>').join('') + '</div>' +
-    '<div class="scroll"><table><tr><th>Account</th><th>Entries up to</th><th class="n">Balance</th><th class="n"></th></tr>' + l.map(a => {
-      const i = D.accounts.indexOf(a), off = isInactive(a), c = D.cover[a], age = c.to ? daysBetween(c.to, D.today) : 999, b = D.tx.filter(t => t.acc === a && t.bal !== null).sort(byOld).pop();
+    '<div class="scroll"><table><tr><th>' + sortBtn('stm', 'name', 'Account') + '</th><th>' + sortBtn('stm', 'date', 'Entries up to') + '</th><th class="n">' + sortBtn('stm', 'amt', 'Balance') + '</th><th class="n"></th></tr>' + l.map(a => {
+      const i = D.accounts.indexOf(a), off = isInactive(a), c = D.cover[a], age = c.to ? daysBetween(c.to, D.today) : 999, b = lastBal(a);
       let h = '<tr' + (off ? ' style="opacity:.75"' : '') + '><td><button class="cn" onclick="accOpen=accOpen===D.accounts[' + i + ']?\'\':D.accounts[' + i + '];redraw()">' + esc(accName(a)) + '</button>' + (off ? ' <span class="chip c-purple">Inactive</span>' : '') + '</td><td>' + dLabel(c.to) + '</td><td class="n">' + (b ? money(b.bal) : '<span class="muted">-</span>') + '</td><td class="n">' +
         (off ? '' : age > 31 ? '<span class="chip c-amber">Add new statement</span>' : '<span class="chip c-green">Up to date</span>') + '</td></tr>';
       if (accOpen === a) { const tx = D.tx.filter(t => t.acc === a);
@@ -707,18 +731,20 @@ function pagePay() {
 
   // Summary: one line per card, then the total
   const g = {}; rows.forEach(r => { const x = g[r.acc] = g[r.acc] || {a: r.acc, n: 0, v: 0}; if (r.amt > 0) x.n++; x.v += r.amt; });
-  const cards = Object.keys(g).map(k => g[k]).sort((a, b) => b.v - a.v), tot = sum(rows, r => r.amt), paid = sum(rows.filter(r => r.st === 'Paid'), r => r.amt);
+  const cards = sorted('cards', Object.keys(g).map(k => g[k]), {name: x => accName(x.a), n: x => x.n, amt: x => x.v}, 'amt'), tot = sum(rows, r => r.amt), paid = sum(rows.filter(r => r.st === 'Paid'), r => r.amt);
   const pay = n => n + (n === 1 ? ' payment' : ' payments');
-  const summary = '<section class="win open"><div class="wb" style="padding-top:14px">' + cards.map(x => '<button class="cardln" title="Show only this card" onclick="setF(\'acc\',' + (F.acc ? '\'\'' : 'D.accounts[' + D.accounts.indexOf(x.a) + ']') + ')"><span>💳 ' + esc(accName(x.a)) + '</span><span class="muted">' + pay(x.n) + '</span><span class="m">' + money(x.v) + '</span></button>').join('') +
+  const summary = '<section class="win open"><div class="wb" style="padding-top:14px">' + (cards.length > 1 ? '<div class="cardln hd"><span>' + sortBtn('cards', 'name', 'Card') + '</span><span>' + sortBtn('cards', 'n', 'Payments') + '</span><span class="m">' + sortBtn('cards', 'amt', 'Amount') + '</span></div>' : '') + cards.map(x => '<button class="cardln" title="Show only this card" onclick="setF(\'acc\',' + (F.acc ? '\'\'' : 'D.accounts[' + D.accounts.indexOf(x.a) + ']') + ')"><span>💳 ' + esc(accName(x.a)) + '</span><span class="muted">' + pay(x.n) + '</span><span class="m">' + money(x.v) + '</span></button>').join('') +
     '<div class="cardln g"><span>Total · ' + mName(m) + '</span><span>' + pay(cnt(rows)) + '</span><span class="m">' + money(tot) + '</span></div>' +
     (tot - paid > 0.5 ? '<div class="muted r" style="padding:8px 14px 0">Paid ' + money(paid) + ' · Left ' + money(tot - paid) + '</div>' : '') + '</div></section>';
 
+  if (!SORT.pay) SORT.pay = {k: '', up: false};
+  const list = sorted('pay', rows, {date: r => r.date, name: r => r.name, acc: r => accName(r.acc), st: r => r.st, amt: r => r.amt}, '');
   if (!rows.length && F.view === 'date') h += '<section class="win"><div class="wb"><div class="empty">Nothing in ' + mLong(m) + ' for this choice.</div></div></section>';
-  else if (F.view === 'date') h += '<section class="win open"><div class="wb" style="padding-top:8px">' + capped('pay', rows, payLine, 25) + '</div></section>' + summary;
+  else if (F.view === 'date') h += '<section class="win open"><div class="wb" style="padding-top:8px">' + (rows.length > 1 ? lnHead('pay', 1) : '') + capped('pay', list, payLine, 25) + '</div></section>' + summary;
   else h += byMonth(m) + summary;
 
   const gone = D.series.filter(s => s.status !== 'Active' && s.amt > 0 && (F.cat ? s.cat === F.cat : isOn(s.cat)) && (!F.acc || s.acc === F.acc));
-  if (gone.length) h += win('gone', '⏸️', '#eef2f7', 'Stopped bills', gone.length, () => gone.sort((a, b) => a.last < b.last ? 1 : -1).map(s => '<div class="ln st"><span class="d">' + dShort(s.last) + '</span><span class="nm">' + esc(s.payee) + '</span><span class="a">' + esc(accName(s.acc)) + '</span><span class="sx"><button class="btn sm" onclick="setBill(' + s.n + ',\'Active\')">Start again</button></span><span class="m">' + money(s.amt) + '</span></div>').join(''));
+  if (gone.length) h += win('gone', '⏸️', '#eef2f7', 'Stopped bills', gone.length, () => { const l = sorted('gone', gone, {date: s => s.last, name: s => s.payee, acc: s => accName(s.acc), amt: s => s.amt}, 'date'); return (l.length > 1 ? lnHead('gone', 2) : '') + l.map(s => '<div class="ln st"><span class="d">' + dShort(s.last) + '</span><span class="nm">' + esc(s.payee) + '</span><span class="a">' + esc(accName(s.acc)) + '</span><span class="sx"><button class="btn sm" onclick="setBill(' + s.n + ',\'Active\')">Start again</button></span><span class="m">' + money(s.amt) + '</span></div>').join(''); });
   return h;
 }
 function payLine(r) {
@@ -739,8 +765,8 @@ function payDetail(r) {
 function byMonth(m) {
   const ms = [monthAdd(m, -3), monthAdd(m, -2), monthAdd(m, -1), m], g = {};
   ms.forEach(k => payRows(k).forEach(r => { const id = (r.s ? 's' + r.s.n : r.p ? 'p' + r.p.id : payeeKey(r.name)) + '|' + r.acc, x = g[id] = g[id] || {name: r.name, acc: r.acc, cat: r.cat, v: {}}; x.v[k] = (x.v[k] || 0) + r.amt; x.name = r.name; }));
-  const l = Object.keys(g).map(k => g[k]).sort((a, b) => sum(ms, k => b.v[k] || 0) - sum(ms, k => a.v[k] || 0));
-  return '<section class="win open"><div class="wb scroll" style="padding-top:8px"><table><tr><th>Name</th><th>Card</th>' + ms.map(k => '<th class="n">' + mShort(k) + '</th>').join('') + '</tr>' +
+  const col = i => x => x.v[ms[i]] || 0, l = sorted('bym', Object.keys(g).map(k => g[k]).sort((a, b) => sum(ms, k => b.v[k] || 0) - sum(ms, k => a.v[k] || 0)), {name: x => x.name, acc: x => accName(x.acc), m0: col(0), m1: col(1), m2: col(2), m3: col(3)}, '');
+  return '<section class="win open"><div class="wb scroll" style="padding-top:8px"><table><tr><th>' + sortBtn('bym', 'name', 'Name') + '</th><th>' + sortBtn('bym', 'acc', 'Card') + '</th>' + ms.map((k, i) => '<th class="n">' + sortBtn('bym', 'm' + i, mShort(k)) + '</th>').join('') + '</tr>' +
     capped('bym', l, x => '<tr><td>' + cIcon(x.cat) + ' ' + esc(x.name) + '</td><td class="muted small">' + esc(accName(x.acc)) + '</td>' + ms.map(k => '<td class="n">' + (x.v[k] ? money0(x.v[k]) : '<span class="muted">-</span>') + '</td>').join('') + '</tr>', 25).replace(/<button class="more".*?<\/button>/, b => '<tr><td colspan="6">' + b + '</td></tr>') +
     '<tr class="tot"><td>Total</td><td></td>' + ms.map(k => '<td class="n">' + money0(sum(l, x => x.v[k] || 0)) + '</td>').join('') + '</tr></table></div></section>';
 }
@@ -809,8 +835,9 @@ function runSearch() {
   const real = l.filter(t => t.ecat !== 'Transfer'), outV = sum(real.filter(t => t.dir === 'out'), t => t.amt), inV = sum(real.filter(t => t.dir === 'in'), t => t.amt), own = sum(l.filter(t => t.ecat === 'Transfer'), t => t.amt);
   const line = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + (t.date.slice(0, 4) !== D.today.slice(0, 4) ? '<br>' + t.date.slice(0, 4) : '') + '</span><span class="nm">' + nameHtml(t.desc, t.org) + (t.ecat === 'Transfer' ? ' <span class="chip c-grey">my accounts</span>' : t.dir === 'in' && t.exp ? ' <span class="chip c-green">refund</span>' : '') + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.dir === 'in' ? ' green' : '') + '">' + (t.dir === 'in' ? '+' : '') + money(t.amt) + '</span></button>';
   let h = '<div class="res">' + (raw ? '<b>' + esc(raw) + '</b> · ' : '') + (l.length === 1 ? '1 time' : l.length.toLocaleString('en-CA') + ' times') + ' · ' + (outV || (!inV && !own) ? '<b>' + money(outV) + '</b> out' : '') + (outV && inV ? ' · ' : '') + (inV ? '<b class="green">' + money(inV) + '</b> in' : '') + (own ? (outV || inV ? ' · ' : '') + money(own) + ' between my accounts' : '') + ' <span class="muted">· ' + rg[2] + '</span></div>';
-  h += l.length ? capped('s', l, line, 40) : '<div class="empty">Nothing for these dates.' + (old.length ? ' There is some from before, below.' : '') + '</div>';
-  if (q && old.length) h += '<button class="more" onclick="older=!older;runSearch()">' + (older ? '▲' : '▼') + ' Before that: ' + old.length + (old.length === 1 ? ' time' : ' times') + ', ' + dirSum(old) + '</button>' + (older ? capped('so', old, line, 40) : '');
+  const sk = {date: t => t.date, name: t => t.desc, acc: t => accName(t.acc), amt: t => t.amt}, sl = x => sorted('res', x, sk, 'date');
+  h += l.length ? (l.length > 1 ? lnHead('res') : '') + capped('s', sl(l), line, 40) : '<div class="empty">Nothing for these dates.' + (old.length ? ' There is some from before, below.' : '') + '</div>';
+  if (q && old.length) h += '<button class="more" onclick="older=!older;runSearch()">' + (older ? '▲' : '▼') + ' Before that: ' + old.length + (old.length === 1 ? ' time' : ' times') + ', ' + dirSum(old) + '</button>' + (older ? capped('so', sl(old), line, 40) : '');
   $('res').innerHTML = h;
 }
 const dirSum = l => { const o = sum(l.filter(t => t.dir === 'out'), t => t.amt), i = sum(l.filter(t => t.dir === 'in'), t => t.amt); return (o ? money(o) + ' out' : '') + (o && i ? ', ' : '') + (i ? money(i) + ' in' : ''); };
