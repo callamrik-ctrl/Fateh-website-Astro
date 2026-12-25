@@ -1,7 +1,7 @@
 // Worker hours dashboard. Talks to /hours/api.php; the Google Sheet is the store.
 (function () {
   'use strict';
-  const S = { d: null, w: '', year: 0, mode: 'period', from: '', pend: {}, note: null, ed: null, login: false };
+  const S = { d: null, w: '', year: 0, mode: 'period', from: '', pend: {}, notes: {}, ed: null, login: false };
   const app = document.getElementById('app');
 
   // ---------- helpers ----------
@@ -63,6 +63,13 @@
     if (b.slice(0, 7) === a.slice(0, 7)) return MN[D(a).getUTCMonth()] + ' ' + D(a).getUTCDate() + ' – ' + dm(b).replace(/^\S+ /, '');
     return (a.slice(0, 4) === b.slice(0, 4) ? dm(a).split(',')[0] : dm(a, 1)) + ' – ' + (a.slice(0, 4) === b.slice(0, 4) ? dm(b) : dm(b, 1));
   }
+  /** The dates of the top strip, always with the year. */
+  const rangeY = (a, b) => a.slice(0, 4) !== b.slice(0, 4) ? dm(a, 1) + ' – ' + dm(b, 1) : dm(a, 1).split(',')[0] + ' – ' + (a.slice(0, 7) === b.slice(0, 7) ? dm(b, 1).slice(4) : dm(b, 1));
+  // One colour for each worker, in the order they were given (server: hours-colors.json). No red (review) and no blue (changed).
+  const COLORS = ['#047a69', '#6b3fa0', '#8a5a00', '#a0287f', '#475569', '#5b6b00', '#6b4a32', '#0b6f80', '#2f6b2f', '#7a4a78'];
+  const mix = (c, t, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - p) + t * p).toString(16).padStart(2, '0')).join('');
+  const colorOf = w => COLORS[((S.d.colors || {})[w.key] || 0) % COLORS.length];
+  function paintWorker(el, c) { for (const [k, v] of [['--g', c], ['--g2', mix(c, 0, .22)], ['--gl', mix(c, 255, .88)]]) el.style.setProperty(k, v); }
   const r2 = n => Math.floor(n * 100 + 0.5) / 100;
   const money = n => n === null || n === undefined ? '—' : '$' + n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hrs = n => n === null || n === undefined ? '—' : r2(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -109,9 +116,18 @@
     return out.sort((a, b) => a.date < b.date ? -1 : 1);
   }
   const counts = l => l.filter(x => !x.need && !x.skip);
-  const nPend = () => Object.keys(S.pend).length + (S.note ? 1 : 0);
+  const nPend = () => Object.keys(S.pend).length + Object.keys(S.notes).length;
   const look = x => !x.skip && (x.need && x.need !== 'Working now' || x.review);   // a red day
-  const pendText = () => { const n = Object.keys(S.pend).length; return [n ? plural(n, 'day') : '', S.note ? 'note' : ''].filter(Boolean).join(' + ') + ' changed'; };
+  const pendText = () => { const n = Object.keys(S.pend).length; return [n ? plural(n, 'day') : '', Object.keys(S.notes).length ? 'note' : ''].filter(Boolean).join(' + ') + ' changed'; };
+
+  /** The note of a pay period, as it will be once confirmed; waits for "Confirm changes" like every other change. */
+  const noteOf = p => S.notes[p.from] ? S.notes[p.from].v : p.note;
+  function setNote(p, v) { v = v.replace(/\s+/g, ' ').trim(); if (v === p.note) delete S.notes[p.from]; else S.notes[p.from] = { from: p.from, to: p.to, v, old: p.note }; }
+  function noteBox(p, attrs) {   // grows with the text, so the whole note can be read
+    const t = h('textarea', Object.assign({ rows: '1', maxlength: '500', value: noteOf(p) }, attrs)), fit = () => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; };
+    t.addEventListener('input', fit); t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } }); setTimeout(fit, 0);
+    return t;
+  }
 
   // ---------- period ----------
   const periods = w => w.periods;
@@ -119,13 +135,14 @@
   function homePeriod(w) {   // the last finished pay period; the running one if there is no other
     const t = S.d.today, done = periods(w).filter(p => p.to < t);
     if (!w.days.length) return periods(w)[periods(w).length - 1].from;
-    const last = done[done.length - 1], worked = done.filter(p => p.days);
-    if (last && !last.days && w.status !== 'Active' && worked.length) return worked[worked.length - 1].from;
+    if (w.status !== 'Active') return periods(w).filter(p => w.days.some(x => x.date >= p.from && x.date <= p.to)).pop().from;   // the last one he worked
+    const last = done[done.length - 1];
     return (last || periods(w)[periods(w).length - 1]).from;
   }
   const isPeriodOf = p => p.to < S.d.today ? 'done' : p.from <= S.d.today ? 'running' : 'future';
 
-  function years(w) { const y = new Set([Number(S.d.today.slice(0, 4))]); w.days.forEach(d => y.add(Number(d.date.slice(0, 4)))); return [...y].sort((a, b) => b - a); }
+  function years(w) { const a = Number(w.first.slice(0, 4)), out = []; for (let y = Number(w.last.slice(0, 4)); y >= a; y--) out.push(y); return out; }
+  const homeYear = w => S.mode === 'year' ? years(w)[0] : Number(S.from.slice(0, 4));
   // ---------- open / closed sections: remembered, phone and computer each on their own ----------
   const phone = () => window.matchMedia ? window.matchMedia('(max-width: 700px)').matches : false;
   const touch = () => window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
@@ -144,19 +161,35 @@
 
   function guard(go) {   // nothing is lost by a wrong click
     if (!nPend()) return go();
-    dialog('Changes not confirmed', [h('p', null, W().name + ': ' + pendText() + '.')],
-      [['ghost', 'Stay here'], ['ghost', 'Discard', () => { S.pend = {}; S.note = null; go(); }], ['green', 'Confirm changes', () => { setTimeout(saveDialog, 0); }]]);
+    dialog('Changes not confirmed', [h('p', null, pendText() + '.')],
+      [['ghost', 'Stay here'], ['ghost', 'Discard', () => { S.pend = {}; S.notes = {}; go(); }], ['green', 'Confirm changes', () => { setTimeout(saveDialog, 0); }]]);
     render();
   }
 
   // ---------- dialogs ----------
-  function closeDialog() { const m = document.querySelector('.modal'); if (m) m.remove(); }
-  /** buttons: [class, text, action]; the action may return a promise, an error keeps the window open. */
-  function dialog(title, body, buttons, wide) {
-    closeDialog();
+  let shut = null;   // what to do after the open window closes
+  function closeDialog() { const m = document.querySelector('.modal'), f = shut; shut = null; if (m) m.remove(); if (f) f(); }
+  /**
+   * buttons: [class, text, action]; the action may return a promise, an error keeps the window open.
+   * opt: wide, color (else the worker's own), who (name in the heading, '' = none), free (closing loses nothing), closed (called after it closes).
+   * A tap outside, X and Escape close it; when something typed in it is not saved, it asks first.
+   */
+  function dialog(title, body, buttons, opt) {
+    opt = opt || {}; closeDialog();
     const err = h('div', { class: 'err', role: 'alert' });
-    const row = h('div', { class: 'dlg-btns' });
-    const box = h('div', { class: 'dlg' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', null, title), h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Close', onclick: closeDialog }, ic('x'))), h('div', { class: 'dlg-body' }, body), err, row);
+    const row = h('div', { class: 'dlg-btns' }), main = h('div', { class: 'dlg-body' }, body), w = W(), who = 'who' in opt ? opt.who : w ? w.name : '';
+    const vals = () => [...main.querySelectorAll('input, select, textarea')].map(x => x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value).join('\n');
+    const stop = () => { const a = box.querySelector('.ask'); if (a) a.remove(); row.hidden = false; };
+    let base = '';
+    const leave = go => {
+      if (row.querySelector('.wait') || main.querySelector('.wait')) return;   // saving right now
+      if (opt.free || vals() === base) return go();
+      if (box.querySelector('.ask')) return;
+      row.hidden = true;
+      box.append(h('div', { class: 'ask', role: 'alert' }, h('b', null, 'Not saved yet.'), h('span', { class: 'grow' }), btn('', stop, 'Keep editing'), btn('red', () => { stop(); go(); }, "Don't save")));
+      box.querySelector('.ask .btn').focus();
+    };
+    const box = h('div', { class: 'dlg' + (opt.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', null, title), who ? h('span', { class: 'dwho' }, who) : null, h('span', { class: 'grow' }), h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Close', onclick: () => leave(closeDialog) }, ic('x'))), main, err, row);
     for (const [cls, text, act] of buttons) row.append(btn(cls, async e => {
       if (!act) return closeDialog();
       const b = e.currentTarget; err.textContent = '';
@@ -164,12 +197,15 @@
       try { const keep = await act(); if (keep !== 'keep') { if (box.isConnected) closeDialog(); return; } } catch (x) { err.textContent = x.message; }
       [...row.children].forEach(x => { x.disabled = false; }); b.classList.remove('wait');
     }, text));
-    const m = h('div', { class: 'modal', onkeydown: e => { if (e.key === 'Escape') closeDialog(); } }, box);
-    document.body.append(m);
-    const f = !phone() && box.querySelector('.dlg-body input, .dlg-body select') || row.lastChild; if (f) f.focus();
-    return { box, err };
+    let down = false;
+    const m = h('div', { class: 'modal', onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); leave(closeDialog); } }, onpointerdown: e => { down = e.target === m; }, onclick: e => { if (e.target === m && down) leave(closeDialog); down = false; } }, box);
+    if (opt.color) paintWorker(m, opt.color);
+    document.body.append(m); shut = opt.closed || null;
+    const f = !phone() && !opt.quiet && box.querySelector('.dlg-body input, .dlg-body select') || row.lastChild; if (f) f.focus();
+    const clean = () => { base = vals(); }; clean();
+    return { box, err, main, leave, clean, dirty: () => vals() !== base };
   }
-  function took(j, msg) { S.d = Object.assign(S.d, j); if (!P(W())) S.from = homePeriod(W()); render(); toast(msg, true); sync(); }
+  function took(j, msg) { S.d = Object.assign(S.d, j); if (!P(W())) S.from = homePeriod(W()); if (S.mode === 'year' && !years(W()).includes(S.year)) S.year = years(W())[0]; render(); toast(msg, true); sync(); }
   let syncing = false, again = false;
   async function sync() {   // brings the clean tabs of the sheet up to date, in the background
     if (syncing) { again = true; return; }
@@ -210,28 +246,31 @@
       }
       if ('note' in p) line(t, 'Your note', x ? x.note : '', p.note);
     }
-    if (S.note) line(range(S.note.from, S.note.to), 'Period note', S.note.old, S.note.v);
     return rows;
   }
   function saveDialog() {
     if (fin) { fin(true); render(); }
     if (!nPend()) return;
-    const w = W(), a = r2(sum(w.days, 'amount')), n = shownTotal(w);
-    const paid = Object.keys(S.pend).filter(d => (w.days.find(x => x.date === d) || {}).paid).length;
-    dialog('Confirm changes', [h('p', null, w.name), h('div', { class: 'tw' }, h('table', { class: 'chg' }, h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Old'), h('th', null, 'New'))), h('tbody', null, changeList(w)))),
+    const w = W(), a = r2(sum(w.days, 'amount')), n = shownTotal(w), list = changeList(w), all = allDays(w).filter(x => !x.skip);
+    const ps = periods(w).filter(p => S.notes[p.from] || Object.keys(S.pend).some(d => d >= p.from && d <= p.to)).reverse();
+    const paid = ps.filter(p => p.paid !== null && p.state === 'Paid').map(p => [p, r2(sum(all.filter(x => x.date >= p.from && x.date <= p.to), 'amount'))]).filter(([p, now]) => now !== p.amount);
+    dialog('Confirm changes', [list.length ? h('div', { class: 'tw' }, h('table', { class: 'chg' }, h('thead', null, h('tr', null, h('th', null, 'Day'), h('th', null, 'Old'), h('th', null, 'New'))), h('tbody', null, list))) : null,
       a !== n && w.now.as === 'Paid' ? h('p', { class: 'strong' }, 'All days: ' + money(a) + ' → ' + money(n)) : null,
-      paid ? h('p', { class: 'err' }, plural(paid, 'day') + ' here already paid.') : null],
-      [['ghost', 'Back'], ['green', 'Confirm', async () => {
-        const q = { worker: w.key, days: Object.keys(S.pend).map(d => Object.assign({ date: d }, S.pend[d])) };
-        if (S.note) q.period = { from: S.note.from, to: S.note.to, note: S.note.v };
+      paid.map(([p, now]) => h('p', { class: now > p.paid ? 'err in' : 'strong' }, range(p.from, p.to) + ' is already paid (' + money(p.paid) + '). ' + (now === p.paid ? 'After this it matches.' : 'After this: ' + diffText(now - p.paid) + '.'))),
+      ps.map(p => field(ps.length > 1 ? 'Note for ' + range(p.from, p.to) + ' (optional)' : 'Note for this pay period (optional)', noteBox(p, { placeholder: 'Why this changed…', oninput: e => setNote(p, e.target.value) })))],
+      [['', 'Back'], ['green', 'Confirm', async () => {
+        if (!nPend()) return;
+        const q = { worker: w.key, days: Object.keys(S.pend).map(d => Object.assign({ date: d }, S.pend[d])), periods: Object.values(S.notes).map(x => ({ from: x.from, to: x.to, note: x.v })) };
         const j = await api('days', q);
-        S.pend = {}; S.note = null; closeDialog(); took(j, 'Saved');
-      }]], true);
+        S.pend = {}; S.notes = {}; closeDialog(); took(j, 'Saved');
+      }]], { wide: true, free: true, quiet: true, closed: render });   // a note typed here waits with the other changes
   }
+  /** What a later change means for a period that is paid: "$80.00 left to pay" or "$40.00 paid extra". */
+  const diffText = d => d > 0 ? money(r2(d)) + ' left to pay' : money(r2(-d)) + ' paid extra';
   const shownTotal = w => r2(sum(allDays(w).filter(x => !x.skip), 'amount'));
   async function doUndo() {
     if (nPend()) return toast('Confirm or discard your changes first.', false, true);
-    try { const j = await api('undo', {}); S.d = Object.assign(S.d, j); if (!W()) S.w = S.d.workers[0].key; if (!P(W())) S.from = homePeriod(W()); render(); toast('Undone'); sync(); } catch (e) { toast(e.message, false, true); }
+    try { const j = await api('undo', {}); S.d = Object.assign(S.d, j); if (!W()) S.w = S.d.workers[0].key; if (!P(W())) S.from = homePeriod(W()); if (S.mode === 'year' && !years(W()).includes(S.year)) S.year = years(W())[0]; render(); toast('Undone'); sync(); if (redraw && document.querySelector('.modal')) redraw(); } catch (e) { toast(e.message, false, true); }
   }
 
   // ---------- small windows ----------
@@ -281,18 +320,64 @@
     dialog('Use the calculated amounts?', [h('ul', null, go.map(x => h('li', null, day(x.date) + ': ' + money(x.ovr) + ' → ' + money(x.calc)))),
       keep.length ? h('p', { class: 'hint' }, plural(keep.length, 'day') + ' with no times stays as it is.') : null], [['ghost', 'Cancel'], ['green', 'Reset', () => { closeDialog(); go.forEach(x => edit(x.date, 'amount', '', () => {})); render(); }]]);
   }
-  function paidDialog(p) {
-    const w = W(), to = p.to < S.d.today ? p.to : S.d.today, l = w.days.filter(x => x.date > w.paidTo && x.date <= to), red = l.filter(x => x.need).length;
+  /** Marks everything up to the end of this period as paid: one line for each pay period, the cheque's Friday already filled in. */
+  function paidDialog(p, back) {
+    const w = W(), t = S.d.today, to = p.to < t ? p.to : t, red = w.days.filter(x => x.date > w.paidTo && x.date <= to && x.need).length;
+    const lines = periods(w).map(q => ({ q, l: w.days.filter(x => x.date > w.paidTo && x.date <= to && x.date >= q.from && x.date <= q.to) })).filter(x => x.l.length)
+      .map(x => Object.assign(x, { amt: h('input', { type: 'number', min: '0', step: '0.01', value: r2(sum(x.l, 'amount')).toFixed(2) }), on: h('input', { type: 'date', value: x.q.cheque }) }));
     const missed = w.payments.filter(x => x.status === 'Missed' && x.to <= to), mk = h('input', { type: 'checkbox' }), note = h('input', { type: 'text', maxlength: '300', placeholder: 'Cheque no., cash…' });
-    dialog('Paid up to ' + day(to) + '?', [h('p', null, w.name), h('p', { class: 'strong' }, l.length ? range(l[0].date, to) + ': ' + plural(counts(l).length, 'day') + ', ' + money(sum(l, 'amount')) : 'No days since the last mark'),
-      red ? h('p', { class: 'err' }, plural(red, 'red day') + ' not counted.') : null,
-      missed.map(m => h('label', { class: 'tick' }, mk, 'Missed payment of ' + dm(m.from) + ' (' + money(m.amount) + ') is paid too')), field('Note', note)],
-      [['ghost', 'Cancel'], ['green', 'Yes, mark paid', async () => { const j = await api('paid', { worker: w.key, to, note: note.value, missed: mk.checked }); closeDialog(); took(j, 'Paid up to ' + dm(to)); }]]);
+    dialog('Mark paid', [lines.map(x => h('div', { class: 'payset' }, h('p', { class: 'strong' }, range(x.l[0].date > x.q.from && w.paidTo >= x.q.from ? x.l[0].date : x.q.from, x.q.to < to ? x.q.to : to) + ', ' + plural(counts(x.l).length, 'day')),
+        h('div', { class: 'form two' }, field('Amount ($)', x.amt), field('Paid on', x.on, 'Cheque day: ' + day(x.q.cheque))))),
+      red ? h('p', { class: 'err in' }, plural(red, 'red day') + ' not counted.') : null,
+      missed.map(m => h('label', { class: 'tick' }, mk, 'Missed payment of ' + dm(m.from) + ' (' + money(m.amount) + ') is paid too')), field('Cash or cheque no.', note)],
+      [['', 'Cancel', () => { if (back) setTimeout(() => paymentsDialog(p.from), 0); }], ['green', 'Mark paid', async () => {
+        const q = { worker: w.key, to, note: note.value, missed: mk.checked, lines: lines.map(x => { if (x.amt.value === '') throw new Error('Enter the amount.'); return { from: x.q.from, amount: x.amt.value, on: x.on.value }; }) };
+        const j = await api('paid', q); closeDialog(); took(j, 'Paid up to ' + dm(to)); if (back) paymentsDialog(p.from);
+      }]], { quiet: true });
   }
-  function paymentsDialog() {
-    const w = W(), l = w.payments.slice().reverse();
-    dialog('Payments: ' + w.name, [l.length ? h('div', { class: 'tw' }, h('table', { class: 'chg' }, h('thead', null, h('tr', null, ['Days', 'Amount', 'Status', 'Paid on', 'Note'].map(x => h('th', null, x)))), h('tbody', null, l.map(p => h('tr', { class: p.status === 'Missed' ? 'miss' : '' }, h('td', null, range(p.from, p.to)), h('td', null, money(p.amount)), h('td', null, p.status), h('td', null, p.on ? dm(p.on) : '—'), h('td', null, p.note)))))) : h('p', null, 'Nothing marked paid yet.')],
-      [w.paidTo ? ['ghost', 'Remove the last paid mark', async () => { const j = await api('paid', { worker: w.key, remove: true }); closeDialog(); took(j, 'Paid mark removed'); }] : null, ['green', 'Close']].filter(Boolean), true);
+  let redraw = null;
+  /** One line for each pay period. A tap opens what was paid; a double tap on the note changes it there. */
+  function paymentsDialog(open) {
+    let edit = -1, noteAt = '', tap = ['', 0];
+    const list = h('div', { class: 'pays' }), dlg = dialog('Payments', [list], [['green', 'Close']], { wide: true, quiet: true, closed: () => { redraw = null; } });
+    const go = f => dlg.leave(() => { f(); draw(); });
+    const save = (btnEl, a, q, msg) => { btnEl.disabled = true; btnEl.classList.add('wait'); dlg.err.textContent = ''; api(a, Object.assign({ worker: W().key }, q)).then(j => { edit = -1; noteAt = ''; took(j, msg); draw(); }, e => { dlg.err.textContent = e.message; btnEl.disabled = false; btnEl.classList.remove('wait'); }); };
+    function payRow(w, p, [i, share]) {
+      const x = w.payments[i];
+      if (edit === i) {
+        const a = h('input', { type: 'number', min: '0', step: '0.01', value: x.amount.toFixed(2) }), on = h('input', { type: 'date', value: x.on }), n = h('input', { type: 'text', maxlength: '300', value: x.note });
+        return h('div', { class: 'pay1 ed' }, h('div', { class: 'form' }, field('Paid amount ($)', a), field('Paid on', on, 'Can stay empty')), field('Cash or cheque no.', n),
+          h('div', { class: 'line' }, h('span', { class: 'grow' }), btn('small', () => go(() => { edit = -1; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'payment', { from: x.from, to: x.to, was: x.amount, amount: a.value, on: on.value, note: n.value }, 'Saved'), 'Save')));
+      }
+      return h('div', { class: 'pay1' }, h('b', null, money(x.amount)), h('span', null, range(x.from, x.to) + (share !== x.amount ? ' (' + money(share) + ' for this period)' : '')),
+        h('span', { class: 'mut' }, x.on ? 'Paid on ' + dm(x.on) : 'Paid date not recorded' + (x.marked ? ', marked ' + dm(x.marked) : '')), x.note ? h('span', { class: 'mut' }, x.note) : null, h('button', { type: 'button', class: 'link', onclick: () => go(() => { edit = i; }) }, 'Change'));
+    }
+    function line(w, p) {
+      const diff = p.paid === null ? 0 : r2(p.amount - p.paid), full = p.state === 'Paid', on = open === p.from, run = p.to >= S.d.today, dates = [...new Set(p.pays.map(([i]) => w.payments[i].on))].sort(), none = dates.includes('');
+      const last = p.pays.map(([i]) => w.payments[i]).find(x => x.to === w.paidTo);
+      const flip = () => go(() => { open = on ? '' : p.from; edit = -1; noteAt = ''; });
+      const noteTap = e => { e.stopPropagation(); const n = Date.now(); if (e.detail === 0 || !p.note || tap[0] === p.from && n - tap[1] < 500) { tap = ['', 0]; go(() => { noteAt = p.from; }); setTimeout(() => { const t = list.querySelector('.pnote textarea'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 0); } else tap = [p.from, n]; };
+      const t = noteAt === p.from ? h('textarea', { rows: '2', maxlength: '500', value: p.note, 'aria-label': 'Note for ' + range(p.from, p.to) }) : null;
+      return h('div', { class: 'pl' + (on ? ' on' : '') }, h('div', { class: 'plr', onclick: flip },
+        h('button', { type: 'button', class: 'dbtn pd1', 'aria-expanded': on ? 'true' : 'false' }, range(p.from, p.to)), h('span', { class: 'pdays' }, plural(p.days, 'day')),
+        h('span', { class: 'pamt' }, full && diff ? [h('s', null, money(p.paid)), h('b', { class: 'new' }, money(p.amount)), h('small', { class: diff > 0 ? 'due' : 'xtra' }, (diff > 0 ? '+' : '−') + diffText(diff))] : [h('b', null, money(p.amount)), p.state === 'Part paid' ? h('small', { class: 'due' }, money(p.paid) + ' paid') : null]),
+        h('span', { class: 'pst' }, p.state ? h('span', { class: 'tag' + (full ? '' : ' grey') }, p.state) : h('span', { class: 'tag grey' }, run ? 'Running' : 'Not paid')),
+        h('span', { class: 'pon' }, p.pays.length ? (dates.filter(Boolean).map(x => dm(x)).join(', ') || h('span', { class: 'mut' }, 'Not recorded')) : h('span', { class: 'mut' }, 'Cheque ' + dm(p.cheque)), p.pays.length && none && dates.length > 1 ? h('span', { class: 'mut' }, ' + not recorded') : null),
+        t ? h('span', { class: 'pnote ed', onclick: e => e.stopPropagation() }, t, h('span', { class: 'line' }, h('span', { class: 'grow' }), btn('small', () => go(() => { noteAt = ''; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'days', { days: [], periods: [{ from: p.from, to: p.to, note: t.value }] }, 'Note saved'), 'Save')))
+          : h('span', { class: 'pnote', onclick: e => e.stopPropagation() }, h('button', { type: 'button', class: 'ntap' + (p.note ? '' : ' none1'), title: p.note ? 'Double tap to change the note' : 'Add a note', onclick: noteTap }, p.note || 'Add note'))),
+        on ? h('div', { class: 'plx' }, p.pays.map(x => payRow(w, p, x)), !p.pays.length ? h('p', { class: 'mut' }, run ? 'This period is still running.' : 'Nothing paid yet.') : null,
+          h('div', { class: 'line' }, btn('small', () => go(() => setTimeout(() => { closeDialog(); guard(() => { S.mode = 'period'; S.from = p.from; render(); }); }, 0)), 'Open these days'),
+            !full && p.days && !run ? btn('green small', () => go(() => setTimeout(() => nPend() ? toast('Confirm or discard your changes first.', false, true) : paidDialog(p, true), 0)), 'Mark paid') : null,
+            last ? h('button', { type: 'button', class: 'link red', onclick: e => save(e.currentTarget, 'paid', { remove: true }, 'Paid mark removed') }, 'Remove paid mark') : null)) : null);
+    }
+    function draw() {
+      const w = W(), y = dlg.main.scrollTop, t = S.d.today;
+      const l = periods(w).filter(p => p.days || p.paid !== null || p.note || w.status === 'Active' && p.from <= t && p.to >= t).reverse();
+      list.replaceChildren(h('div', { class: 'plh' }, ['Pay period', 'Days', 'Amount', 'Status', 'Paid on', 'Note'].map(x => h('span', null, x))), ...l.map(p => line(w, p)), h('p', { class: 'hint' }, l.length ? 'Tap a line to open it. Double tap a note to change it.' : 'Nothing here yet.'));
+      dlg.main.scrollTop = y; dlg.clean();
+    }
+    redraw = draw; draw();
+    const o = open && list.querySelector('.pl.on'); if (o && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
   }
 
   // ---------- manage / new worker ----------
@@ -312,7 +397,7 @@
     const w = isNew ? null : W(), last = isNew ? { as: 'Paid', type: 'Flat day', rate: null, period: 'Biweekly' } : w.settings[w.settings.length - 1], t = S.d.today;
     const f = {
       name: h('input', { type: 'text', maxlength: '60', value: isNew ? '' : w.name, readonly: !isNew }), role: sel([...new Set([...(isNew || w.role ? [] : ['']), ...ROLES, ...(isNew ? [] : [w.role])])], isNew ? 'Helper' : w.role),
-      status: sel(['Active', 'Not active'], isNew ? 'Active' : w.status), start: h('input', { type: 'date', value: isNew ? t : w.startDate }), end: h('input', { type: 'date', value: isNew ? '' : w.endDate }),
+      status: sel(['Active', 'Not active'], isNew ? 'Active' : w.setStatus), start: h('input', { type: 'date', value: isNew ? t : w.startDate }), end: h('input', { type: 'date', value: isNew ? '' : w.endDate }),
       pin: h('input', { type: 'text', inputmode: 'numeric', maxlength: '8', autocomplete: 'off', placeholder: '4 to 8 numbers' }),
       as: sel(['Paid', 'Unpaid', 'Co-op student'], last.as), type: sel(['Flat day', 'Hourly'], last.type), rate: h('input', { type: 'number', min: '0', step: '0.01', value: last.rate === null ? '' : last.rate }), period: sel(['Weekly', 'Biweekly'], last.period),
     };
@@ -341,20 +426,26 @@
     }
     [f.as, f.type, f.rate, f.period].forEach(x => x.addEventListener('input', paint));
     const dates = h('p', { class: 'hint' });
-    const paintDates = () => { dates.textContent = 'Time employed: ' + employed(f.start.value, f.end.value) + (f.status.value === 'Not active' ? '. This worker cannot check in.' : ''); };
+    const lastDay = !isNew && w.days.length ? w.days[w.days.length - 1].date : '', endF = field('Last day', f.end, lastDay ? 'Last worked ' + day(lastDay) : 'The PIN stops after this day');
+    const paintDates = () => {
+      const off = f.status.value === 'Not active', e = f.end.value; endF.hidden = !off;
+      dates.textContent = 'Time employed: ' + employed(f.start.value, off ? e : '') + (!off ? '' : !e ? '. Choose the last day.' : e >= t ? '. The PIN works up to ' + dm(e) + ', then it stops.' : '. The PIN does not work any more.');
+    };
     [f.start, f.end, f.status].forEach(x => x.addEventListener('input', paintDates));
-    const { box } = dialog(isNew ? 'New worker' : 'Manage worker', [h('div', { class: 'form' }, field('Name', f.name), field('Role', f.role), field('Status', f.status), field('Check-in PIN', h('span', { class: 'pin' }, f.pin, newPin), 'For the check-in page'), field('Start date', f.start), field('End date', f.end)), dates,
+    const { box, clean, dirty } = dialog(isNew ? 'New worker' : 'Manage worker', [h('div', { class: 'form' }, field('Name', f.name), field('Role', f.role), field('Start date', f.start), field('Check-in PIN', h('span', { class: 'pin' }, f.pin, newPin), 'For the check-in page'), field('Status', f.status), endF), dates,
       h('h3', null, 'Pay ', h('small', null, 'The role does not change the pay.')), h('div', { class: 'form' }, field('Paid as', f.as), field('Pay period', f.period), typeF, rateF), applyBox],
       [['ghost', 'Cancel'], ['green', isNew ? 'Add worker' : 'Save', async () => {
-        const q = { new: isNew, name: f.name.value, role: f.role.value, status: f.status.value, start: f.start.value, end: f.end.value, as: f.as.value, type: f.type.value, rate: f.as.value === 'Paid' ? f.rate.value : '', period: f.period.value };
+        const off = f.status.value === 'Not active';
+        if (off && !f.end.value) { f.end.focus(); throw new Error('Choose the last day.'); }
+        const q = { new: isNew, name: f.name.value, role: f.role.value, status: f.status.value, start: f.start.value, end: off ? f.end.value : '', as: f.as.value, type: f.type.value, rate: f.as.value === 'Paid' ? f.rate.value : '', period: f.period.value };
         if (isNew || f.pin.value !== oldPin) q.pin = f.pin.value;
         if (changed()) q.applyFrom = from();
         const j = await api('worker', q); closeDialog();
         if (isNew) { S.d = Object.assign(S.d, j); S.w = f.name.value.trim().replace(/\s+/g, ' ').toLowerCase(); S.mode = 'period'; S.from = homePeriod(W()); }
         took(j, isNew ? 'Worker added' : 'Saved');
-      }]], true);
-    paint(); paintDates();
-    if (!isNew && w.hasPin) { f.pin.placeholder = 'Loading…'; try { oldPin = (await api('pin', { worker: w.key })).pin; if (box.isConnected) f.pin.value = oldPin; } catch (e) { f.pin.placeholder = 'PIN not loaded'; } }
+      }]], Object.assign({ wide: true }, isNew ? { who: '', color: '#101f3c' } : {}));
+    paint(); paintDates(); clean();
+    if (!isNew && w.hasPin) { f.pin.placeholder = 'Loading…'; try { oldPin = (await api('pin', { worker: w.key })).pin; if (box.isConnected && f.pin.value === '') { const was = dirty(); f.pin.value = oldPin; if (!was) clean(); } } catch (e) { f.pin.placeholder = 'PIN not loaded'; } }
   }
 
   // ---------- page ----------
@@ -410,7 +501,8 @@
   function timeCell(x, f) {
     const v = x[f], cls = f === 'start' ? 'in' : 'out', mine = v && v !== (f === 'start' ? x.logStart : x.logEnd);
     if (editing(x, f)) return h('td', { class: cls }, editBox(x, f));
-    return h('td', { class: cls }, h('button', { type: 'button', class: 'tap' + (!v ? ' miss' : mine ? ' mine' : ''), title: 'Change ' + (f === 'start' ? 'check in' : 'check out'), disabled: x.skip, onclick: () => openEdit(x.date, f) }, v ? t12(v) : x.need === 'Working now' ? '…' : '?'));
+    const was = f === 'start' ? x.logStart : x.logEnd;
+    return h('td', { class: cls }, mine && was ? h('s', { title: 'Original time' }, t12(was)) : null, h('button', { type: 'button', class: 'tap' + (!v ? ' miss' : mine ? ' mine' : ''), title: 'Change ' + (f === 'start' ? 'check in' : 'check out'), disabled: x.skip, onclick: () => openEdit(x.date, f) }, v ? t12(v) : x.need === 'Working now' ? '…' : '?'), mine && !was ? h('small', { class: 'added' }, 'Added') : null);
   }
   function amountCell(x) {
     if (editing(x, 'amount')) return h('td', { class: 'num amt' }, h('span', { class: 'usd' }, '$', editBox(x, 'amount')));
@@ -440,22 +532,22 @@
     const f = document.createDocumentFragment();
     f.append(h('header', { class: 'top' }, h('h1', null, 'Worker Hours'), d.copy ? h('span', { class: 'copy' }, 'Test copy') : null, h('span', { class: 'grow' }), logo()));
     // strip: worker, view, dates
-    const ws = h('select', { 'aria-label': 'Worker', onchange: e => { const v = e.target.value; e.target.value = S.w; guard(() => { S.w = v; if (S.mode === 'fix') S.mode = 'period'; S.from = homePeriod(W()); S.year = Number(thisYear()); render(); }); } });
-    for (const [t, st] of [['Active', true], ['Not active', false]]) { const l = d.workers.filter(x => (x.status === 'Active') === st); if (l.length) ws.append(h('optgroup', { label: t }, l.map(x => h('option', { value: x.key }, x.name)))); }
+    const ws = h('select', { 'aria-label': 'Worker', onchange: e => { const v = e.target.value; e.target.value = S.w; guard(() => { S.w = v; if (S.mode === 'fix') S.mode = 'period'; S.from = homePeriod(W()); S.year = homeYear(W()); render(); }); } });
+    for (const [t, st] of [['Active', true], ['Not active', false]]) { const l = d.workers.filter(x => (x.status === 'Active') === st); if (l.length) ws.append(h('optgroup', { label: t }, l.map(x => h('option', { value: x.key, style: 'color:' + colorOf(x) }, x.name)))); }
     ws.value = S.w;
-    const seg = (m, t) => h('button', { type: 'button', class: (m === 'year') === yr ? 'on' : '', 'aria-pressed': (m === 'year') === yr ? 'true' : 'false', onclick: () => { S.mode = m; if (m === 'year') S.year = Y; render(); } }, t);
+    const seg = (m, t) => h('button', { type: 'button', class: (m === 'year') === yr ? 'on' : '', 'aria-pressed': (m === 'year') === yr ? 'true' : 'false', onclick: () => { S.mode = m; if (m === 'year') S.year = years(w).includes(Y) ? Y : years(w)[0]; render(); } }, t);
     f.append(h('nav', { class: 'strip' }, h('span', { class: 'who' }, ws), h('span', { class: 'seg', role: 'group', 'aria-label': 'View' }, seg('period', w.now.period), seg('year', 'Yearly')),
-      h('span', { class: 'when' }, h('button', { type: 'button', 'aria-label': 'Previous', disabled: !prev, onclick: () => step(-1) }, ic('left')), h('b', null, yr ? S.year : range(a, b)), h('button', { type: 'button', 'aria-label': 'Next', disabled: !next, onclick: () => step(1) }, ic('right')))));
+      h('span', { class: 'when' }, h('button', { type: 'button', 'aria-label': 'Previous', disabled: !prev, onclick: () => step(-1) }, ic('left')), h('b', null, yr ? S.year : rangeY(a, b)), h('button', { type: 'button', 'aria-label': 'Next', disabled: !next, onclick: () => step(1) }, ic('right')))));
     // days to review: always in view
     if (fix) f.append(h('button', { type: 'button', class: 'rev back', onclick: () => { S.mode = 'period'; render(); } }, ic('left'), h('b', null, reds ? plural(reds, 'day') + ' to review' : 'All reviewed'), h('span', { class: 'grow' }), 'Back'));
     else if (reds) f.append(h('button', { type: 'button', class: 'rev', onclick: () => { S.mode = 'fix'; render(); } }, h('b', null, plural(reds, 'day') + ' to review'), h('span', { class: 'grow' }), 'Show', ic('right')));
     // totals
     const big = (v, l) => h('div', { class: 'big' }, h('b', null, v), h('small', null, l)), brief = plural(ok.length, 'day') + ' · ' + hrs(H) + ' h' + (paid ? ' · ' + money(A) : '');
-    const canPay = paid && !yr && w.paidTo < p.to, to = p.to < d.today ? p.to : d.today;
+    const canPay = paid && !yr && p.state !== 'Paid', left = !paid || yr || p.paid === null || canPay ? 0 : r2(A - p.paid), to = p.to < d.today ? p.to : d.today;
     if (!fix) f.append(section('period', yr ? 'Year ' + S.year : 'Pay period', isOpen('period') ? (state === 'running' && !yr ? 'Not finished yet' : '') : brief,
       h('div', { class: 'bigs' }, big(ok.length, ok.length === 1 ? 'day' : 'days'), big(hrs(H), 'hours'), paid ? big(money(A), 'amount') : big(w.now.as, 'no pay')),
-      paid ? h('div', { class: 'line' }, h('span', null, w.paidTo ? ['Paid up to ', h('b', null, dm(w.paidTo))] : 'Not marked paid yet'), h('button', { type: 'button', class: 'link', onclick: paymentsDialog }, 'Payments'), h('span', { class: 'grow' }),
-        yr ? null : canPay ? h('button', { type: 'button', class: 'btn small', disabled: !ok.length || nPend() > 0, title: nPend() ? 'Confirm your changes first' : '', onclick: () => paidDialog(p) }, 'Mark paid to ' + dm(to)) : h('span', { class: 'tag' }, ic('check'), 'Paid')) : null));
+      paid ? h('div', { class: 'line' }, h('span', null, w.paidTo ? ['Paid up to ', h('b', null, dm(w.paidTo))] : 'Not marked paid yet'), h('button', { type: 'button', class: 'link', onclick: () => paymentsDialog(yr ? '' : p.from) }, 'Payments'), h('span', { class: 'grow' }),
+        yr ? null : canPay ? h('button', { type: 'button', class: 'btn small', disabled: !ok.length || nPend() > 0, title: nPend() ? 'Confirm your changes first' : '', onclick: () => paidDialog(p) }, 'Mark paid to ' + dm(to)) : [left ? h('button', { type: 'button', class: 'tag bad', onclick: () => paymentsDialog(p.from) }, diffText(left)) : null, h('span', { class: 'tag' }, ic('check'), 'Paid')]) : null));
     // days
     const cols = paid ? 7 : 6, body = [];
     if (yr) for (const q of periods(w).filter(x => x.to >= a && x.from <= b).reverse()) {
@@ -466,25 +558,21 @@
     if (!body.length) body.push(h('tr', null, h('td', { class: 'none', colspan: cols }, fix ? 'Nothing left to review.' : 'No work days.')));
     const table = h('div', { class: 'tw days' + (yr || fix ? ' tall' : '') }, h('table', { class: 'days' }, h('thead', null, h('tr', null, ['Day', 'Check in', 'Check out', 'Break'].map(x => h('th', null, x)), h('th', { class: 'num' }, 'Hours'), paid ? h('th', { class: 'num' }, 'Amount') : null, h('th', null, h('span', { class: 'sr' }, 'Review')))), h('tbody', null, body)));
     const foot = h('div', { class: 'line' }, btn('small', addDayDialog, ic('plus'), 'Add day'), paid && inR.some(x => x.ovr !== null && x.calc !== null && x.ovr !== x.calc) ? btn('small', () => resetDialog(list), ic('reset'), 'Reset amounts') : null, h('span', { class: 'grow' }), h('small', { class: 'hint' }, 'Tap a time or amount to change it'));
-    f.append(fix ? h('section', { class: 'sec on' }, h('div', { class: 'sb' }, table)) : section('days', 'Days', isOpen('days') ? '' : plural(ok.length, 'day'), table, foot));
+    const pnote = yr || fix ? null : h('div', { class: 'pernote' }, field('Period note', noteBox(p, { placeholder: 'Add a note for this pay period', onchange: e => { setNote(p, e.target.value); soon(); } })));
+    f.append(fix ? h('section', { class: 'sec on' }, h('div', { class: 'sb' }, table)) : section('days', 'Days', isOpen('days') ? '' : plural(ok.length, 'day'), table, pnote, foot));
     if (!fix) {
-      // year so far, averages, period note
+      // year so far, averages
       const kv = (k, v) => h('div', { class: 'kv' }, h('small', null, k), h('b', null, v));
-      let note = null;
-      if (!yr) {
-        const cur = S.note ? S.note.v : p.note;
-        note = field('Period note', h('input', { type: 'text', maxlength: '500', value: cur, onchange: e => { const v = e.target.value.trim(); S.note = v === p.note ? null : { from: p.from, to: p.to, v, old: p.note }; soon(); } }));
-      }
       f.append(section('more', yr ? 'Averages' : 'Year so far and averages', '', h('div', { class: 'kvs' }, yr ? null : [kv(Y + ' days', ytd.length), kv(Y + ' hours', hrs(sum(ytd, 'hours'))), paid ? kv(Y + ' amount', money(r2(sum(ytd, 'amount')))) : null],
-        kv('Average hours a day', ok.length ? hrs(H / ok.length) : '—'), paid ? kv('Average amount a day', ok.length ? money(r2(A / ok.length)) : '—') : null), note));
+        kv('Average hours a day', ok.length ? hrs(H / ok.length) : '—'), paid ? kv('Average amount a day', ok.length ? money(r2(A / ok.length)) : '—') : null)));
       // employment
       const s = w.now, pay = s.as === 'Paid' ? (s.rate ? money(s.rate).replace('.00', '') + (s.type === 'Hourly' ? ' an hour' : ' a day') : 'Rate not set') : s.as;
-      f.append(section('job', 'Employment information', '', h('div', { class: 'kvs' }, kv('Role', w.role || '—'), kv('Status', w.status), kv('Start date', w.startDate ? dm(w.startDate, 1) : '—'), w.endDate ? kv('End date', dm(w.endDate, 1)) : null, kv('Time employed', employed(w.startDate, w.endDate)), kv('Pay', pay), kv('Pay period', s.period)),
+      f.append(section('job', 'Employment information', '', h('div', { class: 'kvs' }, kv('Role', w.role || '—'), kv('Status', w.setStatus !== w.status ? 'Active until ' + dm(w.endDate) : w.status), kv('Start date', w.startDate ? dm(w.startDate, 1) : '—'), w.endDate ? kv('Last day', dm(w.endDate, 1)) : null, kv('Time employed', employed(w.startDate, w.endDate)), kv('Pay', pay), kv('Pay period', s.period)),
         h('div', { class: 'line' }, btn('small', () => guard(() => { render(); manageDialog(false); }), ic('gear'), 'Manage worker'))));
       // tools
       f.append(section('tools', 'Tools', '', h('div', { class: 'line' }, btn('small', () => guard(() => { render(); manageDialog(true); }), ic('plus'), 'New worker'), h('a', { class: 'btn small', href: d.cheque, target: '_blank', rel: 'noopener' }, 'Print cheque', ic('out')), h('a', { class: 'btn small', href: d.sheet, target: '_blank', rel: 'noopener' }, 'Google Sheet', ic('out')),
         btn('small', () => guard(async () => { try { await api('logout', {}); } catch (e) { /* already out */ } S.login = true; render(); }), 'Log out')),
-      d.undo ? h('div', { class: 'line hint' }, h('span', null, 'Last change: ' + d.undo.label), h('button', { type: 'button', class: 'link', onclick: () => dialog('Undo the last change?', [h('p', null, d.undo.label)], [['ghost', 'Cancel'], ['green', 'Undo', () => { closeDialog(); doUndo(); }]]) }, 'Undo')) : null, h('div', { class: 'hint', id: 'sync' }, S.sync || '')));
+      d.undo ? h('div', { class: 'line hint' }, h('span', null, 'Last change: ' + d.undo.label), h('button', { type: 'button', class: 'link', onclick: () => dialog('Undo the last change?', [h('p', null, d.undo.label)], [['ghost', 'Cancel'], ['green', 'Undo', () => { closeDialog(); doUndo(); }]], { who: '' }) }, 'Undo')) : null, h('div', { class: 'hint', id: 'sync' }, S.sync || '')));
     }
     return f;
   }
@@ -493,8 +581,8 @@
     const old = document.querySelector('.savebar'), on = !S.login && nPend() > 0;
     document.body.classList.toggle('pending', on);
     if (!on) { if (old) old.remove(); return; }
-    if (old) { old.firstChild.textContent = pendText(); return; }
-    document.body.append(h('div', { class: 'savebar', role: 'status' }, h('span', null, pendText()), h('button', { type: 'button', class: 'link', onclick: () => { S.pend = {}; S.note = null; render(); } }, 'Discard'), h('span', { class: 'grow' }), btn('green big', saveDialog, 'Confirm changes')));
+    if (old) { old.firstChild.lastChild.textContent = pendText(); return; }
+    document.body.append(h('div', { class: 'savebar', role: 'status' }, h('span', null, h('b', null, W().name.split(' ')[0] + ': '), h('span', null, pendText())), h('button', { type: 'button', class: 'link', onclick: () => { S.pend = {}; S.notes = {}; render(); } }, 'Discard'), h('span', { class: 'grow' }), btn('green big', saveDialog, 'Confirm changes')));
     const b = document.querySelector('.box'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });   // not behind the bar
   }
   function render() {
@@ -503,6 +591,7 @@
     const old = document.querySelector('.tw.days'), y = old ? old.scrollTop : 0, key = S.w + S.mode + S.from + S.year, wy = window.scrollY;
     app.innerHTML = '';
     if (S.login) return app.append(loginView());
+    const c = colorOf(W()), tc = document.querySelector('meta[name=theme-color]'); paintWorker(document.documentElement, c); if (tc) tc.setAttribute('content', c);
     app.append(page());
     const t = document.querySelector('.tw.days'); if (t && render.key === key) t.scrollTop = y;
     render.key = key; window.scrollTo(0, wy);
@@ -513,9 +602,9 @@
 
   async function start() {
     const j = await api('data');
-    S.d = j; S.login = false; S.pend = {}; S.note = null; S.ed = null;
+    S.d = j; S.login = false; S.pend = {}; S.notes = {}; S.ed = null;
     if (!W()) S.w = j.workers[0].key;
-    S.from = homePeriod(W()); S.year = Number(S.from.slice(0, 4)); render(); sync();
+    S.from = homePeriod(W()); S.year = homeYear(W()); render(); sync();
   }
   (async () => {
     try { const s = await api('status'); if (!s.in) { S.login = true; return render(); } await start(); }

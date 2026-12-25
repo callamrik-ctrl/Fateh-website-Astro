@@ -22,6 +22,7 @@ try {
   if ($a === 'days' && $post) bk_json(['ok' => true] + wh_save_days($in));
   if ($a === 'view' && $post) { wh_save_view($in); bk_json(['ok' => true]); }
   if ($a === 'paid' && $post) bk_json(['ok' => true] + wh_save_paid($in));
+  if ($a === 'payment' && $post) bk_json(['ok' => true] + wh_save_payment($in));
   if ($a === 'worker' && $post) bk_json(['ok' => true] + wh_save_worker($in));
   if ($a === 'undo' && $post) bk_json(['ok' => true] + wh_undo());
   bk_json(['ok' => false, 'error' => 'Unknown action'], 404);

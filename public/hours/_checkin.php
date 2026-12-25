@@ -15,10 +15,17 @@ function ci_wrong(bool $add = false): bool {
   return count($all[$k] ?? []) >= CI_MAX_WRONG;
 }
 
-/** Workers and Time Log as the sheet shows them. */
+/** Workers, Time Log and Worker Settings as the sheet shows them. */
 function ci_load(): array {
-  $r = wh_api('GET', '/values:batchGet?ranges=' . rawurlencode(wh_q(WH_WORKERS_TAB) . '!A:I') . '&ranges=' . rawurlencode(wh_q(WH_LOG_TAB) . '!A:N'));
-  return [$r['valueRanges'][0]['values'] ?? [], $r['valueRanges'][1]['values'] ?? []];
+  $r = wh_api('GET', '/values:batchGet?ranges=' . rawurlencode(wh_q(WH_WORKERS_TAB) . '!A:I') . '&ranges=' . rawurlencode(wh_q(WH_LOG_TAB) . '!A:N') . '&ranges=' . rawurlencode(wh_q(WH_SET_TAB) . '!A:J'));
+  return array_map(fn($i) => $r['valueRanges'][$i]['values'] ?? [], [0, 1, 2]);
+}
+/** True after the last day of a worker who is "Not active" from then on. */
+function ci_ended(array $rows, string $name): bool {
+  $head = array_map(fn($h) => trim((string) $h), $rows[0] ?? []); $e = array_search('Last day', $head, true); $s = array_search('Status', $head, true);
+  if ($e === false || $s === false) return false;
+  foreach (array_slice($rows, 1) as $r) if (wh_norm((string) ($r[0] ?? '')) === wh_norm($name) && trim((string) ($r[$s] ?? '')) === 'Not active' && ($d = wh_pdate($r[$e] ?? '')) !== '' && $d < wh_today()) return true;
+  return false;
 }
 function ci_cols(array $head): array {
   $head = array_map(fn($h) => strtolower(trim((string) $h)), $head); $out = [];
@@ -96,20 +103,20 @@ function ci_handle(array $in): array {
   if (!in_array($action, ['CHECK_IN', 'CHECK_OUT', 'CHECK_STATUS'], true)) return ci_fail('Choose check in or check out.');
   if ($pin === '') return ci_fail('Worker PIN is required.');
   if (ci_wrong()) return ci_fail('Too many wrong PINs. Try again in 15 minutes.');
-  $who = function (array $rows) use ($name, $pin): array {
+  $who = function (array $rows, array $set) use ($name, $pin): array {
     $w = ci_worker($rows, $name, $pin);
     if (!$w) { if (strlen($pin) >= 4) ci_wrong(true); return [null, ci_fail('Name or PIN is incorrect.')]; }
-    return $w['blocked'] ? [null, ci_fail('Your access is blocked. Please contact the company.')] : [$w['name'], null];
+    return $w['blocked'] || ci_ended($set, $w['name']) ? [null, ci_fail('Your access is blocked. Please contact the company.')] : [$w['name'], null];
   };
   if ($action === 'CHECK_STATUS') {
-    [$rows, $log] = ci_load(); [$n, $no] = $who($rows);
+    [$rows, $log, $set] = ci_load(); [$n, $no] = $who($rows, $set);
     if ($no) return $no;
     [$last, $closed] = ci_status($log, ci_cols($log[0] ?? []), $n);
     return ['ok' => true, 'name' => $n, 'lastAction' => $last, 'nextAction' => $last === 'Check In' ? 'CHECK_OUT' : 'CHECK_IN',
             'message' => $closed ? 'Last time you forgot to check out. Ready to check in.' : ($last === 'Check In' ? 'Ready to check out.' : 'Ready to check in.')];
   }
   return wh_locked(function () use ($action, $who, $g) {
-    [$rows, $log] = ci_load(); [$n, $no] = $who($rows);
+    [$rows, $log, $set] = ci_load(); [$n, $no] = $who($rows, $set);
     if ($no) return $no;
     $c = ci_cols($log[0] ?? []); [$last] = ci_status($log, $c, $n);
     if ($action === 'CHECK_IN' && $last === 'Check In') return ci_fail("$n is already checked in. Please check out first.", 'CHECK_OUT');
