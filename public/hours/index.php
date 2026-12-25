@@ -2,7 +2,7 @@
 // Worker hours dashboard (owner only). Data lives in the worker hours Google Sheet.
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
-$v = '13';
+$v = '14';
 ?><!doctype html>
 <html lang="en">
 <head>

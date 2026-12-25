@@ -558,8 +558,7 @@
     if (!fix) f.append(section('period', yr ? 'Year ' + S.year : 'Pay period', isOpen('period') ? (state === 'running' && !yr ? 'Not finished yet' : '') : brief,
       h('div', { class: 'bigs' }, big(ok.length, ok.length === 1 ? 'day' : 'days'), big(hrs(H), 'hours'), paid ? big(money(A), 'amount') : big(w.now.as, 'no pay')),
       paid ? h('div', { class: 'line' }, h('span', null, w.paidTo ? ['Paid up to ', h('b', null, dm(w.paidTo))] : 'Not marked paid yet'), h('button', { type: 'button', class: 'link', onclick: () => paymentsDialog(yr ? '' : p.from) }, 'Payments'), h('span', { class: 'grow' }),
-        yr || !p.pays.length ? null : h('span', { class: 'paidinfo' }, h('b', null, money(p.paid)), ' paid ' + paidOn(w, p)),
-        yr ? null : canPay ? h('button', { type: 'button', class: 'btn small', disabled: !ok.length || nPend() > 0, title: nPend() ? 'Confirm your changes first' : '', onclick: () => paidDialog(p) }, 'Mark paid to ' + dm(to)) : [left ? h('button', { type: 'button', class: 'tag bad', onclick: () => paymentsDialog(p.from) }, diffText(left)) : null, h('span', { class: 'tag' }, ic('check'), 'Paid')]) : null));
+        yr ? null : h('span', { class: 'paidbox' }, p.pays.length ? h('span', { class: 'paidinfo' }, h('b', null, money(p.paid)), ' paid ' + paidOn(w, p)) : null, canPay ? h('button', { type: 'button', class: 'btn small', disabled: !ok.length || nPend() > 0, title: nPend() ? 'Confirm your changes first' : '', onclick: () => paidDialog(p) }, 'Mark paid to ' + dm(to)) : [left ? h('button', { type: 'button', class: 'tag bad', onclick: () => paymentsDialog(p.from) }, diffText(left)) : null, h('span', { class: 'tag' }, ic('check'), 'Paid')])) : null));
     // days
     const cols = paid ? 7 : 6, body = [];
     if (yr) for (const q of periods(w).filter(x => x.to >= a && x.from <= b).reverse()) {
