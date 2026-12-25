@@ -377,28 +377,6 @@ function wh_split(array $p, array $days, array $set): array {
   $k = array_key_last($out); $out[$k] = round($out[$k] + (float) $p['amount'] - array_sum($out), 2);   // together always the amount that was paid
   return $out;
 }
-/**
- * Once, on his word of Dec 25, 2026: what was paid so far becomes one payment for each pay period, dated the Friday after it.
- * A period with a single payment and a known paid date stays as it is. Known dates and remarks of merged payments go to the note.
- */
-function wh_one_payment(array $st): array {
-  $out = array_values(array_filter($st['payments'], fn($p) => $p['status'] !== 'Paid'));
-  foreach (array_unique(array_map(fn($p) => wh_norm($p['worker']), $st['payments'])) as $k) {
-    $w = wh_worker($st, $k);
-    foreach ($w['periods'] as $q) {
-      $l = array_map(fn($x) => $w['payments'][$x[0]] + ['share' => $x[1]], $q['pays']);
-      $l = array_values(array_filter($l, fn($p) => $p['status'] === 'Paid'));
-      if (!$l) continue;
-      if (count($l) === 1 && abs($l[0]['share'] - $l[0]['amount']) < 0.005) { $p = $l[0]; unset($p['share']); if ($p['on'] === '') $p['on'] = $q['cheque']; $out[] = $p; continue; }
-      $note = [];
-      foreach ($l as $p) if ($p['note'] !== '' || $p['on'] !== '' && $p['on'] !== $q['cheque']) $note[] = '$' . preg_replace('/\.00$/', '', number_format($p['share'], 2)) . ($p['on'] !== '' ? ' on ' . wh_dt($p['on'])->format('M j') : '') . ($p['note'] !== '' ? ': ' . $p['note'] : '');
-      $out[] = ['worker' => $w['name'], 'from' => $q['from'], 'to' => $q['to'], 'amount' => round(array_sum(array_column($l, 'share')), 2), 'status' => 'Paid', 'on' => $q['cheque'],
-                'note' => $note ? 'Old entries: ' . implode(' · ', $note) : '', 'marked' => max(array_column($l, 'marked')), 'split' => ''];
-    }
-  }
-  $st['payments'] = $out;
-  return $st;
-}
 /** Writes down the split of every payment that crosses a period line and has none yet. */
 function wh_fill_splits(array $st): array {
   $w = [];
@@ -630,7 +608,7 @@ const WH_GUIDE = [
 function wh_sync(array $st): int {
   $meta = wh_meta(); $sig = wh_read('hours-sync.json'); $req = []; $n = 0;
   $fresh = ($sig['format'] ?? 0) !== WH_FORMAT;
-  if ($fresh) $st = wh_fill_splits(wh_one_payment($st));
+  if ($fresh) $st = wh_fill_splits($st);
   $all = wh_rows($st);
   $want = [];
   foreach (wh_all($st) as $w) {
