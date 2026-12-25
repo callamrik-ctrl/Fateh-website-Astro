@@ -1,0 +1,32 @@
+name: Work summary email
+
+# Starts the 9 AM "Work Summary" email of the worker hours dashboard (public/hours/_daily.php).
+# GitHub often starts scheduled jobs late, so they begin early and wait for 9:00 in Toronto (summer and winter time).
+# The website itself makes sure that a day is mailed only once; the later runs are there in case the early ones were skipped.
+on:
+  schedule:
+    - cron: "37 10,11,12,13,14,15,16,18 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: work-summary
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Wait for 9 AM Toronto time, then ask the website
+        run: |
+          wait=$(( $(TZ=America/Toronto date -d 'today 09:00:20' +%s) - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
+          for i in 1 2 3; do
+            out=$(curl -sS -m 90 -X POST https://fatehplumelec.com/hours/daily.php) || out="no answer"
+            echo "$out"
+            case "$out" in *'"ok":true'*'nothing due'*|*'"state":"sent"'*|*'nobody worked'*) exit 0;; esac
+            sleep 150
+          done
+          exit 1
