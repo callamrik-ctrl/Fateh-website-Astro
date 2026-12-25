@@ -58,13 +58,11 @@
   /** "Wed, Dec 16"; the year only when it is not this one (or asked for). */
   const dm = (s, y) => { const d = D(s); return MN[d.getUTCMonth()] + ' ' + d.getUTCDate() + (y || s.slice(0, 4) !== thisYear() ? ', ' + d.getUTCFullYear() : ''); };
   const day = (s, y) => DN[D(s).getUTCDay()] + ', ' + dm(s, y);
-  function range(a, b) {
-    if (a === b) return dm(a);
-    if (b.slice(0, 7) === a.slice(0, 7)) return MN[D(a).getUTCMonth()] + ' ' + D(a).getUTCDate() + ' – ' + dm(b).replace(/^\S+ /, '');
-    return (a.slice(0, 4) === b.slice(0, 4) ? dm(a).split(',')[0] : dm(a, 1)) + ' – ' + (a.slice(0, 4) === b.slice(0, 4) ? dm(b) : dm(b, 1));
-  }
+  const md = s => dm(s, 1).split(',')[0];   // "Jul 6"
+  /** Always the month on both sides: "Jul 6 – Jul 19". The years only when they are needed. */
+  const range = (a, b) => a === b ? dm(a) : a.slice(0, 4) !== b.slice(0, 4) ? rangeY(a, b) : md(a) + ' – ' + dm(b);
   /** The dates of the top strip, always with the year. */
-  const rangeY = (a, b) => a.slice(0, 4) !== b.slice(0, 4) ? dm(a, 1) + ' – ' + dm(b, 1) : dm(a, 1).split(',')[0] + ' – ' + (a.slice(0, 7) === b.slice(0, 7) ? dm(b, 1).slice(4) : dm(b, 1));
+  const rangeY = (a, b) => (a.slice(0, 4) !== b.slice(0, 4) ? dm(a, 1) : md(a)) + ' – ' + dm(b, 1);
   // One colour for each worker, in the order they were given (server: hours-colors.json). No red (review) and no blue (changed).
   const COLORS = ['#047a69', '#6b3fa0', '#8a5a00', '#a0287f', '#475569', '#5b6b00', '#6b4a32', '#0b6f80', '#2f6b2f', '#7a4a78'];
   const mix = (c, t, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - p) + t * p).toString(16).padStart(2, '0')).join('');
@@ -265,6 +263,11 @@
         S.pend = {}; S.notes = {}; closeDialog(); took(j, 'Saved');
       }]], { wide: true, free: true, quiet: true, closed: render });   // a note typed here waits with the other changes
   }
+  /** "on Sep 18", or "in 2 payments: Oct 10, Oct 23". */
+  function paidOn(w, p) {
+    const on = [...new Set(p.pays.map(([i]) => w.payments[i].on))].filter(Boolean).sort().map(x => dm(x)).join(', '), n = p.pays.length;
+    return n > 1 ? 'in ' + n + ' payments' + (on ? ': ' + on : '') : on ? 'on ' + on : '(date not recorded)';
+  }
   /** What a later change means for a period that is paid: "$80.00 left to pay" or "$40.00 paid extra". */
   const diffText = d => d > 0 ? money(r2(d)) + ' left to pay' : money(r2(-d)) + ' paid extra';
   const shownTotal = w => r2(sum(allDays(w).filter(x => !x.skip), 'amount'));
@@ -324,10 +327,11 @@
   function paidDialog(p, back) {
     const w = W(), t = S.d.today, to = p.to < t ? p.to : t, red = w.days.filter(x => x.date > w.paidTo && x.date <= to && x.need).length;
     const lines = periods(w).map(q => ({ q, l: w.days.filter(x => x.date > w.paidTo && x.date <= to && x.date >= q.from && x.date <= q.to) })).filter(x => x.l.length)
-      .map(x => Object.assign(x, { amt: h('input', { type: 'number', min: '0', step: '0.01', value: r2(sum(x.l, 'amount')).toFixed(2) }), on: h('input', { type: 'date', value: x.q.cheque }) }));
+      .map(x => Object.assign(x, { ahead: r2(sum(w.payments.filter(m => m.status === 'Part' && m.from >= x.q.from && m.from <= x.q.to), 'amount')) }))
+      .map(x => Object.assign(x, { amt: h('input', { type: 'number', min: '0', step: '0.01', value: Math.max(0, r2(sum(x.l, 'amount') - x.ahead)).toFixed(2) }), on: h('input', { type: 'date', value: x.q.cheque }) }));
     const missed = w.payments.filter(x => x.status === 'Missed' && x.to <= to), mk = h('input', { type: 'checkbox' }), note = h('input', { type: 'text', maxlength: '300', placeholder: 'Cheque no., cash…' });
     dialog('Mark paid', [lines.map(x => h('div', { class: 'payset' }, h('p', { class: 'strong' }, range(x.l[0].date > x.q.from && w.paidTo >= x.q.from ? x.l[0].date : x.q.from, x.q.to < to ? x.q.to : to) + ', ' + plural(counts(x.l).length, 'day')),
-        h('div', { class: 'form two' }, field('Amount ($)', x.amt), field('Paid on', x.on, 'Cheque day: ' + day(x.q.cheque))))),
+        h('div', { class: 'form two' }, field('Amount ($)', x.amt, x.ahead ? money(x.ahead) + ' was paid before, this is the rest' : null), field('Paid on', x.on, 'Cheque day: ' + day(x.q.cheque))))),
       red ? h('p', { class: 'err in' }, plural(red, 'red day') + ' not counted.') : null,
       missed.map(m => h('label', { class: 'tick' }, mk, 'Missed payment of ' + dm(m.from) + ' (' + money(m.amount) + ') is paid too')), field('Cash or cheque no.', note)],
       [['', 'Cancel', () => { if (back) setTimeout(() => paymentsDialog(p.from), 0); }], ['green', 'Mark paid', async () => {
@@ -345,12 +349,18 @@
     function payRow(w, p, [i, share]) {
       const x = w.payments[i];
       if (edit === i) {
-        const a = h('input', { type: 'number', min: '0', step: '0.01', value: x.amount.toFixed(2) }), on = h('input', { type: 'date', value: x.on }), n = h('input', { type: 'text', maxlength: '300', value: x.note });
+        const a = h('input', { type: 'number', min: '0', step: '0.01', value: x.amount.toFixed(2) }), on = h('input', { type: 'date', value: x.on }), n = h('input', { type: 'text', maxlength: '300', value: x.note }), id = { from: x.from, to: x.to, was: x.amount, wasOn: x.on };
         return h('div', { class: 'pay1 ed' }, h('div', { class: 'form' }, field('Paid amount ($)', a), field('Paid on', on, 'Can stay empty')), field('Cash or cheque no.', n),
-          h('div', { class: 'line' }, h('span', { class: 'grow' }), btn('small', () => go(() => { edit = -1; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'payment', { from: x.from, to: x.to, was: x.amount, amount: a.value, on: on.value, note: n.value }, 'Saved'), 'Save')));
+          h('div', { class: 'line' }, p.pays.length > 1 || x.status === 'Part' ? h('button', { type: 'button', class: 'link red first', onclick: e => save(e.currentTarget, 'payment', Object.assign({ remove: true }, id), 'Payment removed') }, 'Remove this payment') : null, h('span', { class: 'grow' }), btn('small', () => go(() => { edit = -1; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'payment', { ...id, amount: a.value, on: on.value, note: n.value }, 'Saved'), 'Save')));
       }
-      return h('div', { class: 'pay1' }, h('b', null, money(x.amount)), h('span', null, range(x.from, x.to) + (share !== x.amount ? ' (' + money(share) + ' for this period)' : '')),
+      return h('div', { class: 'pay1' }, h('b', null, money(x.amount)), x.from === p.from && x.to === p.to ? null : h('span', null, range(x.from, x.to) + (share !== x.amount ? ' (' + money(share) + ' for this period)' : '')),
         h('span', { class: 'mut' }, x.on ? 'Paid on ' + dm(x.on) : 'Paid date not recorded' + (x.marked ? ', marked ' + dm(x.marked) : '')), x.note ? h('span', { class: 'mut' }, x.note) : null, h('button', { type: 'button', class: 'link', onclick: () => go(() => { edit = i; }) }, 'Change'));
+    }
+    /** One more payment for this period: an advance, or the rest of it. */
+    function addRow(p) {
+      const left = r2(p.amount - (p.paid || 0)), a = h('input', { type: 'number', min: '0', step: '0.01', value: p.to < S.d.today && left > 0 ? left.toFixed(2) : '' }), on = h('input', { type: 'date', value: S.d.today }), n = h('input', { type: 'text', maxlength: '300' });
+      return h('div', { class: 'pay1 ed' }, h('div', { class: 'form' }, field('Amount ($)', a), field('Paid on', on)), field('Cash or cheque no.', n),
+        h('div', { class: 'line' }, h('span', { class: 'grow' }), btn('small', () => go(() => { edit = -1; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'payment', { add: true, from: p.from, amount: a.value, on: on.value, note: n.value }, 'Payment added'), 'Add payment')));
     }
     function line(w, p) {
       const diff = p.paid === null ? 0 : r2(p.amount - p.paid), full = p.state === 'Paid', on = open === p.from, run = p.to >= S.d.today, dates = [...new Set(p.pays.map(([i]) => w.payments[i].on))].sort(), none = dates.includes('');
@@ -359,21 +369,22 @@
       const noteTap = e => { e.stopPropagation(); const n = Date.now(); if (e.detail === 0 || !p.note || tap[0] === p.from && n - tap[1] < 500) { tap = ['', 0]; go(() => { noteAt = p.from; }); setTimeout(() => { const t = list.querySelector('.pnote textarea'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 0); } else tap = [p.from, n]; };
       const t = noteAt === p.from ? h('textarea', { rows: '2', maxlength: '500', value: p.note, 'aria-label': 'Note for ' + range(p.from, p.to) }) : null;
       return h('div', { class: 'pl' + (on ? ' on' : '') }, h('div', { class: 'plr', onclick: flip },
-        h('button', { type: 'button', class: 'dbtn pd1', 'aria-expanded': on ? 'true' : 'false' }, range(p.from, p.to)), h('span', { class: 'pdays' }, plural(p.days, 'day')),
+        h('button', { type: 'button', class: 'dbtn pd1', 'aria-expanded': on ? 'true' : 'false' }, md(p.from) + ' – ' + md(p.to), h('small', null, [...new Set([p.from.slice(0, 4), p.to.slice(0, 4)])].join(' – '))), h('span', { class: 'pdays' }, plural(p.days, 'day')),
         h('span', { class: 'pamt' }, full && diff ? [h('s', null, money(p.paid)), h('b', { class: 'new' }, money(p.amount)), h('small', { class: diff > 0 ? 'due' : 'xtra' }, (diff > 0 ? '+' : '−') + diffText(diff))] : [h('b', null, money(p.amount)), p.state === 'Part paid' ? h('small', { class: 'due' }, money(p.paid) + ' paid') : null]),
         h('span', { class: 'pst' }, p.state ? h('span', { class: 'tag' + (full ? '' : ' grey') }, p.state) : h('span', { class: 'tag grey' }, run ? 'Running' : 'Not paid')),
         h('span', { class: 'pon' }, p.pays.length ? (dates.some(Boolean) ? [h('span', { class: 'mut ph' }, 'Paid on '), dates.filter(Boolean).map(x => dm(x)).join(', ')] : h('span', { class: 'mut' }, h('span', { class: 'dk' }, 'Not recorded'), h('span', { class: 'ph' }, 'Paid date not recorded'))) : h('span', { class: 'mut' }, 'Cheque ' + dm(p.cheque)), p.pays.length && none && dates.length > 1 ? h('span', { class: 'mut' }, ' + not recorded') : null),
         t ? h('span', { class: 'pnote ed', onclick: e => e.stopPropagation() }, t, h('span', { class: 'line' }, h('span', { class: 'grow' }), btn('small', () => go(() => { noteAt = ''; }), 'Cancel'), btn('green small', e => save(e.currentTarget, 'days', { days: [], periods: [{ from: p.from, to: p.to, note: t.value }] }, 'Note saved'), 'Save')))
           : h('span', { class: 'pnote', onclick: e => e.stopPropagation() }, h('button', { type: 'button', class: 'ntap' + (p.note ? '' : ' none1'), title: p.note ? 'Double tap to change the note' : 'Add a note', onclick: noteTap }, p.note || 'Add note'))),
-        on ? h('div', { class: 'plx' }, p.pays.map(x => payRow(w, p, x)), !p.pays.length ? h('p', { class: 'mut' }, run ? 'This period is still running.' : 'Nothing paid yet.') : null,
+        on ? h('div', { class: 'plx' }, p.pays.map(x => payRow(w, p, x)), edit === 'add' ? addRow(p) : null, !p.pays.length && edit !== 'add' ? h('p', { class: 'mut' }, run ? 'This period is still running.' : 'Nothing paid yet.') : null,
           h('div', { class: 'line' }, btn('small', () => go(() => setTimeout(() => { closeDialog(); guard(() => { S.mode = 'period'; S.from = p.from; render(); }); }, 0)), 'Open these days'),
             !full && p.days && !run ? btn('green small', () => go(() => setTimeout(() => nPend() ? toast('Confirm or discard your changes first.', false, true) : paidDialog(p, true), 0)), 'Mark paid') : null,
-            last ? h('button', { type: 'button', class: 'link red', onclick: e => save(e.currentTarget, 'paid', { remove: true }, 'Paid mark removed') }, 'Remove paid mark') : null)) : null);
+            edit === 'add' ? null : btn('small', () => go(() => { edit = 'add'; }), ic('plus'), 'Add payment'),
+            last && p.pays.length === 1 ? h('button', { type: 'button', class: 'link red', onclick: e => save(e.currentTarget, 'paid', { remove: true }, 'Paid mark removed') }, 'Remove paid mark') : null)) : null);
     }
     function draw() {
       const w = W(), y = dlg.main.scrollTop, t = S.d.today;
       const l = periods(w).filter(p => p.days || p.paid !== null || p.note || w.status === 'Active' && p.from <= t && p.to >= t).reverse();
-      list.replaceChildren(h('div', { class: 'plh' }, ['Pay period', 'Days', 'Amount', 'Status', 'Paid on', 'Note'].map(x => h('span', null, x))), ...l.map(p => line(w, p)), h('p', { class: 'hint' }, l.length ? 'Tap a line to open it. Double tap a note to change it.' : 'Nothing here yet.'));
+      list.replaceChildren(h('div', { class: 'plh' }, ['Pay period', 'Days', 'Amount', 'Status', 'Paid on', 'Note'].map(x => h('span', { class: x === 'Amount' ? 'num' : null }, x))), ...l.map(p => line(w, p)), h('p', { class: 'hint' }, l.length ? 'Tap a line to open it. Double tap a note to change it.' : 'Nothing here yet.'));
       dlg.main.scrollTop = y; dlg.clean();
     }
     redraw = draw; draw();
@@ -500,9 +511,9 @@
   const editing = (x, f) => S.ed && S.ed.d === x.date && S.ed.f === f;
   function timeCell(x, f) {
     const v = x[f], cls = f === 'start' ? 'in' : 'out', mine = v && v !== (f === 'start' ? x.logStart : x.logEnd);
-    if (editing(x, f)) return h('td', { class: cls }, editBox(x, f));
+    if (editing(x, f)) return h('td', { class: 'num ' + cls }, editBox(x, f));
     const was = f === 'start' ? x.logStart : x.logEnd;
-    return h('td', { class: cls }, mine && was ? h('s', { title: 'Original time' }, t12(was)) : null, h('button', { type: 'button', class: 'tap' + (!v ? ' miss' : mine ? ' mine' : ''), title: 'Change ' + (f === 'start' ? 'check in' : 'check out'), disabled: x.skip, onclick: () => openEdit(x.date, f) }, v ? t12(v) : x.need === 'Working now' ? '…' : '?'), mine && !was ? h('small', { class: 'added' }, 'Added') : null);
+    return h('td', { class: 'num ' + cls }, mine ? was ? h('s', { title: 'Original time' }, t12(was)) : h('small', { class: 'added' }, 'Added') : null, h('button', { type: 'button', class: 'tap' + (!v ? ' miss' : mine ? ' mine' : ''), title: 'Change ' + (f === 'start' ? 'check in' : 'check out'), disabled: x.skip, onclick: () => openEdit(x.date, f) }, v ? t12(v) : x.need === 'Working now' ? '…' : '?'));
   }
   function amountCell(x) {
     if (editing(x, 'amount')) return h('td', { class: 'num amt' }, h('span', { class: 'usd' }, '$', editBox(x, 'amount')));
@@ -547,6 +558,7 @@
     if (!fix) f.append(section('period', yr ? 'Year ' + S.year : 'Pay period', isOpen('period') ? (state === 'running' && !yr ? 'Not finished yet' : '') : brief,
       h('div', { class: 'bigs' }, big(ok.length, ok.length === 1 ? 'day' : 'days'), big(hrs(H), 'hours'), paid ? big(money(A), 'amount') : big(w.now.as, 'no pay')),
       paid ? h('div', { class: 'line' }, h('span', null, w.paidTo ? ['Paid up to ', h('b', null, dm(w.paidTo))] : 'Not marked paid yet'), h('button', { type: 'button', class: 'link', onclick: () => paymentsDialog(yr ? '' : p.from) }, 'Payments'), h('span', { class: 'grow' }),
+        yr || !p.pays.length ? null : h('span', { class: 'paidinfo' }, h('b', null, money(p.paid)), ' paid ' + paidOn(w, p)),
         yr ? null : canPay ? h('button', { type: 'button', class: 'btn small', disabled: !ok.length || nPend() > 0, title: nPend() ? 'Confirm your changes first' : '', onclick: () => paidDialog(p) }, 'Mark paid to ' + dm(to)) : [left ? h('button', { type: 'button', class: 'tag bad', onclick: () => paymentsDialog(p.from) }, diffText(left)) : null, h('span', { class: 'tag' }, ic('check'), 'Paid')]) : null));
     // days
     const cols = paid ? 7 : 6, body = [];
@@ -556,7 +568,7 @@
       l.forEach(x => body.push(dayRow(w, x, paid)));
     } else list.forEach(x => body.push(dayRow(w, x, paid)));
     if (!body.length) body.push(h('tr', null, h('td', { class: 'none', colspan: cols }, fix ? 'Nothing left to review.' : 'No work days.')));
-    const table = h('div', { class: 'tw days' + (yr || fix ? ' tall' : '') }, h('table', { class: 'days' }, h('thead', null, h('tr', null, ['Day', 'Check in', 'Check out', 'Break'].map(x => h('th', null, x)), h('th', { class: 'num' }, 'Hours'), paid ? h('th', { class: 'num' }, 'Amount') : null, h('th', null, h('span', { class: 'sr' }, 'Review')))), h('tbody', null, body)));
+    const table = h('div', { class: 'tw days' + (yr || fix ? ' tall' : '') }, h('table', { class: 'days' }, h('thead', null, h('tr', null, ['Day', 'Check in', 'Check out', 'Break'].map(x => h('th', { class: x[0] === 'C' ? 'num' : null }, x)), h('th', { class: 'num' }, 'Hours'), paid ? h('th', { class: 'num' }, 'Amount') : null, h('th', null, h('span', { class: 'sr' }, 'Review')))), h('tbody', null, body)));
     const foot = h('div', { class: 'line' }, btn('small', addDayDialog, ic('plus'), 'Add day'), paid && inR.some(x => x.ovr !== null && x.calc !== null && x.ovr !== x.calc) ? btn('small', () => resetDialog(list), ic('reset'), 'Reset amounts') : null, h('span', { class: 'grow' }), h('small', { class: 'hint' }, 'Tap a time or amount to change it'));
     const pnote = yr || fix ? null : h('div', { class: 'pernote' }, field('Period note', noteBox(p, { placeholder: 'Add a note for this pay period', onchange: e => { setNote(p, e.target.value); soon(); } })));
     f.append(fix ? h('section', { class: 'sec on' }, h('div', { class: 'sb' }, table)) : section('days', 'Days', isOpen('days') ? '' : plural(ok.length, 'day'), table, pnote, foot));
