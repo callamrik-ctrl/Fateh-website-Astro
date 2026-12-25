@@ -1,0 +1,858 @@
+let D = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => (n < -0.004 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const money0 = n => (Math.round(n) < 0 ? '-' : '') + '$' + Math.round(Math.abs(n)).toLocaleString('en-CA');
+const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ML = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const mLong = k => ML[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+const mName = k => ML[+k.slice(5, 7) - 1];
+const mShort = k => MN[+k.slice(5, 7) - 1];
+const dLabel = s => s ? MN[+s.slice(5, 7) - 1] + ' ' + (+s.slice(8, 10)) + ', ' + s.slice(0, 4) : '-';
+const dShort = s => s ? MN[+s.slice(5, 7) - 1] + ' ' + (+s.slice(8, 10)) : '-';
+const norm = s => String(s == null ? '' : s).trim().toLowerCase();
+const isInactive = a => !!(D.info[a] && D.info[a].inactive);
+const accName = a => { const i = D.info[a]; return i && i.last4 ? a + ' ••' + i.last4 : a; };
+// Oldest first: by date, then by sheet row (the sheet is newest at the top, so a higher row is older)
+const byOld = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.acc === b.acc ? b.row - a.row : (a.acc < b.acc ? -1 : 1));
+const byNew = (a, b) => byOld(b, a);
+
+// ==LOGIC START== (worked out in the browser from the account tabs; nothing here changes the sheet)
+let FAM = 'Family Support';                              // shown under your own name for it: setting "Name of Family Support"
+const CATS = ['Mortgage & Rent', 'Insurance', 'Utility', 'Phone', 'Grocery', 'Food', 'Gas', FAM, 'Storage', 'Subscription', 'Bank', 'WSIB', 'Business', 'Uncategorized'];
+const DEF_FIXED = ['Mortgage & Rent', 'Insurance', 'Utility', 'Phone', FAM, 'Storage', 'Subscription', 'Bank', 'WSIB'];
+const DEF_HIDDEN = ['Business', 'Uncategorized'];        // not counted until you press the eye
+const DEF_OPEN = ['chart', 'cats'];                      // windows that are open the first time
+const NO_RECUR = ['Food', 'Grocery', 'Gas'];             // everyday spending, never a monthly bill
+// Category written in the account tab -> dashboard category
+const CAT_MAP = {'food & dining': 'Food', 'groceries & household': 'Grocery', 'vehicle & fuel': 'Gas', 'insurance': 'Insurance', 'storage': 'Storage',
+  'subscriptions': 'Subscription', 'utilities': 'Utility', 'phone & internet': 'Phone', 'fees & interest': 'Bank', 'loan payments': 'Bank',
+  'family support': FAM, 'mortgage': 'Mortgage & Rent', 'rent': 'Mortgage & Rent', 'transfer': 'Transfer', 'investments': 'Transfer', 'income': 'Income'};
+const FREQ = [{n: 'Weekly', d: 7, lo: 5, hi: 9, g: 3}, {n: 'Every 2 weeks', d: 14, lo: 12, hi: 16, g: 4}, {n: 'Monthly', d: 30.44, lo: 25, hi: 36, g: 7},
+  {n: 'Every 3 months', d: 91.3, lo: 80, hi: 100, g: 15}, {n: 'Yearly', d: 365, lo: 340, hi: 390, g: 30}];
+
+const payeeKey = d => norm(d).replace(/\(.*?\)/g, ' ').replace(/#?\d{3,}/g, ' ').replace(/[#*]/g, ' ').replace(/\s+/g, ' ').trim();
+const lastDay = m => m + '-' + String(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()).padStart(2, '0');
+const prevMonth = k => monthAdd(k, -1);
+function monthAdd(k, n) { let y = +k.slice(0, 4), m = +k.slice(5, 7) + n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + String(m).padStart(2, '0'); }
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(s, n) { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); }
+function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
+function addMonthsDay(s, n, dom) { const m = monthAdd(s.slice(0, 7), n), ld = +lastDay(m).slice(8); return m + '-' + String(Math.min(dom, ld)).padStart(2, '0'); }
+const median = a => { const s = a.slice().sort((x, y) => x - y), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : 0; };
+const sum = (l, f) => l.reduce((x, t) => x + f(t), 0);
+
+// ---------- What you set (saved in the "Dashboard settings" tab) ----------
+function readSettings() {
+  const s = {hidden: null, avgN: 3, routine: {}, ctype: {}, own: {}, open: null};
+  (D.settings || []).forEach(r => {
+    if (r.name === 'Hidden categories') s.hidden = r.value ? String(r.value).split('|').filter(String) : [];
+    else if (r.name === 'Open windows') s.open = String(r.value).split('|').filter(String);
+    else if (r.name === 'Average months') s.avgN = [3, 6, 12].indexOf(+r.value) >= 0 ? +r.value : 3;
+    else if (r.name === 'Routine payee') s.routine[r.value] = true;
+    else if (r.name.indexOf('Category type: ') === 0) s.ctype[r.name.slice(15)] = r.value;
+    else if (r.name.indexOf('Expected: ') === 0) {                    // "Expected: Food @ 2026-12" = your own number from that month on
+      const p = r.name.slice(10).split(' @ '); if (p.length === 2) (s.own[p[0]] = s.own[p[0]] || {})[p[1]] = r.value;
+    }
+  });
+  if (!s.hidden) s.hidden = DEF_HIDDEN.slice();
+  if (!s.open) s.open = DEF_OPEN.slice();
+  const fam = ((D.settings || []).filter(r => r.name === 'Name of Family Support').pop() || {}).value || 'Family Support';
+  [CATS, DEF_FIXED].forEach(a => { a[a.indexOf(FAM)] = fam; });
+  CAT_MAP['family support'] = FAM = fam;
+  D.set = s;
+}
+const isOn = c => D.set.hidden.indexOf(c) < 0;
+const catType = c => D.set.ctype[c] || (DEF_FIXED.indexOf(c) >= 0 ? 'Fixed' : 'Variable');
+// Your own Expected number for a category in month m (null = worked out by itself)
+function ownExpected(c, m) {
+  const o = D.set.own[c]; if (!o) return null;
+  const k = Object.keys(o).filter(x => x <= m).sort().pop();
+  return !k || o[k] === 'auto' || o[k] === '' || isNaN(+o[k]) ? null : +o[k];
+}
+
+// First names written in brackets in the account tabs ("Personal 2 (Name)")
+const ownNames = () => D.names || (D.names = (D.accounts || []).map(a => (a.match(/\(([A-Za-z]{3,})\)/) || [])[1]).filter(Boolean).map(norm));
+
+function autoCat(t) {
+  const d = norm(t.desc), oc = norm(t.cat);
+  if (t.k === 'transfer') return 'Transfer';
+  if (/transfer/.test(d) && ownNames().some(n => d.split(/[^a-z]+/).some(w => w.indexOf(n) === 0))) return 'Transfer';   // money between your own accounts
+  if (oc === 'investments') return 'Transfer';                                    // your own money moved to investing
+  if (t.type === 'Income') return 'Income';
+  if (/\bwsib\b/.test(d)) return 'WSIB';
+  if (CAT_MAP[oc]) return CAT_MAP[oc];
+  if (norm(t.bp) === 'business') return 'Business';
+  return 'Uncategorized';
+}
+
+function prep() {
+  D.reviews = D.reviews || {}; D.info = D.info || {}; D.cover = D.cover || {}; D.changes = D.changes || []; D.recurring = D.recurring || []; D.added = D.added || [];
+  readSettings();
+  const seen = {};
+  D.tx = D.tx.map((r, i) => {
+    const dir = r[11] || (/income|refund|credit|return|reversal/i.test(r[5]) ? 'in' : 'out');
+    const tr = norm(r[5]).indexOf('transfer') >= 0;
+    const t = {i: i, acc: r[0], date: r[1], m: r[1].slice(0, 7), desc: r[2], cat: r[3], amt: r[4], type: r[5], bp: r[6], note: r[7], row: r[8], gid: r[9],
+      bal: (r[10] === null || r[10] === undefined || r[10] === '') ? null : r[10], dir: dir, k: tr ? 'transfer' : (dir === 'in' ? 'credit' : 'charge'), org: r[12] || ''};
+    t.pk = payeeKey(t.desc);
+    const base = t.acc + '|' + t.date + '|' + t.desc + '|' + t.amt;
+    seen[base] = (seen[base] || 0) + 1;
+    t.key = base + (seen[base] > 1 ? '|' + seen[base] : '');
+    return t;
+  });
+  D.accounts = D.accounts || [];
+  D.activeAcc = D.accounts.filter(a => !isInactive(a));
+  D.inactiveAcc = D.accounts.filter(a => isInactive(a));
+  // Which dates each account covers: from the "From … to …" note in M2, else from the entries
+  D.accounts.forEach(a => {
+    const ds = D.tx.filter(t => t.acc === a).map(t => t.date).sort();
+    const c = D.cover[a] || {};
+    D.cover[a] = {from: c.from || ds[0] || '', to: c.to || ds[ds.length - 1] || ''};
+  });
+  analyze();
+}
+
+// Everything that depends on categories, marks and settings. Runs again after every change.
+function analyze() {
+  const tx = D.tx;
+  D.byKey = {}; D.byPk = {};
+  tx.forEach(t => { D.byKey[t.key] = t; (D.byPk[t.pk] = D.byPk[t.pk] || []).push(t); t.paired = null; t.series = null; t.plan = null; t.manual = null; t.otManual = ''; });
+
+  // 1. Automatic category
+  tx.forEach(t => { t.acat = autoCat(t); });
+  // 2. A payment out of one of your accounts that lands in another one of your accounts is not spending
+  const ins = {};
+  tx.forEach(t => { if (t.k === 'transfer' && t.dir === 'in') (ins[t.amt.toFixed(2)] = ins[t.amt.toFixed(2)] || []).push(t); });
+  tx.forEach(t => {
+    if (t.dir !== 'out' || t.acat === 'Transfer' || t.acat === 'Income') return;
+    if (!/payment|transfer|loan|visa|credit card|mastercard/.test(norm(t.desc))) return;
+    const c = (ins[t.amt.toFixed(2)] || []).find(x => !x.paired && x.acc !== t.acc && Math.abs(daysBetween(x.date, t.date)) <= 4);
+    if (c) { t.acat = 'Transfer'; t.paired = c; c.paired = t; }
+  });
+  // 3. Your changes, oldest first, so the newest one wins
+  tx.forEach(t => { t.ecat = t.acat; });
+  D.changes.forEach(c => {
+    const apply = t => { if (c.field === 'One-time') { t.otManual = c.value === 'Auto' ? '' : c.value; } else { t.ecat = c.value; t.manual = c; } };
+    if (c.scope === 'This transaction' || c.field === 'One-time') { const t = D.byKey[c.key]; if (t) apply(t); return; }
+    (D.byPk[c.match] || []).forEach(t => {
+      if (c.acct && c.acct !== t.acc) return;
+      if (c.scope !== 'Existing + future' && c.upTo && t.date > c.upTo) return;
+      apply(t);
+    });
+  });
+  // 4. Counted as an expense? (inactive accounts are not counted; refunds take money off their category)
+  tx.forEach(t => {
+    t.exp = !isInactive(t.acc) && t.ecat !== 'Transfer' && t.ecat !== 'Income' && !(t.dir === 'in' && t.type === 'Income');
+    t.val = t.exp ? (t.dir === 'out' ? t.amt : -t.amt) : 0;
+  });
+  D.catList = CATS.slice();
+  const addCat = c => { if (c && c !== 'Transfer' && c !== 'Income' && D.catList.indexOf(c) < 0) D.catList.splice(D.catList.length - 1, 0, c); };
+  tx.forEach(t => { if (t.exp) addCat(t.ecat); });
+  D.added.forEach(p => { if (p.status !== 'Removed') addCat(p.cat); });
+
+  detectRecurring();
+  matchAdded();
+  markOneTime();
+  months();
+  D.alerts = buildAlerts();
+}
+
+// ---------- Which months are complete ----------
+function required(a) {
+  const i = D.info[a] || {};
+  if (i.inactive) return false;
+  if (i.required === true || i.required === false) return i.required;
+  const cur = D.today.slice(0, 7);                      // by itself: an active account with spending in each of the last 3 months
+  for (let n = 1; n <= 3; n++) { const m = monthAdd(cur, -n); if (!D.tx.some(t => t.acc === a && t.m === m && t.dir === 'out')) return false; }
+  return true;
+}
+function monthStatus(m) {
+  const req = D.activeAcc.filter(required), miss = [];
+  let any = false;
+  req.forEach(a => {
+    const c = D.cover[a];
+    if (c.from && c.to && c.from <= m + '-01' && c.to >= lastDay(m)) any = true;
+    else { miss.push(a); if (c.from && c.to && c.to >= m + '-01' && c.from <= lastDay(m)) any = true; }
+  });
+  return {st: req.length && !miss.length ? 'complete' : any ? 'partial' : 'none', miss: miss};
+}
+function months() {
+  const cur = D.today.slice(0, 7);
+  const first = D.tx.reduce((x, t) => !isInactive(t.acc) && (!x || t.m < x) ? t.m : x, '') || cur;
+  D.months = []; for (let m = first; m <= cur; m = monthAdd(m, 1)) D.months.push(m);
+  D.mstat = {}; D.agg = {};
+  D.months.forEach(m => { D.mstat[m] = monthStatus(m); D.agg[m] = {}; });
+  D.tx.forEach(t => {
+    if (!t.exp || !D.agg[t.m]) return;
+    const c = D.agg[t.m][t.ecat] = D.agg[t.m][t.ecat] || {all: 0, loose: 0};
+    c.all += t.val;
+    if (!t.one && !t.series && !t.plan) c.loose += t.val;          // everyday spending: not a monthly bill, not one-time
+  });
+  D.complete = D.months.filter(m => D.mstat[m].st === 'complete' && m < cur);
+}
+const catSpent = (c, m) => D.agg[m] && D.agg[m][c] ? D.agg[m][c].all : 0;
+// Total of the counted categories in month m · type: '' (all), 'Fixed' or 'Variable'
+const monthTotal = (m, type) => sum(D.catList.filter(c => isOn(c) && (!type || catType(c) === type)), c => catSpent(c, m));
+// The complete months used for the average, always before month m
+const avgMonths = m => D.complete.filter(x => x < m).slice(-D.set.avgN);
+
+// Dates a monthly bill is due in month m (worked out from its earlier payments)
+function dueIn(s, m) {
+  const start = m + '-01', end = lastDay(m);
+  if (s.status === 'Paused' && m >= D.today.slice(0, 7)) return [];
+  const before = s.list.filter(t => t.date < start);
+  if (!before.length) return [];
+  const out = []; let d = before[before.length - 1].date, k = 0;
+  while ((d = nextDate(d, s.f, s.list)) <= end && k++ < 60) {
+    if (d < start) continue;
+    if (s.status === 'Cancelled' && s.cancel && d > s.cancel) break;
+    if (s.status === 'Stopped' && d > addDays(s.last, Math.round(s.period * 1.5) + s.grace)) break;
+    out.push(d);
+  }
+  return out;
+}
+const lastBefore = (s, m) => s.list.filter(t => t.m < m).pop();
+
+// Expected for month m, from earlier months only.
+// Fixed category    = its monthly bills at their last real amount + what else it had last month
+// Variable category = its monthly bills + the average of the last complete months
+// Your own number (double-click) wins over both.
+function expected(m) {
+  const ms = avgMonths(m), pm = prevMonth(m), cats = {};
+  const get = c => cats[c] = cats[c] || {lines: [], bills: 0, usual: 0, usualMonths: []};
+  D.series.forEach(s => {
+    const ds = dueIn(s, m); if (!ds.length) return;
+    const amt = lastBefore(s, m).amt, x = get(s.cat);
+    ds.forEach(d => { x.lines.push({name: s.payee, date: d, acc: s.acc, amt: amt, s: s}); x.bills += amt; });
+  });
+  D.added.forEach(p => {
+    if (p.series) return;
+    addedDue(p, m).forEach(d => { const x = get(p.cat); x.lines.push({name: p.name, date: d, acc: p.acc, amt: p.amt, p: p}); x.bills += p.amt; });
+  });
+  D.catList.forEach(c => {
+    if (catType(c) === 'Fixed') {
+      const l = D.tx.filter(t => t.m === pm && t.exp && t.ecat === c && !t.one && !t.series && !t.plan), v = sum(l, t => t.val);
+      if (v >= 0.5) { const x = get(c); x.usual = v; x.last = l; }
+    } else {
+      const per = ms.map(k => ({m: k, v: D.agg[k][c] ? D.agg[k][c].loose : 0})), v = ms.length ? sum(per, p => p.v) / ms.length : 0;
+      if (v >= 0.5) { const x = get(c); x.usual = v; x.usualMonths = per; }
+    }
+    const o = ownExpected(c, m); if (o !== null) get(c).own = o;
+  });
+  const r = {cats: cats, Fixed: 0, Variable: 0, value: 0};
+  Object.keys(cats).forEach(c => {
+    const x = cats[c]; x.auto = x.bills + x.usual; x.total = x.own !== undefined ? x.own : x.auto;
+    if (isOn(c)) { r[catType(c)] += x.total; r.value += x.total; }
+  });
+  return r;
+}
+
+// ---------- Monthly bills, found by themselves ----------
+function detectRecurring() {
+  const g = {};
+  D.tx.forEach(t => {
+    if (!t.exp || t.dir !== 'out' || NO_RECUR.indexOf(t.ecat) >= 0) return;
+    (g[t.pk] = g[t.pk] || []).push(t);
+  });
+  const manual = {};
+  D.recurring.forEach(r => { manual[r.series] = r; });
+  D.series = [];
+  Object.keys(g).forEach(pk => {
+    const list = g[pk].sort(byOld);
+    if (list.length < 2) return;
+    const pm = {}; list.forEach(t => { pm[t.m] = (pm[t.m] || 0) + 1; });
+    const mv = Object.keys(pm).map(k => pm[k]);
+    const multi = mv.filter(v => v > 1).length / mv.length > 0.25;
+    let groups = [list];
+    if (multi) {                                   // several charges a month: split them by amount
+      groups = [];
+      list.slice().sort((a, b) => a.amt - b.amt).forEach(t => {
+        const gr = groups[groups.length - 1];
+        if (gr && t.amt <= gr[0].amt * 1.08 + 0.01) gr.push(t); else groups.push([t]);
+      });
+      groups = groups.map(gr => gr.sort(byOld));
+    }
+    groups.forEach(L => {
+      const f = classify(L);
+      if (!f) return;
+      const last = L[L.length - 1];
+      const amt = median(L.slice(-3).map(t => t.amt));
+      const id = pk + (multi ? '|' + Math.round(amt) : '');
+      const s = {id: id, pk: pk, payee: last.desc, cat: last.ecat, acc: last.acc, amt: last.amt, f: f, freq: f.n, period: f.d, grace: f.g, last: last.date, list: L};
+      s.next = nextDate(s.last, f, L);
+      // Missed payments are counted only up to the date the account's entries reach
+      const end = (D.cover[s.acc] || {}).to || last.date;
+      let miss = 0, d = s.next;
+      while (addDays(d, f.g) <= end && miss < 12) { miss++; d = nextDate(d, f, L); }
+      s.dataEnd = end;
+      if (daysBetween(s.last, D.today) > 400) return;           // very old patterns are left out
+      const mr = manual[id] || null;
+      s.status = miss >= 2 ? 'Stopped' : 'Active'; s.cancel = '';
+      if (mr && mr.status === 'Paused') s.status = 'Paused';
+      if (mr && mr.status === 'Cancelled') { s.status = 'Cancelled'; s.cancel = mr.cancel || mr.on; }
+      if (mr && mr.status === 'Active' && s.status === 'Stopped') s.status = 'Active';
+      s.after = s.status === 'Cancelled' ? L.filter(t => t.date > s.cancel) : [];
+      L.forEach(t => { t.series = s; });
+      s.missed = s.status === 'Active' && addDays(s.next, 3) <= end;
+      s.n = D.series.length; D.series.push(s);
+    });
+  });
+}
+function nextDate(d, f, L) {
+  if (f.n === 'Monthly') return addMonthsDay(d, 1, Math.round(median(L.slice(-3).map(t => +t.date.slice(8)))));
+  if (f.n === 'Every 3 months') return addMonthsDay(d, 3, +d.slice(8));
+  if (f.n === 'Yearly') return addMonthsDay(d, 12, +d.slice(8));
+  return addDays(d, f.d);
+}
+function classify(L) {
+  const tail = L.slice(-8), gaps = [];
+  for (let i = 1; i < tail.length; i++) gaps.push(daysBetween(tail[i - 1].date, tail[i].date));
+  if (!gaps.length) return null;
+  const med = median(gaps), f = FREQ.find(x => med >= x.lo && med <= x.hi);
+  if (!f) return null;
+  if (L.length < (f.n === 'Yearly' ? 2 : f.d < 20 ? 4 : 3)) return null;
+  const last6 = gaps.slice(-6), ok = last6.filter(g => Math.abs(g - f.d) <= f.d * 0.4).length;
+  if (ok / last6.length < 0.6) return null;
+  // Monthly: the last two gaps are about a month (paid Aug 26, Oct 1, Nov 2 counts too)
+  if (f.n === 'Monthly' && gaps.slice(-2).some(g => g < 20 || g > 45)) return null;
+  const am = L.slice(-3).map(t => t.amt), hi = Math.max.apply(null, am), lo = Math.min.apply(null, am), cat = L[L.length - 1].ecat;
+  // Once a year / every 3 months: only when the amount is about the same (a shop visited once a year is not a bill)
+  if (f.d > 60 && hi > lo * (DEF_FIXED.indexOf(cat) < 0 ? 1.02 : 1.6)) return null;
+  // Bills can change amount; other names must keep about the same amount
+  if (DEF_FIXED.indexOf(cat) < 0 && hi > lo * 1.5) return null;
+  return f;
+}
+
+// ---------- Expenses you added yourself ----------
+function addedDue(p, m) {
+  const start = m + '-01', end = lastDay(m), f = FREQ.find(x => x.n === p.freq) || FREQ[2], out = [];
+  if (!p.start) return out;
+  const stop = p.status === 'Removed' ? (p.end || D.today) : '';
+  for (let k = 0, d = p.start; d <= end && k < 2000; k++) {
+    if (d >= start && !(stop && d >= stop)) out.push(d);
+    d = f.d < 20 ? addDays(p.start, f.d * (k + 1)) : addMonthsDay(p.start, (f.n === 'Yearly' ? 12 : f.n === 'Every 3 months' ? 3 : 1) * (k + 1), +p.start.slice(8));
+  }
+  return out;
+}
+// The same payment in the statements is joined to what you added, so it is never counted twice
+function matchAdded() {
+  D.added.forEach(p => {
+    const k = payeeKey(p.name), same = pk => k.length > 2 && (pk === k || (' ' + pk + ' ').indexOf(' ' + k + ' ') >= 0 || (pk.length > 3 && (' ' + k + ' ').indexOf(' ' + pk + ' ') >= 0));
+    p.series = null;
+    const s = p.status !== 'Removed' && D.series.filter(x => (x.status === 'Active' || x.status === 'Paused') && same(x.pk) && Math.abs(x.amt - p.amt) <= Math.max(p.amt * 0.3, 2)).sort((a, b) => Math.abs(a.amt - p.amt) - Math.abs(b.amt - p.amt))[0];
+    if (s) { p.series = s; return; }
+    if (!p.start) return;
+    for (let m = p.start.slice(0, 7); m <= D.today.slice(0, 7); m = monthAdd(m, 1)) addedDue(p, m).forEach(d => {
+      const t = D.tx.filter(x => x.exp && x.dir === 'out' && !x.series && !x.plan && Math.abs(daysBetween(d, x.date)) <= 10 &&
+        (same(x.pk) || (x.acc === p.acc && Math.abs(x.amt - p.amt) <= 0.02))).sort((a, b) => Math.abs(daysBetween(d, a.date)) - Math.abs(daysBetween(d, b.date)))[0];
+      if (t) t.plan = {p: p, d: d};
+    });
+  });
+}
+
+// ---------- One-time expenses ----------
+function markOneTime() {
+  const pm = {};
+  D.tx.forEach(t => { if (t.exp && t.dir === 'out') (pm[t.pk] = pm[t.pk] || {})[t.m] = 1; });
+  const diff = (a, b) => (+a.slice(0, 4) - +b.slice(0, 4)) * 12 + (+a.slice(5, 7) - +b.slice(5, 7));
+  D.tx.forEach(t => {
+    t.oneAuto = false;
+    if (t.exp && t.dir === 'out' && !t.series && !t.plan) {
+      const others = Object.keys(pm[t.pk] || {}).filter(m => m !== t.m && Math.abs(diff(m, t.m)) <= 6).length;
+      if (t.amt >= 150 && others === 0) t.oneAuto = true;
+      if (t.amt >= 1000 && ['Mortgage & Rent', 'Insurance', FAM].indexOf(t.ecat) < 0) t.oneAuto = true;
+    }
+    t.one = t.exp && (t.otManual === 'One-time' || (t.otManual !== 'Routine' && t.oneAuto));
+  });
+}
+
+// ---------- Things to check (on the dashboard only, never by email) ----------
+function buildAlerts() {
+  const A = [], today = D.today, since = addDays(today, -60);
+  const firstSeen = {}, fresh = {};
+  D.tx.forEach(t => { if (t.exp && t.dir === 'out' && (!firstSeen[t.pk] || t.date < firstSeen[t.pk])) firstSeen[t.pk] = t.date; });
+  D.tx.forEach(t => {
+    if (!t.exp || t.dir !== 'out' || D.set.routine[t.pk] || firstSeen[t.pk] < addDays(today, -45)) return;
+    const from = (D.cover[t.acc] || {}).from;
+    if (from && daysBetween(from, firstSeen[t.pk]) < 30) return;             // the account's entries only just start here
+    (fresh[t.pk] = fresh[t.pk] || []).push(t);
+  });
+  Object.keys(fresh).forEach(pk => {
+    const l = fresh[pk].sort(byOld), v = sum(l, t => t.amt);
+    if (v >= 25) A.push({key: 'al|new|' + pk, o: 2, tone: 'blue', tag: 'New place', t: l[0].desc, sub: dShort(l[0].date) + ' · ' + accName(l[0].acc), amt: v, pk: pk, tx: l[0].i});
+  });
+  const pa = {};
+  D.tx.forEach(t => { if (t.exp && t.dir === 'out' && t.date >= addDays(today, -90) && t.amt >= (NO_RECUR.indexOf(t.ecat) >= 0 ? 30 : 10)) { const k = t.acc + '|' + t.pk + '|' + t.amt.toFixed(2); (pa[k] = pa[k] || []).push(t); } });
+  Object.keys(pa).forEach(k => {
+    const l = pa[k].sort(byOld);
+    for (let i = 1; i < l.length; i++) if (daysBetween(l[i - 1].date, l[i].date) <= 3) {
+      A.push({key: 'al|dup|' + l[i - 1].key + '|' + l[i].key, o: 0, tone: 'red', tag: 'Charged twice?', t: l[i].desc, sub: dShort(l[i - 1].date) + ' and ' + dShort(l[i].date) + ' · ' + accName(l[i].acc), amt: l[i].amt, tx: l[i].i});
+      i++;
+    }
+  });
+  D.series.forEach(s => {
+    if (s.missed) A.push({key: 'al|missed|' + s.id + '|' + s.next, o: 1, tone: 'amber', tag: 'Not paid', t: s.payee, sub: 'usually ' + dShort(s.next) + ' · ' + accName(s.acc), amt: s.amt, tx: s.list[s.list.length - 1].i});
+    if (s.status === 'Cancelled' && s.after.length) {
+      const l = s.after[s.after.length - 1];
+      A.push({key: 'al|cancelled|' + s.id + '|' + l.date, o: 0, tone: 'red', tag: 'Charged after you stopped it', t: s.payee, sub: dShort(l.date) + ' · ' + accName(l.acc), amt: sum(s.after, t => t.amt), tx: l.i});
+    }
+  });
+  D.tx.forEach(t => {
+    if (!t.exp || t.dir !== 'out' || t.date < since || (!t.series && !D.set.routine[t.pk])) return;
+    const base = (t.series ? t.series.list : (D.byPk[t.pk] || [])).filter(x => x.dir === 'out' && x.date < t.date).sort(byOld).slice(-6);
+    if (base.length < 2) return;
+    const av = sum(base, y => y.amt) / base.length;
+    if (t.amt > av * 1.2 && t.amt - av >= 5) A.push({key: 'al|more|' + t.key, o: 1, tone: 'amber', tag: 'More than usual', t: t.desc, sub: dShort(t.date) + ' · usually ' + money0(av), amt: t.amt, tx: t.i});
+  });
+  D.inactiveAcc.forEach(a => {
+    const l = D.tx.filter(t => t.acc === a && daysBetween(t.date, today) <= 60).sort(byOld);
+    if (l.length) { const x = l[l.length - 1]; A.push({key: 'al|inactive|' + a + '|' + x.date, o: 3, tone: 'purple', tag: 'Old account was used', t: accName(a), sub: dShort(x.date) + ' · ' + x.desc, amt: x.amt, tx: x.i}); }
+  });
+  return A.sort((a, b) => a.o - b.o);
+}
+
+// ---------- Every payment of month m: paid ones + bills still to come ----------
+function payments(m) {
+  const out = [];
+  D.tx.forEach(t => { if (t.exp && t.m === m) out.push({name: t.desc, org: t.org, date: t.date, acc: t.acc, cat: t.ecat, amt: t.val, st: 'Paid', t: t, s: t.series, p: t.plan && t.plan.p}); });
+  const stFor = (d, a) => d > D.today ? 'Coming' : ((D.cover[a] || {}).to || '') < addDays(d, 3) ? 'Not added yet' : 'Not paid';
+  D.series.forEach(s => {
+    const ds = dueIn(s, m), paid = s.list.filter(t => t.m === m).length;
+    ds.slice(paid).forEach(d => out.push({name: s.payee, date: d, acc: s.acc, cat: s.cat, amt: lastBefore(s, m).amt, st: stFor(d, s.acc), s: s}));
+  });
+  D.added.forEach(p => {
+    if (p.series) return;
+    addedDue(p, m).forEach(d => { if (!D.tx.some(t => t.plan && t.plan.p === p && t.plan.d === d)) out.push({name: p.name, date: d, acc: p.acc, cat: p.cat, amt: p.amt, st: stFor(d, p.acc), p: p}); });
+  });
+  return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : b.amt - a.amt);
+}
+// ==LOGIC END==
+
+let page = 'p1', cell = null, boxOpen = null, barOpen = '', allRows = {}, payOpen = -1, stFilter = 'Active', accOpen = '', byType = false, dropOn = false, sortBy = 'exp', editing = null;
+const F = {type: 'Fixed', cat: '', acc: '', view: 'date'};
+const ICON = {'Mortgage & Rent': '🏠', Insurance: '🛡️', Utility: '💡', Phone: '📱', Grocery: '🛒', Food: '🍽️', Gas: '⛽', Storage: '📦', Subscription: '🔁', Bank: '🏦', WSIB: '🦺', Business: '💼', Uncategorized: '❔', 'Legal Expense': '⚖️'};
+const NAME = {'Mortgage & Rent': 'Rent', Bank: 'Bank fees', Uncategorized: 'No category yet', Transfer: 'Between my accounts', Income: 'Income'};
+const cName = c => NAME[c] || c, cIcon = c => ICON[c] || (c === FAM ? '👨‍👧' : '🏷️');
+const EYE = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYEOFF = EYE.replace('</svg>', '<path d="M4 4l16 16"/></svg>');
+const curM = () => D.today.slice(0, 7);
+const mSel = () => $('month').value || curM();
+const ci = c => D.catList.indexOf(c);
+const amtOf = s => { const n = parseFloat(String(s).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; };
+
+async function api(a, body) {
+  let j;
+  try {
+    const r = await fetch('/tijori/api.php?a=' + a, body === undefined ? {credentials: 'same-origin'} :
+      {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-Tijori': '1'}, body: JSON.stringify(body)});
+    j = await r.json();
+  } catch (e) { throw new Error('No connection. Try again.'); }
+  if (j.login) showLogin();
+  if (!j.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+// Saves go one after the other, in the order you made them.
+let saving = Promise.resolve();
+function save(fn, ...args) {
+  saving = saving.then(() => api('save', {fn: fn, args: args})).catch(e => toast('Not saved. Press refresh and try again. (' + e.message + ')', true));
+}
+let toastT = 0;
+function toast(s, bad) { const t = $('toast'); t.textContent = s; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, bad ? 7000 : 2500); }
+
+async function load() {
+  $('rf').classList.add('spin');
+  try { await saving; const j = await api('data'); showApp(); start(j.data); }
+  catch (e) {
+    if ($('login').hidden) { if (D) toast('Could not read the sheet: ' + e.message, true); else $('p1').innerHTML = '<div class="load">' + esc(e.message) + '</div>'; }
+  }
+  $('rf').classList.remove('spin');
+}
+
+// ---------- Login: a code by SMS ----------
+function showApp() { $('login').hidden = true; $('app').hidden = false; }
+function showLogin() { D = null; $('app').hidden = true; $('p1').innerHTML = $('p2').innerHTML = $('p3').innerHTML = $('drop').innerHTML = $('month').innerHTML = $('pbox').innerHTML = ''; closePop(); $('login').hidden = false; }
+async function loginStep(b, what, body, done) {
+  b.disabled = true; $('lmsg').textContent = '';
+  try { await api(what, body); done(); } catch (e) { $('lmsg').textContent = e.message; }
+  b.disabled = false;
+}
+function sendCode(b) { loginStep(b, 'send_code', {}, () => { $('lcode').hidden = false; $('lsend').textContent = 'Send again'; $('lsend').classList.remove('pri'); $('code').value = ''; $('code').focus(); }); }
+function checkCode() {
+  const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { $('lmsg').textContent = 'The code has 6 numbers.'; return; }
+  loginStep($('lgo'), 'verify', {code: c}, () => { $('code').value = ''; showApp(); $('p1').innerHTML = '<div class="load">Loading…</div>'; load(); });
+}
+async function logout() { try { await api('logout', {}); } catch (e) { toast(e.message, true); return; } showLogin(); }
+
+function start(d) { D = d; prep(); fillMonths(); render(); }
+function fillMonths() {
+  const was = $('month').value, ms = D.months.slice().reverse().slice(0, 36);
+  $('month').innerHTML = ms.map(m => '<option value="' + m + '">' + mLong(m) + '</option>').join('');
+  $('month').value = was && ms.indexOf(was) >= 0 ? was : curM();
+}
+function pickMonth(k) { $('month').value = k; cell = boxOpen = editing = null; barOpen = ''; payOpen = -1; allRows = {}; render(); }
+function showPage(p) {
+  page = p;
+  ['p1', 'p2', 'p3'].forEach(x => { $(x).classList.toggle('on', x === p); $('t' + x.slice(1)).classList.toggle('on', x === p); });
+  $('month').style.display = p === 'p2' ? 'none' : '';
+  history.replaceState(null, '', p === 'p1' ? location.pathname : p === 'p3' ? '#payments' : '#search');
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  if (!D) return;
+  const act = D.tx.filter(t => !isInactive(t.acc)), upTo = act.reduce((x, t) => t.date > x ? t.date : x, '');
+  $('upto').textContent = 'Entries up to ' + dShort(upTo);
+  $('drop').innerHTML = D.activeAcc.map(a => '<div><span>' + esc(accName(a)) + '</span><b>' + dShort(D.cover[a].to) + '</b></div>').join('') + '<div><button onclick="logout()">Log out</button></div>';
+  $('drop').style.display = dropOn ? '' : 'none';
+  $('p1').innerHTML = pageMain();
+  $('p3').innerHTML = pagePay();
+  if (!$('q')) $('p2').innerHTML = pageSearch();
+  runSearch();
+  const e = document.querySelector('.edit'); if (e) { e.focus(); e.select(); }
+}
+const redraw = () => render();
+
+// ---------- Windows that open and close (remembered in the sheet) ----------
+let saveT = 0;
+const isOpen = id => D.set.open.indexOf(id) >= 0;
+function toggleWin(id) {
+  const o = D.set.open, i = o.indexOf(id);
+  if (i >= 0) o.splice(i, 1); else o.push(id);
+  render();
+  clearTimeout(saveT); saveT = setTimeout(() => save('saveSetting', 'Open windows', D.set.open.join('|'), 'set'), 900);
+}
+function win(id, icon, bg, title, side, body) {
+  const o = isOpen(id);
+  return '<section class="win' + (o ? ' open' : '') + '"><button class="wh" aria-expanded="' + o + '" onclick="toggleWin(\'' + id + '\')"><span class="wi" style="background:' + bg + '">' + icon + '</span><b>' + title + '</b><span class="ws">' + side + '</span><span class="chev">▼</span></button>' +
+    (o ? '<div class="wb">' + body() + '</div>' : '') + '</section>';
+}
+
+// ---------- Lines: date, name, card, amount ----------
+const nameHtml = (n, org) => esc(n) + (org && norm(org) !== norm(n) ? '<span class="og">' + esc(org) + '</span>' : '');
+const txLine = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + '</span><span class="nm">' + nameHtml(t.desc, t.org) + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.val < 0 ? ' green' : '') + '">' + money(t.val) + '</span></button>';
+const totLine = (l, v) => '<div class="ln t"><span></span><span>' + l + '</span><span></span><span class="m">' + money(v) + '</span></div>';
+function capped(id, list, f, cap) {
+  const all = allRows[id] || list.length <= cap + 3;
+  return (all ? list : list.slice(0, cap)).map(f).join('') + (all ? '' : '<button class="more" onclick="allRows[\'' + id + '\']=1;redraw()">Show all ' + list.length + '</button>');
+}
+const txIn = (c, m) => D.tx.filter(t => t.exp && t.ecat === c && t.m === m).sort(byNew);
+const spentLines = (c, m, id) => { const l = txIn(c, m); return l.length ? capped(id, l, txLine, 10) + totLine('Total', sum(l, t => t.val)) : '<div class="empty">Nothing in ' + mName(m) + '.</div>'; };
+// Where an Expected number comes from
+function expLines(c, m, E) {
+  const x = E.cats[c]; let h = '';
+  if (!x) return '<div class="empty">Nothing expected.</div>';
+  const line = (d, n, a, v, cls) => '<div class="ln"><span class="d">' + d + '</span><span class="nm">' + n + '</span><span class="a">' + a + '</span><span class="m">' + money(v) + '</span></div>';
+  const usualHdr = x.lines.length && x.usualMonths.length;
+  h += x.lines.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(l => line(dShort(l.date), esc(l.name), esc(accName(l.acc)), l.amt)).join('');
+  if (x.last) h += x.last.slice().sort(byOld).map(t => line('~ ' + (+t.date.slice(8)), nameHtml(t.desc) + ' <span class="muted small">same as ' + mShort(t.m) + '</span>', esc(accName(t.acc)), t.val)).join('');
+  if (x.usualMonths.length && x.usual) {
+    if (usualHdr) h += line('', 'Usual spending, average of ' + x.usualMonths.map(p => mShort(p.m)).join(', '), '', x.usual);
+    else h += x.usualMonths.map(p => line(mShort(p.m), 'Spent in ' + mName(p.m), '', p.v)).join('');
+  }
+  if (x.own !== undefined) h += totLine(x.lines.length || x.last || x.usual ? 'Worked out by itself' : 'Nothing yet', x.auto) + '<div class="ln t own"><span></span><span>Your own number</span><span></span><span class="m">' + money(x.own) + '</span></div>';
+  else h += totLine(x.usualMonths.length && x.usual && !usualHdr ? 'Average of ' + x.usualMonths.length + ' months' : 'Total', x.total);
+  return h;
+}
+const bdx = (title, close, body, extra) => '<div class="bdx"><div class="bdh"><span>' + title + '</span><span>' + (extra || '') + '<button class="cl" aria-label="Close" onclick="' + close + '">×</button></span></div>' + body + '</div>';
+
+// =====================================================================
+//  Page 1: Expense Analysis
+// =====================================================================
+function pageMain() {
+  const m = mSel(), cur = m === curM(), pm = prevMonth(m), E = expected(m), spent = monthTotal(m), last = monthTotal(pm);
+  const p = E.value ? spent / E.value * 100 : 0;
+  const warn = k => { const s = D.mstat[k]; return s && s.miss.length && k < curM() ? '<div class="warn">' + s.miss.length + (s.miss.length > 1 ? ' accounts are' : ' account is') + ' not fully added yet</div>' : ''; };
+  const box = (id, cls, l, v, f, vr, extra) => {
+    const on = boxOpen && boxOpen.id === id, b = (t, x) => '<button class="' + (on && boxOpen.type === t ? 'on' : '') + '" onclick="event.stopPropagation();tapBox(\'' + id + '\',\'' + t + '\')">' + t + ' <b>' + money0(x) + '</b></button>';
+    return '<div class="box ' + cls + (on ? ' on' : '') + '" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'&&event.target===this)this.click()" onclick="tapBox(\'' + id + '\',\'\')"><div class="l">' + l + '</div><div class="v">' + money0(v) + '</div><div class="fv">' + b('Fixed', f) + b('Variable', vr) + '</div>' + (extra || '') + '</div>';
+  };
+  let h = '<div class="big">' +
+    box('exp', 'b1', 'Expected in ' + mName(m), E.value, E.Fixed, E.Variable) +
+    box('last', 'b2', (cur ? 'Last month · ' : 'Month before · ') + mName(pm), last, monthTotal(pm, 'Fixed'), monthTotal(pm, 'Variable'), warn(pm)) +
+    box('spent', 'b3', cur ? 'Spent so far in ' + mName(m) : 'Spent in ' + mName(m), spent, monthTotal(m, 'Fixed'), monthTotal(m, 'Variable'),
+      '<div class="prog" title="' + Math.round(p) + '% of Expected"><i class="' + (p > 100 ? 'over' : '') + '" style="width:' + Math.min(Math.max(p, 0), 100) + '%"></i></div>' + warn(m)) + '</div>';
+  if (boxOpen) h += '<div style="margin-bottom:12px">' + boxPanel(m, E) + '</div>';
+  const open = D.alerts.filter(a => !D.reviews[a.key]);
+  if (open.length) h += win('alerts', '🔔', '#fdf0d8', 'Things to check', open.length, () => alertsBody(open));
+  h += win('chart', '📊', '#e3eefe', 'Expected and spent', '', () => chartBody(m, E));
+  h += win('cats', '🗂️', '#efe9fd', 'Categories', '', () => catsBody(m, E));
+  const one = D.tx.filter(t => t.one && isOn(t.ecat) && t.m === m).sort((a, b) => b.val - a.val);
+  h += win('one', '☝️', '#fde6e3', 'One-time expenses', one.length ? money0(sum(one, t => t.val)) : 'none', () => one.length ? capped('one', one, txLine, 10) + totLine('Total', sum(one, t => t.val)) : '<div class="empty">None in ' + mName(m) + '.</div>');
+  h += win('trend', '📅', '#dcf5ef', 'Spending each month', '', () => trendBody(m));
+  h += win('stm', '💳', '#fdf0d8', 'Statement dates', D.activeAcc.length + ' active', stmBody);
+  return h;
+}
+function tapBox(id, type) { boxOpen = boxOpen && boxOpen.id === id && boxOpen.type === type ? null : {id: id, type: type, cat: ''}; allRows = {}; render(); }
+function boxPanel(m, E) {
+  const b = boxOpen, k = b.id === 'last' ? prevMonth(m) : m, val = c => b.id === 'exp' ? (E.cats[c] ? E.cats[c].total : 0) : catSpent(c, k);
+  const l = D.catList.filter(c => isOn(c) && (!b.type || catType(c) === b.type) && Math.abs(val(c)) >= 0.005).sort((x, y) => val(y) - val(x));
+  const t = (b.id === 'exp' ? 'Expected in ' : 'Spent in ') + mName(k) + (b.type ? ' · ' + b.type : '');
+  return bdx(t, 'boxOpen=null;redraw()', l.map(c => '<button class="ln" onclick="boxOpen.cat=boxOpen.cat===D.catList[' + ci(c) + ']?\'\':D.catList[' + ci(c) + '];redraw()"><span class="d">' + cIcon(c) + '</span><span class="nm"><b>' + esc(cName(c)) + '</b></span><span class="a">' + (b.cat === c ? '▲' : '▼') + '</span><span class="m">' + money(val(c)) + '</span></button>' +
+    (b.cat === c ? '<div style="background:#fff;border-radius:12px;padding:4px 12px;margin:4px 0 8px">' + (b.id === 'exp' ? expLines(c, m, E) : spentLines(c, k, 'box')) + '</div>' : '')).join('') + totLine('Total', sum(l, val)));
+}
+
+// ---------- Things to check ----------
+function alertsBody(open) {
+  return open.map(x => { const i = D.alerts.indexOf(x);
+    return '<div class="al"><button style="text-align:left;min-width:0" onclick="showTx(' + x.tx + ')"><b>' + esc(x.t) + '</b> <span class="chip c-' + x.tone + '">' + esc(x.tag) + '</span><div class="muted small">' + esc(x.sub) + '</div></button><span class="x"><b>' + money(x.amt) + '</b><button class="btn sm" onclick="okAlert(' + i + ')">OK</button></span></div>'; }).join('');
+}
+function okAlert(i) {
+  const x = D.alerts[i]; D.reviews[x.key] = {status: 'Checked', on: D.today};
+  if (x.pk) { D.set.routine[x.pk] = true; save('saveSetting', 'Routine payee', x.pk, 'add'); }
+  render(); save('setReview', x.key, 'Checked');
+}
+
+// ---------- Expected and spent (bars) ----------
+function chartBody(m, E) {
+  const v = c => ({c: c, e: E.cats[c] ? Math.max(E.cats[c].total, 0) : 0, s: Math.max(catSpent(c, m), 0)});
+  const l = D.catList.filter(isOn).map(v).filter(x => x.e >= 1 || x.s >= 1).sort((a, b) => Math.max(b.e, b.s) - Math.max(a.e, a.s));
+  const mx = Math.max.apply(null, l.map(x => Math.max(x.e, x.s)).concat([1])), w = n => (n / mx * 100).toFixed(2) + '%';
+  return '<div class="key"><span><i style="background:#e6ecf5"></i>Expected</span><span><i style="background:#8dbbf8"></i>Spent</span><span><i style="background:#f08b80"></i>Over</span></div>' +
+    l.map(x => '<button class="br" onclick="barOpen=barOpen===D.catList[' + ci(x.c) + ']?\'\':D.catList[' + ci(x.c) + '];redraw()"><span class="cn"><i>' + cIcon(x.c) + '</i>' + esc(cName(x.c)) + '</span><span class="trk"><i class="e" style="width:' + w(x.e) + '"></i><i class="s' + (x.s > x.e + 0.5 ? ' cut' : '') + '" style="width:' + w(Math.min(x.s, x.e)) + '"></i>' +
+      (x.s > x.e + 0.5 ? '<i class="o" style="left:' + w(x.e) + ';width:' + w(x.s - x.e) + '"></i>' : '') + '</span><span class="r"><b class="' + (x.s > x.e + 0.5 ? 'red' : '') + '">' + money0(x.s) + '</b> <span class="muted">of ' + money0(x.e) + '</span></span></button>' +
+      (barOpen === x.c ? bdx('Spent on ' + esc(cName(x.c)) + ' in ' + mName(m), 'barOpen=\'\';redraw()', spentLines(x.c, m, 'bar')) : '')).join('');
+}
+
+// ---------- Categories ----------
+function catsBody(m, E) {
+  const old = [1, 2, 3].map(n => monthAdd(m, -n)), cur = m === curM();
+  const ex = c => E.cats[c] ? E.cats[c].total : 0;
+  const has = c => [m].concat(old).some(k => Math.abs(catSpent(c, k)) >= 0.5) || ex(c) >= 0.5 || (E.cats[c] && E.cats[c].own !== undefined);
+  const val = (c, k) => k === 'exp' ? ex(c) : catSpent(c, k);
+  const srt = l => l.sort((a, b) => sortBy === 'name' ? cName(a).localeCompare(cName(b)) : val(b, sortBy === 'exp' || sortBy === 'm' ? (sortBy === 'm' ? m : 'exp') : sortBy) - val(a, sortBy === 'm' ? m : sortBy));
+  if (sortBy !== 'exp' && sortBy !== 'm' && sortBy !== 'name' && old.indexOf(sortBy) < 0) sortBy = 'exp';
+  const on = srt(D.catList.filter(c => isOn(c) && has(c))), off = srt(D.catList.filter(c => !isOn(c) && has(c)));
+  const row = c => {
+    const i = ci(c), n = (k, cls) => { const v = val(c, k), o = cell && cell.c === c && cell.k === k, own = k === 'exp' && E.cats[c] && E.cats[c].own !== undefined;
+      if (k === 'exp' && editing === c) return '<td class="n"><input class="edit" inputmode="decimal" value="' + Math.round(v * 100) / 100 + '" onkeydown="if(event.key===\'Enter\')this.blur();if(event.key===\'Escape\'){editing=null;redraw()}" onblur="saveOwn(' + i + ',this.value)"></td>';
+      return '<td class="n ' + cls + '"><button class="num' + (o ? ' on' : '') + (own ? ' own' : '') + (Math.abs(v) < 0.5 ? ' zero' : '') + (k === m && ex(c) && v > ex(c) + 0.5 ? ' over' : '') + '"' + (k === 'exp' ? ' title="Double-click to write your own number" ondblclick="editExp(' + i + ')"' : '') + ' onclick="tapCell(' + i + ',\'' + k + '\')">' + money0(v) + (own ? ' ✎' : '') + '</button></td>'; };
+    let h = '<tr><td><button class="cn" onclick="tapCell(' + i + ',\'' + m + '\')"><i>' + cIcon(c) + '</i>' + esc(cName(c)) + '</button></td><td class="c"><button class="tg' + (catType(c) === 'Fixed' ? ' on' : '') + '" role="switch" aria-checked="' + (catType(c) === 'Fixed') + '" aria-label="' + esc(cName(c)) + ' fixed" onclick="setType(' + i + ')"></button></td>' +
+      n('exp', '') + n(m, 'main') + old.map(k => n(k, 'old')).join('') + '<td class="c"><button class="eye" title="' + (isOn(c) ? 'Hide' : 'Show') + '" aria-label="' + (isOn(c) ? 'Hide ' : 'Show ') + esc(cName(c)) + '" onclick="toggleHide(' + i + ')">' + (isOn(c) ? EYE : EYEOFF) + '</button></td></tr>';
+    if (cell && cell.c === c) {
+      const exp = cell.k === 'exp', x = E.cats[c];
+      h += '<tr class="bd"><td colspan="8">' + bdx(cIcon(c) + ' ' + esc(cName(c)) + ' · ' + (exp ? 'Expected in ' + mName(m) : 'Spent in ' + mName(cell.k)), 'cell=null;redraw()', exp ? expLines(c, m, E) : spentLines(c, cell.k, 'cell'),
+        exp ? '<button class="btn sm" onclick="editExp(' + i + ')">✎ Change</button> ' + (x && x.own !== undefined ? '<button class="btn sm" onclick="saveOwn(' + i + ',\'\')">Remove my number</button> ' : '') : '') + '</td></tr>';
+    }
+    return h;
+  };
+  const tot = (label, l, cls) => '<tr class="' + cls + '"><td>' + label + '</td><td></td>' + ['exp', m].concat(old).map(k => '<td class="n"><span style="padding:0 8px">' + money0(sum(l, c => val(c, k))) + '</span></td>').join('') + '<td></td></tr>';
+  const th = (k, l, cls) => '<th class="' + (cls || 'n') + '"><button onclick="sortBy=\'' + k + '\';redraw()" title="Sort">' + l + (sortBy === k ? ' ↓' : '') + '</button></th>';
+  const head = '<tr>' + th('name', 'Category', ' ') + '<th class="c">Fixed</th>' + th('exp', 'Expected') + th('m', mShort(m) + (cur ? ' so far' : '')) + old.map(k => th(k, mShort(k))).join('') + '<th></th></tr>';
+  let body;
+  if (byType) body = ['Fixed', 'Variable'].map(t => { const l = on.filter(c => catType(c) === t); return l.length ? '<tr class="grp"><td colspan="8">' + t + '</td></tr>' + l.map(row).join('') + tot(t + ' total', l, 'sub') : ''; }).join('');
+  else body = on.map(row).join('');
+  let h = '<div class="wtools"><span>Group by type</span><button class="tg' + (byType ? ' on' : '') + '" role="switch" aria-checked="' + byType + '" aria-label="Group by type" onclick="byType=!byType;redraw()"></button></div><div class="scroll"><table>' + head + body + tot('Total', on, 'tot') + '</table></div>';
+  if (off.length) h += '<button class="more" onclick="allRows.off=!allRows.off;redraw()">' + (allRows.off ? '▲' : '▼') + ' Hidden, not counted (' + off.length + ')</button>' + (allRows.off ? '<div class="scroll"><table>' + head + off.map(row).join('') + '</table></div>' : '');
+  return h;
+}
+let tapT = 0;
+function tapCell(i, k) {
+  const c = D.catList[i], go = () => { cell = cell && cell.c === c && cell.k === k ? null : {c: c, k: k}; delete allRows.cell; render(); };
+  clearTimeout(tapT);
+  if (k === 'exp') tapT = setTimeout(go, 260); else go();              // wait a moment: a double-click changes the number instead
+}
+function editExp(i) { clearTimeout(tapT); editing = D.catList[i]; cell = null; render(); }
+function saveOwn(i, v) {
+  const c = D.catList[i], m = mSel(), n = amtOf(v), was = expected(m).cats[c], wasV = was ? was.total : 0, typed = editing === c;
+  editing = null;
+  if (typed && n !== null && Math.abs(n - Math.round(wasV * 100) / 100) < 0.005) { render(); return; }          // nothing changed
+  const val = n === null || n < 0 ? 'auto' : String(n);
+  (D.set.own[c] = D.set.own[c] || {})[m] = val;
+  cell = null; render(); toast(val === 'auto' ? 'Worked out by itself again' : 'Saved from ' + mName(m) + ' on');
+  save('saveSetting', 'Expected: ' + c + ' @ ' + m, val, 'set');
+}
+function setType(i) { const c = D.catList[i], v = catType(c) === 'Fixed' ? 'Variable' : 'Fixed'; D.set.ctype[c] = v; analyze(); render(); save('saveSetting', 'Category type: ' + c, v, 'set'); }
+function toggleHide(i) {
+  const c = D.catList[i], h = D.set.hidden, k = h.indexOf(c);
+  if (k >= 0) h.splice(k, 1); else h.push(c);
+  if (cell && cell.c === c) cell = null;
+  render(); toast(cName(c) + (k >= 0 ? ' is counted again' : ' is hidden, not counted')); save('saveSetting', 'Hidden categories', h.join('|'), 'set');
+}
+
+// ---------- Spending each month ----------
+function trendBody(m) {
+  const ms = D.months.slice(-12), v = ms.map(k => ({k: k, f: Math.max(monthTotal(k, 'Fixed'), 0), v: Math.max(monthTotal(k, 'Variable'), 0)})), mx = Math.max.apply(null, v.map(x => x.f + x.v).concat([1]));
+  return '<div class="key"><span><i style="background:#8dbbf8"></i>Fixed</span><span><i style="background:#8fd9c8"></i>Variable</span></div><div class="cols">' + v.map(x => '<button class="' + (x.k === m ? 'now' : '') + '" title="Open ' + mLong(x.k) + '" onclick="pickMonth(\'' + x.k + '\')"><span>' + money0(x.f + x.v) + '</span><div class="st" style="height:' + ((x.f + x.v) / mx * 100).toFixed(1) + '%"><i style="background:#8fd9c8;height:' + (x.f + x.v ? x.v / (x.f + x.v) * 100 : 0) + '%"></i><i style="background:#8dbbf8;height:' + (x.f + x.v ? x.f / (x.f + x.v) * 100 : 0) + '%"></i></div><span>' + mShort(x.k) + '</span></button>').join('') + '</div>';
+}
+
+// ---------- Statement dates ----------
+function stmBody() {
+  const l = stFilter === 'Active' ? D.activeAcc : stFilter === 'Inactive' ? D.inactiveAcc : D.activeAcc.concat(D.inactiveAcc);
+  return '<div class="seg" style="margin-bottom:8px">' + ['Active', 'Inactive', 'All'].map(x => '<button class="' + (stFilter === x ? 'on' : '') + '" onclick="stFilter=\'' + x + '\';redraw()">' + x + '</button>').join('') + '</div>' +
+    '<div class="scroll"><table><tr><th>Account</th><th>Entries up to</th><th class="n">Balance</th><th class="n"></th></tr>' + l.map(a => {
+      const i = D.accounts.indexOf(a), off = isInactive(a), c = D.cover[a], age = c.to ? daysBetween(c.to, D.today) : 999, b = D.tx.filter(t => t.acc === a && t.bal !== null).sort(byOld).pop();
+      let h = '<tr' + (off ? ' style="opacity:.75"' : '') + '><td><button class="cn" onclick="accOpen=accOpen===D.accounts[' + i + ']?\'\':D.accounts[' + i + '];redraw()">' + esc(accName(a)) + '</button>' + (off ? ' <span class="chip c-purple">Inactive</span>' : '') + '</td><td>' + dLabel(c.to) + '</td><td class="n">' + (b ? money(b.bal) : '<span class="muted">-</span>') + '</td><td class="n">' +
+        (off ? '' : age > 31 ? '<span class="chip c-amber">Add new statement</span>' : '<span class="chip c-green">Up to date</span>') + '</td></tr>';
+      if (accOpen === a) { const tx = D.tx.filter(t => t.acc === a);
+        h += '<tr class="bd"><td colspan="4">' + bdx(esc(accName(a)), 'accOpen=\'\';redraw()', '<div class="kv"><span>Entries</span><b>' + tx.length.toLocaleString('en-CA') + ', from ' + dLabel(c.from) + '</b><span>Money in</span><b class="green">' + money(sum(tx.filter(t => t.dir === 'in'), t => t.amt)) + '</b><span>Money out</span><b>' + money(sum(tx.filter(t => t.dir === 'out'), t => t.amt)) + '</b>' +
+          (off ? '' : '<span>Needed every month</span><b><button class="tg' + (required(a) ? ' on' : '') + '" role="switch" aria-checked="' + required(a) + '" aria-label="Needed every month" onclick="toggleReq(' + i + ')"></button></b>') + '</div><button class="btn sm" onclick="searchFor({acc:D.accounts[' + i + ']})">See its entries</button>') + '</td></tr>'; }
+      return h; }).join('') + '</table></div>';
+}
+function toggleReq(i) { const a = D.accounts[i], v = !required(a); D.info[a] = D.info[a] || {}; D.info[a].required = v; analyze(); render(); save('setRequired', a, v); }
+
+// =====================================================================
+//  Page 2: Fixed and Variable expenses
+// =====================================================================
+const CHIP = {Paid: 'c-green', Coming: 'c-blue', 'Not added yet': 'c-grey', 'Not paid': 'c-amber'};
+function payRows(m) { return payments(m).filter(r => (F.cat ? r.cat === F.cat : isOn(r.cat)) && (!F.type || catType(r.cat) === F.type) && (!F.acc || r.acc === F.acc)); }
+function setF(k, v) { F[k] = v; payOpen = -1; allRows = {}; render(); }
+let PAY = [];
+function pagePay() {
+  const m = mSel(), rows = PAY = payRows(m), cnt = l => l.filter(r => r.amt > 0).length;
+  const seg = (k, l) => '<div class="seg">' + l.map(x => '<button class="' + (F[k] === x[0] ? 'on' : '') + '" onclick="setF(\'' + k + '\',\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
+  let h = '<div class="flt">' + seg('type', [['', 'All'], ['Fixed', 'Fixed'], ['Variable', 'Variable']]) +
+    '<select class="sel" aria-label="Category" onchange="setF(\'cat\',this.value)"><option value="">All categories</option>' + D.catList.map(c => '<option value="' + esc(c) + '"' + (F.cat === c ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '</select>' +
+    '<select class="sel" aria-label="Card or account" onchange="setF(\'acc\',this.value)"><option value="">All cards and accounts</option>' + D.activeAcc.map(a => '<option value="' + esc(a) + '"' + (F.acc === a ? ' selected' : '') + '>' + esc(accName(a)) + '</option>').join('') + '</select>' +
+    seg('view', [['date', 'By date'], ['month', 'By month']]) + '</div>';
+
+  // Summary: one line per card, then the total
+  const g = {}; rows.forEach(r => { const x = g[r.acc] = g[r.acc] || {a: r.acc, n: 0, v: 0}; if (r.amt > 0) x.n++; x.v += r.amt; });
+  const cards = Object.keys(g).map(k => g[k]).sort((a, b) => b.v - a.v), tot = sum(rows, r => r.amt), paid = sum(rows.filter(r => r.st === 'Paid'), r => r.amt);
+  const pay = n => n + (n === 1 ? ' payment' : ' payments');
+  const summary = '<section class="win open"><div class="wb" style="padding-top:14px">' + cards.map(x => '<button class="cardln" title="Show only this card" onclick="setF(\'acc\',' + (F.acc ? '\'\'' : 'D.accounts[' + D.accounts.indexOf(x.a) + ']') + ')"><span>💳 ' + esc(accName(x.a)) + '</span><span class="muted">' + pay(x.n) + '</span><span class="m">' + money(x.v) + '</span></button>').join('') +
+    '<div class="cardln g"><span>Total · ' + mName(m) + '</span><span>' + pay(cnt(rows)) + '</span><span class="m">' + money(tot) + '</span></div>' +
+    (tot - paid > 0.5 ? '<div class="muted r" style="padding:8px 14px 0">Paid ' + money(paid) + ' · Left ' + money(tot - paid) + '</div>' : '') + '</div></section>';
+
+  if (!rows.length && F.view === 'date') h += '<section class="win"><div class="wb"><div class="empty">Nothing in ' + mLong(m) + ' for this choice.</div></div></section>';
+  else if (F.view === 'date') h += '<section class="win open"><div class="wb" style="padding-top:8px">' + capped('pay', rows, payLine, 25) + '</div></section>' + summary;
+  else h += byMonth(m) + summary;
+
+  const gone = D.series.filter(s => s.status !== 'Active' && s.amt > 0 && (F.cat ? s.cat === F.cat : isOn(s.cat)) && (!F.acc || s.acc === F.acc));
+  if (gone.length) h += win('gone', '⏸️', '#eef2f7', 'Stopped bills', gone.length, () => gone.sort((a, b) => a.last < b.last ? 1 : -1).map(s => '<div class="ln st"><span class="d">' + dShort(s.last) + '</span><span class="nm">' + esc(s.payee) + '</span><span class="a">' + esc(accName(s.acc)) + '</span><span class="sx"><button class="btn sm" onclick="setBill(' + s.n + ',\'Active\')">Start again</button></span><span class="m">' + money(s.amt) + '</span></div>').join(''));
+  return h;
+}
+function payLine(r) {
+  const i = PAY.indexOf(r), o = payOpen === i;
+  return '<button class="ln st" onclick="payOpen=payOpen===' + i + '?-1:' + i + ';redraw()"><span class="d">' + dShort(r.date) + '</span><span class="nm">' + cIcon(r.cat) + ' ' + nameHtml(r.name, r.org) + '</span><span class="a">' + esc(accName(r.acc)) + '</span><span class="sx"><span class="chip ' + CHIP[r.st] + '">' + r.st + '</span></span><span class="m' + (r.amt < 0 ? ' green' : '') + '">' + money(r.amt) + '</span></button>' + (o ? payDetail(r) : '');
+}
+function payDetail(r) {
+  const s = r.s, p = r.p || D.added.find(x => x.series && x.series === s && x.status !== 'Removed'), prev = s ? s.list.slice(-4).reverse() : [];
+  let h = '';
+  if (s) h += '<div class="muted small" style="margin-bottom:4px">' + s.freq + (s.status === 'Active' ? ' · next around ' + dLabel(s.next) : ' · ' + (s.status === 'Cancelled' ? 'Stopped' : s.status)) + '</div>' + prev.map(txLine).join('');
+  else if (p) h += '<div class="muted small">' + esc(p.freq) + ' · added by you</div>';
+  else h += r.t && r.t.one ? '<div class="muted small">One-time</div>' : '';
+  h += '<div class="acts">' + (r.t ? '<button class="btn sm" onclick="showTx(' + r.t.i + ')">Details</button>' : '') + '<button class="btn sm" onclick="searchFor({q:PAY[' + PAY.indexOf(r) + '].name})">See all of them</button>' +
+    (p ? '<button class="btn sm" onclick="addForm(\'' + esc(p.id) + '\')">Change</button><button class="btn sm red" onclick="removeAdded(\'' + esc(p.id) + '\')">Remove</button>' : '') +
+    (s && s.status === 'Active' ? '<button class="btn sm" onclick="setBill(' + s.n + ',\'Paused\')">Pause</button><button class="btn sm red" onclick="setBill(' + s.n + ',\'Cancelled\')">I stopped this bill</button>' : '') + '</div>';
+  return bdx(cIcon(r.cat) + ' ' + esc(cName(r.cat)), 'payOpen=-1;redraw()', h);
+}
+function byMonth(m) {
+  const ms = [monthAdd(m, -3), monthAdd(m, -2), monthAdd(m, -1), m], g = {};
+  ms.forEach(k => payRows(k).forEach(r => { const id = (r.s ? 's' + r.s.n : r.p ? 'p' + r.p.id : payeeKey(r.name)) + '|' + r.acc, x = g[id] = g[id] || {name: r.name, acc: r.acc, cat: r.cat, v: {}}; x.v[k] = (x.v[k] || 0) + r.amt; x.name = r.name; }));
+  const l = Object.keys(g).map(k => g[k]).sort((a, b) => sum(ms, k => b.v[k] || 0) - sum(ms, k => a.v[k] || 0));
+  return '<section class="win open"><div class="wb scroll" style="padding-top:8px"><table><tr><th>Name</th><th>Card</th>' + ms.map(k => '<th class="n">' + mShort(k) + '</th>').join('') + '</tr>' +
+    capped('bym', l, x => '<tr><td>' + cIcon(x.cat) + ' ' + esc(x.name) + '</td><td class="muted small">' + esc(accName(x.acc)) + '</td>' + ms.map(k => '<td class="n">' + (x.v[k] ? money0(x.v[k]) : '<span class="muted">-</span>') + '</td>').join('') + '</tr>', 25).replace(/<button class="more".*?<\/button>/, b => '<tr><td colspan="6">' + b + '</td></tr>') +
+    '<tr class="tot"><td>Total</td><td></td>' + ms.map(k => '<td class="n">' + money0(sum(l, x => x.v[k] || 0)) + '</td>').join('') + '</tr></table></div></section>';
+}
+function setBill(n, st) {
+  const s = D.series[n], r = {series: s.id, payee: s.payee, status: st, cancel: st === 'Cancelled' ? D.today : '', note: 'Set on the dashboard'};
+  D.recurring.push({on: D.today, series: s.id, payee: s.payee, status: st, cancel: r.cancel});
+  if (st === 'Cancelled') D.added.filter(p => p.series === s).forEach(p => { p.status = 'Removed'; p.end = D.today; const y = Object.assign({}, p); delete y.series; save('saveExpense', y); });
+  payOpen = -1; analyze(); render(); toast(s.payee + (st === 'Active' ? ' started again' : st === 'Paused' ? ' paused' : ' stopped')); save('setRecurringStatus', r);
+}
+
+// ---------- + Add expense ----------
+function addForm(id) {
+  const p = D.added.find(x => x.id === id) || {id: '', name: '', cat: 'Subscription', amt: '', freq: 'Monthly', start: D.today, acc: D.activeAcc[0]};
+  const opt = (l, v, f) => l.map(x => '<option value="' + esc(x) + '"' + (x === v ? ' selected' : '') + '>' + esc(f ? f(x) : x) + '</option>').join('');
+  $('pbox').innerHTML = '<div class="ph"><h2>' + (id ? 'Change ' + esc(p.name) : 'Add expense') + '</h2><button class="cl" aria-label="Close" onclick="closePop()">×</button></div><div class="frm">' +
+    '<label class="w">Name<input class="inp" id="xn" value="' + esc(p.name) + '" placeholder="Car payment"></label>' +
+    '<label>Amount<input class="inp" id="xa" inputmode="decimal" value="' + esc(p.amt) + '" placeholder="$"></label><label>How often<select class="sel" id="xf">' + opt(FREQ.map(f => f.n), p.freq) + '</select></label>' +
+    '<label>Category<select class="sel" id="xc" onchange="$(\'xnw\').style.display=this.value===\'__new\'?\'\':\'none\'">' + opt(D.catList, p.cat, cName) + '<option value="__new">+ New category</option></select></label><label>First date<input class="inp" type="date" id="xd" value="' + esc(p.start) + '"></label>' +
+    '<label class="w" id="xnw" style="display:none">New category name<input class="inp" id="xnc"></label>' +
+    '<label class="w">Card or account<select class="sel" id="xac">' + opt(D.activeAcc, p.acc, accName) + '</select></label></div><div class="red small" id="xe" style="margin-top:10px"></div>' +
+    '<div class="acts"><button class="btn pri" onclick="saveAdd(\'' + esc(p.id) + '\')">Save</button><button class="btn" onclick="closePop()">Cancel</button></div>';
+  $('pop').style.display = 'flex'; $('xn').focus();
+}
+function saveAdd(id) {
+  const c = $('xc').value === '__new' ? $('xnc').value.replace(/[|@]/g, ' ').trim() : $('xc').value, a = amtOf($('xa').value), n = $('xn').value.trim();
+  if (!n || !a || a <= 0 || !c || !$('xd').value) { $('xe').textContent = !n ? 'Write a name.' : !a || a <= 0 ? 'Write the amount.' : !c ? 'Write the category name.' : 'Pick a date.'; return; }
+  const x = {id: id || 'x' + Date.now(), name: n, cat: c, amt: a, freq: $('xf').value, start: $('xd').value, acc: $('xac').value, status: 'Active', end: ''}, i = D.added.findIndex(p => p.id === x.id);
+  if (i >= 0) D.added[i] = x; else D.added.push(x);
+  closePop(); payOpen = -1; analyze();
+  if (x.series && x.series.status === 'Paused') setBill(x.series.n, 'Active');
+  render();
+  toast(x.series ? 'This one was already in your monthly bills, so it is counted once' : 'Saved'); const y = Object.assign({}, x); delete y.series; save('saveExpense', y);
+}
+function removeAdded(id) {
+  const x = D.added.find(p => p.id === id); x.status = 'Removed'; x.end = D.today;
+  payOpen = -1; analyze(); render(); toast(x.name + ' removed'); const y = Object.assign({}, x); delete y.series; save('saveExpense', y);
+}
+
+// =====================================================================
+//  Page 3: Search
+// =====================================================================
+let dirF = '', older = false;
+function pageSearch() {
+  return '<input class="inp s1" id="q" type="search" placeholder="Name or amount" aria-label="Search" oninput="older=false;allRows={};runSearch()"><div class="flt"><div class="seg" id="sdir"></div>' +
+    '<select class="sel" id="fp" aria-label="Dates" onchange="$(\'sdt\').style.display=this.value===\'dates\'?\'\':\'none\';older=false;runSearch()"><option value="1">This month</option><option value="last">Last month</option><option value="3" selected>Last 3 months</option><option value="12">Last 12 months</option><option value="year">This year</option><option value="all">All dates</option><option value="dates">Pick dates</option></select>' +
+    '<span id="sdt" style="display:none"><input class="inp" type="date" id="df" aria-label="From" value="' + D.today.slice(0, 8) + '01" onchange="runSearch()"> to <input class="inp" type="date" id="dt" aria-label="To" value="' + D.today + '" onchange="runSearch()"></span>' +
+    '<select class="sel" id="fa" aria-label="Card or account" onchange="runSearch()"><option value="">All cards and accounts</option>' + D.activeAcc.map(a => '<option value="' + esc(a) + '">' + esc(accName(a)) + '</option>').join('') + '<optgroup label="Inactive">' + D.inactiveAcc.map(a => '<option value="' + esc(a) + '">' + esc(accName(a)) + '</option>').join('') + '</optgroup></select></div><section class="win open"><div class="wb" id="res" style="padding-top:14px"></div></section>';
+}
+function sRange() {
+  const p = $('fp').value, c = curM();
+  if (p === 'all') return ['0000', '9999', 'all dates'];
+  if (p === 'dates') { const a = $('df').value || '0000', b = $('dt').value || '9999', x = a <= b ? [a, b] : [b, a]; return [x[0], x[1], (x[0].length > 4 ? dLabel(x[0]) : 'start') + ' to ' + (x[1].length > 4 ? dLabel(x[1]) : 'today')]; }
+  if (p === 'last') { const l = prevMonth(c); return [l + '-01', l + '-31', mLong(l)]; }
+  if (p === 'year') return [c.slice(0, 4) + '-01-01', c + '-31', c.slice(0, 4)];
+  const f = monthAdd(c, 1 - +p); return [f + '-01', c + '-31', p === '1' ? mLong(c) : mName(f) + (f.slice(0, 4) !== c.slice(0, 4) ? ' ' + f.slice(0, 4) : '') + ' to ' + mLong(c)];
+}
+function runSearch() {
+  if (!$('q')) return;
+  $('sdir').innerHTML = [['', 'All'], ['out', 'Money out'], ['in', 'Money in']].map(x => '<button class="' + (dirF === x[0] ? 'on' : '') + '" onclick="dirF=\'' + x[0] + '\';older=false;runSearch()">' + x[1] + '</button>').join('');
+  const raw = $('q').value.trim(), q = norm(raw), fa = $('fa').value, rg = sRange();
+  const n = /^\$?\s*[\d,]+(\.\d*)?$/.test(raw) ? raw.replace(/[$,\s]/g, '') : null;
+  const isAmt = t => n !== null && (n.indexOf('.') >= 0 ? t.amt.toFixed(2).indexOf(n) === 0 : String(Math.floor(t.amt + 0.001)) === n);
+  const hit = D.tx.filter(t => (fa ? t.acc === fa : !isInactive(t.acc)) && (!dirF || t.dir === dirF) &&
+    (!q || isAmt(t) || norm(t.desc).indexOf(q) >= 0 || norm(t.org).indexOf(q) >= 0 || (n === null && (norm(t.ecat).indexOf(q) >= 0 || norm(cName(t.ecat)).indexOf(q) >= 0)))).sort(byNew);
+  const l = hit.filter(t => t.date >= rg[0] && t.date <= rg[1]), old = hit.filter(t => t.date < rg[0]);
+  const real = l.filter(t => t.ecat !== 'Transfer'), outV = sum(real.filter(t => t.dir === 'out'), t => t.amt), inV = sum(real.filter(t => t.dir === 'in'), t => t.amt), own = sum(l.filter(t => t.ecat === 'Transfer'), t => t.amt);
+  const line = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + (t.date.slice(0, 4) !== D.today.slice(0, 4) ? '<br>' + t.date.slice(0, 4) : '') + '</span><span class="nm">' + nameHtml(t.desc, t.org) + (t.ecat === 'Transfer' ? ' <span class="chip c-grey">my accounts</span>' : t.dir === 'in' && t.exp ? ' <span class="chip c-green">refund</span>' : '') + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.dir === 'in' ? ' green' : '') + '">' + (t.dir === 'in' ? '+' : '') + money(t.amt) + '</span></button>';
+  let h = '<div class="res">' + (raw ? '<b>' + esc(raw) + '</b> · ' : '') + (l.length === 1 ? '1 time' : l.length.toLocaleString('en-CA') + ' times') + ' · ' + (outV || (!inV && !own) ? '<b>' + money(outV) + '</b> out' : '') + (outV && inV ? ' · ' : '') + (inV ? '<b class="green">' + money(inV) + '</b> in' : '') + (own ? (outV || inV ? ' · ' : '') + money(own) + ' between my accounts' : '') + ' <span class="muted">· ' + rg[2] + '</span></div>';
+  h += l.length ? capped('s', l, line, 40) : '<div class="empty">Nothing for these dates.' + (old.length ? ' There is some from before, below.' : '') + '</div>';
+  if (q && old.length) h += '<button class="more" onclick="older=!older;runSearch()">' + (older ? '▲' : '▼') + ' Before that: ' + old.length + (old.length === 1 ? ' time' : ' times') + ', ' + dirSum(old) + '</button>' + (older ? capped('so', old, line, 40) : '');
+  $('res').innerHTML = h;
+}
+const dirSum = l => { const o = sum(l.filter(t => t.dir === 'out'), t => t.amt), i = sum(l.filter(t => t.dir === 'in'), t => t.amt); return (o ? money(o) + ' out' : '') + (o && i ? ', ' : '') + (i ? money(i) + ' in' : ''); };
+function searchFor(o) { closePop(); $('q').value = o.q || ''; $('fa').value = o.acc || ''; $('fp').value = o.acc && isInactive(o.acc) ? 'all' : '12'; $('sdt').style.display = 'none'; dirF = ''; older = false; allRows = {}; showPage('p2'); runSearch(); }
+
+// =====================================================================
+//  One entry: details, category, one-time
+// =====================================================================
+function closePop() { $('pop').style.display = 'none'; }
+function showTx(i) {
+  const t = D.tx[i]; if (!t) return;
+  const cats = D.catList.concat(['Transfer']).concat(t.dir === 'in' ? ['Income'] : []);
+  $('pbox').innerHTML = '<div class="ph"><h2>' + esc(t.desc) + '</h2><button class="cl" aria-label="Close" onclick="closePop()">×</button></div>' +
+    '<div style="font-size:28px;font-weight:700" class="' + (t.dir === 'in' ? 'green' : '') + '">' + (t.dir === 'in' ? '+' : '') + money(t.amt) + '</div><div class="kv">' +
+    '<span>Date</span><b>' + dLabel(t.date) + '</b><span>Card</span><b>' + esc(accName(t.acc)) + '</b>' + (t.org ? '<span>On statement</span><b style="overflow-wrap:anywhere">' + esc(t.org) + '</b>' : '') +
+    (t.bal !== null ? '<span>Balance after</span><b>' + money(t.bal) + '</b>' : '') + (t.note ? '<span>Note</span><b>' + esc(t.note) + '</b>' : '') +
+    '<span>Category</span><select class="sel" onchange="askCat(' + i + ',this.value)">' + cats.map(c => '<option value="' + esc(c) + '"' + (c === t.ecat ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '<option value="__new">+ New category</option></select>' +
+    (t.exp && t.dir === 'out' ? '<span>One-time</span><b><button class="tg' + (t.one ? ' on' : '') + '" role="switch" aria-checked="' + !!t.one + '" aria-label="One-time" onclick="setOneTime(' + i + ')"></button></b>' : '') + '</div><div id="ask"></div>' +
+    '<div class="acts"><a class="btn sm" style="text-decoration:none" href="https://docs.google.com/spreadsheets/d/' + D.sheetId + '/edit#gid=' + t.gid + '&range=A' + t.row + ':N' + t.row + '" target="_blank" rel="noopener">Open in the sheet</a></div>';
+  $('pop').style.display = 'flex';
+}
+let newCat = '';
+function askCat(i, v) {
+  if (v === '__new') { v = (prompt('Name of the new category') || '').replace(/[|@]/g, ' ').trim(); if (!v) { showTx(i); return; } }
+  newCat = v; const t = D.tx[i], n = (D.byPk[t.pk] || []).length;
+  if (n <= 1) { $('ask').innerHTML = askBtns(i, 1); return; }
+  $('ask').innerHTML = askBtns(i, n);
+}
+const askBtns = (i, n) => '<div class="bdx"><div class="bdh">Change to ' + esc(cName(newCat)) + '</div><div class="acts" style="margin-top:4px">' +
+  '<button class="btn sm pri" onclick="saveCat(' + i + ',\'Existing + future\')">' + (n > 1 ? 'All ' + n + ' and new ones' : 'This and new ones') + '</button>' + (n > 1 ? '<button class="btn sm" onclick="saveCat(' + i + ',\'All existing matching\')">All ' + n + ' so far</button>' : '') + '<button class="btn sm" onclick="saveCat(' + i + ',\'This transaction\')">Only this one</button></div></div>';
+function saveCat(i, scope) {
+  const t = D.tx[i], same = D.byPk[t.pk] || [];
+  const c = {field: 'Category', scope: scope, match: t.pk, acct: '', date: t.date, desc: t.desc, amt: t.amt, value: newCat, was: t.ecat, upTo: scope === 'All existing matching' ? same.map(x => x.date).sort().pop() : '', key: t.key};
+  closePop(); D.changes.push(Object.assign({on: D.today}, c)); payOpen = -1; analyze(); render(); toast('Saved'); save('saveChange', c);
+}
+function setOneTime(i) {
+  const t = D.tx[i], c = {field: 'One-time', scope: 'This transaction', match: t.pk, acct: t.acc, date: t.date, desc: t.desc, amt: t.amt, value: t.one ? 'Routine' : 'One-time', was: t.one ? 'One-time' : 'Routine', upTo: '', key: t.key};
+  D.changes.push(Object.assign({on: D.today}, c)); analyze(); render(); showTx(i); save('saveChange', c);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); if (dropOn) { dropOn = false; $('drop').style.display = 'none'; } } });
+document.addEventListener('click', e => { if (dropOn && !e.target.closest('#dropw')) { dropOn = false; $('drop').style.display = 'none'; } });
+if (location.hash === '#search') showPage('p2');
+if (location.hash === '#payments') showPage('p3');
+load();
