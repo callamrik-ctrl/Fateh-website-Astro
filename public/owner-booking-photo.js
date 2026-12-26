@@ -73,7 +73,7 @@
 
   // ---------- Words -> clean message lines ----------
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
-  var CLOCK = /^\(?\d{1,2}[:.]\d{2}\s?([ap]\.?m\.?)?$/i, AMPM = /^[ap]\.?m\.?$/i;
+  var CLOCK = /^\(?\d{1,2}[:.]\d{1,2}\s?([ap]\.?m\.?)?$/i, AMPM = /^[ap]\.?m\.?$/i;
 
   /** One screenshot -> { head: "chat title", chips: [...], groups: [{ mine, lines: [{ text, words }] }] } */
   function clean(page) {
@@ -107,7 +107,7 @@
       // Small clock at the end of a bubble (2:27 PM) is not part of the message
       var n = ws.length, hadClock = false;
       for (var k = 0; k < n; k++) {       // a small clock with only marks read after it: cut from there
-        if (/^\W?\d{1,2}[:.]\d{2}(\s?[ap]m)?\W?$/i.test(ws[k].t) && (ws[k].y1 - ws[k].y0) < hh * 0.85 && ws[k].x0 > W * 0.25 &&
+        if ((/^\W?\d{1,2}[:.]\d{1,2}(\s?[ap]m)?\W?$/i.test(ws[k].t) || /^\d{3,4}$/.test(ws[k].t) && ws[k + 1] && AMPM.test(ws[k + 1].t)) && (ws[k].y1 - ws[k].y0) < hh * 0.85 && ws[k].x0 > W * 0.25 &&
             ws.slice(k + 1).every(function (w) { return AMPM.test(w.t) || w.t.length <= 3 || w.c < 40; })) { ws = ws.slice(0, k); n = ws.length; hadClock = true; break; }
       }
       if (hadClock && ws.every(function (w) { return w.t.length < 2 || w.c < 40; })) return;
