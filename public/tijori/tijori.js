@@ -21,6 +21,9 @@ const byNew = (a, b) => byOld(b, a);
 let FAM = 'Family Support';                              // shown under your own name for it: setting "Name of Family Support"
 const CATS = ['Mortgage & Rent', 'Insurance', 'Utility', 'Phone', 'Grocery', 'Food', 'Gas', FAM, 'Storage', 'Subscription', 'Bank', 'WSIB', 'Business', 'Uncategorized'];
 const DEF_FIXED = ['Mortgage & Rent', 'Insurance', 'Utility', 'Phone', FAM, 'Storage', 'Subscription', 'Bank', 'WSIB'];
+const ONE = 'One-time';                                  // its own category, never counted
+const NEW_FROM = '2026-12-01';                           // from this day a new name in a Fixed category waits in One-time until you check it
+const WINS = ['alerts', 'chart', 'cats', 'trend', 'stm'];
 const DEF_HIDDEN = ['Business', 'Uncategorized'];        // not counted until you press the eye
 const DEF_OPEN = ['chart', 'cats'];                      // windows that are open the first time
 const NO_RECUR = ['Food', 'Grocery', 'Gas'];             // everyday spending, never a monthly bill
@@ -44,10 +47,12 @@ const sum = (l, f) => l.reduce((x, t) => x + f(t), 0);
 
 // ---------- What you set (saved in the "Dashboard settings" tab) ----------
 function readSettings() {
-  const s = {hidden: null, avgN: 3, routine: {}, ctype: {}, own: {}, open: null};
+  const s = {hidden: null, avgN: 3, routine: {}, ctype: {}, own: {}, open: null, order: [], off: []};
   (D.settings || []).forEach(r => {
     if (r.name === 'Hidden categories') s.hidden = r.value ? String(r.value).split('|').filter(String) : [];
     else if (r.name === 'Open windows') s.open = String(r.value).split('|').filter(String);
+    else if (r.name === 'Window order') s.order = String(r.value).split('|').filter(String);
+    else if (r.name === 'Hidden windows') s.off = String(r.value).split('|').filter(String);
     else if (r.name === 'Average months') s.avgN = [3, 6, 12].indexOf(+r.value) >= 0 ? +r.value : 3;
     else if (r.name === 'Routine payee') s.routine[r.value] = true;
     else if (r.name.indexOf('Category type: ') === 0) s.ctype[r.name.slice(15)] = r.value;
@@ -62,7 +67,7 @@ function readSettings() {
   CAT_MAP['family support'] = FAM = fam;
   D.set = s;
 }
-const isOn = c => D.set.hidden.indexOf(c) < 0;
+const isOn = c => c !== ONE && D.set.hidden.indexOf(c) < 0;
 const catType = c => D.set.ctype[c] || (DEF_FIXED.indexOf(c) >= 0 ? 'Fixed' : 'Variable');
 // Your own Expected number for a category in month m (null = worked out by itself)
 function ownExpected(c, m) {
@@ -87,7 +92,7 @@ function autoCat(t) {
 }
 
 function prep() {
-  D.reviews = D.reviews || {}; D.info = D.info || {}; D.cover = D.cover || {}; D.changes = D.changes || []; D.recurring = D.recurring || []; D.added = D.added || [];
+  D.reviews = D.reviews || {}; D.info = D.info || {}; D.cover = D.cover || {}; D.changes = D.changes || []; D.recurring = D.recurring || []; D.added = D.added || []; D.notes = D.notes && !Array.isArray(D.notes) ? D.notes : {};
   readSettings();
   const seen = {};
   D.tx = D.tx.map((r, i) => {
@@ -117,7 +122,7 @@ function prep() {
 function analyze() {
   const tx = D.tx;
   D.byKey = {}; D.byPk = {};
-  tx.forEach(t => { D.byKey[t.key] = t; (D.byPk[t.pk] = D.byPk[t.pk] || []).push(t); t.paired = null; t.series = null; t.plan = null; t.manual = null; t.otManual = ''; });
+  tx.forEach(t => { D.byKey[t.key] = t; (D.byPk[t.pk] = D.byPk[t.pk] || []).push(t); t.paired = null; t.series = null; t.plan = null; t.manual = null; t.otManual = ''; t.everyM = false; t.name = t.desc; });
 
   // 1. Automatic category
   tx.forEach(t => { t.acat = autoCat(t); });
@@ -133,11 +138,19 @@ function analyze() {
   // 3. Your changes, oldest first, so the newest one wins
   tx.forEach(t => { t.ecat = t.acat; });
   D.changes.forEach(c => {
-    const apply = t => { if (c.field === 'One-time') { t.otManual = c.value === 'Auto' ? '' : c.value; } else { t.ecat = c.value; t.manual = c; } };
-    if (c.scope === 'This transaction' || c.field === 'One-time') { const t = D.byKey[c.key]; if (t) apply(t); return; }
+    const sameAmt = t => Math.abs(t.amt - c.amt) < 0.005;
+    if (c.field === 'Name') { (D.byPk[c.match] || []).forEach(t => { if (t.acc === c.acct && sameAmt(t)) t.name = c.value; }); return; }   // your own name for this name + amount on this card
+    if (c.field === ONE) {                                       // one payment only; "Every month" also covers the same name + amount from now on
+      const t = D.byKey[c.key]; if (t) t.otManual = c.value === 'Auto' ? '' : c.value === ONE ? ONE : 'Routine';
+      if (c.value === 'Every month') (D.byPk[c.match] || []).forEach(x => { if (sameAmt(x)) x.everyM = true; });
+      return;
+    }
+    const apply = t => { t.ecat = c.value; t.manual = c; };
+    if (c.scope === 'This transaction') { const t = D.byKey[c.key]; if (t) apply(t); return; }
     (D.byPk[c.match] || []).forEach(t => {
+      if (c.scope === 'Same name + amount' && !sameAmt(t)) return;
       if (c.acct && c.acct !== t.acc) return;
-      if (c.scope !== 'Existing + future' && c.upTo && t.date > c.upTo) return;
+      if (c.scope === 'All existing matching' && c.upTo && t.date > c.upTo) return;
       apply(t);
     });
   });
@@ -147,13 +160,18 @@ function analyze() {
     t.val = t.exp ? (t.dir === 'out' ? t.amt : -t.amt) : 0;
   });
   D.catList = CATS.slice();
-  const addCat = c => { if (c && c !== 'Transfer' && c !== 'Income' && D.catList.indexOf(c) < 0) D.catList.splice(D.catList.length - 1, 0, c); };
+  const addCat = c => { if (c && c !== 'Transfer' && c !== 'Income' && c !== ONE && D.catList.indexOf(c) < 0) D.catList.splice(D.catList.length - 1, 0, c); };
   tx.forEach(t => { if (t.exp) addCat(t.ecat); });
   D.added.forEach(p => { if (p.status !== 'Removed') addCat(p.cat); });
 
   detectRecurring();
   matchAdded();
   markOneTime();
+  tx.forEach(t => {                                              // One-time payments leave their category (big ones the system finds in a hidden category stay there)
+    t.ocat = t.ecat; t.big = false;
+    if (t.one && t.otManual !== ONE && !isOn(t.ecat)) { t.one = false; t.big = true; }
+    if (t.one) t.ecat = ONE;
+  });
   months();
   D.alerts = buildAlerts();
 }
@@ -187,7 +205,7 @@ function months() {
     if (!t.exp || !D.agg[t.m]) return;
     const c = D.agg[t.m][t.ecat] = D.agg[t.m][t.ecat] || {all: 0, loose: 0};
     c.all += t.val;
-    if (!t.one && !t.series && !t.plan) c.loose += t.val;          // everyday spending: not a monthly bill, not one-time
+    if (!t.one && !t.big && !t.series && !t.plan) c.loose += t.val;          // everyday spending: not a monthly bill, not one-time
   });
   D.complete = D.months.filter(m => D.mstat[m].st === 'complete' && m < cur);
 }
@@ -200,6 +218,7 @@ const avgMonths = m => D.complete.filter(x => x < m).slice(-D.set.avgN);
 // Dates a monthly bill is due in month m (worked out from its earlier payments)
 function dueIn(s, m) {
   const start = m + '-01', end = lastDay(m);
+  if (s.off && start > s.off) return [];                          // you hid its latest payment
   if (s.status === 'Paused' && m >= D.today.slice(0, 7)) return [];
   const before = s.list.filter(t => t.date < start);
   if (!before.length) return [];
@@ -215,25 +234,27 @@ function dueIn(s, m) {
 const lastBefore = (s, m) => s.list.filter(t => t.m < m).pop();
 
 // Expected for month m, from earlier months only.
-// Fixed category    = its monthly bills at their last real amount + what else it had last month
+// Fixed category    = every payment of last month that isn't hidden + bills that come less often and are due now
 // Variable category = its monthly bills + the average of the last complete months
 // Your own number (double-click) wins over both.
 function expected(m) {
   const ms = avgMonths(m), pm = prevMonth(m), cats = {};
   const get = c => cats[c] = cats[c] || {lines: [], bills: 0, usual: 0, usualMonths: []};
+  const add = (c, l) => { const x = get(c); x.lines.push(l); if (!l.off) x.bills += l.amt; };
   D.series.forEach(s => {
-    const ds = dueIn(s, m); if (!ds.length) return;
-    const amt = lastBefore(s, m).amt, x = get(s.cat);
-    ds.forEach(d => { x.lines.push({name: s.payee, date: d, acc: s.acc, amt: amt, s: s}); x.bills += amt; });
+    const ds = dueIn(s, m), fixed = catType(s.cat) === 'Fixed', last = lastBefore(s, m), had = fixed ? s.list.filter(t => t.m === pm) : [];
+    had.forEach((t, i) => { const out = !ds.length || (s.period > 20 && had.length - i > ds.length); add(s.cat, {name: t.name, date: t.date, acc: t.acc, amt: t.amt, t: t, off: out ? (s.status === 'Active' ? 'not due' : 'stopped') : ''}); });
+    // Due now but not paid last month: only bills that come less often, or when last month's entries aren't all here yet
+    if (fixed && (had.length || (s.period < 40 && s.dataEnd >= lastDay(pm)))) return;
+    ds.forEach(d => add(s.cat, {name: s.payee, date: d, acc: s.acc, amt: last.amt, t: last, due: true}));
   });
   D.added.forEach(p => {
     if (p.series) return;
-    addedDue(p, m).forEach(d => { const x = get(p.cat); x.lines.push({name: p.name, date: d, acc: p.acc, amt: p.amt, p: p}); x.bills += p.amt; });
+    addedDue(p, m).forEach(d => add(p.cat, {name: p.name, date: d, acc: p.acc, amt: p.amt, p: p, due: true}));
   });
   D.catList.forEach(c => {
     if (catType(c) === 'Fixed') {
-      const l = D.tx.filter(t => t.m === pm && t.exp && t.ecat === c && !t.one && !t.series && !t.plan), v = sum(l, t => t.val);
-      if (v >= 0.5) { const x = get(c); x.usual = v; x.last = l; }
+      D.tx.forEach(t => { if (t.m === pm && t.exp && t.ocat === c && !t.series && !t.plan) add(c, {name: t.name, date: t.date, acc: t.acc, amt: t.val, t: t, off: t.one ? 'hidden' : ''}); });
     } else {
       const per = ms.map(k => ({m: k, v: D.agg[k][c] ? D.agg[k][c].loose : 0})), v = ms.length ? sum(per, p => p.v) / ms.length : 0;
       if (v >= 0.5) { const x = get(c); x.usual = v; x.usualMonths = per; }
@@ -242,7 +263,7 @@ function expected(m) {
   });
   const r = {cats: cats, Fixed: 0, Variable: 0, value: 0};
   Object.keys(cats).forEach(c => {
-    const x = cats[c]; x.auto = x.bills + x.usual; x.total = x.own !== undefined ? x.own : x.auto;
+    const x = cats[c]; x.auto = Math.max(x.bills + x.usual, 0); x.total = x.own !== undefined ? x.own : x.auto;
     if (isOn(c)) { r[catType(c)] += x.total; r.value += x.total; }
   });
   return r;
@@ -252,7 +273,7 @@ function expected(m) {
 function detectRecurring() {
   const g = {};
   D.tx.forEach(t => {
-    if (!t.exp || t.dir !== 'out' || NO_RECUR.indexOf(t.ecat) >= 0) return;
+    if (!t.exp || t.dir !== 'out' || t.otManual === ONE || NO_RECUR.indexOf(t.ecat) >= 0) return;
     (g[t.pk] = g[t.pk] || []).push(t);
   });
   const manual = {};
@@ -273,31 +294,38 @@ function detectRecurring() {
       });
       groups = groups.map(gr => gr.sort(byOld));
     }
-    groups.forEach(L => {
-      const f = classify(L);
-      if (!f) return;
-      const last = L[L.length - 1];
-      const amt = median(L.slice(-3).map(t => t.amt));
-      const id = pk + (multi ? '|' + Math.round(amt) : '');
-      const s = {id: id, pk: pk, payee: last.desc, cat: last.ecat, acc: last.acc, amt: last.amt, f: f, freq: f.n, period: f.d, grace: f.g, last: last.date, list: L};
-      s.next = nextDate(s.last, f, L);
-      // Missed payments are counted only up to the date the account's entries reach
-      const end = (D.cover[s.acc] || {}).to || last.date;
-      let miss = 0, d = s.next;
-      while (addDays(d, f.g) <= end && miss < 12) { miss++; d = nextDate(d, f, L); }
-      s.dataEnd = end;
-      if (daysBetween(s.last, D.today) > 400) return;           // very old patterns are left out
-      const mr = manual[id] || null;
-      s.status = miss >= 2 ? 'Stopped' : 'Active'; s.cancel = '';
-      if (mr && mr.status === 'Paused') s.status = 'Paused';
-      if (mr && mr.status === 'Cancelled') { s.status = 'Cancelled'; s.cancel = mr.cancel || mr.on; }
-      if (mr && mr.status === 'Active' && s.status === 'Stopped') s.status = 'Active';
-      s.after = s.status === 'Cancelled' ? L.filter(t => t.date > s.cancel) : [];
-      L.forEach(t => { t.series = s; });
-      s.missed = s.status === 'Active' && addDays(s.next, 3) <= end;
-      s.n = D.series.length; D.series.push(s);
-    });
+    groups.forEach(L => { const f = classify(L); if (f) addSeries(pk, L, f, multi, manual); });
   });
+  // "Every month" chosen by you: a bill from its first payment
+  const own = {};
+  D.tx.forEach(t => { if (t.everyM && !t.series && t.exp && t.dir === 'out' && t.otManual !== ONE && NO_RECUR.indexOf(t.ecat) < 0) (own[t.pk + '|' + t.amt.toFixed(2)] = own[t.pk + '|' + t.amt.toFixed(2)] || []).push(t); });
+  Object.keys(own).forEach(k => { const L = own[k].sort(byOld); addSeries(L[0].pk, L, FREQ[2], true, manual); });
+  // A payment you hid: if it was the bill's latest one, the bill isn't expected any more
+  D.tx.forEach(t => {
+    if (t.otManual !== ONE) return;
+    const s = D.series.find(x => x.pk === t.pk && t.date > x.last && (!x.multi || Math.abs(x.amt - t.amt) <= x.amt * 0.08 + 0.01) && !x.list.some(y => y.m === t.m));
+    if (s) { s.off = t.date; s.missed = false; }
+  });
+}
+function addSeries(pk, L, f, multi, manual) {
+  const last = L[L.length - 1], id = pk + (multi ? '|' + Math.round(median(L.slice(-3).map(t => t.amt))) : '');
+  const s = {id: id, pk: pk, multi: multi, payee: last.name, cat: last.ecat, acc: last.acc, amt: last.amt, f: f, freq: f.n, period: f.d, grace: f.g, last: last.date, list: L};
+  s.next = nextDate(s.last, f, L);
+  // Missed payments are counted only up to the date the account's entries reach
+  const end = (D.cover[s.acc] || {}).to || last.date;
+  let miss = 0, d = s.next;
+  while (addDays(d, f.g) <= end && miss < 12) { miss++; d = nextDate(d, f, L); }
+  s.dataEnd = end;
+  if (daysBetween(s.last, D.today) > 400) return;           // very old patterns are left out
+  const mr = manual[id] || null;
+  s.status = miss >= 2 ? 'Stopped' : 'Active'; s.cancel = '';
+  if (mr && mr.status === 'Paused') s.status = 'Paused';
+  if (mr && mr.status === 'Cancelled') { s.status = 'Cancelled'; s.cancel = mr.cancel || mr.on; }
+  if (mr && mr.status === 'Active' && s.status === 'Stopped') s.status = 'Active';
+  s.after = s.status === 'Cancelled' ? L.filter(t => t.date > s.cancel) : [];
+  L.forEach(t => { t.series = s; });
+  s.missed = s.status === 'Active' && addDays(s.next, 3) <= end;
+  s.n = D.series.length; D.series.push(s);
 }
 function nextDate(d, f, L) {
   if (f.n === 'Monthly') return addMonthsDay(d, 1, Math.round(median(L.slice(-3).map(t => +t.date.slice(8)))));
@@ -363,7 +391,16 @@ function markOneTime() {
       if (t.amt >= 150 && others === 0) t.oneAuto = true;
       if (t.amt >= 1000 && ['Mortgage & Rent', 'Insurance', FAM].indexOf(t.ecat) < 0) t.oneAuto = true;
     }
-    t.one = t.exp && (t.otManual === 'One-time' || (t.otManual !== 'Routine' && t.oneAuto));
+    t.isNew = false;
+    t.one = t.exp && (t.otManual === ONE || (t.otManual !== 'Routine' && !t.everyM && t.oneAuto));
+  });
+  // A name never counted before, in a Fixed category: it waits in One-time until you say "Every month"
+  const known = {};
+  D.tx.slice().sort(byOld).forEach(t => {
+    if (!t.exp || t.dir !== 'out') return;
+    const from = (D.cover[t.acc] || {}).from;
+    if (!known[t.pk] && t.date >= NEW_FROM && catType(t.ecat) === 'Fixed' && !t.otManual && !t.everyM && !t.series && !t.plan && !t.manual && !D.set.routine[t.pk] && !(from && daysBetween(from, t.date) < 30)) { t.one = true; t.isNew = true; }
+    if (!t.one) known[t.pk] = true;
   });
 }
 
@@ -380,14 +417,15 @@ function buildAlerts() {
   });
   Object.keys(fresh).forEach(pk => {
     const l = fresh[pk].sort(byOld), v = sum(l, t => t.amt);
-    if (v >= 25) A.push({key: 'al|new|' + pk, o: 2, tone: 'blue', tag: 'New place', t: l[0].desc, sub: dShort(l[0].date) + ' · ' + accName(l[0].acc), amt: v, pk: pk, tx: l[0].i});
+    const nw = l.filter(t => t.isNew).pop();
+    if (v >= 25 || nw) A.push({key: 'al|new|' + pk, o: 2, tone: 'blue', tag: nw ? 'New' : 'New place', nw: nw ? nw.i : -1, t: l[0].name, sub: dShort(l[0].date) + ' · ' + accName(l[0].acc), amt: v, pk: pk, tx: l[0].i});
   });
   const pa = {};
-  D.tx.forEach(t => { if (t.exp && t.dir === 'out' && t.date >= addDays(today, -90) && t.amt >= (NO_RECUR.indexOf(t.ecat) >= 0 ? 30 : 10)) { const k = t.acc + '|' + t.pk + '|' + t.amt.toFixed(2); (pa[k] = pa[k] || []).push(t); } });
+  D.tx.forEach(t => { if (t.exp && t.dir === 'out' && t.date >= addDays(today, -90) && t.amt >= (NO_RECUR.indexOf(t.ocat) >= 0 ? 30 : 10)) { const k = t.acc + '|' + t.pk + '|' + t.amt.toFixed(2); (pa[k] = pa[k] || []).push(t); } });
   Object.keys(pa).forEach(k => {
     const l = pa[k].sort(byOld);
     for (let i = 1; i < l.length; i++) if (daysBetween(l[i - 1].date, l[i].date) <= 3) {
-      A.push({key: 'al|dup|' + l[i - 1].key + '|' + l[i].key, o: 0, tone: 'red', tag: 'Charged twice?', t: l[i].desc, sub: dShort(l[i - 1].date) + ' and ' + dShort(l[i].date) + ' · ' + accName(l[i].acc), amt: l[i].amt, tx: l[i].i});
+      A.push({key: 'al|dup|' + l[i - 1].key + '|' + l[i].key, o: 0, tone: 'red', tag: 'Charged twice?', t: l[i].name, sub: dShort(l[i - 1].date) + ' and ' + dShort(l[i].date) + ' · ' + accName(l[i].acc), amt: l[i].amt, tx: l[i].i});
       i++;
     }
   });
@@ -403,11 +441,11 @@ function buildAlerts() {
     const base = (t.series ? t.series.list : (D.byPk[t.pk] || [])).filter(x => x.dir === 'out' && x.date < t.date).sort(byOld).slice(-6);
     if (base.length < 2) return;
     const av = sum(base, y => y.amt) / base.length;
-    if (t.amt > av * 1.2 && t.amt - av >= 5) A.push({key: 'al|more|' + t.key, o: 1, tone: 'amber', tag: 'More than usual', t: t.desc, sub: dShort(t.date) + ' · usually ' + money0(av), amt: t.amt, tx: t.i});
+    if (t.amt > av * 1.2 && t.amt - av >= 5) A.push({key: 'al|more|' + t.key, o: 1, tone: 'amber', tag: 'More than usual', t: t.name, sub: dShort(t.date) + ' · usually ' + money0(av), amt: t.amt, tx: t.i});
   });
   D.inactiveAcc.forEach(a => {
     const l = D.tx.filter(t => t.acc === a && daysBetween(t.date, today) <= 60).sort(byOld);
-    if (l.length) { const x = l[l.length - 1]; A.push({key: 'al|inactive|' + a + '|' + x.date, o: 3, tone: 'purple', tag: 'Old account was used', t: accName(a), sub: dShort(x.date) + ' · ' + x.desc, amt: x.amt, tx: x.i}); }
+    if (l.length) { const x = l[l.length - 1]; A.push({key: 'al|inactive|' + a + '|' + x.date, o: 3, tone: 'purple', tag: 'Old account was used', t: accName(a), sub: dShort(x.date) + ' · ' + x.name, amt: x.amt, tx: x.i}); }
   });
   return A.sort((a, b) => a.o - b.o);
 }
@@ -415,7 +453,7 @@ function buildAlerts() {
 // ---------- Every payment of month m: paid ones + bills still to come ----------
 function payments(m) {
   const out = [];
-  D.tx.forEach(t => { if (t.exp && t.m === m) out.push({name: t.desc, org: t.org, date: t.date, acc: t.acc, cat: t.ecat, amt: t.val, st: 'Paid', t: t, s: t.series, p: t.plan && t.plan.p}); });
+  D.tx.forEach(t => { if (t.exp && t.m === m) out.push({name: t.name, org: t.org, date: t.date, acc: t.acc, cat: t.ecat, amt: t.val, st: 'Paid', t: t, s: t.series, p: t.plan && t.plan.p}); });
   const stFor = (d, a) => d > D.today ? 'Coming' : ((D.cover[a] || {}).to || '') < addDays(d, 3) ? 'Not added yet' : 'Not paid';
   D.series.forEach(s => {
     const ds = dueIn(s, m), paid = s.list.filter(t => t.m === m).length;
@@ -431,7 +469,7 @@ function payments(m) {
 
 let page = 'p1', cell = null, boxOpen = null, barOpen = '', allRows = {}, payOpen = -1, stFilter = 'Active', accOpen = '', byType = false, dropOn = false, editing = null;
 const F = {type: 'Fixed', cat: '', acc: '', view: 'date'};
-const ICON = {'Mortgage & Rent': '🏠', Insurance: '🛡️', Utility: '💡', Phone: '📱', Grocery: '🛒', Food: '🍽️', Gas: '⛽', Storage: '📦', Subscription: '🔁', Bank: '🏦', WSIB: '🦺', Business: '💼', Uncategorized: '❔', 'Legal Expense': '⚖️'};
+const ICON = {[ONE]: '☝️', 'Mortgage & Rent': '🏠', Insurance: '🛡️', Utility: '💡', Phone: '📱', Grocery: '🛒', Food: '🍽️', Gas: '⛽', Storage: '📦', Subscription: '🔁', Bank: '🏦', WSIB: '🦺', Business: '💼', Uncategorized: '❔', 'Legal Expense': '⚖️'};
 const NAME = {'Mortgage & Rent': 'Rent', Bank: 'Bank fees', Uncategorized: 'No category yet', Transfer: 'Between my accounts', Income: 'Income'};
 const cName = c => NAME[c] || c, cIcon = c => ICON[c] || (c === FAM ? '👨‍👧' : '🏷️');
 const EYE = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -445,29 +483,46 @@ async function api(a, body) {
   let j;
   try {
     const r = await fetch('/tijori/api.php?a=' + a, body === undefined ? {credentials: 'same-origin'} :
-      {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-Tijori': '1'}, body: JSON.stringify(body)});
+      {method: 'POST', keepalive: true, credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-Tijori': '1'}, body: JSON.stringify(body)});
     j = await r.json();
   } catch (e) { throw new Error('No connection. Try again.'); }
   if (j.login) showLogin();
   if (!j.ok) throw new Error(j.error || 'Something went wrong');
   return j;
 }
-// Saves go one after the other, in the order you made them.
-let saving = Promise.resolve();
-function save(fn, ...args) {
-  saving = saving.then(() => api('save', {fn: fn, args: args})).catch(e => toast('Not saved. Press refresh and try again. (' + e.message + ')', true));
+// Saves go one after the other, in the order you made them. "Saved" shows only after the sheet has it.
+let saving = Promise.resolve(), waiting = 0, nSaves = 0, lastLoad = 0;
+function save(fn, args, msg) {
+  waiting++; nSaves++;
+  const go = () => api('save', {fn: fn, args: args});
+  saving = saving.then(() => go().catch(e => /No connection/.test(e.message) ? new Promise(r => setTimeout(r, 1500)).then(go) : Promise.reject(e)))
+    .then(() => { waiting--; if (msg !== null) toast(msg || 'Saved'); }, e => { waiting--; toast('Not saved: ' + e.message, true); if (D && !waiting) setTimeout(() => load(true), 1500); });
+  return saving;
+}
+const setting = (name, value, msg) => save('saveSetting', [name, value, 'set'], msg);
+// One click does one thing, two quick clicks (or taps) another
+let tapT = 0, tapId = '';
+function tap(id, one, two) {
+  if (tapT && tapId === id) { clearTimeout(tapT); tapT = 0; two(); return; }
+  clearTimeout(tapT); tapId = id; tapT = setTimeout(() => { tapT = 0; one(); }, 260);
 }
 let toastT = 0;
 function toast(s, bad) { const t = $('toast'); t.textContent = s; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, bad ? 7000 : 2500); }
 
-async function load() {
+async function load(quiet) {
   $('rf').classList.add('spin');
-  try { await saving; const j = await api('data'); showApp(); start(j.data); }
-  catch (e) {
-    if ($('login').hidden) { if (D) toast('Could not read the sheet: ' + e.message, true); else $('p1').innerHTML = '<div class="load">' + esc(e.message) + '</div>'; }
+  try {
+    let j, n;
+    do { await saving; n = nSaves; j = await api('data'); } while (n !== nSaves);     // a change made while reading: read again
+    if (!(quiet && busy())) { showApp(); start(j.data); lastLoad = Date.now(); }
+  } catch (e) {
+    if ($('login').hidden && !quiet) { if (D) toast('Could not read the sheet: ' + e.message, true); else $('p1').innerHTML = '<div class="load">' + esc(e.message) + '</div>'; }
   }
   $('rf').classList.remove('spin');
 }
+// Coming back to the page: read the sheet again by itself, never while you are typing
+const busy = () => !D || waiting || editing || drag || $('pop').style.display === 'flex' || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+function comeBack() { if (!document.hidden && $('login').hidden && Date.now() - lastLoad > 15000 && !busy()) { lastLoad = Date.now(); load(true); } }
 
 // ---------- Login: a code by SMS ----------
 function showApp() { $('login').hidden = true; $('app').hidden = false; }
@@ -513,20 +568,63 @@ function render() {
 }
 const redraw = () => render();
 
-// ---------- Windows that open and close (remembered in the sheet) ----------
-let saveT = 0;
+// ---------- Windows: open and close, on / off, hold and drag up or down (all remembered in the sheet) ----------
 const isOpen = id => D.set.open.indexOf(id) >= 0;
+const WNAME = {alerts: '🔔 Things to check', chart: '📊 Expected and spent', cats: '🗂️ Categories', trend: '📅 Spending each month', stm: '💳 Statement dates'};
 function toggleWin(id) {
+  if (dragged) return;
   const o = D.set.open, i = o.indexOf(id);
   if (i >= 0) o.splice(i, 1); else o.push(id);
-  render();
-  clearTimeout(saveT); saveT = setTimeout(() => save('saveSetting', 'Open windows', D.set.open.join('|'), 'set'), 900);
+  render(); setting('Open windows', o.join('|'), null);
+}
+function showWin(id, on) {
+  D.set.off = D.set.off.filter(x => x !== id); if (!on) D.set.off.push(id);
+  render(); setting('Hidden windows', D.set.off.join('|'), on ? 'Shown again' : 'Moved to Hidden windows');
 }
 function win(id, icon, bg, title, side, body) {
-  const o = isOpen(id);
-  return '<section class="win' + (o ? ' open' : '') + '"><button class="wh" aria-expanded="' + o + '" onclick="toggleWin(\'' + id + '\')"><span class="wi" style="background:' + bg + '">' + icon + '</span><b>' + title + '</b><span class="ws">' + side + '</span><span class="chev">▼</span></button>' +
-    (o ? '<div class="wb">' + body() + '</div>' : '') + '</section>';
+  const o = isOpen(id), mv = WNAME[id];
+  return '<section class="win' + (o ? ' open' : '') + '"' + (mv ? ' data-w="' + id + '"' : '') + '><div class="wh"' + (mv ? ' onpointerdown="dragStart(event,\'' + id + '\')"' : '') + '><button class="wt" aria-expanded="' + o + '" onclick="toggleWin(\'' + id + '\')">' + (mv ? '<span class="dots" aria-hidden="true">⋮</span>' : '') + '<span class="wi" style="background:' + bg + '">' + icon + '</span><b>' + title + '</b><span class="ws">' + side + '</span><span class="chev">▼</span></button>' +
+    (mv ? '<button class="tg on xs" role="switch" aria-checked="true" title="Hide this window" aria-label="Hide ' + title + '" onclick="showWin(\'' + id + '\',false)"></button>' : '') + '</div>' + (o ? '<div class="wb">' + body() + '</div>' : '') + '</section>';
 }
+const winOrder = () => WINS.map((w, i) => [D.set.order.indexOf(w) < 0 ? 100 + i : D.set.order.indexOf(w), w]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+let drag = null, dragged = false;
+function dragStart(e, id) {
+  if (e.button || e.target.closest('.tg')) return;
+  drag = {id: id, y: e.clientY, x: e.clientX, on: false, mouse: e.pointerType === 'mouse', pid: e.pointerId, t: setTimeout(dragOn, 350)};
+}
+function dragOn() {
+  if (!drag || drag.on) return;
+  clearTimeout(drag.t); drag.on = true;
+  document.body.classList.add('moving');
+  const el = document.querySelector('[data-w="' + drag.id + '"]'); el.classList.add('held');
+  const r = el.getBoundingClientRect(); drag.dy = drag.y - (r.top + r.height / 2);        // the windows close while you move them, so the place under the finger shifts
+  if (window.getSelection) getSelection().removeAllRanges();
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag.on) {
+    const d = Math.abs(e.clientY - drag.y) + Math.abs(e.clientX - drag.x);
+    if (d > 8) { if (drag.mouse) dragOn(); else { clearTimeout(drag.t); drag = null; } }
+    return;
+  }
+  const el = document.querySelector('[data-w="' + drag.id + '"]'), y = e.clientY - drag.dy, all = Array.prototype.slice.call(document.querySelectorAll('[data-w]'));
+  const i = all.indexOf(el), mid = x => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; };
+  if (i > 0 && y < mid(all[i - 1])) all[i - 1].before(el);
+  else if (i < all.length - 1 && y > mid(all[i + 1])) all[i + 1].after(el);
+}
+function dragEnd(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  clearTimeout(drag.t); const on = drag.on; drag = null;
+  if (!on) return;
+  dragged = true; setTimeout(() => { dragged = false; }, 60);
+  document.body.classList.remove('moving');
+  const seen = Array.prototype.map.call(document.querySelectorAll('[data-w]'), x => x.dataset.w), was = winOrder(), now = [];
+  let k = 0; was.forEach(w => now.push(seen.indexOf(w) >= 0 ? seen[k++] : w));                // windows not on the page now keep their place
+  D.set.order = now; render();
+  if (now.join() !== was.join()) setting('Window order', now.join('|'));
+}
+document.addEventListener('pointermove', dragMove); document.addEventListener('pointerup', dragEnd); document.addEventListener('pointercancel', dragEnd);
+document.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, {passive: false});
 
 // ---------- Sorting: click a heading, click again to turn it around ----------
 const SORT = {}, TEXT = {name: 1, acc: 1, type: 1, st: 1, tag: 1};
@@ -542,38 +640,44 @@ function sorted(id, list, keys, def) {
   return list.map((x, i) => [f(x), i, x]).sort((a, b) => ((typeof a[0] === 'string' ? a[0].localeCompare(b[0]) : a[0] - b[0]) * (o.up ? 1 : -1)) || a[1] - b[1]).map(x => x[2]);
 }
 const sortBtn = (id, k, l) => { const o = SORT[id] || {}, on = o.k === k; return '<button class="so' + (on ? ' on' : '') + '" title="Sort" onclick="event.stopPropagation();setSort(\'' + id + '\',\'' + k + '\')">' + l + '<i>' + (on ? (o.up ? '▲' : '▼') : '⇅') + '</i></button>'; };
-const lnHead = (id, st, noDate) => '<div class="ln hd' + (st ? ' st' : '') + '"><span class="d">' + (noDate ? '' : sortBtn(id, 'date', 'Date')) + '</span><span class="nm">' + sortBtn(id, 'name', 'Name') + '</span><span class="a">' + sortBtn(id, 'acc', 'Card') + '</span>' + (st ? '<span class="sx">' + (st === 1 ? sortBtn(id, 'st', 'Status') : '') + '</span>' : '') + '<span class="m">' + sortBtn(id, 'amt', 'Amount') + '</span></div>';
-const TXK = {date: t => t.date, name: t => t.desc, acc: t => accName(t.acc), amt: t => t.val};
+const lnHead = (id, st, noDate) => '<div class="lw"><div class="ln hd' + (st ? ' st' : '') + '"><span class="d">' + (noDate ? '' : sortBtn(id, 'date', 'Date')) + '</span><span class="nm">' + sortBtn(id, 'name', 'Name') + '</span><span class="a">' + sortBtn(id, 'acc', 'Card') + '</span>' + (st ? '<span class="sx">' + (st === 1 ? sortBtn(id, 'st', 'Status') : '') + '</span>' : '') + '<span class="m">' + sortBtn(id, 'amt', 'Amount') + '</span></div><span class="eye"></span></div>';
+const TXK = {date: t => t.date, name: t => t.name, acc: t => accName(t.acc), amt: t => t.val};
 // Entries as lines, with their headings
 function txList(id, list, cap, def) { const l = sorted('line' + id, list, TXK, def); return (l.length > 1 ? lnHead('line' + id) : '') + capped(id, l, txLine, cap); }
 
 // ---------- Lines: date, name, card, amount ----------
 const nameHtml = (n, org) => esc(n) + (org && norm(org) !== norm(n) ? '<span class="og">' + esc(org) + '</span>' : '');
-const txLine = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + '</span><span class="nm">' + nameHtml(t.desc, t.org) + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.val < 0 ? ' green' : '') + '">' + money(t.val) + '</span></button>';
-const totLine = (l, v) => '<div class="ln t"><span></span><span>' + l + '</span><span></span><span class="m">' + money(v) + '</span></div>';
+const chips = t => (t.isNew ? ' <span class="chip c-blue">New</span>' : '') + (D.notes[t.key] ? ' <span class="nt" title="' + esc(D.notes[t.key]) + '">📝</span>' : '');
+// The eye next to a payment: hidden = One-time, not counted this month or next
+const eyeBtn = t => t && t.exp ? '<button class="eye" title="' + (t.one ? 'Hidden, not counted. Click to count it' : 'Hide: don\'t count it') + '" aria-label="' + (t.one ? 'Count ' : 'Hide ') + esc(t.name) + '" onclick="setWhen(' + t.i + ',' + (t.one ? '\'Every month\',1' : 'ONE') + ')">' + (t.one ? EYEOFF : EYE) + '</button>' : '<span class="eye"></span>';
+const lw = (t, h, cls) => '<div class="lw' + (cls || '') + '">' + h + eyeBtn(t) + '</div>';
+// One click opens the payment, two quick clicks on its name change the name
+function lineTap(e, i) { if (e.target.closest && e.target.closest('.nm')) tap('t' + i, () => showTx(i), () => showTx(i, true)); else showTx(i); }
+const txRow = (t, d, v, tag, cls) => '<button class="ln" onclick="lineTap(event,' + t.i + ')"><span class="d">' + d + '</span><span class="nm">' + nameHtml(t.name, t.org) + (tag || '') + chips(t) + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (cls || '') + '">' + v + '</span></button>';
+const txLine = t => lw(t, txRow(t, dShort(t.date), money(t.val), t.ecat === ONE ? ' <span class="muted small">' + esc(cName(t.ocat)) + '</span>' : '', t.val < 0 ? ' green' : ''));
+const totLine = (l, v) => '<div class="lw"><div class="ln t"><span></span><span>' + l + '</span><span></span><span class="m">' + money(v) + '</span></div><span class="eye"></span></div>';
 function capped(id, list, f, cap) {
   const all = allRows[id] || list.length <= cap + 3;
   return (all ? list : list.slice(0, cap)).map(f).join('') + (all ? '' : '<button class="more" onclick="allRows[\'' + id + '\']=1;redraw()">Show all ' + list.length + '</button>');
 }
 const txIn = (c, m) => D.tx.filter(t => t.exp && t.ecat === c && t.m === m).sort(byNew);
 const spentLines = (c, m, id) => { const l = txIn(c, m); return l.length ? txList(id, l, 10, 'date') + totLine('Total', sum(l, t => t.val)) : '<div class="empty">Nothing in ' + mName(m) + '.</div>'; };
-// Where an Expected number comes from
+// Where an Expected number comes from: every payment of last month (hidden ones in grey), bills due now, or the usual average
 function expLines(c, m, E) {
   const x = E.cats[c]; let h = '';
   if (!x) return '<div class="empty">Nothing expected.</div>';
-  const line = (d, n, a, v, cls) => '<div class="ln"><span class="d">' + d + '</span><span class="nm">' + n + '</span><span class="a">' + a + '</span><span class="m">' + money(v) + '</span></div>';
-  const usualHdr = x.lines.length && x.usualMonths.length;
-  const all = x.lines.map(l => ({date: l.date, name: l.name, acc: accName(l.acc), amt: l.amt, h: line(dShort(l.date), esc(l.name), esc(accName(l.acc)), l.amt)}))
-    .concat((x.last || []).map(t => ({date: m + t.date.slice(7), name: t.desc, acc: accName(t.acc), amt: t.val, h: line('~ ' + (+t.date.slice(8)), nameHtml(t.desc) + ' <span class="muted small">same as ' + mShort(t.m) + '</span>', esc(accName(t.acc)), t.val)})));
-  if (!SORT.exp) SORT.exp = {k: 'date', up: true};
-  const ls = sorted('exp', all, {date: r => r.date, name: r => r.name, acc: r => r.acc, amt: r => r.amt}, 'date');
-  h += (ls.length > 1 ? lnHead('exp') : '') + ls.map(r => r.h).join('');
+  const line = (d, n, a, v) => '<div class="lw"><div class="ln"><span class="d">' + d + '</span><span class="nm">' + n + '</span><span class="a">' + a + '</span><span class="m">' + money(v) + '</span></div><span class="eye"></span></div>';
+  if (!SORT.exp) SORT.exp = {k: 'date', up: false};
+  const row = l => { const tag = l.due ? ' <span class="muted small">due</span>' : l.off && l.off !== 'hidden' ? ' <span class="muted small">' + l.off + '</span>' : '';
+    return l.t ? lw(l.due ? null : l.t, txRow(Object.assign({}, l.t, {name: l.name}), dShort(l.date), money(l.amt), tag), l.off ? ' off' : '') : line(dShort(l.date), esc(l.name) + tag, esc(accName(l.acc)), l.amt); };
+  const ls = sorted('exp', x.lines, {date: r => r.date, name: r => r.name, acc: r => accName(r.acc), amt: r => r.amt}, 'date');
+  h += (ls.length > 1 ? lnHead('exp') : '') + ls.filter(l => !l.off).map(row).join('') + ls.filter(l => l.off).map(row).join('');
   if (x.usualMonths.length && x.usual) {
-    if (usualHdr) h += line('', 'Usual spending, average of ' + x.usualMonths.map(p => mShort(p.m)).join(', '), '', x.usual);
+    if (x.lines.length) h += line('', 'Usual spending, average of ' + x.usualMonths.map(p => mShort(p.m)).join(', '), '', x.usual);
     else h += x.usualMonths.map(p => line(mShort(p.m), 'Spent in ' + mName(p.m), '', p.v)).join('');
   }
-  if (x.own !== undefined) h += totLine(x.lines.length || x.last || x.usual ? 'Worked out by itself' : 'Nothing yet', x.auto) + '<div class="ln t own"><span></span><span>Your own number</span><span></span><span class="m">' + money(x.own) + '</span></div>';
-  else h += totLine(x.usualMonths.length && x.usual && !usualHdr ? 'Average of ' + x.usualMonths.length + ' months' : 'Total', x.total);
+  if (x.own !== undefined) h += totLine('System', x.auto) + '<div class="lw"><div class="ln t own"><span></span><span>Your own number</span><span></span><span class="m">' + money(x.own) + '</span></div><span class="eye"></span></div>';
+  else h += totLine(x.usualMonths.length && x.usual && !x.lines.length ? 'Average of ' + x.usualMonths.length + ' months' : 'Total', x.total);
   return h;
 }
 const bdx = (title, close, body, extra) => '<div class="bdx"><div class="bdh"><span>' + title + '</span><span>' + (extra || '') + '<button class="cl" aria-label="Close" onclick="' + close + '">×</button></span></div>' + body + '</div>';
@@ -596,13 +700,16 @@ function pageMain() {
       '<div class="prog" title="' + Math.round(p) + '% of Expected"><i class="' + (p > 100 ? 'over' : '') + '" style="width:' + Math.min(Math.max(p, 0), 100) + '%"></i></div>' + warn(m)) + '</div>';
   if (boxOpen) h += '<div style="margin-bottom:12px">' + boxPanel(m, E) + '</div>';
   const open = D.alerts.filter(a => !D.reviews[a.key]);
-  if (open.length) h += win('alerts', '🔔', '#fdf0d8', 'Things to check', open.length, () => alertsBody(open));
-  h += win('chart', '📊', '#e3eefe', 'Expected and spent', '', () => chartBody(m, E));
-  h += win('cats', '🗂️', '#efe9fd', 'Categories', '', () => catsBody(m, E));
-  const one = D.tx.filter(t => t.one && isOn(t.ecat) && t.m === m).sort(byNew);
-  h += win('one', '☝️', '#fde6e3', 'One-time expenses', one.length ? money0(sum(one, t => t.val)) : 'none', () => one.length ? txList('one', one, 10, 'amt') + totLine('Total', sum(one, t => t.val)) : '<div class="empty">None in ' + mName(m) + '.</div>');
-  h += win('trend', '📅', '#dcf5ef', 'Spending each month', '', () => trendBody(m));
-  h += win('stm', '💳', '#fdf0d8', 'Statement dates', D.activeAcc.length + ' active', stmBody);
+  const W = {
+    alerts: () => open.length ? win('alerts', '🔔', '#fdf0d8', 'Things to check', open.length, () => alertsBody(open)) : '',
+    chart: () => boxOpen && boxOpen.id !== 'exp' ? '' : win('chart', '📊', '#e3eefe', 'Expected and spent', mName(m), () => chartBody(m, E)),   // not under "Last month" or "Spent"
+    cats: () => win('cats', '🗂️', '#efe9fd', 'Categories', '', () => catsBody(m, E)),
+    trend: () => win('trend', '📅', '#dcf5ef', 'Spending each month', '', () => trendBody(m)),
+    stm: () => win('stm', '💳', '#fdf0d8', 'Statement dates', D.activeAcc.length + ' active', stmBody)
+  };
+  h += winOrder().filter(w => D.set.off.indexOf(w) < 0).map(w => W[w]()).join('');
+  const off = winOrder().filter(w => D.set.off.indexOf(w) >= 0);
+  if (off.length) h += '<div class="hw"><div class="muted small">Hidden windows</div>' + off.map(w => '<div><span>' + WNAME[w] + '</span><button class="tg xs" role="switch" aria-checked="false" aria-label="Show ' + WNAME[w].slice(3) + '" onclick="showWin(\'' + w + '\',true)"></button></div>').join('') + '</div>';
   return h;
 }
 function tapBox(id, type) { boxOpen = boxOpen && boxOpen.id === id && boxOpen.type === type ? null : {id: id, type: type, cat: ''}; allRows = {}; render(); }
@@ -618,13 +725,14 @@ function boxPanel(m, E) {
 function alertsBody(open) {
   const l = sorted('alerts', open, {name: x => x.t, tag: x => x.tag, amt: x => x.amt}, '');
   return (l.length > 1 ? '<div class="hdl">' + sortBtn('alerts', 'name', 'Name') + sortBtn('alerts', 'tag', 'Reason') + '<span></span>' + sortBtn('alerts', 'amt', 'Amount') + '</div>' : '') + l.map(x => { const i = D.alerts.indexOf(x);
-    return '<div class="al"><button style="text-align:left;min-width:0" onclick="showTx(' + x.tx + ')"><b>' + esc(x.t) + '</b> <span class="chip c-' + x.tone + '">' + esc(x.tag) + '</span><div class="muted small">' + esc(x.sub) + '</div></button><span class="x"><b>' + money(x.amt) + '</b><button class="btn sm" onclick="okAlert(' + i + ')">OK</button></span></div>'; }).join('');
+    return '<div class="al"><button style="text-align:left;min-width:0" onclick="showTx(' + x.tx + ')"><b>' + esc(x.t) + '</b> <span class="chip c-' + x.tone + '">' + esc(x.tag) + '</span><div class="muted small">' + esc(x.sub) + '</div></button><span class="x"><b>' + money(x.amt) + '</b>' + (x.nw >= 0 && D.tx[x.nw].isNew ? '<button class="btn sm" onclick="newName(' + i + ',ONE)">One-time</button><button class="btn sm" onclick="newName(' + i + ',\'Every month\')">Every month</button>' : '<button class="btn sm" onclick="okAlert(' + i + ')">OK</button>') + '</span></div>'; }).join('');
 }
 function okAlert(i) {
   const x = D.alerts[i]; D.reviews[x.key] = {status: 'Checked', on: D.today};
-  if (x.pk) { D.set.routine[x.pk] = true; save('saveSetting', 'Routine payee', x.pk, 'add'); }
-  render(); save('setReview', x.key, 'Checked');
+  if (x.pk) { D.set.routine[x.pk] = true; save('saveSetting', ['Routine payee', x.pk, 'add'], null); }
+  analyze(); render(); save('setReview', [x.key, 'Checked']);
 }
+function newName(i, v) { const x = D.alerts[i]; D.reviews[x.key] = {status: v, on: D.today}; save('setReview', [x.key, v], null); setWhen(x.nw, v); }
 
 // ---------- Expected and spent (bars) ----------
 function chartBody(m, E) {
@@ -635,7 +743,7 @@ function chartBody(m, E) {
   return '<div class="key"><span>' + sortBtn('chart', 'name', 'Category') + '</span>' + k('exp', '#e6ecf5', 'Expected') + k('amt', '#8dbbf8', 'Spent') + k('over', '#f08b80', 'Over') + '</div>' +
     l.map(x => '<button class="br" onclick="barOpen=barOpen===D.catList[' + ci(x.c) + ']?\'\':D.catList[' + ci(x.c) + '];redraw()"><span class="cn"><i>' + cIcon(x.c) + '</i>' + esc(cName(x.c)) + '</span><span class="trk"><i class="e" style="width:' + w(x.e) + '"></i><i class="s' + (x.s > x.e + 0.5 ? ' cut' : '') + '" style="width:' + w(Math.min(x.s, x.e)) + '"></i>' +
       (x.s > x.e + 0.5 ? '<i class="o" style="left:' + w(x.e) + ';width:' + w(x.s - x.e) + '"></i>' : '') + '</span><span class="r"><b class="' + (x.s > x.e + 0.5 ? 'red' : '') + '">' + money0(x.s) + '</b> <span class="muted">of ' + money0(x.e) + '</span></span></button>' +
-      (barOpen === x.c ? bdx('Spent on ' + esc(cName(x.c)) + ' in ' + mName(m), 'barOpen=\'\';redraw()', spentLines(x.c, m, 'bar')) : '')).join('');
+      (barOpen === x.c ? bdx(esc(cName(x.c)) + ' · Spent in ' + mName(m), 'barOpen=\'\';redraw()', spentLines(x.c, m, 'bar')) : '')).join('');
 }
 
 // ---------- Categories ----------
@@ -645,13 +753,14 @@ function catsBody(m, E) {
   const has = c => [m].concat(old).some(k => Math.abs(catSpent(c, k)) >= 0.5) || ex(c) >= 0.5 || (E.cats[c] && E.cats[c].own !== undefined);
   const val = (c, k) => k === 'exp' ? ex(c) : catSpent(c, k);
   const keys = {name: cName, type: catType, exp: ex, m: c => catSpent(c, m), o1: c => catSpent(c, old[0]), o2: c => catSpent(c, old[1]), o3: c => catSpent(c, old[2])}, srt = l => sorted('cats', l, keys, 'exp');
-  const on = srt(D.catList.filter(c => isOn(c) && has(c))), off = srt(D.catList.filter(c => !isOn(c) && has(c)));
+  const on = srt(D.catList.filter(c => isOn(c) && has(c))), off = (has(ONE) ? [ONE] : []).concat(srt(D.catList.filter(c => !isOn(c) && has(c))));
   const row = c => {
-    const i = ci(c), n = (k, cls) => { const v = val(c, k), o = cell && cell.c === c && cell.k === k, own = k === 'exp' && E.cats[c] && E.cats[c].own !== undefined;
+    const i = c === ONE ? -1 : ci(c), n = (k, cls) => { const v = val(c, k), o = cell && cell.c === c && cell.k === k, own = k === 'exp' && E.cats[c] && E.cats[c].own !== undefined;
       if (k === 'exp' && editing === c) return '<td class="n"><input class="edit" inputmode="decimal" value="' + Math.round(v * 100) / 100 + '" onkeydown="if(event.key===\'Enter\')this.blur();if(event.key===\'Escape\'){editing=cell=null;redraw()}" onblur="saveOwn(' + i + ',this.value)"></td>';
+      if (c === ONE && k === 'exp') return '<td class="n"><span class="num zero">-</span></td>';
       return '<td class="n ' + cls + '"><button class="num' + (k === 'exp' ? ' ed' : '') + (o ? ' on' : '') + (own ? ' own' : '') + (Math.abs(v) < 0.5 ? ' zero' : '') + (k === m && ex(c) && v > ex(c) + 0.5 ? ' over' : '') + '"' + ' onclick="tapCell(' + i + ',\'' + k + '\')">' + money0(v) + '</button></td>'; };
-    let h = '<tr><td><button class="cn" onclick="tapCell(' + i + ',\'' + m + '\')"><i>' + cIcon(c) + '</i>' + esc(cName(c)) + '</button></td><td class="c"><button class="tg' + (catType(c) === 'Fixed' ? ' on' : '') + '" role="switch" aria-checked="' + (catType(c) === 'Fixed') + '" aria-label="' + esc(cName(c)) + ' fixed" onclick="setType(' + i + ')"></button></td>' +
-      n('exp', '') + n(m, 'main') + old.map(k => n(k, 'old')).join('') + '<td class="c"><button class="eye" title="' + (isOn(c) ? 'Hide' : 'Show') + '" aria-label="' + (isOn(c) ? 'Hide ' : 'Show ') + esc(cName(c)) + '" onclick="toggleHide(' + i + ')">' + (isOn(c) ? EYE : EYEOFF) + '</button></td></tr>';
+    let h = '<tr><td><button class="cn" onclick="tapCell(' + i + ',\'' + (c === ONE ? m : 'exp') + '\')"><i>' + cIcon(c) + '</i>' + esc(cName(c)) + '</button></td><td class="c">' + (c === ONE ? '' : '<button class="tg' + (catType(c) === 'Fixed' ? ' on' : '') + '" role="switch" aria-checked="' + (catType(c) === 'Fixed') + '" aria-label="' + esc(cName(c)) + ' fixed" onclick="setType(' + i + ')"></button>') + '</td>' +
+      n('exp', '') + n(m, 'main') + old.map(k => n(k, 'old')).join('') + '<td class="c">' + (c === ONE ? '' : '<button class="eye" title="' + (isOn(c) ? 'Hide' : 'Show') + '" aria-label="' + (isOn(c) ? 'Hide ' : 'Show ') + esc(cName(c)) + '" onclick="toggleHide(' + i + ')">' + (isOn(c) ? EYE : EYEOFF) + '</button>') + '</td></tr>';
     if (cell && cell.c === c) {
       const exp = cell.k === 'exp', x = E.cats[c];
       h += '<tr class="bd"><td colspan="8">' + bdx(cIcon(c) + ' ' + esc(cName(c)) + ' · ' + (exp ? 'Expected in ' + mName(m) : 'Spent in ' + mName(cell.k)), 'cell=null;redraw()', exp ? expLines(c, m, E) : spentLines(c, cell.k, 'cell'),
@@ -661,7 +770,7 @@ function catsBody(m, E) {
   };
   const tot = (label, l, cls) => '<tr class="' + cls + '"><td>' + label + '</td><td></td>' + ['exp', m].concat(old).map(k => '<td class="n"><span style="padding:0 8px">' + money0(sum(l, c => val(c, k))) + '</span></td>').join('') + '<td></td></tr>';
   const th = (k, l, cls) => '<th class="' + (cls || 'n') + '">' + sortBtn('cats', k, l) + '</th>';
-  const head = '<tr>' + th('name', 'Category', ' ') + th('type', 'Fixed', 'c') + th('exp', 'Expected') + th('m', mShort(m) + (cur ? ' so far' : '')) + old.map((k, i) => th('o' + (i + 1), mShort(k))).join('') + '<th></th></tr>';
+  const head = '<tr>' + th('name', 'Category', ' ') + th('type', 'Fixed', 'c') + th('exp', 'Expected') + th('m', 'Spent in ' + mShort(m)) + old.map((k, i) => th('o' + (i + 1), mShort(k))).join('') + '<th></th></tr>';
   let body;
   if (byType) body = ['Fixed', 'Variable'].map(t => { const l = on.filter(c => catType(c) === t); return l.length ? '<tr class="grp"><td colspan="8">' + t + '</td></tr>' + l.map(row).join('') + tot(t + ' total', l, 'sub') : ''; }).join('');
   else body = on.map(row).join('');
@@ -669,27 +778,29 @@ function catsBody(m, E) {
   if (off.length) h += '<button class="more" onclick="allRows.off=!allRows.off;redraw()">' + (allRows.off ? '▲' : '▼') + ' Hidden, not counted (' + off.length + ')</button>' + (allRows.off ? '<div class="scroll"><table>' + head + off.map(row).join('') + '</table></div>' : '');
   return h;
 }
+const catAt = i => i < 0 ? ONE : D.catList[i];
 function tapCell(i, k) {
-  const c = D.catList[i], go = () => { cell = cell && cell.c === c && cell.k === k ? null : {c: c, k: k}; delete allRows.cell; render(); };
-  if (k === 'exp') editExp(i); else go();
+  const c = catAt(i), go = () => { cell = cell && cell.c === c && cell.k === k ? null : {c: c, k: k}; delete allRows.cell; render(); };
+  if (k === 'exp') tap('e' + i, go, () => editExp(i)); else go();
 }
-// Click on an Expected number: it opens for typing, with its breakdown under it
+// Two quick clicks on an Expected number: it opens for typing, with its breakdown under it
 function editExp(i) { editing = D.catList[i]; cell = {c: editing, k: 'exp'}; delete allRows.cell; render(); }
 function saveOwn(i, v) {
   const c = D.catList[i], m = mSel(), n = amtOf(v), was = expected(m).cats[c], wasV = was ? was.total : 0, typed = editing === c;
+  if (!typed && v !== '') return;                               // closed with Escape
   editing = null;
   if (typed && n !== null && Math.abs(n - Math.round(wasV * 100) / 100) < 0.005) { setTimeout(() => { if (!editing) render(); }, 200); return; }   // nothing changed; wait, so the click that left the box still lands
   const val = n === null || n < 0 ? 'auto' : String(n);
   (D.set.own[c] = D.set.own[c] || {})[m] = val;
-  cell = null; render(); toast(val === 'auto' ? 'Worked out by itself again' : 'Saved from ' + mName(m) + ' on');
-  save('saveSetting', 'Expected: ' + c + ' @ ' + m, val, 'set');
+  cell = null; render();
+  setting('Expected: ' + c + ' @ ' + m, val, val === 'auto' ? 'Saved, the system\'s number again' : 'Saved from ' + mName(m) + ' on');
 }
-function setType(i) { const c = D.catList[i], v = catType(c) === 'Fixed' ? 'Variable' : 'Fixed'; D.set.ctype[c] = v; analyze(); render(); save('saveSetting', 'Category type: ' + c, v, 'set'); }
+function setType(i) { const c = D.catList[i], v = catType(c) === 'Fixed' ? 'Variable' : 'Fixed'; D.set.ctype[c] = v; analyze(); render(); setting('Category type: ' + c, v); }
 function toggleHide(i) {
   const c = D.catList[i], h = D.set.hidden, k = h.indexOf(c);
   if (k >= 0) h.splice(k, 1); else h.push(c);
   if (cell && cell.c === c) cell = null;
-  render(); toast(cName(c) + (k >= 0 ? ' is counted again' : ' is hidden, not counted')); save('saveSetting', 'Hidden categories', h.join('|'), 'set');
+  analyze(); render(); setting('Hidden categories', h.join('|'), 'Saved. ' + cName(c) + (k >= 0 ? ' is counted again' : ' is hidden, not counted'));
 }
 
 // ---------- Spending each month ----------
@@ -712,20 +823,20 @@ function stmBody() {
           (off ? '' : '<span>Needed every month</span><b><button class="tg' + (required(a) ? ' on' : '') + '" role="switch" aria-checked="' + required(a) + '" aria-label="Needed every month" onclick="toggleReq(' + i + ')"></button></b>') + '</div><button class="btn sm" onclick="searchFor({acc:D.accounts[' + i + ']})">See its entries</button>') + '</td></tr>'; }
       return h; }).join('') + '</table></div>';
 }
-function toggleReq(i) { const a = D.accounts[i], v = !required(a); D.info[a] = D.info[a] || {}; D.info[a].required = v; analyze(); render(); save('setRequired', a, v); }
+function toggleReq(i) { const a = D.accounts[i], v = !required(a); D.info[a] = D.info[a] || {}; D.info[a].required = v; analyze(); render(); save('setRequired', [a, v]); }
 
 // =====================================================================
 //  Page 2: Fixed and Variable expenses
 // =====================================================================
 const CHIP = {Paid: 'c-green', Coming: 'c-blue', 'Not added yet': 'c-grey', 'Not paid': 'c-amber'};
-function payRows(m) { return payments(m).filter(r => (F.cat ? r.cat === F.cat : isOn(r.cat)) && (!F.type || catType(r.cat) === F.type) && (!F.acc || r.acc === F.acc)); }
+function payRows(m) { return payments(m).filter(r => (F.cat ? r.cat === F.cat : isOn(r.cat)) && (!F.type || F.cat === ONE || catType(r.cat) === F.type) && (!F.acc || r.acc === F.acc)); }
 function setF(k, v) { F[k] = v; payOpen = -1; allRows = {}; render(); }
 let PAY = [];
 function pagePay() {
   const m = mSel(), rows = PAY = payRows(m), cnt = l => l.filter(r => r.amt > 0).length;
   const seg = (k, l) => '<div class="seg">' + l.map(x => '<button class="' + (F[k] === x[0] ? 'on' : '') + '" onclick="setF(\'' + k + '\',\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
   let h = '<div class="flt">' + seg('type', [['', 'All'], ['Fixed', 'Fixed'], ['Variable', 'Variable']]) +
-    '<select class="sel" aria-label="Category" onchange="setF(\'cat\',this.value)"><option value="">All categories</option>' + D.catList.map(c => '<option value="' + esc(c) + '"' + (F.cat === c ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '</select>' +
+    '<select class="sel" aria-label="Category" onchange="setF(\'cat\',this.value)"><option value="">All categories</option>' + D.catList.concat([ONE]).map(c => '<option value="' + esc(c) + '"' + (F.cat === c ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '</select>' +
     '<select class="sel" aria-label="Card or account" onchange="setF(\'acc\',this.value)"><option value="">All cards and accounts</option>' + D.activeAcc.map(a => '<option value="' + esc(a) + '"' + (F.acc === a ? ' selected' : '') + '>' + esc(accName(a)) + '</option>').join('') + '</select>' +
     seg('view', [['date', 'By date'], ['month', 'By month']]) + '</div>';
 
@@ -740,17 +851,19 @@ function pagePay() {
   if (!SORT.pay) SORT.pay = {k: '', up: false};
   const list = sorted('pay', rows, {date: r => r.date, name: r => r.name, acc: r => accName(r.acc), st: r => r.st, amt: r => r.amt}, '');
   if (!rows.length && F.view === 'date') h += '<section class="win"><div class="wb"><div class="empty">Nothing in ' + mLong(m) + ' for this choice.</div></div></section>';
-  else if (F.view === 'date') h += '<section class="win open"><div class="wb" style="padding-top:8px">' + (rows.length > 1 ? lnHead('pay', 1) : '') + capped('pay', list, payLine, 25) + '</div></section>' + summary;
+  else if (F.view === 'date') h += '<section class="win open"><div class="wb" style="padding-top:8px">' + (rows.length > 1 ? lnHead('pay', 1) : '') + capped('pay', list, payLine, 25) + '<div class="lw"><div class="ln st t"><span></span><span>Total · ' + pay(cnt(rows)) + '</span><span></span><span></span><span class="m">' + money(tot) + '</span></div><span class="eye"></span></div></div></section>' + summary;
   else h += byMonth(m) + summary;
 
   const gone = D.series.filter(s => s.status !== 'Active' && s.amt > 0 && (F.cat ? s.cat === F.cat : isOn(s.cat)) && (!F.acc || s.acc === F.acc));
-  if (gone.length) h += win('gone', '⏸️', '#eef2f7', 'Stopped bills', gone.length, () => { const l = sorted('gone', gone, {date: s => s.last, name: s => s.payee, acc: s => accName(s.acc), amt: s => s.amt}, 'date'); return (l.length > 1 ? lnHead('gone', 2) : '') + l.map(s => '<div class="ln st"><span class="d">' + dShort(s.last) + '</span><span class="nm">' + esc(s.payee) + '</span><span class="a">' + esc(accName(s.acc)) + '</span><span class="sx"><button class="btn sm" onclick="setBill(' + s.n + ',\'Active\')">Start again</button></span><span class="m">' + money(s.amt) + '</span></div>').join(''); });
+  if (gone.length) h += win('gone', '⏸️', '#eef2f7', 'Stopped bills', gone.length, () => { const l = sorted('gone', gone, {date: s => s.last, name: s => s.payee, acc: s => accName(s.acc), amt: s => s.amt}, 'date'); return (l.length > 1 ? lnHead('gone', 2) : '') + l.map(s => '<div class="lw"><div class="ln st"><span class="d">' + dShort(s.last) + '</span><span class="nm">' + esc(s.payee) + '</span><span class="a">' + esc(accName(s.acc)) + '</span><span class="sx"><button class="btn sm" onclick="setBill(' + s.n + ',\'Active\')">Start again</button></span><span class="m">' + money(s.amt) + '</span></div><span class="eye"></span></div>').join(''); });
   return h;
 }
 function payLine(r) {
   const i = PAY.indexOf(r), o = payOpen === i;
-  return '<button class="ln st" onclick="payOpen=payOpen===' + i + '?-1:' + i + ';redraw()"><span class="d">' + dShort(r.date) + '</span><span class="nm">' + cIcon(r.cat) + ' ' + nameHtml(r.name, r.org) + '</span><span class="a">' + esc(accName(r.acc)) + '</span><span class="sx"><span class="chip ' + CHIP[r.st] + '">' + r.st + '</span></span><span class="m' + (r.amt < 0 ? ' green' : '') + '">' + money(r.amt) + '</span></button>' + (o ? payDetail(r) : '');
+  const open = 'payOpen=payOpen===' + i + '?-1:' + i + ';redraw()';
+  return lw(r.t, '<button class="ln st" onclick="' + (r.t ? 'payTap(event,' + i + ',' + r.t.i + ')' : open) + '"><span class="d">' + dShort(r.date) + '</span><span class="nm">' + cIcon(r.cat) + ' ' + nameHtml(r.name, r.org) + (r.t ? chips(r.t) : '') + '</span><span class="a">' + esc(accName(r.acc)) + '</span><span class="sx"><span class="chip ' + CHIP[r.st] + '">' + r.st + '</span></span><span class="m' + (r.amt < 0 ? ' green' : '') + '">' + money(r.amt) + '</span></button>') + (o ? payDetail(r) : '');
 }
+function payTap(e, i, ti) { const go = () => { payOpen = payOpen === i ? -1 : i; redraw(); }; if (e.target.closest('.nm')) tap('p' + i, go, () => showTx(ti, true)); else go(); }
 function payDetail(r) {
   const s = r.s, p = r.p || D.added.find(x => x.series && x.series === s && x.status !== 'Removed'), prev = s ? s.list.slice(-4).reverse() : [];
   let h = '';
@@ -773,8 +886,8 @@ function byMonth(m) {
 function setBill(n, st) {
   const s = D.series[n], r = {series: s.id, payee: s.payee, status: st, cancel: st === 'Cancelled' ? D.today : '', note: 'Set on the dashboard'};
   D.recurring.push({on: D.today, series: s.id, payee: s.payee, status: st, cancel: r.cancel});
-  if (st === 'Cancelled') D.added.filter(p => p.series === s).forEach(p => { p.status = 'Removed'; p.end = D.today; const y = Object.assign({}, p); delete y.series; save('saveExpense', y); });
-  payOpen = -1; analyze(); render(); toast(s.payee + (st === 'Active' ? ' started again' : st === 'Paused' ? ' paused' : ' stopped')); save('setRecurringStatus', r);
+  if (st === 'Cancelled') D.added.filter(p => p.series === s).forEach(p => { p.status = 'Removed'; p.end = D.today; const y = Object.assign({}, p); delete y.series; save('saveExpense', [y], null); });
+  payOpen = -1; analyze(); render(); save('setRecurringStatus', [r], 'Saved. ' + s.payee + (st === 'Active' ? ' started again' : st === 'Paused' ? ' paused' : ' stopped'));
 }
 
 // ---------- + Add expense ----------
@@ -798,11 +911,11 @@ function saveAdd(id) {
   closePop(); payOpen = -1; analyze();
   if (x.series && x.series.status === 'Paused') setBill(x.series.n, 'Active');
   render();
-  toast(x.series ? 'This one was already in your monthly bills, so it is counted once' : 'Saved'); const y = Object.assign({}, x); delete y.series; save('saveExpense', y);
+  const y = Object.assign({}, x); delete y.series; save('saveExpense', [y], x.series ? 'Saved. It was already in your monthly bills, so it is counted once' : 'Saved');
 }
 function removeAdded(id) {
   const x = D.added.find(p => p.id === id); x.status = 'Removed'; x.end = D.today;
-  payOpen = -1; analyze(); render(); toast(x.name + ' removed'); const y = Object.assign({}, x); delete y.series; save('saveExpense', y);
+  payOpen = -1; analyze(); render(); const y = Object.assign({}, x); delete y.series; save('saveExpense', [y], 'Saved. ' + x.name + ' removed');
 }
 
 // =====================================================================
@@ -830,12 +943,13 @@ function runSearch() {
   const n = /^\$?\s*[\d,]+(\.\d*)?$/.test(raw) ? raw.replace(/[$,\s]/g, '') : null;
   const isAmt = t => n !== null && (n.indexOf('.') >= 0 ? t.amt.toFixed(2).indexOf(n) === 0 : String(Math.floor(t.amt + 0.001)) === n);
   const hit = D.tx.filter(t => (fa ? t.acc === fa : !isInactive(t.acc)) && (!dirF || t.dir === dirF) &&
-    (!q || isAmt(t) || norm(t.desc).indexOf(q) >= 0 || norm(t.org).indexOf(q) >= 0 || (n === null && (norm(t.ecat).indexOf(q) >= 0 || norm(cName(t.ecat)).indexOf(q) >= 0)))).sort(byNew);
+    (!q || isAmt(t) || norm(t.desc).indexOf(q) >= 0 || norm(t.name).indexOf(q) >= 0 || norm(D.notes[t.key]).indexOf(q) >= 0 || norm(t.org).indexOf(q) >= 0 || (n === null && (norm(t.ecat).indexOf(q) >= 0 || norm(cName(t.ecat)).indexOf(q) >= 0 || norm(cName(t.ocat)).indexOf(q) >= 0)))).sort(byNew);
   const l = hit.filter(t => t.date >= rg[0] && t.date <= rg[1]), old = hit.filter(t => t.date < rg[0]);
   const real = l.filter(t => t.ecat !== 'Transfer'), outV = sum(real.filter(t => t.dir === 'out'), t => t.amt), inV = sum(real.filter(t => t.dir === 'in'), t => t.amt), own = sum(l.filter(t => t.ecat === 'Transfer'), t => t.amt);
-  const line = t => '<button class="ln" onclick="showTx(' + t.i + ')"><span class="d">' + dShort(t.date) + (t.date.slice(0, 4) !== D.today.slice(0, 4) ? '<br>' + t.date.slice(0, 4) : '') + '</span><span class="nm">' + nameHtml(t.desc, t.org) + (t.ecat === 'Transfer' ? ' <span class="chip c-grey">my accounts</span>' : t.dir === 'in' && t.exp ? ' <span class="chip c-green">refund</span>' : '') + '</span><span class="a">' + esc(accName(t.acc)) + '</span><span class="m' + (t.dir === 'in' ? ' green' : '') + '">' + (t.dir === 'in' ? '+' : '') + money(t.amt) + '</span></button>';
+  const line = t => lw(t, txRow(t, dShort(t.date) + (t.date.slice(0, 4) !== D.today.slice(0, 4) ? '<br>' + t.date.slice(0, 4) : ''), (t.dir === 'in' ? '+' : '') + money(t.amt),
+    t.ecat === 'Transfer' ? ' <span class="chip c-grey">my accounts</span>' : t.dir === 'in' && t.exp ? ' <span class="chip c-green">refund</span>' : '', t.dir === 'in' ? ' green' : ''));
   let h = '<div class="res">' + (raw ? '<b>' + esc(raw) + '</b> · ' : '') + (l.length === 1 ? '1 time' : l.length.toLocaleString('en-CA') + ' times') + ' · ' + (outV || (!inV && !own) ? '<b>' + money(outV) + '</b> out' : '') + (outV && inV ? ' · ' : '') + (inV ? '<b class="green">' + money(inV) + '</b> in' : '') + (own ? (outV || inV ? ' · ' : '') + money(own) + ' between my accounts' : '') + ' <span class="muted">· ' + rg[2] + '</span></div>';
-  const sk = {date: t => t.date, name: t => t.desc, acc: t => accName(t.acc), amt: t => t.amt}, sl = x => sorted('res', x, sk, 'date');
+  const sk = {date: t => t.date, name: t => t.name, acc: t => accName(t.acc), amt: t => t.amt}, sl = x => sorted('res', x, sk, 'date');
   h += l.length ? (l.length > 1 ? lnHead('res') : '') + capped('s', sl(l), line, 40) : '<div class="empty">Nothing for these dates.' + (old.length ? ' There is some from before, below.' : '') + '</div>';
   if (q && old.length) h += '<button class="more" onclick="older=!older;runSearch()">' + (older ? '▲' : '▼') + ' Before that: ' + old.length + (old.length === 1 ? ' time' : ' times') + ', ' + dirSum(old) + '</button>' + (older ? capped('so', sl(old), line, 40) : '');
   $('res').innerHTML = h;
@@ -843,42 +957,74 @@ function runSearch() {
 const dirSum = l => { const o = sum(l.filter(t => t.dir === 'out'), t => t.amt), i = sum(l.filter(t => t.dir === 'in'), t => t.amt); return (o ? money(o) + ' out' : '') + (o && i ? ', ' : '') + (i ? money(i) + ' in' : ''); };
 function searchFor(o) { closePop(); $('q').value = o.q || ''; $('fa').value = o.acc || ''; $('fp').value = o.acc && isInactive(o.acc) ? 'all' : '12'; $('sdt').style.display = 'none'; dirF = ''; older = false; allRows = {}; showPage('p2'); runSearch(); }
 
+// "Open in search": this one entry, by its date and card
+function searchEntry(i) {
+  const t = D.tx[i]; searchFor({q: t.name, acc: t.acc});
+  $('fp').value = 'dates'; $('df').value = $('dt').value = t.date; $('sdt').style.display = ''; runSearch();
+}
+
 // =====================================================================
 //  One entry: details, category, one-time
 // =====================================================================
-function closePop() { $('pop').style.display = 'none'; }
-function showTx(i) {
+let popTx = -1;
+function closePop() { if (popTx >= 0) { saveNote(popTx); popTx = -1; } $('pop').style.display = 'none'; }
+function showTx(i, rename) {
   const t = D.tx[i]; if (!t) return;
-  const cats = D.catList.concat(['Transfer']).concat(t.dir === 'in' ? ['Income'] : []);
-  $('pbox').innerHTML = '<div class="ph"><h2>' + esc(t.desc) + '</h2><button class="cl" aria-label="Close" onclick="closePop()">×</button></div>' +
+  if (popTx >= 0) saveNote(popTx);
+  popTx = i;
+  const cats = D.catList.concat(['Transfer']).concat(t.dir === 'in' ? ['Income'] : []), many = sameName(t).length;
+  const every = NO_RECUR.indexOf(t.ocat) >= 0 || t.dir === 'in' ? 'Counted' : 'Every month', org = t.org || (t.name !== t.desc ? t.desc : '');
+  $('pbox').innerHTML = '<div class="ph">' + (rename ? '<div style="flex:1"><input class="inp" id="nm" aria-label="Name" value="' + esc(t.name) + '" onkeydown="if(event.key===\'Enter\')this.blur();if(event.key===\'Escape\'){event.stopPropagation();this.value=D.tx[' + i + '].name;this.blur()}" onblur="saveName(' + i + ',this.value)">' + (many > 1 ? '<div class="muted small">For all ' + many + ' payments of ' + money(t.amt) + ', and new ones</div>' : '') + '</div>' :
+      '<h2 class="rn" title="Double-click to change the name" onclick="tap(\'n' + i + '\',()=>{},()=>showTx(' + i + ',true))">' + esc(t.name) + chips(Object.assign({}, t, {key: ''})) + '</h2>') + '<button class="cl" aria-label="Close" onclick="closePop()">×</button></div>' +
     '<div style="font-size:28px;font-weight:700" class="' + (t.dir === 'in' ? 'green' : '') + '">' + (t.dir === 'in' ? '+' : '') + money(t.amt) + '</div><div class="kv">' +
-    '<span>Date</span><b>' + dLabel(t.date) + '</b><span>Card</span><b>' + esc(accName(t.acc)) + '</b>' + (t.org ? '<span>On statement</span><b style="overflow-wrap:anywhere">' + esc(t.org) + '</b>' : '') +
-    (t.bal !== null ? '<span>Balance after</span><b>' + money(t.bal) + '</b>' : '') + (t.note ? '<span>Note</span><b>' + esc(t.note) + '</b>' : '') +
-    '<span>Category</span><select class="sel" onchange="askCat(' + i + ',this.value)">' + cats.map(c => '<option value="' + esc(c) + '"' + (c === t.ecat ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '<option value="__new">+ New category</option></select>' +
-    (t.exp && t.dir === 'out' ? '<span>One-time</span><b><button class="tg' + (t.one ? ' on' : '') + '" role="switch" aria-checked="' + !!t.one + '" aria-label="One-time" onclick="setOneTime(' + i + ')"></button></b>' : '') + '</div><div id="ask"></div>' +
-    '<div class="acts"><a class="btn sm" style="text-decoration:none" href="https://docs.google.com/spreadsheets/d/' + D.sheetId + '/edit#gid=' + t.gid + '&range=A' + t.row + ':N' + t.row + '" target="_blank" rel="noopener">Open in the sheet</a></div>';
+    '<span>Date</span><b>' + dLabel(t.date) + '</b><span>Card</span><b>' + esc(accName(t.acc)) + '</b>' + (org ? '<span>' + (t.org ? 'On statement' : 'Name in the sheet') + '</span><b style="overflow-wrap:anywhere">' + esc(org) + '</b>' : '') +
+    (t.note ? '<span>In the sheet</span><b>' + esc(t.note) + '</b>' : '') +
+    '<span>Category</span><select class="sel" onchange="askCat(' + i + ',this.value)">' + cats.map(c => '<option value="' + esc(c) + '"' + (c === t.ocat ? ' selected' : '') + '>' + esc(cName(c)) + '</option>').join('') + '<option value="__new">+ New category</option></select>' +
+    (t.exp ? '<span>How often</span><div class="seg" style="justify-self:start"><button class="' + (t.one ? 'on' : '') + '" onclick="setWhen(' + i + ',ONE)">One-time</button><button class="' + (t.one ? '' : 'on') + '" onclick="setWhen(' + i + ',\'Every month\'' + (every === 'Counted' ? ',1' : '') + ')">' + every + '</button></div>' : '') + '</div><div id="ask"></div>' +
+    '<label class="muted small" for="note">Note</label><textarea class="inp" id="note" rows="2" maxlength="2000" placeholder="Write anything to remember" onchange="saveNote(' + i + ')">' + esc(D.notes[t.key] || '') + '</textarea>' +
+    '<div class="acts"><button class="btn sm" onclick="searchEntry(' + i + ')">Open in search</button></div>';
   $('pop').style.display = 'flex';
+  if (rename) { $('nm').focus(); $('nm').select(); }
+}
+const sameName = t => (D.byPk[t.pk] || []).filter(x => x.acc === t.acc && Math.abs(x.amt - t.amt) < 0.005);
+function saveName(i, v) {
+  const t = D.tx[i], n = v.trim() || t.desc;
+  if (n === t.name) { if (popTx === i && $('nm')) showTx(i); return; }
+  const c = {field: 'Name', scope: 'Same name + amount', match: t.pk, acct: t.acc, date: t.date, desc: t.desc, amt: t.amt, value: n, was: t.name, upTo: '', key: t.key};
+  D.changes.push(Object.assign({on: D.today}, c)); analyze(); render(); save('saveChange', [c]);
+  if (popTx === i) setTimeout(() => { if (popTx === i && $('nm')) showTx(i); }, 200);       // wait, so the click that left the box still lands
+}
+function saveNote(i) {
+  const t = D.tx[i], e = $('note'); if (!t || !e) return;
+  const v = e.value.trim(); if (v === (D.notes[t.key] || '')) return;
+  if (v) D.notes[t.key] = v; else delete D.notes[t.key];
+  render(); save('saveNote', [{key: t.key, note: v, date: t.date, acc: t.acc, desc: t.desc, amt: t.dir === 'in' ? t.amt : -t.amt}], 'Note saved');
 }
 let newCat = '';
 function askCat(i, v) {
-  if (v === '__new') { v = (prompt('Name of the new category') || '').replace(/[|@]/g, ' ').trim(); if (!v) { showTx(i); return; } }
-  newCat = v; const t = D.tx[i], n = (D.byPk[t.pk] || []).length;
-  if (n <= 1) { $('ask').innerHTML = askBtns(i, 1); return; }
-  $('ask').innerHTML = askBtns(i, n);
+  if (v === '__new') { v = (prompt('Name of the new category') || '').replace(/[|@]/g, ' ').trim(); if (!v || v === ONE) { showTx(i); return; } }
+  newCat = v; const t = D.tx[i], all = D.byPk[t.pk] || [], n = all.length, k = all.filter(x => Math.abs(x.amt - t.amt) < 0.005).length;
+  const b = (s, l, pri) => '<button class="btn sm' + (pri ? ' pri' : '') + '" onclick="saveCat(' + i + ',\'' + s + '\')">' + l + '</button>';
+  $('ask').innerHTML = '<div class="bdx"><div class="bdh">Change to ' + esc(cName(newCat)) + '</div><div class="acts" style="margin-top:4px">' + b('Existing + future', n > 1 ? 'All ' + n + ' and new ones' : 'This and new ones', 1) +
+    (k < n ? b('Same name + amount', 'Only the ' + money(t.amt) + ' ones') : '') + b('This transaction', 'Only this one') + '</div></div>';
 }
-const askBtns = (i, n) => '<div class="bdx"><div class="bdh">Change to ' + esc(cName(newCat)) + '</div><div class="acts" style="margin-top:4px">' +
-  '<button class="btn sm pri" onclick="saveCat(' + i + ',\'Existing + future\')">' + (n > 1 ? 'All ' + n + ' and new ones' : 'This and new ones') + '</button>' + (n > 1 ? '<button class="btn sm" onclick="saveCat(' + i + ',\'All existing matching\')">All ' + n + ' so far</button>' : '') + '<button class="btn sm" onclick="saveCat(' + i + ',\'This transaction\')">Only this one</button></div></div>';
 function saveCat(i, scope) {
-  const t = D.tx[i], same = D.byPk[t.pk] || [];
-  const c = {field: 'Category', scope: scope, match: t.pk, acct: '', date: t.date, desc: t.desc, amt: t.amt, value: newCat, was: t.ecat, upTo: scope === 'All existing matching' ? same.map(x => x.date).sort().pop() : '', key: t.key};
-  closePop(); D.changes.push(Object.assign({on: D.today}, c)); payOpen = -1; analyze(); render(); toast('Saved'); save('saveChange', c);
+  const t = D.tx[i];
+  const c = {field: 'Category', scope: scope, match: t.pk, acct: '', date: t.date, desc: t.desc, amt: t.amt, value: newCat, was: t.ocat, upTo: '', key: t.key};
+  closePop(); D.changes.push(Object.assign({on: D.today}, c)); payOpen = -1; analyze(); render(); save('saveChange', [c]);
 }
-function setOneTime(i) {
-  const t = D.tx[i], c = {field: 'One-time', scope: 'This transaction', match: t.pk, acct: t.acc, date: t.date, desc: t.desc, amt: t.amt, value: t.one ? 'Routine' : 'One-time', was: t.one ? 'One-time' : 'Routine', upTo: '', key: t.key};
-  D.changes.push(Object.assign({on: D.today}, c)); analyze(); render(); showTx(i); save('saveChange', c);
+// One-time (hidden, this payment only) or Every month (this name + amount, new ones too). only1 = count just this payment again
+function setWhen(i, v, only1) {
+  const t = D.tx[i], one = v === ONE; if (one === !!t.one && (one || only1 || t.everyM || t.series)) return;
+  const c = {field: ONE, scope: one || only1 ? 'This transaction' : 'Same name + amount', match: t.pk, acct: t.acc, date: t.date, desc: t.desc, amt: t.amt, value: only1 ? 'Routine' : v, was: t.one ? ONE : 'Routine', upTo: '', key: t.key};
+  D.changes.push(Object.assign({on: D.today}, c)); analyze(); render();
+  if (popTx === i) showTx(i);
+  save('saveChange', [c], one ? 'Saved. Moved to One-time, not counted' : 'Saved. Counted');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); if (dropOn) { dropOn = false; $('drop').style.display = 'none'; } } });
 document.addEventListener('click', e => { if (dropOn && !e.target.closest('#dropw')) { dropOn = false; $('drop').style.display = 'none'; } });
+document.addEventListener('visibilitychange', comeBack); window.addEventListener('focus', comeBack); window.addEventListener('pageshow', e => { if (e.persisted) comeBack(); });
+window.addEventListener('beforeunload', e => { if (waiting) e.preventDefault(); });
 if (location.hash === '#search') showPage('p2');
 if (location.hash === '#payments') showPage('p3');
 load();

@@ -11,12 +11,13 @@ const TJ_SHEET_ID = '1bLFGXgzlyhlEK3Om2ypGwbFBp8t3FHh8zpaQ5r7j_9g';
 const TJ_COOKIE = 'fpe_tijori', TJ_DEVICE_DAYS = 30, TJ_CODE_MINUTES = 10, TJ_CODES_PER_HOUR = 5, TJ_MAX_FAILS = 5, TJ_FAIL_WINDOW = 900;
 const TJ_FAILS_PER_DAY = 15;   // and never more than this many wrong codes in 24 hours
 const TJ_STATEMENTS = 'Statements', TJ_REVIEWS = 'Dashboard reviews', TJ_CHANGES = 'Category changes', TJ_RECURRING = 'Recurring status',
-      TJ_SETTINGS = 'Dashboard settings', TJ_ADDED = 'Added expenses';
+      TJ_SETTINGS = 'Dashboard settings', TJ_ADDED = 'Added expenses', TJ_NOTES = 'Transaction notes';
 const TJ_HEADS = [
   TJ_REVIEWS   => ['Item', 'Status', 'Marked on'],
   TJ_CHANGES   => ['Changed on', 'Field', 'Applies to', 'Match (payee)', 'Account', 'Date', 'Description', 'Amount ($)', 'New value', 'Was', 'Applies up to (existing only)', 'Transaction key'],
   TJ_RECURRING => ['Changed on', 'Series', 'Payee', 'Status', 'Cancellation date', 'Note'],
   TJ_ADDED     => ['Id', 'Name', 'Category', 'Amount ($)', 'How often', 'First date', 'Card / account', 'Status', 'Ended on', 'Changed on'],
+  TJ_NOTES     => ['Transaction key', 'Note', 'Date', 'Card / account', 'Name', 'Amount ($)', 'Changed on'],
   TJ_SETTINGS  => ['Setting', 'Value', 'Changed on'],
 ];
 
@@ -241,7 +242,9 @@ function tj_data(): array {
   $out['settings'] = $out['changes'] = $out['recurring'] = $out['added'] = []; $rev = [];
   foreach ($rowsOf(TJ_SETTINGS) as $r) if ($S($r, 0) !== '') $out['settings'][] = ['name' => $S($r, 0), 'value' => $S($r, 1)];
   foreach ($rowsOf(TJ_REVIEWS) as $r) if ($S($r, 0) !== '') $rev[$S($r, 0)] = ['status' => $S($r, 1), 'on' => $D($r, 2)];
-  $out['reviews'] = (object) $rev;
+  $out['reviews'] = (object) $rev; $notes = [];
+  foreach ($rowsOf(TJ_NOTES) as $r) if ($S($r, 0) !== '' && $S($r, 1) !== '') $notes[$S($r, 0)] = $S($r, 1);
+  $out['notes'] = (object) $notes;
   foreach ($rowsOf(TJ_CHANGES) as $r) if ($S($r, 1) !== '' && $S($r, 8) !== '') $out['changes'][] = ['on' => $D($r, 0), 'field' => $S($r, 1), 'scope' => $S($r, 2), 'match' => $S($r, 3),
     'acct' => $S($r, 4), 'date' => $D($r, 5), 'desc' => $S($r, 6), 'amt' => (float) $S($r, 7), 'value' => $S($r, 8), 'was' => $S($r, 9), 'upTo' => $D($r, 10), 'key' => $S($r, 11)];
   foreach ($rowsOf(TJ_RECURRING) as $r) if ($S($r, 1) !== '' && $S($r, 3) !== '') $out['recurring'][] = ['on' => $D($r, 0), 'series' => $S($r, 1), 'payee' => $S($r, 2), 'status' => $S($r, 3), 'cancel' => $D($r, 4), 'note' => $S($r, 5)];
@@ -254,11 +257,11 @@ function tj_data(): array {
 
 // ---------------- Saving (bank rows are never changed; every change goes into its own tab) ----------------
 /** A text or number cell. Text is stored as text, so nothing typed on the page can become a formula. */
-function tj_cell($v): array {
+function tj_cell($v, int $max = 500): array {
   if ($v === null || $v === '') return [];
   if (is_bool($v)) return ['userEnteredValue' => ['boolValue' => $v]];
   if (tj_isnum($v)) return ['userEnteredValue' => ['numberValue' => $v]];
-  return ['userEnteredValue' => ['stringValue' => mb_substr((string) $v, 0, 500)]];
+  return ['userEnteredValue' => ['stringValue' => mb_substr((string) $v, 0, $max)]];
 }
 function tj_date_cell(string $day): array {
   $day = tj_day($day);
@@ -318,6 +321,9 @@ function tj_save(string $fn, array $a): void {
       if ((string) $g('value') === '') throw new RuntimeException('Nothing to save');
       tj_append(tj_tab(TJ_CHANGES), [tj_now_cell(), tj_cell($g('field', 'Category')), tj_cell($g('scope', 'This transaction')), tj_cell((string) $g('match')), tj_cell($g('acct')), tj_date_cell((string) $g('date')),
         tj_cell((string) $g('desc')), tj_cell($money($g('amt')) ?: ''), tj_cell((string) $g('value')), tj_cell((string) $g('was')), tj_date_cell((string) $g('upTo')), tj_cell((string) $g('key'))]); return;
+    case 'saveNote':
+      $key = (string) $g('key'); if ($key === '') throw new RuntimeException('Nothing to save');
+      tj_put_or_append(TJ_NOTES, $key, [tj_cell($key), tj_cell((string) $g('note'), 2000), tj_date_cell((string) $g('date')), tj_cell($g('acc')), tj_cell((string) $g('desc')), tj_cell($money($g('amt'))), tj_now_cell()]); return;
     case 'setRecurringStatus':
       if ($g('series') === '' || $g('status') === '') throw new RuntimeException('Nothing to save');
       tj_append(tj_tab(TJ_RECURRING), [tj_now_cell(), tj_cell((string) $g('series')), tj_cell((string) $g('payee')), tj_cell($g('status')), tj_date_cell((string) $g('cancel')), tj_cell((string) $g('note'))]); return;
