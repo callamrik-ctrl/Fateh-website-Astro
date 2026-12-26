@@ -318,15 +318,15 @@ if ($action === 'reschedule' || $action === 'return') {
 /** Confirm button with the "send the message" tick (on by default) and a preview of that message. */
 function ba_confirm_form(string $self, string $phone, array $vars): string {
   $m = bk_wa_preview('confirmed', $vars);
-  $on = '✅ Confirm and send WhatsApp'; $off = '✅ बिना मैसेज कन्फर्म';
-  $pre = '<div class="pre" id="pre"><small id="prehead">Customer को ये message जाएगा (' . ba_h($phone) . '):</small>' . ba_h($m['body'])
+  $on = '✅ Confirm and send WhatsApp'; $off = '✅ Confirm without message';
+  $pre = '<div class="pre" id="pre"><small id="prehead">The customer will get this message (' . ba_h($phone) . '):</small>' . ba_h($m['body'])
     . implode('', array_map(fn($b) => '<span class="pb">↗ ' . ba_h($b) . '</span>', $m['buttons'])) . '</div>';
   return '<form method="post" action="' . ba_h($self) . '" autocomplete="off" onsubmit="this.querySelector(\'button\').disabled=true">'
     . '<input type="hidden" name="a" value="confirm"><input type="hidden" name="notify" value="0">'
-    . '<label class="tick"><input type="checkbox" name="notify" value="1" id="notify" checked autocomplete="off"> Customer को message भेजो</label>'
+    . '<label class="tick"><input type="checkbox" name="notify" value="1" id="notify" checked autocomplete="off"> Send the message to the customer</label>'
     . $pre . '<button class="g" type="submit" id="cbtn">' . $on . '</button></form>'
     . '<script>(function(){var n=document.getElementById("notify"),b=document.getElementById("cbtn"),p=document.getElementById("pre"),h=document.getElementById("prehead"),on=h.textContent;'
-    . 'function f(){b.textContent=n.checked?' . json_encode($on, JSON_UNESCAPED_UNICODE) . ':' . json_encode($off, JSON_UNESCAPED_UNICODE) . ';p.className=n.checked?"pre":"pre off";h.textContent=n.checked?on:"ये message नहीं जाएगा:"}'
+    . 'function f(){b.textContent=n.checked?' . json_encode($on, JSON_UNESCAPED_UNICODE) . ':' . json_encode($off, JSON_UNESCAPED_UNICODE) . ';p.className=n.checked?"pre":"pre off";h.textContent=n.checked?on:"This message will not be sent:"}'
     . 'n.addEventListener("change",f);window.addEventListener("pageshow",function(){b.disabled=false;f()});f()})()</script>';
 }
 $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . ba_h($self) . '"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '')

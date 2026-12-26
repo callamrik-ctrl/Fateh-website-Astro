@@ -31,8 +31,9 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
       <section class="ob-card ob-c-photo">
         <input type="file" id="ob-photo" accept="image/*" multiple hidden>
-        <button type="button" class="ob-photo-btn" id="ob-photo-btn">📷 Screenshot से भरो</button>
-        <p class="ob-note" id="ob-photo-note" role="status">WhatsApp screenshot चुनो। Photo कहीं save नहीं होती।</p>
+        <button type="button" class="ob-photo-btn" id="ob-photo-btn">📷 Fill from screenshot</button>
+        <button type="button" class="ob-photo-more" id="ob-photo-more" hidden>+ Add another photo</button>
+        <p class="ob-note" id="ob-photo-note" role="status">Choose a WhatsApp screenshot. The photo is not saved anywhere.</p>
       </section>
 
       <div class="ob-cols"><div class="ob-col">
@@ -105,7 +106,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
-  <script is:inline src="/owner-booking-photo.js?v=2"></script>
+  <script is:inline src="/owner-booking-photo.js?v=3"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -138,6 +139,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     // ---------- Date (phone calendar) → time slots ----------
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+    keyIn.addEventListener("change", function () { if (dateIn.value && !slotsEl.children.length) dateIn.dispatchEvent(new Event("change")); });
     var wanted = null;          // time read from a screenshot, chosen once the day's slots are on screen
     dateIn.addEventListener("change", function () {
       setCheck("when", "");
@@ -283,13 +285,14 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     });
 
     // ---------- Red marks on boxes filled from a screenshot ----------
-    var BOX = { name: "ob-name", phone: "ob-phone", email: "ob-email", address: "ob-address", city: "ob-city", postal: "ob-postal", unit: "ob-unit" };
-    function setCheck(f, why) {
+    var BOX = { name: "ob-name", phone: "ob-phone", email: "ob-email", address: "ob-address", city: "ob-city", postal: "ob-postal", unit: "ob-unit", details: "ob-details" };
+    /** Red mark with the reason; soft = only a light grey note (nothing to fix). */
+    function setCheck(f, why, soft) {
       var wrap = f === "when" ? document.querySelector(".ob-c-when") : $(BOX[f]).closest(".ob-field"), m = wrap.querySelector(":scope > .ob-check");
-      wrap.classList.toggle("is-check", !!why);
+      wrap.classList.toggle("is-check", !!why && !soft);
       if (!why) { if (m) m.remove(); return; }
       if (!m) { m = document.createElement("small"); m.className = "ob-check"; wrap.appendChild(m); }
-      m.textContent = "⚠️ " + why;
+      m.classList.toggle("is-soft", !!soft); m.textContent = (soft ? "" : "⚠️ ") + why;
     }
     Object.keys(BOX).forEach(function (f) { $(BOX[f]).addEventListener("input", function () { setCheck(f, ""); }); });
 
@@ -350,29 +353,50 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     // ---------- Fill the form from a WhatsApp screenshot ----------
     // Read on this device (owner-booking-photo.js); the photo is not uploaded. Everything can still be changed before "Book it".
-    var photoIn = $("ob-photo"), photoBtn = $("ob-photo-btn"), photoNote = $("ob-photo-note");
-    var fromPhoto = {}, photoText = "", booked = false, detailsEl = $("ob-details");
-    photoBtn.addEventListener("click", function () { photoIn.click(); });
+    var photoIn = $("ob-photo"), photoBtn = $("ob-photo-btn"), moreBtn = $("ob-photo-more"), photoNote = $("ob-photo-note");
+    var fromPhoto = {}, photoText = "", booked = false, adding = false, detailsEl = $("ob-details"), DETAILS_MAX = 4000;
+    photoBtn.addEventListener("click", function () { adding = false; photoIn.click(); });
+    moreBtn.addEventListener("click", function () { adding = true; photoIn.click(); });
     photoIn.addEventListener("change", async function () {
-      var files = Array.prototype.slice.call(photoIn.files || [], 0, 4); photoIn.value = "";
+      var files = Array.prototype.slice.call(photoIn.files || [], 0, 4), more = adding; photoIn.value = "";
       if (!files.length) return;
-      photoBtn.disabled = true; photoNote.classList.remove("is-bad"); photoNote.textContent = "Photo पढ़ रहा हूँ…";
+      photoBtn.disabled = moreBtn.disabled = true; photoNote.classList.remove("is-bad"); photoNote.textContent = "Reading the photo…";
       try {
-        var pages = await ObPhoto.read(files, function (n) { photoNote.textContent = "Photo पढ़ रहा हूँ… " + n + "%"; });
+        var pages = await ObPhoto.read(files, function (n) { photoNote.textContent = "Reading the photo… " + n + "%"; });
         var r = ObPhoto.parse(pages, new Date());
-        if (!r.text) throw new Error("इस photo में कोई message नहीं मिला। दूसरा screenshot try करो।");
-        await fillFromPhoto(r);
+        if (!r.text) throw new Error("No message found in this photo. Try another screenshot.");
+        if (more) await addFromPhoto(r); else await fillFromPhoto(r);
+        finishPhoto();
       } catch (e) {
-        photoNote.classList.add("is-bad"); photoNote.textContent = "❌ " + (e && e.message || "Photo नहीं पढ़ी गई।");
+        photoNote.classList.add("is-bad"); photoNote.textContent = "❌ " + (e && e.message || "The photo could not be read.");
       }
-      photoBtn.disabled = false;
+      photoBtn.disabled = moreBtn.disabled = false;
     });
+    function box(f) { return $(BOX[f]).value.trim(); }
     function put(f, v) {
       var el = $(BOX[f]);
-      // A new photo clears what the last one filled (or everything, after a booking); what was typed by hand stays unless the photo has it.
+      // A new first photo clears what the last one filled (or everything, after a booking); what was typed by hand stays unless the photo has it.
       if (booked || fromPhoto[f] !== undefined && el.value === fromPhoto[f]) el.value = "";
       if (v) { el.value = v; fromPhoto[f] = v; } else delete fromPhoto[f];
       setCheck(f, "");
+    }
+    function setDay(r) {
+      wanted = r.start === null ? null : { date: r.date, s: r.start, e: r.end };
+      dateIn.value = r.date; view = new Date(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, 1);
+      if (wide.matches) drawCal();
+      dateIn.dispatchEvent(new Event("change"));
+      setCheck("when", r.start === null ? "No time found in the screenshot. Pick a slot." : r.check.when || "");
+    }
+    /** Looks the address up on Google: right spelling, city and postal code. keep = boxes that may not be replaced. */
+    async function useGoogle(street, city, postal, keep) {
+      photoNote.textContent = "Checking the address on Google…";
+      var g = null; try { g = await findAddress(street, city); } catch (e) { /* the read address stays */ }
+      if (!g) { if (!postal) setCheck("address", "Not found on Google. Search it in the box above."); return; }
+      if (!keep.address) { put("address", g.street); if (ObPhoto.near(street, g.street) < 1) setCheck("address", "Google spelling. Customer wrote: " + street, true); }
+      if (!keep.city) { put("city", g.city || city); }
+      if (city && g.city.toLowerCase() !== city.toLowerCase()) setCheck("city", keep.city ? "Google says " + g.city + "." : "Customer wrote " + city + ".");
+      if (!keep.postal) { put("postal", g.postal || postal); }
+      if (g.postal && postal && g.postal !== postal) setCheck("postal", keep.postal ? "Google says " + g.postal + "." : "Customer wrote " + postal + ".");
     }
     async function fillFromPhoto(r) {
       ["name", "phone", "email", "unit"].forEach(function (f) { put(f, r[f]); });
@@ -384,39 +408,54 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (photoText && old.slice(-photoText.length) === photoText) old = old.slice(0, -photoText.length);
       old = old.replace(/\s+$/, "");
       photoText = r.text; detailsEl.value = (old ? old + "\n\n" : "\n\n") + r.text;
-      detailsEl.rows = Math.min(24, detailsEl.value.split("\n").length + 1);
       if (booked) { $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; done.hidden = true; }
 
       // Day and time the customer asked for
-      if (r.date) {
-        wanted = r.start === null ? null : { date: r.date, s: r.start, e: r.end };
-        dateIn.value = r.date; view = new Date(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, 1);
-        if (wide.matches) drawCal();
-        dateIn.dispatchEvent(new Event("change"));
-        setCheck("when", r.start === null ? "No time found in the screenshot. Pick a slot." : r.check.when || "");
-      } else {
+      if (r.date) setDay(r);
+      else {
         if (booked && dateIn.value) { dateIn.value = ""; if (wide.matches) drawCal(); dateIn.dispatchEvent(new Event("change")); }
         if (!dateIn.value) setCheck("when", "No day found in the screenshot" + (r.whenRaw ? " (time: " + r.whenRaw + ")" : "") + ". Pick the date.");
       }
       booked = false;
+      Object.keys(r.check).forEach(function (f) { if (BOX[f] && box(f)) setCheck(f, r.check[f]); });
+      if (r.street) await useGoogle(r.street, r.city, r.postal, {});
+    }
+    /** "+ Add another photo": fills only empty boxes. A different value is pointed out in red, never replaced. */
+    async function addFromPhoto(r) {
+      var plain = function (v) { return v.toLowerCase().replace(/[^a-z0-9@]/g, ""); }, newStreet = false, had = { address: !!box("address"), city: !!box("city"), postal: !!box("postal") };
+      var same = { address: function (a, b) { return parseInt(a, 10) === parseInt(b, 10) && ObPhoto.near(a, b) >= 0.7; } };
+      [["name", r.name], ["phone", r.phone], ["email", r.email], ["address", r.street], ["unit", r.unit], ["city", r.city], ["postal", r.postal]].forEach(function (x) {
+        var f = x[0], v = x[1]; if (!v) return;
+        if (!box(f)) { put(f, v); if (r.check[f]) setCheck(f, r.check[f]); if (f === "address") newStreet = true; }
+        else if (!(same[f] ? same[f](box(f), v) : plain(box(f)) === plain(v)) && !(f === "name" && r.check.name)) setCheck(f, "The new photo says: " + v);
+      });
+      $("ob-address").type = "text";
 
-      // Address on Google: right spelling, city and postal code
-      if (r.street) {
-        photoNote.textContent = "Address Google पे देख रहा हूँ…";
-        var g = null; try { g = await findAddress(r.street, r.city); } catch (e) { /* the read address stays */ }
-        if (g) {
-          if (r.city && g.city.toLowerCase() !== r.city.toLowerCase()) r.check.city = "Customer wrote " + r.city + ".";
-          if (g.postal && r.postal && g.postal !== r.postal) r.check.postal = "Customer wrote " + r.postal + ".";
-          else if (g.postal) delete r.check.postal;
-          put("address", g.street); put("city", g.city || r.city); put("postal", g.postal || r.postal);
-          delete r.check.address;
-          if (ObPhoto.near(r.street, g.street) < 1) r.check.address = "Google spelling. Customer wrote: " + r.street;
-        } else if (!r.postal || r.check.address) r.check.address = r.check.address || "Not found on Google. Search it in the box above.";
-      }
+      // The new text goes under the old one; lines that both screenshots show are added once
+      var oldText = detailsEl.value.replace(/\s+$/, ""), oldL = oldText.split("\n").filter(function (l) { return l.trim(); }), add = r.text.split("\n"), newL = add.filter(function (l) { return l.trim(); }), k = Math.min(oldL.length, newL.length);
+      while (k && oldL.slice(-k).join("\n") !== newL.slice(0, k).join("\n")) k--;
+      for (var i = 0; k && i < add.length; i++) if (add[i].trim() && --k === 0) { add = add.slice(i + 1); break; }
+      add = add.join("\n").trim();
+      var tail = detailsEl.value.slice(-photoText.length) === photoText;
+      if (add) { detailsEl.value = (oldText ? oldText + "\n\n" : "\n\n") + add; photoText = tail ? photoText + "\n\n" + add : add; }
+
+      if (r.date && !dateIn.value) setDay(r);
+      else if (r.date) {
+        var now = picked.custom && cust ? cust.s : /^\d/.test(picked.start) ? +picked.start.slice(0, 2) * 60 + +picked.start.slice(3) : wanted ? wanted.s : null;
+        var says = new Date(r.date + "T12:00").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }) + (r.start === null ? "" : ", " + fmt(r.start));
+        if (r.date !== dateIn.value || r.start !== null && now !== null && r.start !== now) setCheck("when", "The new photo says: " + says);
+        else if (now === null && r.start !== null) setDay(r);
+      } else if (r.start !== null && dateIn.value && !picked.start && !wanted) { r.date = dateIn.value; r.check.when = "Check the day and time."; setDay(r); }
+
+      if (newStreet || r.city && box("address") && !box("postal")) await useGoogle(box("address"), box("city"), box("postal"), had);
+    }
+    function finishPhoto() {
       var need = { name: "Name", phone: "Phone", address: "Address", city: "City", postal: "Postal code" };
-      Object.keys(need).forEach(function (f) { if (!$(BOX[f]).value) r.check[f] = r.check[f] || need[f] + " not found in the screenshot."; });
-      Object.keys(BOX).forEach(function (f) { if (r.check[f]) setCheck(f, r.check[f]); });
-      photoNote.textContent = document.querySelector(".is-check") ? "✅ भर दिया। लाल वाले box check करो, फिर service चुनो।" : "✅ भर दिया। एक नज़र मारो, फिर service चुनो।";
+      Object.keys(need).forEach(function (f) { if (!box(f)) setCheck(f, need[f] + " not found in the screenshot."); });
+      setCheck("details", detailsEl.value.trim().replace(/\n/g, "\r\n").length > DETAILS_MAX ? "Too long: only the first " + DETAILS_MAX + " characters are saved." : "");
+      detailsEl.rows = Math.min(24, detailsEl.value.split("\n").length + 1);
+      moreBtn.hidden = false;
+      photoNote.textContent = document.querySelector(".is-check") ? "✅ Filled. Check the red boxes, then choose the service." : "✅ Filled. Take a quick look, then choose the service.";
     }
 
     // ---------- Submit ----------
@@ -437,7 +476,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
-          booked = true;
+          booked = true; moreBtn.hidden = true;
           saveKey(key()); showKey();
           done.hidden = false;
           done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
@@ -512,12 +551,14 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     /* ---- Fill from a screenshot ---- */
     .ob-photo-btn { width: 100%; min-height: 52px; border: 1.5px dashed #16a34a; border-radius: 14px; background: color-mix(in srgb, #16a34a 12%, var(--card)); color: var(--h-cust); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
-    .ob-photo-btn:disabled { opacity: .6; }
+    .ob-photo-more { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--h-cust); font: inherit; font-weight: 600; cursor: pointer; }
+    .ob-photo-btn:disabled, .ob-photo-more:disabled { opacity: .6; }
     .ob-c-photo .ob-note { text-align: center; }
     .ob-note.is-bad { color: var(--err); font-weight: 600; }
     #ob-place-slot:not(:empty) + input { margin-top: 8px; }
-    .ob-field.is-check input { border-color: var(--err); border-width: 2px; }
+    .ob-field.is-check input, .ob-field.is-check textarea { border-color: var(--err); border-width: 2px; }
     .ob-check { display: block; margin-top: 5px; color: var(--err); font-size: .85rem; font-weight: 600; }
+    .ob-check.is-soft { color: var(--muted); font-weight: 400; }
 
     /* ---- Custom-time popup with scroll wheels ---- */
     .ob-custom { margin-top: 10px; font-weight: 700; color: var(--brand); }
