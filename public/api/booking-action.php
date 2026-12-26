@@ -24,6 +24,8 @@ function ba_page(string $title, string $body, string $tone = ''): void {
      . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#dcfce7;color:#166534;border:1px solid #86efac}.b{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}.r{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.o{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}'
      . 'a{color:#2563eb}.small{color:#6b7280;font-size:.9rem;margin-top:12px}'
      . '.dist{background:#eff6ff;border-radius:10px;padding:12px 14px;margin-bottom:10px}.dist span{color:#6b7280;font-size:.85rem}'
+     . '.tick{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #d1d5db;border-radius:10px;font-weight:600;cursor:pointer}.tick input{width:24px;height:24px;margin:0;accent-color:#16a34a;flex:none}'
+     . '.pre{margin-top:10px;padding:12px 14px;border-radius:10px;background:#e7fbe3;border:1px solid #b7e4ae;white-space:pre-line;overflow-wrap:anywhere}.pre small{display:block;color:#6b7280;margin-bottom:6px}.pre .pb{display:block;margin-top:8px;color:#0369a1;font-weight:600}.pre.off{background:#f3f4f6;border-color:#e5e7eb;color:#9ca3af}'
      . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#ccfbf1;color:#115e59;border:1px solid #5eead4}'
      . '</style></head><body><div class="card">' . $box . $body . '</div></body></html>';
   exit;
@@ -69,7 +71,7 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
     $b = [
       'firstName' => $fn, 'lastName' => $ln, 'phone' => $ph, 'email' => $get0('Email'),
       'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => $city, 'postal' => '',
-      'service' => $svc, 'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 2000) ?: '(none given)',
+      'service' => $svc, 'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 4000) ?: '(none given)',
       'lat' => '', 'lng' => '', 'photoCount' => 0, 'source' => 'Owner (book again)',
     ];
     try { $newEv = bk_create_event($b, $win[0], $win[1]); }
@@ -106,6 +108,7 @@ $start = $start->setTimezone(bk_tz());
 [$date, $time] = bk_when_parts($start);
 $addr = (string) ($ev['location'] ?? '');
 $status = $ev['extendedProperties']['private']['bkStatus'] ?? 'new';
+$confirmVars = [$first, $date, $time, $addr]; // what the customer's confirmation message is filled with (sent and shown in the preview)
 $name = ba_base((string) ($ev['summary'] ?? ''));
 $self = '?b=' . rawurlencode($code);
 // Email, job details and photos, read from the calendar entry's description
@@ -120,8 +123,9 @@ $mkDetails = fn(string $st) => '<dl><dt>Job</dt><dd>' . ba_h($name) . '</dd><dt>
          . ($email !== '' ? '<dt>Email</dt><dd><a href="mailto:' . ba_h($email) . '">' . ba_h($email) . '</a></dd>' : '')
          . ($jobDetails !== '' ? '<dt>Details</dt><dd style="font-weight:400;white-space:pre-line">' . ba_h($jobDetails) . '</dd>' : '')
          . ($photoNote !== '' ? '<dt>Photos</dt><dd style="font-weight:400">' . ba_h($photoNote) . '</dd>' : '')
-         . '<dt>Status</dt><dd>' . ($st === 'new' ? '🟡 Waiting for you to confirm' : ($st === 'declined' ? '❌ Declined' : '🟢 Confirmed')) . '</dd></dl>';
-$details = $mkDetails($status);
+         . '<dt>Status</dt><dd>' . ($st === 'new' ? '🟡 Waiting for you to confirm' : ($st === 'declined' ? '❌ Declined' : ($st === 'quiet' ? '🟢 Confirmed (no message sent)' : '🟢 Confirmed'))) . '</dd></dl>';
+$quiet = $status === 'confirmed' && !empty($ev['extendedProperties']['private']['bkNoMsg']); // confirmed with the message tick off
+$details = $mkDetails($quiet ? 'quiet' : $status);
 
 // Distance from home + map + Directions (main page only; never blocks the page)
 $where = '';
@@ -186,10 +190,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($action === 'confirm') {
       if ($status !== 'new') ba_page('Already confirmed. No new message was sent.', $details, 'ok');
       $isRet = !empty($ev['extendedProperties']['private']['bkReturnOf']) || stripos((string) ($ev['summary'] ?? ''), 'Return visit') !== false;
+      // Tick on the page: 1 = send the customer the message (also when an older open page has no tick), 0 = confirm quietly
+      $notify = (string) ($_POST['notify'] ?? '1') !== '0';
       $chg = ba_mark($ev);
+      if (!$notify) $chg['extendedProperties']['private']['bkNoMsg'] = '1';
       if ($isRet) $chg['colorId'] = BK_COLOR_RETURN;
       bk_sheet_log(array_replace_recursive($ev, bk_patch_event($id, $chg)), $isRet ? 'Return visit – Confirmed' : 'Confirmed');
-      $warn = ba_send($phone, 'confirmed', [$first, $date, $time, $addr]);
+      if (!$notify) ba_page('✅ Confirmed. The calendar entry is now green. No message was sent to the customer.', $mkDetails('quiet'), 'ok');
+      $warn = ba_send($phone, 'confirmed', $confirmVars);
       ba_page('✅ Confirmed. The calendar entry is now green' . ($warn ? '.' : ' and the customer got the WhatsApp confirmation.'), $warn . $mkDetails('confirmed'), 'ok');
     }
     if ($action === 'decline') {
@@ -223,6 +231,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($pos !== false) $desc = substr_replace($desc, "Details:\nReturn visit: " . $note . "\n\nFirst visit notes:\n", $pos, strlen("Details:\n"));
       }
       $priv = $ev['extendedProperties']['private'] ?? [];
+      unset($priv['bkNoMsg']); // belongs to the first visit's confirmation only
       $newEv = [
         'id' => $newId, 'summary' => 'RETURN VISIT – NEW: ' . $base, 'location' => $addr, 'description' => $desc,
         'start' => ['dateTime' => $ns->format(DATE_RFC3339), 'timeZone' => BK_TZ],
@@ -249,6 +258,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       $oldLink = bk_action_url($id); $newLink = bk_action_url($newId);
       $base = ba_base((string) ($ev['summary'] ?? ''));
       $priv = $ev['extendedProperties']['private'] ?? [];
+      unset($priv['bkNoMsg']); // a move sends its own message
       $desc = str_replace($oldLink, $newLink, (string) ($ev['description'] ?? ''));
       $desc = preg_replace('/^(Customer:)/m', 'Rescheduled from: ' . $date . ', ' . $time . "\n\n$1", $desc, 1);
       $newEv = bk_insert_event([
@@ -305,10 +315,24 @@ if ($action === 'reschedule' || $action === 'return') {
 }
 
 // ---- Main page ----
+/** Confirm button with the "send the message" tick (on by default) and a preview of that message. */
+function ba_confirm_form(string $self, string $phone, array $vars): string {
+  $m = bk_wa_preview('confirmed', $vars);
+  $on = '✅ Confirm and send WhatsApp'; $off = '✅ बिना मैसेज कन्फर्म';
+  $pre = '<div class="pre" id="pre"><small id="prehead">Customer को ये message जाएगा (' . ba_h($phone) . '):</small>' . ba_h($m['body'])
+    . implode('', array_map(fn($b) => '<span class="pb">↗ ' . ba_h($b) . '</span>', $m['buttons'])) . '</div>';
+  return '<form method="post" action="' . ba_h($self) . '" autocomplete="off" onsubmit="this.querySelector(\'button\').disabled=true">'
+    . '<input type="hidden" name="a" value="confirm"><input type="hidden" name="notify" value="0">'
+    . '<label class="tick"><input type="checkbox" name="notify" value="1" id="notify" checked autocomplete="off"> Customer को message भेजो</label>'
+    . $pre . '<button class="g" type="submit" id="cbtn">' . $on . '</button></form>'
+    . '<script>(function(){var n=document.getElementById("notify"),b=document.getElementById("cbtn"),p=document.getElementById("pre"),h=document.getElementById("prehead"),on=h.textContent;'
+    . 'function f(){b.textContent=n.checked?' . json_encode($on, JSON_UNESCAPED_UNICODE) . ':' . json_encode($off, JSON_UNESCAPED_UNICODE) . ';p.className=n.checked?"pre":"pre off";h.textContent=n.checked?on:"ये message नहीं जाएगा:"}'
+    . 'n.addEventListener("change",f);window.addEventListener("pageshow",function(){b.disabled=false;f()});f()})()</script>';
+}
 $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . ba_h($self) . '"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '')
   . '><input type="hidden" name="a" value="' . $a . '"><button class="' . $cls . '" type="submit">' . $label . '</button></form>';
 ba_page('Online booking', $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
-  . ($status === 'new' ? $btn('confirm', 'g', '✅ Confirm and send WhatsApp') : '')
+  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars) : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
   // Return visit only on confirmed bookings (a new/yellow one hasn't been visited yet)
   . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>')

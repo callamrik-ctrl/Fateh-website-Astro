@@ -1,0 +1,394 @@
+// Owner booking page only: reads a WhatsApp screenshot and gives back the booking details.
+// The photo is read on the phone / computer itself (Tesseract, free, no key). It is never uploaded or saved.
+// ObPhoto.read(file, progress) -> { lines, width, height }
+// ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, date, time, text, check: {field: why} }
+(function (root) {
+  "use strict";
+  var OCR = root.OB_OCR || {
+    script: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+    integrity: "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+    workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
+    corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
+    langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int"
+  };
+  var OWN_PHONES = ["6479809211", "3435120411"], OWN_EMAIL = /@fatehplumelec\.com$|^fatehplumelec@/i;
+  var CITIES = ["Brampton", "Mississauga", "Caledon East", "Caledon", "Bolton", "Vaughan", "Woodbridge", "Maple", "Concord", "Kleinburg", "Thornhill", "Etobicoke",
+    "North York", "Scarborough", "East York", "Toronto", "Oakville", "Burlington", "Milton", "Georgetown", "Halton Hills", "Acton", "Orangeville", "Richmond Hill", "Markham",
+    "Unionville", "Stouffville", "Aurora", "Newmarket", "King City", "Nobleton", "Pickering", "Ajax", "Whitby", "Oshawa", "Hamilton", "Guelph", "Cambridge", "Kitchener", "Waterloo", "Barrie", "Bradford", "Alliston", "Tottenham"];
+  var TYPES = "street|st|road|rd|drive|dr|avenue|ave|av|boulevard|blvd|crescent|cres|cr|court|crt|ct|lane|ln|way|place|pl|trail|trl|circle|cir|terrace|terr|gate|heights|hts|parkway|pkwy|square|sq|grove|hill|path|close|line|sideroad|highway|hwy|row|run|gardens|gdns|manor|mews|common|park|ridge|point|landing|hollow|view|green";
+
+  // ---------- Reading the photo ----------
+  function loadScript() {
+    if (root.Tesseract) return Promise.resolve();
+    return new Promise(function (ok, bad) {
+      var s = document.createElement("script");
+      s.src = OCR.script; if (OCR.integrity) { s.integrity = OCR.integrity; s.crossOrigin = "anonymous"; }
+      s.onload = ok; s.onerror = function () { s.remove(); bad(new Error("The photo reader could not load. Check the internet and try again.")); };
+      document.head.appendChild(s);
+    });
+  }
+  function toImage(file) {
+    return new Promise(function (ok, bad) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { URL.revokeObjectURL(u); ok(im); };
+      im.onerror = function () { URL.revokeObjectURL(u); bad(new Error("This photo could not be opened. Use a screenshot (PNG or JPG).")); };
+      im.src = u;
+    });
+  }
+  /** Grey copy at a size the reader likes: small pictures (computer screenshots) are made bigger, huge ones smaller. */
+  function toCanvas(img) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, r = 1;
+    if (w < 1000) r = Math.min(2.5, 1200 / w);
+    if (w * r > 1600) r = 1600 / w;
+    if (w * r * h * r > 12e6) r = Math.sqrt(12e6 / (w * h));
+    var c = document.createElement("canvas"); c.width = Math.round(w * r); c.height = Math.round(h * r);
+    var g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height);
+    var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11;
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+  function fromOcr(data, width, height) {
+    return { width: width, height: height, lines: (data.lines || []).map(function (l) {
+      return l.words.map(function (w) { return { t: w.text, c: w.confidence, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }; });
+    }) };
+  }
+  async function read(files, progress) {
+    await loadScript();
+    var done = 0, worker = await root.Tesseract.createWorker("eng", 1, {
+      workerPath: OCR.workerPath, corePath: OCR.corePath, langPath: OCR.langPath,
+      logger: function (m) { if (m.status === "recognizing text" && progress) progress(Math.round((done + m.progress) / files.length * 100)); }
+    });
+    try {
+      var pages = [];
+      await worker.setParameters({ tessedit_pageseg_mode: "3" });
+      for (var i = 0; i < files.length; i++) {
+        var c = toCanvas(await toImage(files[i]));
+        var r = await worker.recognize(c);
+        pages.push(fromOcr(r.data, c.width, c.height)); done++;
+      }
+      return pages;
+    } finally { worker.terminate(); }
+  }
+
+  // ---------- Words -> clean message lines ----------
+  function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
+  var CLOCK = /^\(?\d{1,2}[:.]\d{2}\s?([ap]\.?m\.?)?$/i, AMPM = /^[ap]\.?m\.?$/i;
+
+  /** One screenshot -> { head: "chat title", chips: [...], groups: [{ mine, lines: [{ text, words }] }] } */
+  function clean(page) {
+    var W = page.width, H = page.height, phoneShot = H / W > 1.6;
+    var good = [];
+    page.lines.forEach(function (ws) {
+      var sure = ws.map(function (w, i) { return w.c >= 60 && /[A-Za-z0-9]/.test(w.t) ? i : -1; }).filter(function (i) { return i >= 0; });
+      ws = ws.filter(function (w, i) {
+        var t = w.t.trim(); if (!t) return false;
+        if (t === "|" && w.c >= 80) { w.t = "I"; return true; }          // a thin capital I
+        if (!/[A-Za-z0-9]/.test(t)) return /^[&:,.\-–@#?!]+$/.test(t) && w.c >= 60;
+        // A word between two well-read words is kept even if the reader was unsure of it, so nothing goes missing from the middle
+        return w.c >= 30 || i > sure[0] && i < sure[sure.length - 1];
+      });
+      if (ws.length) good.push(ws);
+    });
+    var hts = []; good.forEach(function (ws) { ws.forEach(function (w) { if (w.c >= 80 && w.t.length > 1) hts.push(w.y1 - w.y0); }); });
+    var hh = median(hts) || 40, out = { head: "", headConf: 0, chips: [], groups: [] }, prev = null;
+    good.sort(function (a, b) { return a[0].y0 - b[0].y0; });
+    good.forEach(function (ws) {
+      var y0 = Math.min.apply(null, ws.map(function (w) { return w.y0; })), y1 = Math.max.apply(null, ws.map(function (w) { return w.y1; }));
+      // Top bar of the phone: clock, battery, then the chat's title
+      if (phoneShot && y1 < H * 0.135) {
+        if (y0 > H * 0.055) {
+          var hw = ws.filter(function (w) { return w.x0 > W * 0.12 && w.x0 < W * 0.7 && w.c >= 50; });
+          var ht = hw.map(function (w) { return w.t; }).join(" ").replace(/^[^+\w@(]+/, "").trim();
+          if (ht.length > out.head.length && !/^(online|last seen|typing|tap here)/i.test(ht)) { out.head = ht; out.headConf = Math.min.apply(null, hw.map(function (w) { return w.c; })); }
+        }
+        return;
+      }
+      // Small clock at the end of a bubble (2:27 PM) is not part of the message
+      var n = ws.length, hadClock = false;
+      for (var k = 0; k < n; k++) {       // a small clock with only marks read after it: cut from there
+        if (/^\W?\d{1,2}[:.]\d{2}(\s?[ap]m)?\W?$/i.test(ws[k].t) && (ws[k].y1 - ws[k].y0) < hh * 0.85 && ws[k].x0 > W * 0.25 &&
+            ws.slice(k + 1).every(function (w) { return AMPM.test(w.t) || w.t.length <= 3 || w.c < 40; })) { ws = ws.slice(0, k); n = ws.length; hadClock = true; break; }
+      }
+      if (hadClock && ws.every(function (w) { return w.t.length < 2 || w.c < 40; })) return;
+      while (n) {
+        var last = ws[n - 1], two = AMPM.test(last.t) && n > 1 && CLOCK.test(ws[n - 2].t) ? 2 : 1, t = ws[n - two];
+        var isClock = CLOCK.test(t.t) || (two === 1 && /^\d{1,2}[:.]\d{2}[ap]m\W{0,3}$/i.test(t.t));
+        if (isClock && (t.y1 - t.y0) < hh * 0.85 && t.x0 > W * 0.25) { ws = ws.slice(0, n - two); n = ws.length; continue; }
+        if (n > 1 && last.t.length <= 3 && (last.y1 - last.y0) < hh * 0.75 && (CLOCK.test(ws[n - 2].t) || AMPM.test(ws[n - 2].t))) { ws = ws.slice(0, n - 1); n--; continue; }
+        // read ticks / emoji bits after or instead of the clock
+        if (last.c < 60 && last.t.replace(/[^A-Za-z0-9]/g, "").length < 2) { ws = ws.slice(0, n - 1); n--; continue; }
+        break;
+      }
+      // stray marks before the text (wallpaper seen as letters)
+      while (ws.length > 1 && ws[0].c < 60 && ws[0].t.replace(/[^A-Za-z0-9]/g, "").length < 2) ws = ws.slice(1);
+      if (!ws.length) return;
+      var text = ws.map(function (w) { return w.t; }).join(" ").replace(/\s+([,.!?])(?=\s|$)/g, "$1").trim();
+      if (!/[A-Za-z0-9]/.test(text)) return;
+      if (ws.every(function (w) { return w.c < 55; })) return;                      // wallpaper noise
+      if (text.length <= 3 && y1 - y0 < hh * 0.75 && ws[0].c < 80) return;          // reactions, icons
+      var x0 = ws[0].x0, x1 = ws[ws.length - 1].x1, mid = (x0 + x1) / 2;
+      if (/^\d+ unread messages?$/i.test(text)) return;
+      if (y0 > H * 0.8 && /^(message|type a message|my reply)\b.{0,6}$/i.test(text)) return;
+      if (Math.abs(mid - W / 2) < W * 0.07 && x0 > W * 0.3 && /^(today|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|[a-z]{3,9}\.? \d{1,2},? \d{4}|(mon|tue|wed|thu|fri|sat|sun),? .{3,12})$/i.test(text)) { out.chips.push(text.toLowerCase()); prev = null; return; }
+      var mine = x0 > W * 0.2, conf = ws;
+      if (!prev || y0 - prev.y1 > hh * 1.7 || prev.mine !== mine && y0 - prev.y1 > hh * 1.2) { prev = { mine: mine, lines: [] }; out.groups.push(prev); }
+      prev.lines.push({ text: text, words: conf, x0: x0 }); prev.y1 = y1;
+      prev.mine = Math.min.apply(null, prev.lines.map(function (l) { return l.x0; })) > W * 0.2;
+    });
+    return out;
+  }
+
+  // ---------- Fields ----------
+  var LABELS = [
+    ["name", /^(?:full|your|customer|client|first(?: and last)?)?\s*name$/i], ["phone", /^(?:phone|cell|mobile|contact|tel|telephone|ph|whatsapp)(?:\s*(?:number|no\.?|num|#|phone))?$/i],
+    ["email", /^e-?\s?mail(?:\s*(?:address|id))?$/i], ["postal", /^(?:postal|zip)(?:\s*code)?$/i], ["city", /^(?:city|town)$/i], ["unit", /^(?:unit|apt|apartment|suite)(?:\s*(?:number|no\.?|#))?$/i],
+    ["address", /^(?:(?:property|home|street|job|house|full|service|site|my)\s*)*(?:address|location)$/i],
+    ["when", /^(?:preferred|best|available|availability|suitable)?\s*(?:day|date|time|timing|availability|when)?(?:\s*(?:and|&|\/|or)\s*(?:day|date|time))?s?$/i]
+  ];
+  function label(line) {
+    var m = line.match(/^[^A-Za-z]{0,3}([A-Za-z][A-Za-z .\/&#-]{1,38}?)\s*[:;=]\s*(.*)$/), dash = false;
+    if (!m) { m = line.match(/^([A-Za-z][A-Za-z ]{1,28}?)\s+[-–—]\s+(.*)$/); dash = true; }
+    if (!m || /https?$/i.test(m[1])) return null;
+    var k = m[1].trim(), f = "other";
+    LABELS.some(function (l) { if (k && l[1].test(k)) { f = l[0]; return true; } return false; });
+    if (dash && f === "other") return null;
+    return { f: f, rest: m[2] };
+  }
+  function low(words, value) {        // lowest reading confidence among the words that make up this value
+    var c = 100, v = value.toLowerCase().replace(/[^a-z0-9]/g, ""), parts = value.toLowerCase().split(/\s+/).map(function (x) { return x.replace(/[^a-z0-9]/g, ""); });
+    words.forEach(function (w) { var t = w.t.toLowerCase().replace(/[^a-z0-9]/g, ""); if (t && (parts.indexOf(t) !== -1 || t.length > 3 && v.indexOf(t) !== -1)) c = Math.min(c, w.c); });
+    return c;
+  }
+  var DIG = { O: "0", o: "0", Q: "0", D: "0", I: "1", l: "1", i: "1", "|": "1", S: "5", s: "5", B: "8", Z: "2", z: "2" }, LET = { "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z", "6": "G" };
+  function phones(t) {
+    var out = [], m, re = /(?:\+?\s?1[\s.\-]*)?\(?(\d{3})\)?[\s.\-]*(\d{3})[\s.\-]*(\d{4})(?!\d)/g;
+    while ((m = re.exec(t))) { var d = m[1] + m[2] + m[3]; if (/^[2-9]/.test(d) && !/\d/.test(t[m.index - 1] || "") && OWN_PHONES.indexOf(d) === -1) out.push(d); }
+    return out;
+  }
+  function showPhone(d) { return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6); }
+  var MAIL = /[A-Z0-9._%+\-]+\s?@\s?[A-Z0-9\-]+(?:\s?\.\s?[A-Z0-9\-]+)*\s?\.\s?(?:com|ca|net|org|edu|info|biz|io|me|co\.uk|co|in|on\.ca|live|us)\b/i;
+  function postalIn(t, loose) {
+    var m = t.match(/\b([A-Z]\d[A-Z])[\s\-]*(\d[A-Z]\d)\b/i); if (m) return { v: (m[1] + " " + m[2]).toUpperCase(), raw: m[0], sure: true };
+    if (!loose) return null;
+    var re = /\b([A-Z][0-9A-Z][0-9A-Z])[\s\-]?([0-9A-Z]{3})\b/gi, x;
+    while ((x = re.exec(t))) {
+      var s = (x[1] + x[2]).split(""), ok = /\d/.test(x[0]);
+      s = s.map(function (ch, i) { if (i % 2) return /\d/.test(ch) ? ch : DIG[ch] || (ok = false, ch); return /[A-Z]/i.test(ch) ? ch : LET[ch] || (ok = false, ch); });
+      if (ok) return { v: (s.slice(0, 3).join("") + " " + s.slice(3).join("")).toUpperCase(), raw: x[0], sure: false };
+    }
+    return null;
+  }
+  function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function cityIn(t) {
+    var hit = null, best = -1;
+    CITIES.forEach(function (c) { var re = new RegExp("\\b" + esc(c).replace(/ /g, "\\s+") + "\\b(?!\\s+(?:" + TYPES + ")\\b)", "ig"), m; while ((m = re.exec(t))) if (m.index > best) { best = m.index; hit = c; } });
+    return hit;
+  }
+  function splitAddress(raw) {
+    var a = { street: "", unit: "", city: "", postal: "", postalSure: true }, t = " " + raw.replace(/\s+/g, " ").trim() + " ";
+    var p = postalIn(t, true); if (p) { a.postal = p.v; a.postalSure = p.sure; t = t.replace(p.raw, " "); }
+    a.city = cityIn(t) || "";
+    if (a.city) t = t.replace(new RegExp("[,\\s]+" + esc(a.city).replace(/ /g, "\\s+") + "\\b(?!\\s+(?:" + TYPES + ")\\b)[\\s\\S]*$", "i"), " ");
+    t = t.replace(/[,\s]+(?:ontario|ont\.?|on|canada)\b\.?(?=[,\s]|$)/ig, " ");
+    var u = t.match(/[,\s]\(?((?:unit|apt\.?|apartment|suite|ste)\s*#?\s*[A-Z0-9\-]+|#\s?\d+[A-Z]?|(?:walkout |walk-out |lower |legal )?basement(?: (?:unit|apartment))?|(?:upper|lower|main) (?:level|floor|unit))\)?(?=[,\s])/i);
+    if (u) { a.unit = u[1].trim(); t = t.replace(u[0], " "); }
+    a.street = t.replace(/\s+/g, " ").replace(/^[\s,.\-]+|[\s,.\-]+$/g, "").trim();
+    return a;
+  }
+  var STREET = new RegExp("\\b\\d{1,6}[A-Z]?[ ,]+(?:[A-Z0-9][\\w'.\\-]*\\s+){1,4}?(?:" + TYPES + ")\\b\\.?(?:\\s+(?:north|south|east|west|[nsew])\\b)?", "i");
+
+  // ---------- Day and time ----------
+  function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  var MON = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+  function tidy(t) { return t.toLowerCase().replace(/\bafter\s+noon\b/g, "afternoon").replace(/\b([ap])\s?\.\s?m\b\.?/g, "$1m").replace(/\btmrw?\b|\btomm?orr?ow\b|\btmw\b/g, "tomorrow").replace(/\s+/g, " "); }
+  function denied(t, i) { return /(?:\bnot\b|n't\b|\bexcept\b|\bcannot\b|\bcant\b|\bno\b|\bbusy\b)[^.,;!?]{0,25}$/.test(t.slice(0, i)); }
+  function findDates(t, base, now) {
+    var hits = [], today = addDays(now, 0);
+    function each(re, fn) { var m; while ((m = re.exec(t))) { if (denied(t, m.index)) continue; var r = fn(m); if (r) hits.push({ i: m.index, d: r[0], sure: r[1] !== false }); } }
+    each(/\b(today|tonight|day after tomorrow|tomorrow)\b/g, function (m) { return [addDays(base, /^to(day|night)/.test(m[1]) ? 0 : m[1] === "tomorrow" ? 1 : 2)]; });
+    each(/\b(?:(next|this|coming)\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?\b/g, function (m) {
+      if (m[2] === "sat" || m[2] === "sun" || m[2] === "wed") { if (!/day$/.test(m[0]) && !/\b(?:on|this|next|or|and)\s+$/.test(t.slice(0, m.index))) return null; }
+      var n = (DAYS.indexOf(m[2].slice(0, 3)) - base.getDay() + 7) % 7; if (m[1] === "next" && n === 0) n = 7;
+      return [addDays(base, n), m[1] !== "next"];
+    });
+    each(/\bweekend\b/g, function () { return [addDays(base, (6 - base.getDay() + 7) % 7), false]; });
+    function dated(mon, day, y) {
+      var mi = MONTHS.indexOf(mon.slice(0, 3)), dd = +day; if (mi < 0 || dd < 1 || dd > 31) return null;
+      var d = new Date(y ? +y : now.getFullYear(), mi, dd); if (d.getMonth() !== mi) return null;
+      if (!y && d < addDays(today, -60)) d = new Date(now.getFullYear() + 1, mi, dd);
+      return [d];
+    }
+    each(new RegExp("\\b(" + MON + ")\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*(?::|[ap]m))(?:,?\\s+(20\\d\\d))?", "g"), function (m) { return dated(m[1], m[2], m[3]); });
+    each(new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(" + MON + ")\\b(?:,?\\s+(20\\d\\d))?", "g"), function (m) { return dated(m[2], m[1], m[3]); });
+    each(/\b(?:the |on )?(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|street|st|ave|line|floor|sideroad|side))/g, function (m) {
+      if (+m[1] < 1 || +m[1] > 31 || new RegExp("(?:" + MON + ")\\.?\\s+$").test(t.slice(0, m.index))) return null;
+      var d = new Date(now.getFullYear(), now.getMonth(), +m[1]); if (d < today) d = new Date(now.getFullYear(), now.getMonth() + 1, +m[1]);
+      return [d, false];
+    });
+    hits.sort(function (a, b) { return a.i - b.i; });
+    return hits;
+  }
+  function mins(h, m, ap, sure) {
+    h = +h; m = +(m || 0); if (h > 23 || m > 59 || (ap && h > 12)) return null;
+    if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
+    if (!ap && h >= 1 && h <= 7) h += 12;
+    return h * 60 + m;
+  }
+  function findTime(t) {
+    var m, re = /\b(between|from|btw)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|–|to|and|till|til|until)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/g;
+    while ((m = re.exec(t))) {
+      if (!m[7] && !m[4] && !m[1]) continue; if (denied(t, m.index)) continue;
+      var e = mins(m[5], m[6], m[7]), s = mins(m[2], m[3], m[4] || (m[7] && +m[2] <= +m[5] && +m[5] !== 12 ? m[7] : ""));
+      if (s !== null && e !== null && e > s && s >= 360) return { s: s, e: e, kind: "range", sure: !!m[7], i: m.index, raw: m[0].trim() };
+    }
+    re = /\b(?:(after|before|by|around|at|from|past|till|until|@)\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|o'?clock)\b/g;
+    while ((m = re.exec(t))) { if (denied(t, m.index)) continue; var r = one(m[1], m[2], m[3], /m$/.test(m[4]) ? m[4] : "", m); if (r) return r; }
+    re = /\b(after|before|by|around|at)\s+(\d{1,2})(?:[:.](\d{2}))?(?![\d\w\-\/]|\s*(?:days?|hours?|hrs?|weeks?|min))/g;
+    while ((m = re.exec(t))) { if (denied(t, m.index) || +m[2] > 12) continue; var q = one(m[1], m[2], m[3], "", m); if (q) { q.sure = false; return q; } }
+    var words = [[/\bmorning\b/, 540, 660], [/\b(?:at|around|12) noon\b/, 720, 840], [/\bafternoon\b/, 780, 900], [/\b(?:evening|tonight|after work)\b/, 1020, 1140]];
+    for (var i = 0; i < words.length; i++) { m = t.match(words[i][0]); if (m && !/good\s$/.test(t.slice(0, m.index)) && !denied(t, m.index)) return { s: words[i][1], e: words[i][2], kind: "word", sure: true, i: m.index, raw: m[0] }; }
+    return null;
+    function one(pre, h, mm, ap, m) {
+      var v = mins(h, mm, ap); if (v === null || v < 360 || v > 1380) return null;
+      if (/before|by|till|until/.test(pre || "")) return { s: Math.max(360, v - 120), e: v, kind: "before", sure: true, i: m.index, raw: m[0].trim() };
+      return { s: v, e: v + 120, kind: /after|past|from/.test(pre || "") ? "after" : "at", sure: true, i: m.index, raw: m[0].trim() };
+    }
+  }
+  /** Picks the first day the customer named that has not passed. */
+  function when(texts, base, now) {
+    var time = null, dates = [];
+    texts.forEach(function (t) { t = tidy(t); if (!time) time = findTime(t); if (!dates.length) dates = findDates(t, base, now); });
+    var r = { date: "", start: null, end: null, raw: time ? time.raw : "", sure: true };
+    var nowM = now.getHours() * 60 + now.getMinutes(), today = iso(now);
+    if (time) { r.start = Math.ceil(time.s / 15) * 15; r.end = Math.max(r.start + 15, Math.floor(time.e / 15) * 15); r.sure = time.sure; }
+    for (var i = 0; i < dates.length; i++) {
+      var d = iso(dates[i].d); if (d < today) continue;
+      if (d === today && time && r.start <= nowM) {
+        var next = Math.ceil((nowM + 1) / 15) * 15;
+        if ((time.kind === "after" || time.kind === "range" && next < r.end - 45) && next <= 20 * 60) { r.date = d; if (time.kind === "after") r.end = next + 120; r.start = next; break; }
+        continue;
+      }
+      r.date = d; if (!dates[i].sure) r.sure = false; break;
+    }
+    return r;
+  }
+
+  // ---------- Everything together ----------
+  function parse(pages, now) {
+    now = now || new Date();
+    var pg = pages.map(clean), groups = [], chips = [], head = "", headConf = 0;
+    pg.forEach(function (p) { groups = groups.concat(p.groups); chips = chips.concat(p.chips); if (!head && p.head) { head = p.head; headConf = p.headConf; } });
+    var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", rawAddress: "", date: "", start: null, end: null, whenRaw: "", text: "", check: {} };
+    r.text = groups.map(function (g) { return g.lines.map(function (l) { return l.text; }).join("\n"); }).join("\n\n");
+    var theirs = groups.filter(function (g) { return !g.mine; }), mine = groups.filter(function (g) { return g.mine; });
+    if (!theirs.length) { theirs = mine; mine = []; }
+
+    // Labelled lines ("Full name : ..."), with wrapped lines joined back. The newest filled answer wins.
+    var F = {}, free = [];
+    theirs.forEach(function (g) {
+      var cur = null, any = false;
+      g.lines.forEach(function (l) {
+        var lb = label(l.text);
+        if (lb) { any = true; cur = { f: lb.f, v: lb.rest, parts: [lb.rest], words: l.words.slice() }; if (cur.f !== "other") (F[cur.f] = F[cur.f] || []).push(cur); }
+        else if (cur) { cur.v += " " + l.text; cur.parts.push(l.text); cur.words = cur.words.concat(l.words); }
+      });
+      free.push({ labelled: any, text: g.lines.map(function (l) { return l.text; }).join(" "), lines: g.lines, words: [].concat.apply([], g.lines.map(function (l) { return l.words; })) });
+    });
+    function got(f) { var a = (F[f] || []).filter(function (x) { return /[A-Za-z0-9]{2}/.test(x.v); }); return a.length ? a[a.length - 1] : null; }
+    var all = free.map(function (x) { return x.text; }).join("\n");
+
+    // Phone
+    var p = got("phone"), pv = p && phones(p.v)[0], src = p;
+    if (p && !pv) { var fix = phones(p.v.replace(/[OoQDIli|SsBZz]/g, function (c) { return DIG[c] || c; }))[0]; if (fix) { pv = fix; r.check.phone = "One digit was hard to read."; } }
+    if (!pv) free.some(function (x) { var q = phones(x.text)[0]; if (q) { pv = q; src = x; } return !!q; });
+    if (!pv && phones(head)[0]) { pv = phones(head)[0]; src = null; if (headConf < 70) r.check.phone = "Read from the top of the chat."; }
+    if (pv) { r.phone = showPhone(pv); if (src && lowPhone(src.words, pv) < 75) r.check.phone = r.check.phone || "Hard to read. Check every digit."; }
+
+    // Email (a long one can wrap to the next line; an underline can hide "_")
+    var e = got("email"), ev = "";
+    function mail(t) { var m = t.match(MAIL); return m && !OWN_EMAIL.test(m[0].replace(/\s/g, "")) ? m[0].replace(/\s/g, "") : ""; }
+    if (e) {
+      ev = mail(e.parts[0]);
+      if (!ev && e.parts.length > 1) ev = mail(e.parts[0].trim() + e.parts[1].trim());
+      var lead = e.parts[0].slice(0, e.parts[0].indexOf("@")).trim();
+      if (ev && /\s/.test(lead) && /^[A-Z0-9._%+\-\s]+$/i.test(lead)) { ev = lead.replace(/\s+/g, "_") + ev.slice(ev.indexOf("@")); r.check.email = "There may be a _ or no space here."; }
+      if (!ev && /@/.test(e.v)) { ev = e.parts[0].replace(/\s/g, ""); r.check.email = "Not read fully."; }
+      if (ev && low(e.words, ev) < 75) r.check.email = r.check.email || "Hard to read. Check every letter.";
+    }
+    if (!ev) free.some(function (x) {
+      x.lines.some(function (l, i) { ev = mail(l.text) || (/@/.test(l.text) && x.lines[i + 1] ? mail(l.text.trim() + x.lines[i + 1].text.trim()) : ""); return !!ev; });
+      if (ev && low(x.words, ev) < 75) r.check.email = "Hard to read. Check every letter.";
+      return !!ev;
+    });
+    r.email = ev.toLowerCase();
+
+    // Address
+    var a = got("address"), rawA = a ? a.v : "";
+    if (!rawA) free.some(function (x) { var m = x.text.match(STREET); if (m) { rawA = m[0] + x.text.slice(m.index + m[0].length).split(/[.!?\n]|\b(?:my|phone|email|call|we|i|please|thanks?|and)\b/i)[0].slice(0, 60); a = { words: x.words }; } return !!m; });
+    if (rawA) {
+      var s = splitAddress(rawA); r.rawAddress = rawA.trim();
+      r.street = s.street; r.unit = s.unit; r.city = s.city; r.postal = s.postal;
+      if (!s.postalSure) r.check.postal = "Hard to read.";
+      if (!/^\d/.test(r.street)) r.check.address = "House number not found.";
+      else if (low(a.words, r.street) < 60) r.check.address = "Hard to read.";
+    }
+    if (got("unit")) r.unit = got("unit").v.trim().slice(0, 40);
+    if (got("city")) r.city = cityIn(got("city").v) || got("city").v.trim();
+    if (got("postal")) { var pc = postalIn(got("postal").v, true); if (pc) { r.postal = pc.v; if (!pc.sure) r.check.postal = "Hard to read."; else delete r.check.postal; } }
+    if (!r.postal) { var pf = postalIn(all, false); if (pf) r.postal = pf.v; }
+    if (!r.city) r.city = cityIn(all) || "";
+
+    // Name
+    var n = got("name"), nv = n ? n.parts[0].trim() || (n.parts[1] || "").trim() : "";
+    nv = nv.replace(/[^\p{L}' .\-]/gu, " ").replace(/\s+/g, " ").trim();
+    if (nv && low(n.words, nv) < 60) r.check.name = "Hard to read.";
+    if (!nv) {
+      var mm = all.match(/\b(?:my name is|this is|name is|i am|i'm|im)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/);
+      if (mm) nv = mm[1];
+      if (!nv) theirs.some(function (g) {
+        return g.lines.some(function (l, i) {
+          if (!/^[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){1,2}$/.test(l.text) || cityIn(l.text) || new RegExp("\\b(?:" + TYPES + ")$", "i").test(l.text)) return false;
+          var next = g.lines.slice(i + 1, i + 3).map(function (z) { return z.text; }).join(" ");
+          if (!phones(next).length && !/@/.test(next) && !STREET.test(next)) return false;
+          nv = l.text; return true;
+        });
+      });
+      if (!nv && /^~?\s?[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){1,2}$/.test(head)) nv = head.replace(/^~\s?/, "");
+      if (nv) r.check.name = "Guessed from the chat.";
+    }
+    r.name = nv;
+
+    // Day and time: "Preferred day and time" first, then the rest of the customer's words, then my own message ("I'll come tomorrow at 5")
+    var base = addDays(now, chips[chips.length - 1] === "yesterday" ? -1 : 0);
+    var texts = (F.when || []).map(function (x) { return x.v; }).reverse().concat(free.map(function (x) { return x.text; }).reverse());
+    var w = when(texts, base, now);
+    if (!w.date || w.start === null) {
+      var w2 = when(mine.map(function (g) { return g.lines.map(function (l) { return l.text; }).join(" "); }).reverse(), base, now);
+      if (!w.date && w2.date) { w.date = w2.date; w.sure = false; }
+      if (w.start === null && w2.start !== null) { w.start = w2.start; w.end = w2.end; w.raw = w2.raw; w.sure = false; }
+    }
+    r.date = w.date; r.start = w.start; r.end = w.end; r.whenRaw = w.raw;
+    if (w.raw && theirs.some(function (g) { return g.lines.some(function (l) { var t = tidy(l.text); return t.indexOf(w.raw) !== -1 && l.words.some(function (x) { return x.c < 40; }); }); })) w.sure = false;
+    if (r.date && !w.sure) r.check.when = "Check the day and time.";
+    return r;
+
+    function lowPhone(words, d) {
+      var c = 100; words.forEach(function (w) { var t = w.t.replace(/\D/g, ""); if (t.length >= 3 && d.indexOf(t.length > 10 ? t.slice(-10) : t) !== -1) c = Math.min(c, w.c); }); return c;
+    }
+  }
+
+  // ---------- Address match (Google) ----------
+  function core(s) { return s.toLowerCase().replace(/^\s*\d+[a-z]?\s+/, "").replace(new RegExp("\\b(?:" + TYPES + "|north|south|east|west|n|s|e|w)\\b\\.?", "g"), "").replace(/[^a-z0-9]/g, ""); }
+  function near(a, b) {               // 0..1, how alike two street names are
+    a = core(a); b = core(b); if (!a || !b) return 0; if (a === b) return 1;
+    var row = []; for (var j = 0; j <= b.length; j++) row[j] = j;
+    for (var i = 1; i <= a.length; i++) { var prev = row[0]; row[0] = i; for (j = 1; j <= b.length; j++) { var t = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } }
+    return 1 - row[b.length] / Math.max(a.length, b.length);
+  }
+
+  root.ObPhoto = { read: read, parse: parse, near: near, fromOcr: fromOcr };
+  if (typeof module !== "undefined") module.exports = root.ObPhoto;
+})(typeof window !== "undefined" ? window : globalThis);

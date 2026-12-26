@@ -29,6 +29,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         </label>
       </section>
 
+      <section class="ob-card ob-c-photo">
+        <input type="file" id="ob-photo" accept="image/*" multiple hidden>
+        <button type="button" class="ob-photo-btn" id="ob-photo-btn">📷 Screenshot से भरो</button>
+        <p class="ob-note" id="ob-photo-note" role="status">WhatsApp screenshot चुनो। Photo कहीं save नहीं होती।</p>
+      </section>
+
       <div class="ob-cols"><div class="ob-col">
       <section class="ob-card ob-c-when">
         <h2>📅 When</h2>
@@ -99,6 +105,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
+  <script is:inline src="/owner-booking-photo.js?v=1"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -131,7 +138,9 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     // ---------- Date (phone calendar) → time slots ----------
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+    var wanted = null;          // time read from a screenshot, chosen once the day's slots are on screen
     dateIn.addEventListener("change", function () {
+      setCheck("when", "");
       picked.date = dateIn.value; picked.start = ""; picked.custom = false; $("ob-custom").hidden = true; slotsEl.innerHTML = ""; cust = null;
       if (!picked.date) return;
       if (!key()) { note.textContent = "Enter the owner key first."; return; }
@@ -150,11 +159,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         var c = document.createElement("button");
         c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>pick any time</small>";
         slotsEl.appendChild(c);
+        if (wanted && wanted.date === picked.date) { chooseTime(wanted.s, wanted.e); wanted = null; }
       }).catch(function () { note.textContent = "Network error."; });
     });
     slotsEl.addEventListener("click", function (e) {
       var s = e.target.closest(".ob-slot"); if (!s) return;
       if (s.dataset.custom) { openPop(); return; }
+      setCheck("when", "");
       slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", x === s); });
       picked.custom = false; $("ob-custom").hidden = true;
       picked.start = s.dataset.start; picked.busy = !!s.dataset.busy;
@@ -224,13 +235,22 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     function closePop() { pop.hidden = true; document.body.classList.remove("ob-noscroll"); }
     $("ob-pop-cancel").addEventListener("click", closePop);
     pop.addEventListener("click", function (e) { if (e.target === pop) closePop(); });
-    okBtn.addEventListener("click", function () {
-      cust = { s: draft.s, e: draft.e }; closePop();
+    okBtn.addEventListener("click", function () { closePop(); setCheck("when", ""); useCustom(draft.s, draft.e); });
+    function useCustom(from, to) {
+      cust = { s: from, e: to };
       picked.custom = true; picked.start = "custom"; picked.busy = false;
       slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", !!x.dataset.custom); });
       var c = slotsEl.querySelector(".ob-slot-custom"); if (c) c.innerHTML = fmt(cust.s) + " – " + fmt(cust.e) + "<small>custom · " + dur(cust.e - cust.s) + "</small>";
       $("ob-custom-text").textContent = "⏱ " + fmt(cust.s) + " – " + fmt(cust.e) + " (" + dur(cust.e - cust.s) + ")";
-    });
+    }
+    /** Pick a time without a tap: the matching slot if there is one, otherwise a custom time. */
+    function chooseTime(from, to) {
+      var b = to - from === 120 ? slotsEl.querySelector('.ob-slot[data-start="' + hm(from) + '"]') : null;
+      if (!b) { useCustom(from, to); return; }
+      slotsEl.querySelectorAll(".ob-slot").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+      picked.custom = false; $("ob-custom").hidden = true; picked.start = b.dataset.start; picked.busy = !!b.dataset.busy;
+      if (picked.busy) setCheck("when", "This time is busy in the calendar.");
+    }
     $("ob-custom-edit").addEventListener("click", openPop);
 
     // ---------- Big month calendar on computers (phones keep their own date picker) ----------
@@ -262,13 +282,47 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var other = this.value === "other"; $("ob-service-other-wrap").hidden = !other; if (other) $("ob-service-other").focus();
     });
 
+    // ---------- Red marks on boxes filled from a screenshot ----------
+    var BOX = { name: "ob-name", phone: "ob-phone", email: "ob-email", address: "ob-address", city: "ob-city", postal: "ob-postal", unit: "ob-unit" };
+    function setCheck(f, why) {
+      var wrap = f === "when" ? document.querySelector(".ob-c-when") : $(BOX[f]).closest(".ob-field"), m = wrap.querySelector(":scope > .ob-check");
+      wrap.classList.toggle("is-check", !!why);
+      if (!why) { if (m) m.remove(); return; }
+      if (!m) { m = document.createElement("small"); m.className = "ob-check"; wrap.appendChild(m); }
+      m.textContent = "⚠️ " + why;
+    }
+    Object.keys(BOX).forEach(function (f) { $(BOX[f]).addEventListener("input", function () { setCheck(f, ""); }); });
+
     // ---------- Address autocomplete (Google Places) ----------
-    function fillFromPlace(place) {
+    var places = null, placesReady = new Promise(function (ok) { places = ok; });
+    /** Finds the read address on Google (fixes spelling, adds the postal code). Same house number and a like street name, or nothing. */
+    async function findAddress(street, city) {
+      var lib = await Promise.race([placesReady, new Promise(function (ok) { setTimeout(ok, 6000); })]);
+      if (!lib || !lib.AutocompleteSuggestion || !/^\d/.test(street)) return null;
+      var res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: street + (city ? ", " + city : "") + ", ON", includedRegionCodes: ["ca"],
+        locationRestriction: { north: 44.4, south: 43.0, east: -78.6, west: -80.5 } });
+      var list = (res.suggestions || []).filter(function (x) { return x.placePrediction; }).slice(0, 3), other = null;
+      for (var i = 0; i < list.length; i++) {
+        var place = list[i].placePrediction.toPlace();
+        await place.fetchFields({ fields: ["addressComponents", "formattedAddress"] });
+        var g = placeParts(place);
+        if (g.number.toLowerCase() !== street.match(/^\S+/)[0].replace(/,$/, "").toLowerCase() || ObPhoto.near(street, g.street) < 0.7) continue;
+        if (!city || g.city.toLowerCase() === city.toLowerCase()) return g;
+        other = other || g;
+      }
+      return other;
+    }
+    function placeParts(place) {
       var comps = place.addressComponents || [];
       function get(ty) { var c = comps.find(function (x) { return x.types.indexOf(ty) !== -1; }); return c ? c.shortText || c.longText : ""; }
-      $("ob-address").value = [get("street_number"), get("route")].filter(Boolean).join(" ") || place.formattedAddress || "";
-      $("ob-city").value = get("locality") || get("sublocality") || get("administrative_area_level_3") || "";
-      var pc = get("postal_code"); if (pc) $("ob-postal").value = pc.toUpperCase();
+      return { number: get("street_number"), street: [get("street_number"), get("route")].filter(Boolean).join(" ") || place.formattedAddress || "",
+        city: get("locality") || get("sublocality") || get("administrative_area_level_3") || "", postal: get("postal_code").toUpperCase() };
+    }
+    function fillFromPlace(place) {
+      var g = placeParts(place);
+      $("ob-address").value = g.street; $("ob-city").value = g.city;
+      if (g.postal) $("ob-postal").value = g.postal;
+      ["address", "city", "postal"].forEach(function (f) { setCheck(f, ""); });
     }
     if (MAPS_KEY) {
       var sc = document.createElement("script");
@@ -281,7 +335,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           el.setAttribute("placeholder", "Start typing, e.g. 123 Main St");
           el.className = "ob-place";
           $("ob-place-slot").appendChild(el);
-          $("ob-address").type = "hidden";
+          if (!$("ob-address").value) $("ob-address").type = "hidden";   // stays in view once a screenshot has filled it
+          places(lib);
           el.addEventListener("gmp-select", async function (e) {
             var place = e.placePrediction.toPlace();
             await place.fetchFields({ fields: ["addressComponents", "formattedAddress"] });
@@ -291,6 +346,77 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         } catch (e2) { /* plain address box stays */ }
       };
       document.head.appendChild(sc);
+    }
+
+    // ---------- Fill the form from a WhatsApp screenshot ----------
+    // Read on this device (owner-booking-photo.js); the photo is not uploaded. Everything can still be changed before "Book it".
+    var photoIn = $("ob-photo"), photoBtn = $("ob-photo-btn"), photoNote = $("ob-photo-note");
+    var fromPhoto = {}, photoText = "", booked = false, detailsEl = $("ob-details");
+    photoBtn.addEventListener("click", function () { photoIn.click(); });
+    photoIn.addEventListener("change", async function () {
+      var files = Array.prototype.slice.call(photoIn.files || [], 0, 4); photoIn.value = "";
+      if (!files.length) return;
+      photoBtn.disabled = true; photoNote.classList.remove("is-bad"); photoNote.textContent = "Photo पढ़ रहा हूँ…";
+      try {
+        var pages = await ObPhoto.read(files, function (n) { photoNote.textContent = "Photo पढ़ रहा हूँ… " + n + "%"; });
+        var r = ObPhoto.parse(pages, new Date());
+        if (!r.text) throw new Error("इस photo में कोई message नहीं मिला। दूसरा screenshot try करो।");
+        await fillFromPhoto(r);
+      } catch (e) {
+        photoNote.classList.add("is-bad"); photoNote.textContent = "❌ " + (e && e.message || "Photo नहीं पढ़ी गई।");
+      }
+      photoBtn.disabled = false;
+    });
+    function put(f, v) {
+      var el = $(BOX[f]);
+      // A new photo clears what the last one filled (or everything, after a booking); what was typed by hand stays unless the photo has it.
+      if (booked || fromPhoto[f] !== undefined && el.value === fromPhoto[f]) el.value = "";
+      if (v) { el.value = v; fromPhoto[f] = v; } else delete fromPhoto[f];
+      setCheck(f, "");
+    }
+    async function fillFromPhoto(r) {
+      ["name", "phone", "email", "unit"].forEach(function (f) { put(f, r[f]); });
+      put("address", r.street); put("city", r.city); put("postal", r.postal);
+      $("ob-address").type = "text";
+
+      // Details: two empty lines on top for his own note, then the whole text of the screenshot
+      var old = booked ? "" : detailsEl.value;
+      if (photoText && old.slice(-photoText.length) === photoText) old = old.slice(0, -photoText.length);
+      old = old.replace(/\s+$/, "");
+      photoText = r.text; detailsEl.value = (old ? old + "\n\n" : "\n\n") + r.text;
+      detailsEl.rows = Math.min(24, detailsEl.value.split("\n").length + 1);
+      if (booked) { $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; done.hidden = true; }
+
+      // Day and time the customer asked for
+      if (r.date) {
+        wanted = r.start === null ? null : { date: r.date, s: r.start, e: r.end };
+        dateIn.value = r.date; view = new Date(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, 1);
+        if (wide.matches) drawCal();
+        dateIn.dispatchEvent(new Event("change"));
+        setCheck("when", r.start === null ? "No time found in the screenshot. Pick a slot." : r.check.when || "");
+      } else {
+        if (booked && dateIn.value) { dateIn.value = ""; if (wide.matches) drawCal(); dateIn.dispatchEvent(new Event("change")); }
+        if (!dateIn.value) setCheck("when", "No day found in the screenshot" + (r.whenRaw ? " (time: " + r.whenRaw + ")" : "") + ". Pick the date.");
+      }
+      booked = false;
+
+      // Address on Google: right spelling, city and postal code
+      if (r.street) {
+        photoNote.textContent = "Address Google पे देख रहा हूँ…";
+        var g = null; try { g = await findAddress(r.street, r.city); } catch (e) { /* the read address stays */ }
+        if (g) {
+          if (r.city && g.city.toLowerCase() !== r.city.toLowerCase()) r.check.city = "Customer wrote " + r.city + ".";
+          if (g.postal && r.postal && g.postal !== r.postal) r.check.postal = "Customer wrote " + r.postal + ".";
+          else if (g.postal) delete r.check.postal;
+          put("address", g.street); put("city", g.city || r.city); put("postal", g.postal || r.postal);
+          delete r.check.address;
+          if (ObPhoto.near(r.street, g.street) < 1) r.check.address = "Google spelling. Customer wrote: " + r.street;
+        } else if (!r.postal || r.check.address) r.check.address = r.check.address || "Not found on Google. Search it in the box above.";
+      }
+      var need = { name: "Name", phone: "Phone", address: "Address", city: "City", postal: "Postal code" };
+      Object.keys(need).forEach(function (f) { if (!$(BOX[f]).value) r.check[f] = r.check[f] || need[f] + " not found in the screenshot."; });
+      Object.keys(BOX).forEach(function (f) { if (r.check[f]) setCheck(f, r.check[f]); });
+      photoNote.textContent = document.querySelector(".is-check") ? "✅ भर दिया। लाल वाले box check करो, फिर service चुनो।" : "✅ भर दिया। एक नज़र मारो, फिर service चुनो।";
     }
 
     // ---------- Submit ----------
@@ -311,6 +437,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
+          booked = true;
           saveKey(key()); showKey();
           done.hidden = false;
           done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
@@ -382,6 +509,15 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     .ob-c-when h2, .ob-c-cust h2, .ob-c-addr h2, .ob-c-job h2 { color: var(--head); }
     form #ob-key-card { box-shadow: 0 4px 14px -12px rgba(0,0,0,.4); }
     form button.ob-btn { background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 8px 20px -10px #4f46e5; }
+
+    /* ---- Fill from a screenshot ---- */
+    .ob-photo-btn { width: 100%; min-height: 52px; border: 1.5px dashed #16a34a; border-radius: 14px; background: color-mix(in srgb, #16a34a 12%, var(--card)); color: var(--h-cust); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+    .ob-photo-btn:disabled { opacity: .6; }
+    .ob-c-photo .ob-note { text-align: center; }
+    .ob-note.is-bad { color: var(--err); font-weight: 600; }
+    #ob-place-slot:not(:empty) + input { margin-top: 8px; }
+    .ob-field.is-check input { border-color: var(--err); border-width: 2px; }
+    .ob-check { display: block; margin-top: 5px; color: var(--err); font-size: .85rem; font-weight: 600; }
 
     /* ---- Custom-time popup with scroll wheels ---- */
     .ob-custom { margin-top: 10px; font-weight: 700; color: var(--brand); }

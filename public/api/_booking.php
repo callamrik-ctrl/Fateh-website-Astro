@@ -532,6 +532,42 @@ function bk_sms_text(string $template, array $v): string {
   return '';
 }
 
+/**
+ * The customer's message as it will read, for the preview on the owner page: ['body' => text, 'buttons' => [titles]].
+ * The words come from the approved Twilio template that bk_whatsapp() sends (kept for a day);
+ * if Twilio can't be reached, the same words from bk_sms_text() are shown.
+ */
+function bk_wa_preview(string $template, array $vars): array {
+  $sid = BK_WA_TEMPLATES[$template];
+  $file = sys_get_temp_dir() . '/bk_tpl_' . md5(__DIR__ . $sid) . '.json';
+  $t = @is_readable($file) && filemtime($file) > time() - 86400 ? json_decode((string) file_get_contents($file), true) : null;
+  if (!$t && !bk_mock() && ($keys = bk_twilio_keys())) {
+    $ch = curl_init('https://content.twilio.com/v1/Content/' . rawurlencode($sid));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_USERPWD => $keys[0] . ':' . $keys[1]]);
+    $raw = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($raw !== false && $code === 200) $t = bk_wa_template_text((array) json_decode((string) $raw, true));
+    if ($t) @file_put_contents($file, json_encode($t, JSON_UNESCAPED_UNICODE));
+    else error_log('[booking] template preview: HTTP ' . $code);
+  }
+  if (!$t) return ['body' => bk_sms_text($template, array_values($vars)), 'buttons' => []];
+  $map = [];
+  foreach (array_values($vars) as $i => $v) $map['{{' . ($i + 1) . '}}'] = (string) $v;
+  return ['body' => strtr($t['body'], $map), 'buttons' => $t['buttons']];
+}
+
+/** Text and button titles out of a Twilio Content API answer, or null. */
+function bk_wa_template_text(array $content): ?array {
+  foreach ((array) ($content['types'] ?? []) as $type) {
+    $body = (string) ($type['body'] ?? '');
+    if ($body === '') continue;
+    foreach (['header_text' => "%s\n\n%s", 'footer' => "%2\$s\n\n%1\$s"] as $k => $f) if (is_string($type[$k] ?? null) && $type[$k] !== '') $body = sprintf($f, $type[$k], $body);
+    return ['body' => $body, 'buttons' => array_values(array_filter(array_map(fn($a) => (string) ($a['title'] ?? ''), (array) ($type['actions'] ?? []))))];
+  }
+  return null;
+}
+
 function bk_fallback_url(string $phone, string $template, array $vars): string {
   $f = bk_b64url(json_encode(['p' => $phone, 't' => $template, 'v' => $vars], JSON_UNESCAPED_UNICODE));
   return BK_SITE . '/api/twilio-status.php?f=' . $f . '&k=' . bk_sig('fallback|' . $f);

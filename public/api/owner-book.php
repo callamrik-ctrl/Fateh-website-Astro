@@ -157,7 +157,7 @@ $b = [
   'firstName' => $nameParts[0] ?? '', 'lastName' => $nameParts[1] ?? '',
   'phone' => $phone, 'email' => $t('email', 120),
   'address' => $t('address', 160), 'unit' => $t('unit', 60), 'city' => $t('city', 40), 'postal' => $postal,
-  'service' => $t('service', 80), 'details' => $t('details', 2000) ?: '(none given)',
+  'service' => $t('service', 80), 'details' => $t('details', 4000) ?: '(none given)',
   'lat' => '', 'lng' => '', 'photoCount' => 0,
   // Who made it: Claude passes by=claude; the form page used by hand = owner
   'source' => (($_POST['by'] ?? '') === 'claude') ? 'Claude' : 'Owner (owner page)',
