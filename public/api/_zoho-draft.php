@@ -7,7 +7,7 @@
 //  - A job that already has a DRAFT for the same customer and the same work address gets no new one; that draft's number is used.
 //  - Nothing that exists in Zoho is ever changed or deleted. This file only reads, makes a NEW customer, makes a NEW draft
 //    and adds an internal comment to the draft it just made. Nothing is emailed.
-//  - In doubt it does not guess: the draft gets a "Customer check करो" note (calendar + internal Zoho comment).
+//  - In doubt it does not guess: the draft gets a "Check customer" note (calendar + internal Zoho comment).
 // No secrets here: the connection (booking-private/zoho.json) is the one made in Shop admin > Settings.
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit; }
@@ -26,7 +26,8 @@ const BZ_FIELD_WORK_ADDRESS = '2864030000000381134'; // custom field "Work Addre
 const BZ_NOTES       = 'Thank you for your support. We truly appreciate your business and look forward to serving you again.';
 const BZ_SECONDS     = 16;        // all Zoho work for one booking stops after this long
 const BZ_OLD_DRAFT_DAYS = 60;     // an open draft older than this is still used, but with a check note
-const BZ_CHECK       = 'Customer check करो';
+const BZ_CHECK       = 'Check customer';
+const BZ_CHECK_OLD   = "Customer check \u{0915}\u{0930}\u{094B}"; // wording until Dec 27, 2026; still read on entries that have it
 const BZ_LINE        = 'Zoho invoice';
 
 /** Zoho said no (as opposed to a network problem). */
@@ -222,7 +223,7 @@ function bz_desc(string $d, array $lines): string {
   for ($i = 0; $i < count($p); $i += 2) {
     $t = bz_plain($p[$i]); $sep = $p[$i + 1] ?? '';
     if (preg_match('/^Details:/', $t)) $top = false;            // the customer's own words are never touched
-    if ($top && (str_starts_with($t, BZ_LINE . ':') || str_starts_with($t, BZ_CHECK . ':'))) { $skipBlank = true; continue; }
+    if ($top && (str_starts_with($t, BZ_LINE . ':') || str_starts_with($t, BZ_CHECK . ':') || str_starts_with($t, BZ_CHECK_OLD . ':'))) { $skipBlank = true; continue; }
     if ($top && $skipBlank && $t === '') { $skipBlank = false; continue; }  // the empty line that came with ours
     $skipBlank = false;
     if ($top && $at === null && str_starts_with($t, 'Customer:')) $at = strlen($out);
@@ -247,9 +248,9 @@ function bz_desc_get(string $d, string $label): string {
 // Kept on the calendar event: bkInv (number), bkInvId, bkInvState (pending | made | linked | none | failed), bkInvCheck (1 = check note)
 const BZ_PROPS = ['bkInv', 'bkInvId', 'bkInvState', 'bkInvCheck'];
 function bz_state(array $ev): array {
-  $p = $ev['extendedProperties']['private'] ?? [];
+  $p = $ev['extendedProperties']['private'] ?? []; $d = (string) ($ev['description'] ?? '');
   return ['state' => (string) ($p['bkInvState'] ?? ''), 'number' => (string) ($p['bkInv'] ?? ''), 'id' => (string) ($p['bkInvId'] ?? ''),
-          'check' => !empty($p['bkInvCheck']) ? bz_desc_get((string) ($ev['description'] ?? ''), BZ_CHECK) : ''];
+          'check' => !empty($p['bkInvCheck']) ? (bz_desc_get($d, BZ_CHECK) ?: bz_desc_get($d, BZ_CHECK_OLD)) : ''];
 }
 
 /** Changes for the event while the invoice is still to be made, so a crash can never hide a missing bill. */
@@ -329,7 +330,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   // His own numbers say nothing about who the customer is
   $own = [bz_digits(BK_PHONE), bz_digits(BK_OWNER_SMS), bz_digits(BK_TWILIO_FROM)];
   $usable = strlen($phone) === 10 && !in_array($phone, $own, true);
-  if (!$usable) $check[] = 'no customer phone number on this booking';
+  if (!$usable) $check[] = strlen($phone) === 10 ? 'the phone on this booking is your own number, not the customer\'s' : 'no customer phone number on this booking';
 
   $found = $usable ? bz_by_phone($phone) : [];
   // 1. An open draft for this customer and address: use it, make nothing
@@ -439,7 +440,7 @@ function bz_lock() {
 
 /**
  * Makes or finds the draft for a booking and writes the number on its calendar entry. Never throws.
- * $create: true = tick on; false = only look for an open draft (tick off). $again = the "Create invoice" button after a failed try.
+ * $create: true = invoice tick on; false = only look for an open draft (tick off). $again = the "Create invoice" button after a failed try.
  */
 function bz_run(string $eventId, bool $create, bool $again = false): array {
   if (!BZ_ON) return ['state' => 'off', 'number' => '', 'id' => '', 'check' => [], 'warn' => []];
