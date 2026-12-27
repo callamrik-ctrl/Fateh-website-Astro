@@ -2,6 +2,9 @@
 <Files "_booking.php">
   Require all denied
 </Files>
+<Files "_zoho-draft.php">
+  Require all denied
+</Files>
 # Never serve key files, even if one is uploaded here by mistake
 <FilesMatch "\.(json|pem|key)$">
   Require all denied
