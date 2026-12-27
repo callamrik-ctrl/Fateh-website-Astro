@@ -13,10 +13,10 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 require_once __DIR__ . '/_booking.php';
 
 // ---------------- Settings ----------------
-const BZ_ON          = false;     // false = bookings work as before, no Zoho invoice
+const BZ_ON          = true;      // false = bookings work as before, no Zoho invoice
 const BZ_DEFAULT_TAX = '0';       // tax on the new draft: '0' or '13'
 const BZ_TAX_IDS     = ['0' => '2864030000000257695', '13' => '2864030000000074156']; // "Tax" 0%, "HST" 13%
-const BZ_CUSTOMER_TAX = '13';     // default tax saved on a NEW customer record (his rule: regular HST)
+const BZ_CUSTOMER_TAX = BZ_DEFAULT_TAX; // default tax saved on a NEW customer made here (his word, Dec 27: 0%; he changes a bill to 13% himself)
 const BZ_ITEM        = 'Plumbing';
 const BZ_AMOUNT      = 100;
 const BZ_TEMPLATE_ID = '2864030000000017001';       // "Main "
