@@ -64,6 +64,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <div id="ob-place-slot"></div>
           <input id="ob-address" placeholder="123 Main St">
         </label>
+        <div class="ob-picks" id="ob-picks" hidden></div>
         <div class="ob-two">
           <label class="ob-field"><span>City</span><input id="ob-city" placeholder="Brampton"></label>
           <label class="ob-field"><span>Postal code</span><input id="ob-postal" placeholder="L6P 1A1" maxlength="7"></label>
@@ -106,7 +107,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
-  <script is:inline src="/owner-booking-photo.js?v=3"></script>
+  <script is:inline src="/owner-booking-photo.js?v=4"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -161,7 +162,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         var c = document.createElement("button");
         c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>pick any time</small>";
         slotsEl.appendChild(c);
-        if (wanted && wanted.date === picked.date) { chooseTime(wanted.s, wanted.e); wanted = null; }
+        if (wanted && (!wanted.date || wanted.date === picked.date)) { chooseTime(wanted.s, wanted.e); if (!wanted.date && !picked.busy) setCheck("when", "Time from the screenshot.", true); wanted = null; }
       }).catch(function () { note.textContent = "Network error."; });
     });
     slotsEl.addEventListener("click", function (e) {
@@ -298,22 +299,31 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     // ---------- Address autocomplete (Google Places) ----------
     var places = null, placesReady = new Promise(function (ok) { places = ok; });
-    /** Finds the read address on Google (fixes spelling, adds the postal code). Same house number and a like street name, or nothing. */
-    async function findAddress(street, city) {
-      var lib = await Promise.race([placesReady, new Promise(function (ok) { setTimeout(ok, 6000); })]);
-      if (!lib || !lib.AutocompleteSuggestion || !/^\d/.test(street)) return null;
-      var res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: street + (city ? ", " + city : "") + ", ON", includedRegionCodes: ["ca"],
-        locationRestriction: { north: 44.4, south: 43.0, east: -78.6, west: -80.5 } });
-      var list = (res.suggestions || []).filter(function (x) { return x.placePrediction; }).slice(0, 3), other = null;
-      for (var i = 0; i < list.length; i++) {
-        var place = list[i].placePrediction.toPlace();
-        await place.fetchFields({ fields: ["addressComponents", "formattedAddress"] });
-        var g = placeParts(place);
-        if (g.number.toLowerCase() !== street.match(/^\S+/)[0].replace(/,$/, "").toLowerCase() || ObPhoto.near(street, g.street) < 0.7) continue;
-        if (!city || g.city.toLowerCase() === city.toLowerCase()) return g;
-        other = other || g;
+    /**
+     * Finds the read address on Google: full street name, city and postal code, also when Drive / Court or the city is missing.
+     * One place = sure; several = the owner taps the right one; none = not known.
+     */
+    async function findAddress(want) {
+      var lib = await Promise.race([placesReady, new Promise(function (ok) { setTimeout(ok, 6000); })]), no = (want.street.match(/^\d+[a-z]?(?=[\s,])/i) || [""])[0].toLowerCase();
+      if (!lib || !lib.AutocompleteSuggestion || !no) return [];
+      var ask = [], found = [], asked = {};
+      if (want.city) ask.push(want.street + ", " + want.city + ", ON");
+      if (want.postal) ask.push(want.street + ", ON " + want.postal);
+      ask.push(want.street + ", ON");
+      for (var q = 0; q < ask.length; q++) {
+        var res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: ask[q], includedRegionCodes: ["ca"], locationRestriction: { north: 44.4, south: 43.0, east: -78.6, west: -80.5 } });
+        var list = (res.suggestions || []).map(function (x) { return x.placePrediction; }).filter(function (x) {
+          if (!x || asked[x.placeId || ""]) return false;
+          if (x.placeId) asked[x.placeId] = 1;
+          var t = x.text && (x.text.text || String(x.text)); return !t || t.toLowerCase().split(/[\s,]+/).indexOf(no) !== -1;
+        });
+        found = found.concat(await Promise.all(list.map(async function (x) {
+          var place = x.toPlace(); await place.fetchFields({ fields: ["addressComponents", "formattedAddress"] }); return placeParts(place);
+        })));
+        var fit = ObPhoto.pick(found, want);
+        if (fit.length && (want.city ? ObPhoto.sameCity(fit[0].city, want.city) : want.postal && fit[0].postal.slice(0, 3) === want.postal.slice(0, 3))) return fit;
       }
-      return other;
+      return ObPhoto.pick(found, want);
     }
     function placeParts(place) {
       var comps = place.addressComponents || [];
@@ -325,8 +335,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var g = placeParts(place);
       $("ob-address").value = g.street; $("ob-city").value = g.city;
       if (g.postal) $("ob-postal").value = g.postal;
+      googlePostal = g.postal; clearPicks();
       ["address", "city", "postal"].forEach(function (f) { setCheck(f, ""); });
     }
+    var googlePostal = "", picksEl = $("ob-picks");
+    function clearPicks() { picksEl.hidden = true; picksEl.innerHTML = ""; }
+    $("ob-address").addEventListener("input", clearPicks);
     if (MAPS_KEY) {
       var sc = document.createElement("script");
       sc.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(MAPS_KEY) + "&v=weekly&loading=async&callback=obMapsReady";
@@ -364,7 +378,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       try {
         var pages = await ObPhoto.read(files, function (n) { photoNote.textContent = "Reading the photo… " + n + "%"; });
         var r = ObPhoto.parse(pages, new Date());
-        if (!r.text) throw new Error("No message found in this photo. Try another screenshot.");
+        if (!r.found) throw new Error("No message found in this photo. Try another screenshot.");
         if (more) await addFromPhoto(r); else await fillFromPhoto(r);
         finishPhoto();
       } catch (e) {
@@ -387,16 +401,40 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       dateIn.dispatchEvent(new Event("change"));
       setCheck("when", r.start === null ? "No time found in the screenshot. Pick a slot." : r.check.when || "");
     }
-    /** Looks the address up on Google: right spelling, city and postal code. keep = boxes that may not be replaced. */
-    async function useGoogle(street, city, postal, keep) {
-      photoNote.textContent = "Checking the address on Google…";
-      var g = null; try { g = await findAddress(street, city); } catch (e) { /* the read address stays */ }
-      if (!g) { if (!postal) setCheck("address", "Not found on Google. Search it in the box above."); return; }
-      if (!keep.address) { put("address", g.street); if (ObPhoto.near(street, g.street) < 1) setCheck("address", "Google spelling. Customer wrote: " + street, true); }
-      if (!keep.city) { put("city", g.city || city); }
-      if (city && g.city.toLowerCase() !== city.toLowerCase()) setCheck("city", keep.city ? "Google says " + g.city + "." : "Customer wrote " + city + ".");
-      if (!keep.postal) { put("postal", g.postal || postal); }
-      if (g.postal && postal && g.postal !== postal) setCheck("postal", keep.postal ? "Google says " + g.postal + "." : "Customer wrote " + postal + ".");
+    /** Puts a Google address in the boxes. Grey note = only another spelling or postal code; red = another city. keep = boxes that may not be replaced. */
+    function useGoogle(g, want, keep) {
+      clearPicks(); googlePostal = g.postal;
+      if (!keep.address) { put("address", g.street); if (g.near < 1 || g.other) setCheck("address", (g.other ? "Google has another street name. " : "Google spelling. ") + "Customer wrote: " + want.street, !g.other); }
+      if (want.unit && !box("unit")) put("unit", want.unit);
+      if (!keep.city) put("city", g.city || want.city);
+      if (!want.city) { if (!keep.city) setCheck("city", "From Google. The customer did not write the city.", true); }
+      else if (!ObPhoto.sameCity(g.city, want.city)) setCheck("city", keep.city ? "Google says " + g.city + "." : "Customer wrote " + want.city + ".");
+      else if (!keep.city && g.city.toLowerCase() !== want.city.toLowerCase()) setCheck("city", "Customer wrote " + want.city + ".", true);
+      if (!keep.postal) put("postal", g.postal || want.postal);
+      if (g.postal && want.postal && g.postal !== want.postal) setCheck("postal", keep.postal ? "Google says " + g.postal + "." : "From Google. Customer wrote " + want.postal + ".", !keep.postal);
+    }
+    /** wants = the read address, then other bits of the message that may be the address. */
+    async function lookUp(wants, keep) {
+      clearPicks(); photoNote.textContent = "Checking the address on Google…";
+      for (var i = 0; i < wants.length; i++) {
+        var want = wants[i], list = [];
+        try { list = await findAddress(want); } catch (e) { /* the read address stays */ }
+        if (!list.length) continue;
+        if (list.length === 1) { useGoogle(list[0], want, keep); return; }
+        if (!keep.address && !box("address")) put("address", want.street);
+        setCheck("address", "Google has " + (list.length > 3 ? "several" : list.length) + " addresses like this. Tap the right one.");
+        list.slice(0, 3).forEach(function (g) {
+          var b = document.createElement("button"); b.type = "button"; b.textContent = "📍 " + g.street + ", " + g.city + (g.postal ? " " + g.postal : "");
+          b.addEventListener("click", function () { useGoogle(g, Object.assign({}, want, { city: want.city || g.city }), keep); finishPhoto(); });
+          picksEl.appendChild(b);
+        });
+        picksEl.hidden = false; return;
+      }
+      if (box("address")) setCheck("address", "Not found on Google. Search it in the box above, or ask the customer.");
+    }
+    /** What to look up: the read street, then the guesses, each with the city and postal code the customer wrote. */
+    function addressesIn(r) {
+      return (r.street ? [{ street: r.street, city: r.city, postal: r.postal }] : []).concat(r.guesses.map(function (x) { return { street: x.street, city: x.city || r.city, postal: x.postal || r.postal, unit: x.unit }; })).slice(0, 3);
     }
     async function fillFromPhoto(r) {
       ["name", "phone", "email", "unit"].forEach(function (f) { put(f, r[f]); });
@@ -414,19 +452,21 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (r.date) setDay(r);
       else {
         if (booked && dateIn.value) { dateIn.value = ""; if (wide.matches) drawCal(); dateIn.dispatchEvent(new Event("change")); }
+        wanted = r.start === null || dateIn.value ? null : { date: "", s: r.start, e: r.end };     // used once a day is picked
         if (!dateIn.value) setCheck("when", "No day found in the screenshot" + (r.whenRaw ? " (time: " + r.whenRaw + ")" : "") + ". Pick the date.");
       }
       booked = false;
       Object.keys(r.check).forEach(function (f) { if (BOX[f] && box(f)) setCheck(f, r.check[f]); });
-      if (r.street) await useGoogle(r.street, r.city, r.postal, {});
+      var a = addressesIn(r); if (a.length) await lookUp(a, {}); else clearPicks();
     }
     /** "+ Add another photo": fills only empty boxes. A different value is pointed out in red, never replaced. */
     async function addFromPhoto(r) {
       var plain = function (v) { return v.toLowerCase().replace(/[^a-z0-9@]/g, ""); }, newStreet = false, had = { address: !!box("address"), city: !!box("city"), postal: !!box("postal") };
-      var same = { address: function (a, b) { return parseInt(a, 10) === parseInt(b, 10) && ObPhoto.near(a, b) >= 0.7; } };
+      var same = { address: function (a, b) { return parseInt(a, 10) === parseInt(b, 10) && ObPhoto.near(a, b) >= 0.7; }, city: ObPhoto.sameCity };
       [["name", r.name], ["phone", r.phone], ["email", r.email], ["address", r.street], ["unit", r.unit], ["city", r.city], ["postal", r.postal]].forEach(function (x) {
         var f = x[0], v = x[1]; if (!v) return;
         if (!box(f)) { put(f, v); if (r.check[f]) setCheck(f, r.check[f]); if (f === "address") newStreet = true; }
+        else if (f === "postal" && plain(box(f)) === plain(googlePostal) && plain(googlePostal) !== plain(v)) setCheck(f, "From Google. Customer wrote " + v + ".", true);
         else if (!(same[f] ? same[f](box(f), v) : plain(box(f)) === plain(v)) && !(f === "name" && r.check.name)) setCheck(f, "The new photo says: " + v);
       });
       $("ob-address").type = "text";
@@ -447,7 +487,10 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         else if (now === null && r.start !== null) setDay(r);
       } else if (r.start !== null && dateIn.value && !picked.start && !wanted) { r.date = dateIn.value; r.check.when = "Check the day and time."; setDay(r); }
 
-      if (newStreet || r.city && box("address") && !box("postal")) await useGoogle(box("address"), box("city"), box("postal"), had);
+// Google may replace a postal code that came from a photo, never one typed by hand
+      if (had.postal && fromPhoto.postal !== undefined && box("postal") === fromPhoto.postal) had.postal = false;
+      if (newStreet || !had.address && r.guesses.length) await lookUp(addressesIn({ street: newStreet ? r.street : "", city: box("city"), postal: box("postal"), guesses: r.guesses }), had);
+      else if (r.city && !had.city && !box("postal")) await lookUp([{ street: box("address"), city: r.city, postal: "" }], had);
     }
     function finishPhoto() {
       var need = { name: "Name", phone: "Phone", address: "Address", city: "City", postal: "Postal code" };
@@ -476,7 +519,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
-          booked = true; moreBtn.hidden = true;
+          booked = true; clearPicks(); moreBtn.hidden = true;
           saveKey(key()); showKey();
           done.hidden = false;
           done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
@@ -558,6 +601,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     #ob-place-slot:not(:empty) + input { margin-top: 8px; }
     .ob-field.is-check input, .ob-field.is-check textarea { border-color: var(--err); border-width: 2px; }
     .ob-check { display: block; margin-top: 5px; color: var(--err); font-size: .85rem; font-weight: 600; }
+    .ob-picks { display: grid; gap: 8px; margin: -4px 0 12px; }
+    .ob-picks button { min-height: 46px; padding: 8px 12px; text-align: left; border: 1.5px solid var(--h-addr); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
     .ob-check.is-soft { color: var(--muted); font-weight: 400; }
 
     /* ---- Custom-time popup with scroll wheels ---- */

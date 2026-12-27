@@ -628,10 +628,14 @@ function bk_event_customer(array $ev): array {
   return [$first ?: 'there', $phone];
 }
 
-/** WhatsApp-friendly date + time for an event start, e.g. ["Wed, Nov 18", "9–11 AM"] */
-function bk_when_parts(DateTimeImmutable $s): array {
+/**
+ * WhatsApp-friendly date + arrival time for an event, e.g. ["Wed, Nov 18", "9–11 AM"].
+ * A custom time shows its full range too: "10:00 AM–12:00 PM" (only the start if it ends on another day).
+ */
+function bk_when_parts(DateTimeImmutable $s, ?DateTimeImmutable $e = null): array {
   $time = $s->format('g:i A');
-  foreach (BK_WINDOWS as [$hm, $label]) if ($hm === $s->format('H:i')) $time = $label;
+  if ($e && $e > $s && $e->format('Y-m-d') === $s->format('Y-m-d')) $time .= '–' . $e->format('g:i A');
+  foreach (BK_WINDOWS as [$hm, $label]) if ($hm === $s->format('H:i') && (!$e || $e == $s->modify('+' . BK_WINDOW_HOURS . ' hours'))) $time = $label;
   return [$s->format('D, M j'), $time];
 }
 

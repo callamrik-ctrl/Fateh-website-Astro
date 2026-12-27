@@ -1,7 +1,9 @@
 // Owner booking page only: reads a WhatsApp screenshot and gives back the booking details.
 // The photo is read on the phone / computer itself (Tesseract, free, no key). It is never uploaded or saved.
 // ObPhoto.read(file, progress) -> { lines, width, height }
-// ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, date, time, text, check: {field: why} }
+// ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, guesses, date, start, end, text, found, check: {field: why} }
+//   text = the customer's own messages only; guesses = other bits that may be the address (used only if Google knows them)
+// ObPhoto.pick(places, want)   -> the Google places that fit the read address, best first (one = sure, several = he chooses)
 (function (root) {
   "use strict";
   var OCR = root.OB_OCR || {
@@ -15,7 +17,7 @@
   var CITIES = ["Brampton", "Mississauga", "Caledon East", "Caledon", "Bolton", "Vaughan", "Woodbridge", "Maple", "Concord", "Kleinburg", "Thornhill", "Etobicoke",
     "North York", "Scarborough", "East York", "Toronto", "Oakville", "Burlington", "Milton", "Georgetown", "Halton Hills", "Acton", "Orangeville", "Richmond Hill", "Markham",
     "Unionville", "Stouffville", "Aurora", "Newmarket", "King City", "Nobleton", "Pickering", "Ajax", "Whitby", "Oshawa", "Hamilton", "Guelph", "Cambridge", "Kitchener", "Waterloo", "Barrie", "Bradford", "Alliston", "Tottenham"];
-  var TYPES = "street|st|road|rd|drive|dr|avenue|ave|av|boulevard|blvd|crescent|cres|cr|court|crt|ct|lane|ln|way|place|pl|trail|trl|circle|cir|terrace|terr|gate|heights|hts|parkway|pkwy|square|sq|grove|hill|path|close|line|sideroad|highway|hwy|row|run|gardens|gdns|manor|mews|common|park|ridge|point|landing|hollow|view|green";
+  var TYPES = "street|st|road|rd|drive|dr|avenue|ave|av|boulevard|blvd|crescent|cres|crsnt|cr|court|crt|ct|lane|ln|way|place|pl|trail|trl|circle|cir|terrace|terr|ter|gate|heights|hts|parkway|pkwy|pky|square|sq|grove|hill|path|close|line|sideroad|highway|hwy|row|run|gardens|gdns|manor|mews|common|park|ridge|point|landing|hollow|view|green";
 
   // ---------- Reading the photo ----------
   function loadScript() {
@@ -48,6 +50,16 @@
     g.putImageData(d, 0, 0);
     return c;
   }
+  /** Where a solid top bar (like the green one in TELUS Business Connect) ends: one straight edge across the picture. 0 = none. */
+  function barEnd(c) {
+    if (c.height / c.width < 1.6) return 0;
+    var from = Math.round(c.height * 0.07), n = Math.round(c.height * 0.1), d = c.getContext("2d").getImageData(0, from, c.width, n).data, best = 0, at = 0;
+    for (var y = 0; y < n - 3; y++) {
+      var hit = 0; for (var x = 0; x < c.width; x += 6) if (Math.abs(d[(y * c.width + x) * 4] - d[((y + 3) * c.width + x) * 4]) > 40) hit++;
+      if (hit > best) { best = hit; at = y; }
+    }
+    return best > c.width / 6 * 0.75 ? from + at + 3 : 0;
+  }
   function fromOcr(data, width, height) {
     return { width: width, height: height, lines: (data.lines || []).map(function (l) {
       return l.words.map(function (w) { return { t: w.text, c: w.confidence, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }; });
@@ -65,7 +77,19 @@
       for (var i = 0; i < files.length; i++) {
         var c = toCanvas(await toImage(files[i]));
         var r = await worker.recognize(c);
-        pages.push(fromOcr(r.data, c.width, c.height)); done++;
+        var page = fromOcr(r.data, c.width, c.height), y = barEnd(c);
+        if (y) {                          // a message half hidden under the app's top bar is missed in the whole picture: read that strip again
+          page.barY = y;
+          var strip = document.createElement("canvas"); strip.width = c.width; strip.height = Math.round(c.height * 0.1);
+          strip.getContext("2d").drawImage(c, 0, -y);
+          var top = fromOcr((await worker.recognize(strip)).data, c.width, c.height).lines;
+          var had = page.lines.filter(function (l) { return l.some(function (w) { return /[A-Za-z0-9]{2}/.test(w.t); }); });
+          top.forEach(function (l) {
+            l.forEach(function (w) { w.y0 += y; w.y1 += y; });
+            if (l.length && l[0].y1 < y + strip.height * 0.6 && !had.some(function (h) { return h[0].y0 < l[0].y1 && h[0].y1 > l[0].y0; })) page.lines.push(l);
+          });
+        }
+        pages.push(page); done++;
       }
       return pages;
     } finally { worker.terminate(); }
@@ -74,6 +98,8 @@
   // ---------- Words -> clean message lines ----------
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
   var CLOCK = /^\(?\d{1,2}[:.]\d{1,2}\s?([ap]\.?m\.?)?$/i, AMPM = /^[ap]\.?m\.?$/i;
+
+  var DAYCHIP = /^(?:today|yesterday|(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)?[,.]?\s*(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?)?(?:,? 20\d\d)?)$/i;
 
   /** One screenshot -> { head: "chat title", chips: [...], groups: [{ mine, lines: [{ text, words }] }] } */
   function clean(page) {
@@ -90,19 +116,39 @@
       });
       if (ws.length) good.push(ws);
     });
+    // The box where a new message is typed: it and everything under it is the app, not the chat
+    var endY = Infinity;
+    good.forEach(function (ws) {
+      var t = ws.map(function (w) { return w.t; }).join(" ");
+      if (ws[0].y0 > H * 0.6 && /^\W{0,3}(?:text from \W?\d|(?:type a |text |rcs |sms )?message\W{0,4}$|imessage\b.{0,4}$|sms\W{0,4}$)/i.test(t)) endY = Math.min(endY, ws[0].y0);
+    });
+    good = good.filter(function (ws) { return ws[0].y0 < endY; });
+    // On a phone the chat fills the picture; a cut-out from a computer is measured by its own text
+    var left = 0, span = W;
+    if (!phoneShot && good.length) {
+      left = Math.min.apply(null, good.map(function (ws) { return ws[0].x0; }));
+      span = Math.max(1, Math.max.apply(null, good.map(function (ws) { return ws[ws.length - 1].x1; })) - left);
+    }
     var hts = []; good.forEach(function (ws) { ws.forEach(function (w) { if (w.c >= 80 && w.t.length > 1) hts.push(w.y1 - w.y0); }); });
     var hh = median(hts) || 40, out = { head: "", headConf: 0, chips: [], groups: [] }, prev = null;
     good.sort(function (a, b) { return a[0].y0 - b[0].y0; });
     good.forEach(function (ws) {
       var y0 = Math.min.apply(null, ws.map(function (w) { return w.y0; })), y1 = Math.max.apply(null, ws.map(function (w) { return w.y1; }));
       // Top bar of the phone: clock, battery, then the chat's title
-      if (phoneShot && y1 < H * 0.135) {
+      if (phoneShot && (page.barY ? y1 <= page.barY + 4 : y1 < H * 0.135)) {
         if (y0 > H * 0.055) {
           var hw = ws.filter(function (w) { return w.x0 > W * 0.12 && w.x0 < W * 0.7 && w.c >= 50; });
           var ht = hw.map(function (w) { return w.t; }).join(" ").replace(/^[^+\w@(]+/, "").trim();
           if (ht.length > out.head.length && !/^(online|last seen|typing|tap here)/i.test(ht)) { out.head = ht; out.headConf = Math.min.apply(null, hw.map(function (w) { return w.c; })); }
         }
         return;
+      }
+      // A clock or day in the middle of the chat ("9:14 AM", "Sat, Dec 26, 9:14 AM") belongs to the app
+      var line = ws.map(function (w) { return w.t; }).join(" ").trim(), lx0 = ws[0].x0, lmid = (lx0 + ws[ws.length - 1].x1) / 2;
+      if (Math.abs(lmid - left - span / 2) < span * 0.07 && lx0 - left > span * 0.24) {
+        var cl = line.match(/^(.*?)[\s,]*(?:\bat\s+)?\d{1,2}[:.]\d{1,2}\s?(?:[ap]\.?m\.?)?\W{0,2}$/i);
+        if (cl && (!cl[1] || DAYCHIP.test(cl[1]))) { if (cl[1]) out.chips.push(cl[1].toLowerCase()); prev = null; return; }
+        if (DAYCHIP.test(line)) { out.chips.push(line.toLowerCase()); prev = null; return; }
       }
       // Small clock at the end of a bubble (2:27 PM) is not part of the message
       var n = ws.length, hadClock = false;
@@ -127,14 +173,13 @@
       if (!/[A-Za-z0-9]/.test(text)) return;
       if (ws.every(function (w) { return w.c < 55; })) return;                      // wallpaper noise
       if (text.length <= 3 && y1 - y0 < hh * 0.75 && ws[0].c < 80) return;          // reactions, icons
-      var x0 = ws[0].x0, x1 = ws[ws.length - 1].x1, mid = (x0 + x1) / 2;
+      var x0 = ws[0].x0;
       if (/^\d+ unread messages?$/i.test(text)) return;
       if (y0 > H * 0.8 && /^(message|type a message|my reply)\b.{0,6}$/i.test(text)) return;
-      if (Math.abs(mid - W / 2) < W * 0.07 && x0 > W * 0.3 && /^(today|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|[a-z]{3,9}\.? \d{1,2},? \d{4}|(mon|tue|wed|thu|fri|sat|sun),? .{3,12})$/i.test(text)) { out.chips.push(text.toLowerCase()); prev = null; return; }
-      var mine = x0 > W * 0.2, conf = ws;
+      var mine = x0 - left > span * 0.2, conf = ws;
       if (!prev || y0 - prev.y1 > hh * 1.7 || prev.mine !== mine && y0 - prev.y1 > hh * 1.2) { prev = { mine: mine, lines: [] }; out.groups.push(prev); }
       prev.lines.push({ text: text, words: conf, x0: x0 }); prev.y1 = y1;
-      prev.mine = Math.min.apply(null, prev.lines.map(function (l) { return l.x0; })) > W * 0.2;
+      prev.mine = Math.min.apply(null, prev.lines.map(function (l) { return l.x0; })) - left > span * 0.2;
     });
     return out;
   }
@@ -191,12 +236,37 @@
     a.city = cityIn(t) || "";
     if (a.city) t = t.replace(new RegExp("[,\\s]+" + esc(a.city).replace(/ /g, "\\s+") + "\\b(?!\\s+(?:" + TYPES + ")\\b)[\\s\\S]*$", "i"), " ");
     t = t.replace(/[,\s]+(?:ontario|ont\.?|on|canada)\b\.?(?=[,\s]|$)/ig, " ");
+    var dash = t.match(/^\s*#?(\d{1,5})\s?-\s?(\d{1,6}[A-Z]?)\s+(?=[A-Z])/i); if (dash) { a.unit = dash[1]; t = " " + t.slice(t.indexOf("-") + 1); }   // 1205-30 Malta Ave
     var u = t.match(/[,\s]\(?((?:unit|apt\.?|apartment|suite|ste)\s*#?\s*[A-Z0-9\-]+|#\s?\d+[A-Z]?|(?:walkout |walk-out |lower |legal )?basement(?: (?:unit|apartment))?|(?:upper|lower|main) (?:level|floor|unit))\)?(?=[,\s])/i);
     if (u) { a.unit = u[1].trim(); t = t.replace(u[0], " "); }
     a.street = t.replace(/\s+/g, " ").replace(/^[\s,.\-]+|[\s,.\-]+$/g, "").trim();
     return a;
   }
-  var STREET = new RegExp("\\b\\d{1,6}[A-Z]?[ ,]+(?:[A-Z0-9][\\w'.\\-]*\\s+){1,4}?(?:" + TYPES + ")\\b\\.?(?:\\s+(?:north|south|east|west|[nsew])\\b)?", "i");
+  // What follows a number that is not a house number
+  var NOTNUM = "am|pm|a\\.m|p\\.m|o'?clock|st|nd|rd|th|x|days?|hours?|hrs?|weeks?|months?|years?|yrs?|min(?:ute)?s?|inch(?:es)?|in|ft|feet|sq|people|persons?|kids|pieces?|pcs|toilets?|washrooms?|bathrooms?|bedrooms?|taps?|faucets?|sinks?|units?|floors?|levels?|storey|story|dollars?|bucks|cad|percent|or|and|to|of|for|more|times?|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december";
+  var STREET = new RegExp("\\b(?:\\d{1,5}-)?\\d{1,6}[A-Z]?[ ,]+(?!(?:" + NOTNUM + ")\\b)(?:[A-Z0-9][\\w'.\\-]*\\s+){1,4}?(?:" + TYPES + ")\\b\\.?(?:\\s+(?:north|south|east|west|[nsew])\\b)?", "i");
+
+  function noContact(t) { return t.replace(/(?:\+?\s?1[\s.\-]*)?\(?\d{3}\)?[\s.\-]*\d{3}[\s.\-]*\d{4}(?!\d)/g, " ; ").replace(/\S+@\S+/g, " ; "); }
+  /** Number + name without Drive / Court ("4 Cedarcrest"), line by line. Only possible addresses: Google has the last word. */
+  function looseAddresses(groups) {
+    var out = [], re = new RegExp("(?:^|[\\s,;:(\\-])((?:\\d{1,5}-)?\\d{1,6}[A-Z]?)[ ,]+(?!(?:" + NOTNUM + ")\\b)([A-Z][A-Z'.\\-]{2,}[^;!?]*)", "ig");
+    groups.forEach(function (g) {
+      var L = g.lines.map(function (l) {
+        return noContact(l.text).replace(/\b\d{1,2}[:.]\d{2}\b/g, " ; ").trim();
+      });
+      L.forEach(function (t, i) {
+        if (/(?:^|[\s;,\-])\d{1,6}[A-Z]?,?$/i.test(t) && L[i + 1]) t += " " + L[i + 1];      // the number ends one line, the street starts the next
+        var m; re.lastIndex = 0;
+        while ((m = re.exec(t))) {
+          var a = splitAddress(m[1] + " " + m[2].split(/[.]\s|\b(?:my|phone|email|call|we|i|please|thanks?|and|is|tomorrow|today|between|after|before)\b/i)[0]);
+          var w = a.street.split(" ").slice(0, 5); while (w.length > 5) w.pop();
+          if (w.length > 1) { a.street = w.join(" "); out.push(a); }
+          re.lastIndex = m.index + m[1].length + 1;
+        }
+      });
+    });
+    return out.slice(0, 4);
+  }
 
   // ---------- Day and time ----------
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -248,6 +318,11 @@
     while ((m = re.exec(t))) { if (denied(t, m.index)) continue; var r = one(m[1], m[2], m[3], /m$/.test(m[4]) ? m[4] : "", m); if (r) return r; }
     re = /\b(after|before|by|around|at)\s+(\d{1,2})(?:[:.](\d{2}))?(?![\d\w\-\/]|\s*(?:days?|hours?|hrs?|weeks?|min))/g;
     while ((m = re.exec(t))) { if (denied(t, m.index) || +m[2] > 12) continue; var q = one(m[1], m[2], m[3], "", m); if (q) { q.sure = false; return q; } }
+    re = /(?:^|[\s(])(\d{1,2})(?:[:.](\d{2}))?\s?(?:-|–|to)\s?(\d{1,2})(?:[:.](\d{2}))?(?![\d\-\/]|\s*(?:days?|hours?|hrs?|weeks?|months?|years?|min|inch|in\b|ft|feet|people|pieces|pcs|x\b|"|%))/g;
+    while ((m = re.exec(t))) {                                   // "10-12" with no AM / PM: used, but marked to check
+      if (denied(t, m.index) || +m[1] > 12 || +m[3] > 12 || !+m[1] || !+m[3]) continue;
+      var bs = mins(m[1], m[2], ""), be = mins(m[3], m[4], ""); if (be > bs && be - bs <= 480) return { s: bs, e: be, kind: "range", sure: false, i: m.index, raw: m[0].trim() };
+    }
     var words = [[/\bmorning\b/, 540, 660], [/\b(?:at|around|12) noon\b/, 720, 840], [/\bafternoon\b/, 780, 900], [/\b(?:evening|tonight|after work)\b/, 1020, 1140]];
     for (var i = 0; i < words.length; i++) { m = t.match(words[i][0]); if (m && !/good\s$/.test(t.slice(0, m.index)) && !denied(t, m.index)) return { s: words[i][1], e: words[i][2], kind: "word", sure: true, i: m.index, raw: m[0] }; }
     return null;
@@ -281,10 +356,13 @@
     now = now || new Date();
     var pg = pages.map(clean), groups = [], chips = [], head = "", headConf = 0;
     pg.forEach(function (p) { groups = groups.concat(p.groups); chips = chips.concat(p.chips); if (!head && p.head) { head = p.head; headConf = p.headConf; } });
-    var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", rawAddress: "", date: "", start: null, end: null, whenRaw: "", text: "", check: {} };
-    r.text = groups.map(function (g) { return g.lines.map(function (l) { return l.text; }).join("\n"); }).join("\n\n");
+    var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", date: "", start: null, end: null, whenRaw: "", text: "", check: {} };
+    r.found = groups.length > 0; r.guesses = [];
     var theirs = groups.filter(function (g) { return !g.mine; }), mine = groups.filter(function (g) { return g.mine; });
-    if (!theirs.length) { theirs = mine; mine = []; }
+    // The customer's details stand on the right side (a computer picture with the chat list on the left): then every message counts
+    function told(gs) { var t = gs.map(function (g) { return g.lines.map(function (l) { return l.text; }).join(" "); }).join("\n"), m = t.match(MAIL); return phones(t).length > 0 || !!m && !OWN_EMAIL.test(m[0].replace(/\s/g, "")) || STREET.test(t); }
+    if (mine.length && !told(theirs) && told(mine)) { theirs = groups; mine = []; }
+    r.text = theirs.map(function (g) { return g.lines.map(function (l) { return l.text; }).join("\n"); }).join("\n\n");
 
     // Labelled lines ("Full name : ..."), with wrapped lines joined back. The newest filled answer wins.
     var F = {}, free = [];
@@ -327,14 +405,15 @@
 
     // Address
     var a = got("address"), rawA = a ? a.v : "";
-    if (!rawA) free.some(function (x) { var m = x.text.match(STREET); if (m) { rawA = m[0] + x.text.slice(m.index + m[0].length).split(/[.!?\n]|\b(?:my|phone|email|call|we|i|please|thanks?|and)\b/i)[0].slice(0, 60); a = { words: x.words }; } return !!m; });
+    if (!rawA) free.some(function (x) { var xt = noContact(x.text), m = xt.match(STREET); if (m) { rawA = m[0] + xt.slice(m.index + m[0].length).split(/[.!?;\n]|\b(?:my|phone|email|call|we|i|please|thanks?|and|today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|morning|afternoon|evening|after|before|between|at|anytime|any)\b/i)[0].slice(0, 60); a = { words: x.words }; } return !!m; });
     if (rawA) {
-      var s = splitAddress(rawA); r.rawAddress = rawA.trim();
+      var s = splitAddress(rawA);
       r.street = s.street; r.unit = s.unit; r.city = s.city; r.postal = s.postal;
       if (!s.postalSure) r.check.postal = "Hard to read.";
       if (!/^\d/.test(r.street)) r.check.address = "House number not found.";
       else if (low(a.words, r.street) < 60) r.check.address = "Hard to read.";
     }
+    if (!a || !/\d/.test(r.street) || !got("address")) r.guesses = looseAddresses(theirs).filter(function (x) { return x.street !== r.street; });
     if (got("unit")) r.unit = got("unit").v.trim().slice(0, 40);
     if (got("city")) r.city = cityIn(got("city").v) || got("city").v.trim();
     if (got("postal")) { var pc = postalIn(got("postal").v, true); if (pc) { r.postal = pc.v; if (!pc.sure) r.check.postal = "Hard to read."; else delete r.check.postal; } }
@@ -362,7 +441,11 @@
     r.name = nv;
 
     // Day and time: "Preferred day and time" first, then the rest of the customer's words, then my own message ("I'll come tomorrow at 5")
-    var base = addDays(now, chips[chips.length - 1] === "yesterday" ? -1 : 0);
+    // "Today" and "tomorrow" count from the day the chat shows above the messages
+    var base = addDays(now, 0), chip = chips[chips.length - 1] || "", wd = DAYS.indexOf(chip.slice(0, 3)), md = chip.match(new RegExp("(" + MON + ")\\.? (\\d{1,2})|(\\d{1,2}) (" + MON + ")"));
+    if (chip === "yesterday") base = addDays(now, -1);
+    else if (md) { base = new Date(now.getFullYear(), MONTHS.indexOf((md[1] || md[4]).slice(0, 3)), +(md[2] || md[3])); if (base > now) base = new Date(now.getFullYear() - 1, base.getMonth(), base.getDate()); }
+    else if (wd >= 0) base = addDays(now, -((now.getDay() - wd + 7) % 7));
     var texts = (F.when || []).map(function (x) { return x.v; }).reverse().concat(free.map(function (x) { return x.text; }).reverse());
     var w = when(texts, base, now);
     if (!w.date || w.start === null) {
@@ -381,14 +464,51 @@
   }
 
   // ---------- Address match (Google) ----------
-  function core(s) { return s.toLowerCase().replace(/^\s*\d+[a-z]?\s+/, "").replace(new RegExp("\\b(?:" + TYPES + "|north|south|east|west|n|s|e|w)\\b\\.?", "g"), "").replace(/[^a-z0-9]/g, ""); }
-  function near(a, b) {               // 0..1, how alike two street names are
-    a = core(a); b = core(b); if (!a || !b) return 0; if (a === b) return 1;
+  var SAME = [["st", "street"], ["rd", "road"], ["dr", "drive"], ["ave", "av", "avenue"], ["blvd", "boulevard"], ["cres", "cr", "crsnt", "crescent"], ["crt", "ct", "court"], ["ln", "lane"], ["pl", "place"], ["trl", "trail"],
+    ["cir", "circle"], ["terr", "ter", "terrace"], ["hts", "heights"], ["pkwy", "pky", "parkway"], ["sq", "square"], ["gdns", "gardens"], ["hwy", "highway"], ["n", "north"], ["s", "south"], ["e", "east"], ["w", "west"]];
+  function one(w) { for (var i = 0; i < SAME.length; i++) if (SAME[i].indexOf(w) !== -1) return SAME[i][0]; return w; }
+  /** "23 Swansea Medows Drive" -> { no: "23", full: "swanseamedowsdr", name: "swanseamedows", type: "dr", dir: "" } */
+  function street(s) {
+    var w = s.toLowerCase().replace(/[.,]/g, " ").trim().split(/\s+/), r = { no: "", full: "", name: "", type: "", dir: "" };
+    if (/^\d+[a-z]?$/.test(w[0])) r.no = w.shift();
+    if (w.length > 1 && /^[nsew]$/.test(one(w[w.length - 1]))) r.dir = one(w.pop());
+    r.full = w.join("").replace(/[^a-z0-9]/g, "");
+    if (w.length > 1 && new RegExp("^(?:" + TYPES + ")$").test(w[w.length - 1])) r.type = one(w.pop());
+    r.name = w.join("").replace(/[^a-z0-9]/g, "");
+    return r;
+  }
+  function alike(a, b) {              // 0..1, how alike two words are
+    if (!a || !b) return 0; if (a === b) return 1;
     var row = []; for (var j = 0; j <= b.length; j++) row[j] = j;
     for (var i = 1; i <= a.length; i++) { var prev = row[0]; row[0] = i; for (j = 1; j <= b.length; j++) { var t = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } }
     return 1 - row[b.length] / Math.max(a.length, b.length);
   }
+  /** How alike two street names are, with or without Drive / Court at the end ("Valley View" = "Valley View Rd"). */
+  function near(a, b) { a = street(a); b = street(b); return Math.max(alike(a.name, b.name), a.type && b.type === a.type ? 0 : alike(a.full, b.name), alike(a.full, b.full)); }
 
-  root.ObPhoto = { read: read, parse: parse, near: near, fromOcr: fromOcr };
+  // Places people name that Google files under the bigger city
+  var PART = { bolton: "caledon", "caledon east": "caledon", woodbridge: "vaughan", maple: "vaughan", concord: "vaughan", kleinburg: "vaughan", thornhill: "vaughan|markham", etobicoke: "toronto", "north york": "toronto", scarborough: "toronto",
+    "east york": "toronto", georgetown: "halton hills", acton: "halton hills", unionville: "markham", stouffville: "whitchurch-stouffville", nobleton: "king", "king city": "king", alliston: "new tecumseth", tottenham: "new tecumseth", bradford: "bradford west gwillimbury" };
+  function sameCity(a, b) {
+    a = (a || "").toLowerCase(); b = (b || "").toLowerCase();
+    return a === b || (PART[a] || "").split("|").indexOf(b) > -1 || (PART[b] || "").split("|").indexOf(a) > -1;
+  }
+  /** Keeps the places that fit. want = { street, city, postal }; places = [{ number, street, city, postal }]. */
+  function pick(places, want) {
+    var w = street(want.street), seen = {}, list = places.filter(function (g) {
+      var k = (g.street + "|" + g.city).toLowerCase(); if (seen[k] || !w.no || g.number.toLowerCase() !== w.no) return false;
+      seen[k] = 1; g.near = near(want.street, g.street); return g.near >= 0.7;
+    });
+    function keep(f) { var x = list.filter(f); if (x.length) list = x; }
+    if (want.city) keep(function (g) { return sameCity(g.city, want.city); });
+    keep(function (g) { return g.near === 1; });
+    if (w.type) keep(function (g) { return street(g.street).type === w.type; });
+    if (w.dir) keep(function (g) { return street(g.street).dir === w.dir; });
+    if (list.length > 1 && want.postal) { keep(function (g) { return g.postal === want.postal; }); keep(function (g) { return g.postal.slice(0, 3) === want.postal.slice(0, 3); }); }
+    list.forEach(function (g) { var t = street(g.street); g.other = !!(w.type && t.type && w.type !== t.type || w.dir && t.dir && w.dir !== t.dir); });   // Drive / Court or East / West is another one
+    return list.sort(function (a, b) { return b.near - a.near; });
+  }
+
+  root.ObPhoto = { read: read, parse: parse, near: near, pick: pick, sameCity: sameCity, fromOcr: fromOcr };
   if (typeof module !== "undefined") module.exports = root.ObPhoto;
 })(typeof window !== "undefined" ? window : globalThis);

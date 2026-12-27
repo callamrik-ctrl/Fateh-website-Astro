@@ -78,7 +78,7 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
     catch (Throwable $e) { error_log('[booking] book again: ' . $e->getMessage()); ba_page('Could not save to the calendar. Try again.', '', 'bad'); }
     bk_sheet_log($newEv, 'New');
     $newLink = bk_action_url((string) $newEv['id']);
-    [$nd, $nt] = bk_when_parts($win[0]);
+    [$nd, $nt] = bk_when_parts($win[0], $win[1]);
     ba_page('📅 Booked again for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
       '<p>Open the new booking and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
       . '<p><a href="' . ba_h($newLink) . '"><button class="g" type="button">Open the new booking</button></a></p>', 'ok');
@@ -105,7 +105,8 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
 $start = new DateTimeImmutable($ev['start']['dateTime'] ?? 'now', bk_tz());
 $start = $start->setTimezone(bk_tz());
 [$first, $phone] = bk_event_customer($ev);
-[$date, $time] = bk_when_parts($start);
+$end = isset($ev['end']['dateTime']) ? (new DateTimeImmutable($ev['end']['dateTime']))->setTimezone(bk_tz()) : null;
+[$date, $time] = bk_when_parts($start, $end);
 $addr = (string) ($ev['location'] ?? '');
 $status = $ev['extendedProperties']['private']['bkStatus'] ?? 'new';
 $confirmVars = [$first, $date, $time, $addr]; // what the customer's confirmation message is filled with (sent and shown in the preview)
@@ -241,7 +242,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       ];
       bk_insert_event($newEv);
       bk_sheet_log($newEv, 'Return visit – New');
-      [$nd, $nt] = bk_when_parts($ns);
+      [$nd, $nt] = bk_when_parts($ns, $ne);
       ba_page('↩️ Return visit made for ' . $nd . ', ' . $nt . ' (yellow). Nothing was sent to the customer yet.',
         '<p>This visit stays green. Open the new entry and press <b>Confirm</b> to send the customer the WhatsApp.</p>'
         . '<p><a href="' . ba_h($newLink) . '"><button class="g" type="button">Open the return visit</button></a></p>', 'ok');
@@ -253,7 +254,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       if (!bk_window_bookable($ns, true)) ba_page('That time has already passed. Pick another one.', '<p><a href="' . ba_h($self) . '&a=reschedule">Go back</a></p>', 'bad');
       // Overlapping another job is allowed here: the owner picked it on purpose (busy times are marked in the list)
       // The old entry stays (purple, free) as a record; a new green entry is made at the new time with its own link.
-      [$nd, $nt] = bk_when_parts($ns);
+      [$nd, $nt] = bk_when_parts($ns, $ne);
       $newId = 'bk' . bin2hex(random_bytes(10));
       $oldLink = bk_action_url($id); $newLink = bk_action_url($newId);
       $base = ba_base((string) ($ev['summary'] ?? ''));
