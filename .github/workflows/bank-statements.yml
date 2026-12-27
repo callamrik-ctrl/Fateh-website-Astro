@@ -16,11 +16,18 @@ concurrency:
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Ask the website
         run: |
-          out=$(curl -sS -m 900 -X POST https://fatehplumelec.com/tijori/statements.php) || out="no answer"
-          echo "$out"
-          case "$out" in *'"ok":true'*) exit 0;; esac
+          bad=0
+          for i in $(seq 1 60); do
+            out=$(curl -sS -m 90 -X POST https://fatehplumelec.com/tijori/statements.php) || out="no answer"
+            echo "$out"
+            case "$out" in
+              *'more to read'*) sleep 3;;
+              *'"ok":true'*) exit 0;;
+              *) bad=$((bad+1)); [ "$bad" -ge 3 ] && exit 1; sleep 60;;
+            esac
+          done
           exit 1

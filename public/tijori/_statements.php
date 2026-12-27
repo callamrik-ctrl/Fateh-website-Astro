@@ -6,9 +6,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 require_once __DIR__ . '/_tijori.php';
 require_once __DIR__ . '/_readers.php';
 require_once __DIR__ . '/_fill.php';
-const NS_FILE = 'tijori-statements.json', NS_HOUR = 2, NS_MAX = 60;   // at most so many files in one run
+const NS_FILE = 'tijori-statements.json', NS_HOUR = 2, NS_READ = 25, NS_STOP = 42;   // seconds: the server cuts a call after a minute, so one call reads for a while and the next goes on
 
-function ns_state(): array { $f = tj_dir() . '/' . NS_FILE; return (@is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []) + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => []]; }
+function ns_state(): array { $f = tj_dir() . '/' . NS_FILE; return (@is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []) + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => [], 'more' => false]; }
 function ns_save(array $s): void {
   $f = tj_dir() . '/' . NS_FILE;
   if (@file_put_contents("$f.new", json_encode($s, JSON_UNESCAPED_UNICODE), LOCK_EX) === false || !@rename("$f.new", $f)) throw new RuntimeException('The private folder can not be written.');
@@ -57,44 +57,58 @@ function ns_sheet(): array {
 }
 function ns_rows(string $tab): array { return st_tab(tj_values([$tab => 'A1:L'])[$tab]); }
 
-/** One run. $write = false only says what it would do. Returns [lines for the mail, files left for the next run]. */
-function ns_run(bool $write = true): array {
-  return tj_locked('statements', function () use ($write) {
-    $s = ns_state(); $first = $s['start'] === ''; if ($first) $s['start'] = gmdate('Y-m-d\TH:i:s\Z');
-    $acc = ns_sheet(); $todo = []; $left = 0; $done = [];
+/** One short run. Returns how many files are left for the next one. */
+function ns_run(): int {
+  return tj_locked('statements', function () {
+    $t0 = microtime(true); $s = ns_state(); if ($s['start'] === '') $s['start'] = gmdate('Y-m-d\TH:i:s\Z');
+    $acc = ns_sheet(); $done = []; $list = []; $later = []; $left = 0; $rest = 0; $todo = [];
     foreach ($s['files'] as $f) if (!empty($f['md5'])) $done[$f['md5']] = true;
     foreach (ns_list() as $f) {
-      $k = $s['files'][$f['id']] ?? null;
-      if ($k && ($k['md5'] ?? '') === ($f['md5Checksum'] ?? '') && ($k['r'] !== 'wait' || $k['tries'] >= 3)) continue;
-      if (isset($done[$f['md5Checksum'] ?? '-']) && !$k) { $s['files'][$f['id']] = ['md5' => $f['md5Checksum'], 'r' => 'copy', 'tries' => 0]; continue; }   // the same file twice
-      if (count($todo) >= NS_MAX) { $left++; continue; }
-      $new = strtotime($f['createdTime']) >= strtotime($s['start']);
-      try { $todo[] = [$f, $new, read_statement(ns_drive('/files/' . rawurlencode($f['id']) . '?alt=media', true)), '']; }
-      catch (Throwable $e) { $todo[] = [$f, $new, null, $e->getMessage()]; }
+      $k = $s['files'][$f['id']] ?? null; $md5 = $f['md5Checksum'] ?? '';
+      if ($k && ($k['md5'] ?? '') === $md5) {
+        if ($k['r'] === 'later') { $later[] = [$k['order'], $f]; continue; }
+        if ($k['r'] !== 'wait' || $k['tries'] >= 3 || ($k['at'] ?? 0) > time() - 43200) continue;   // a file that failed is tried on three nights
+      } elseif (!$k && $md5 !== '' && isset($done[$md5])) { $s['files'][$f['id']] = ['md5' => $md5, 'r' => 'copy', 'tries' => 0]; continue; }   // the same file twice
+      if ($md5 !== '') $done[$md5] = true;
+      $list[] = $f;
     }
-    // Oldest first, and cards before the bank accounts that pay them.
-    usort($todo, fn($a, $b) => [empty($a[2]['owed']), $a[2]['to'] ?? ''] <=> [empty($b[2]['owed']), $b[2]['to'] ?? '']);
-    $msg = [];
-    foreach ($todo as [$f, $new, $st, $err]) {
+    // First everything not seen yet (old files teach the names), then the files with new entries: cards before the bank accounts that pay them, oldest first.
+    usort($later, fn($a, $b) => $a[0] <=> $b[0]);
+    foreach (array_merge($list, array_column($later, 1)) as $n => $f) {
+      if (microtime(true) - $t0 > NS_READ) { if ($n < count($list)) $left++; else $rest++; continue; }
+      try { $st = read_statement(ns_drive('/files/' . rawurlencode($f['id']) . '?alt=media', true)); $todo[] = [$f, $st, '', (empty($st['owed']) ? '1 ' : '0 ') . $st['to']]; }
+      catch (Throwable $e) {
+        if (str_contains($e->getMessage(), 'Google Drive')) throw $e;                             // Google's trouble, not the file's
+        $todo[] = [$f, null, $e->getMessage(), '2'];
+      }
+    }
+    usort($todo, fn($a, $b) => $a[3] <=> $b[3]);
+    $names = array_values(array_unique(array_column(array_filter($acc, fn($a) => !$a['off']), 'tab')));
+    $rows = []; if ($todo) foreach (tj_values(array_fill_keys($names, 'A1:L')) as $t => $v) $rows[$t] = st_tab($v);   // read once, kept up to date below
+    foreach ($todo as $n => [$f, $st, $err, $order]) {
+      if (microtime(true) - $t0 > NS_STOP) { $rest += count($todo) - $n; break; }
+      $new = strtotime($f['createdTime']) >= strtotime($s['start']);
       $r = 'ok'; $say = ''; $name = $f['name'];
       try {
         if (!$st) throw new RuntimeException($err);
         $a = $acc[substr($st['account'], -4)] ?? null;
         if (!$a) throw new RuntimeException('This account is not in the Statements tab.');
         if (!$a['off']) {
-          $tab = ns_rows($a['tab']); $cards = [];
-          foreach ($acc as $c) if ($c['card'] && !$c['off'] && empty($st['owed'])) $cards[$c['tab']] = [ns_rows($c['tab']), $c['business']];
+          $tab = $rows[$a['tab']]; $cards = [];
+          foreach ($acc as $c) if ($c['card'] && !$c['off'] && empty($st['owed'])) $cards[$c['tab']] = [$rows[$c['tab']], $c['business']];
           $p = st_plan($st, $a['tab'], $a['business'], $tab, $s['known'], $cards);
           if (!$new && $st['to'] <= $tab[0]['date']) $p['new'] = [];      // an old file of a time the tab already covers is only learned from
-          if ($p['new'] && $left) continue;              // first learn from all the old files, then add
-          if ($p['new'] && $write) {
+          if ($p['new'] && $left) { $s['files'][$f['id']] = ['md5' => $f['md5Checksum'] ?? '', 'r' => 'later', 'tries' => 0, 'order' => $order]; $rest++; ns_save($s); continue; }
+          if ($p['new']) {
+            $tab = ns_rows($a['tab']);                                  // fresh, right before writing
+            $p = st_plan($st, $a['tab'], $a['business'], $tab, $s['known'], $cards);
+          }
+          if ($p['new']) {
             tj_api('POST', ':batchUpdate', ['requests' => st_requests($a['id'], $tab, $p['new'])]);
             // Read back: every entry of the statement must now be there, and nothing that was there may be gone.
             $now = ns_rows($a['tab']);
             if (count($now) !== count($tab) + count($p['new']) || count(st_pair($st, $now, 4)) !== count($st['rows'])) throw new RuntimeException('Written, but the check afterwards failed. Please look at the tab.');
-            $tab = $now;
-          }
-          if ($p['new']) {
+            $tab = $rows[$a['tab']] = $now;
             $q = count(array_filter($p['new'], fn($n) => $n['note'] !== ''));
             $say = $a['tab'] . ': ' . count($p['new']) . ' new entries, ' . date('M j', strtotime($st['from'])) . ' to ' . date('M j, Y', strtotime($st['to'])) . '. Balance matches.' . ($q ? " $q new names to check." : '') . ($p['gap'] ? ' ' . $p['gap'] : '');
           } elseif ($new) $say = $a['tab'] . ': ' . $name . ' was already in the sheet, nothing added.';
@@ -104,25 +118,26 @@ function ns_run(bool $write = true): array {
         $r = 'wait'; if ($new) $say = 'NOT added: ' . $name . '. ' . $e->getMessage();
       }
       $t = ($s['files'][$f['id']]['tries'] ?? 0) + 1;
-      if ($r === 'wait' && $t > 1) $say = '';                        // said once
-      $s['files'][$f['id']] = ['md5' => $f['md5Checksum'] ?? '', 'r' => $r, 'tries' => $t];
-      if ($say !== '') { $msg[] = $say; $s['mail'][] = $say; tj_log("statements: $say"); }
-      if ($write) ns_save($s);                                       // after each file, so a stop in the middle loses nothing
+      if ($r === 'wait' && $t > 1) $say = '';                          // said once
+      $s['files'][$f['id']] = ['md5' => $f['md5Checksum'] ?? '', 'r' => $r, 'tries' => $t, 'at' => time()];
+      if ($say !== '') { $s['mail'][] = $say; tj_log("statements: $say"); }
+      ns_save($s);                                                     // after each file, so a stop in the middle loses nothing
     }
-    $s['last'] = time(); if ($write) ns_save($s);
-    return [$msg, $left];
+    $s['more'] = $left + $rest > 0; if (!$s['more']) $s['last'] = time();
+    ns_save($s);
+    return $left + $rest;
   });
 }
 /** Night job: safe to call by anyone at any time; the answer holds no names or figures. */
 function ns_night(): string {
   $s = ns_state(); $now = new DateTimeImmutable('now', bk_tz());
-  if (time() - $s['last'] < 3000 || (int) $now->format('G') < NS_HOUR) return 'nothing due';
+  if (!$s['more'] && (time() - $s['last'] < 3000 || (int) $now->format('G') < NS_HOUR)) return 'nothing due';
   @set_time_limit(0);
-  for ($i = 0, $left = 1; $i < 8 && $left; $i++) [, $left] = ns_run();
-  return tj_locked('statements', function () use ($left) {   // the lines wait in the private folder until the email is really sent
+  if (ns_run()) return 'more to read';
+  return tj_locked('statements', function () {   // the lines wait in the private folder until the email is really sent
     $s = ns_state();
     if (!$s['files']) return 'no files shared';
-    if (!$s['mail']) return $left ? 'more to read' : 'nothing new';
+    if (!$s['mail']) return 'nothing new';
     if (!bk_mail(BK_NOTIFY_TO, 'Bank statements: ' . count($s['mail']) . ' read', implode("\n", $s['mail']) . "\n\nhttps://fatehplumelec.com/tijori/\n")) throw new RuntimeException('The email could not be sent');
     $s['mail'] = []; ns_save($s);
     return 'mailed';
