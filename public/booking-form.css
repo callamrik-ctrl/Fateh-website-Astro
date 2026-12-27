@@ -1,0 +1,104 @@
+/* Change time, Return visit and Book again (api/booking-action.php). Same look as the owner booking page (src/pages/owner-booking.astro), light only. */
+:root {
+  --bg: #f4f6fb; --card: #fff; --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --brand: #2563eb; --busy: #f3f4f6; --busy-ink: #6b7280; --err: #dc2626;
+  --t-when: #e8f0ff; --h-when: #2563eb; --t-cust: #e6f7ee; --h-cust: #15803d; --t-job: #f1ebff; --h-job: #7c3aed; --t-msg: #fff0e6; --h-msg: #c2410c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; min-height: 100vh;
+  background: radial-gradient(900px 500px at 0% 0%, var(--t-when), transparent 60%), radial-gradient(900px 500px at 100% 100%, var(--t-job), transparent 60%), var(--bg); }
+a { color: var(--brand); }
+.ob { max-width: 520px; margin: 0 auto; padding: 20px 14px 48px; }
+.ob-head h1 { margin: 6px 0 4px; font-size: 1.6rem; line-height: 1.2; }
+.ob-head p { margin: 0 0 14px; color: var(--muted); font-size: .95rem; }
+.ob-col { min-width: 0; }
+.ob-card { --tint: var(--t-cust); --head: var(--h-cust); border: 1px solid var(--line); border-top: 4px solid var(--head); border-radius: 16px; padding: 16px; margin: 0 0 12px;
+  background: linear-gradient(160deg, var(--tint) 0%, var(--card) 70%); box-shadow: 0 6px 18px -14px rgba(0,0,0,.5); }
+.ob-card h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--head); }
+.ob-c-when { --tint: var(--t-when); --head: var(--h-when); }
+.ob-c-job { --tint: var(--t-job); --head: var(--h-job); }
+.ob-c-msg { --tint: var(--t-msg); --head: var(--h-msg); }
+.ob-muted, .ob-field em { font-style: normal; font-weight: 400; color: var(--muted); font-size: .85rem; }
+
+/* Customer, short */
+.ob-who { margin: 0; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.ob-lines { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.ob-lines li { margin-top: 4px; }
+.ob-more { margin-top: 10px; }
+.ob-more summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.ob-more div { margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Fields */
+.ob-field { display: block; margin-bottom: 12px; min-width: 0; }
+.ob-field:last-child { margin-bottom: 0; }
+.ob-field > span { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.ob-field input, .ob-field textarea { display: block; width: 100%; max-width: 100%; min-width: 0; height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
+.ob-field textarea { height: auto; min-height: 84px; resize: vertical; }
+.ob-field input::-webkit-date-and-time-value { text-align: left; }
+.ob-field input:focus, .ob-field textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+.ob-field > .ob-price { position: relative; margin: 0; color: var(--ink); font-size: 1rem; }
+.ob-price b { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+.ob-field .ob-price input { padding-left: 28px; font-weight: 700; }
+
+/* Day and time */
+.ob-cal { margin-bottom: 12px; }
+.ob-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 1.05rem; }
+.ob-cal-head button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 1.4rem; cursor: pointer; }
+.ob-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.ob-cal-dow { text-align: center; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.ob-cal-grid button { height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.ob-cal-grid button:disabled { opacity: .35; cursor: default; }
+.ob-cal-grid button.is-today { border-color: var(--brand); color: var(--brand); }
+.ob-cal-grid button.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ob-slots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ob-slot { min-width: 0; min-height: 52px; padding: 8px 6px; border: 1.5px solid var(--brand); border-radius: 12px; background: var(--card); color: var(--brand); font: inherit; font-weight: 700; cursor: pointer; line-height: 1.15; }
+.ob-slot small { display: block; margin-top: 2px; font-weight: 500; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-slot.is-busy { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.ob-slot-custom { border-style: dashed; }
+.ob-slot.is-on { background: var(--brand); border-color: var(--brand); border-style: solid; color: #fff; }
+.ob-note { margin: 10px 0 0; color: var(--muted); font-size: .9rem; }
+.ob-note.is-busy { color: #92400e; font-weight: 600; }
+.ob-jobs { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ob-jobs strong { display: block; font-size: .9rem; }
+.ob-jobs ul { margin: 0; padding: 0; list-style: none; }
+.ob-jobs li { margin-top: 8px; padding-left: 10px; border-left: 4px solid #16a34a; font-size: .92rem; overflow-wrap: anywhere; }
+.ob-jobs li.is-new { border-color: #eab308; }
+.ob-jobs li.is-free { border-color: #d1d5db; }
+.ob-jobs li b { display: block; }
+
+/* Custom time popup with scroll wheels */
+.ob-noscroll { overflow: hidden; }
+.ob-pop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.ob-pop-box { width: 100%; max-width: 440px; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 18px 22px; box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
+@media (min-width: 600px) { .ob-pop { align-items: center; } .ob-pop-box { border-radius: 22px; } }
+.ob-pop-box h3 { margin: 0 0 10px; text-align: center; font-size: 1.1rem; }
+.ob-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ob-wcol > span { display: block; text-align: center; font-size: .85rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.ob-wheel { position: relative; height: 200px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: 14px;
+  background: linear-gradient(var(--card), transparent 30%, transparent 70%, var(--card)), linear-gradient(transparent 80px, var(--t-when) 80px, var(--t-when) 120px, transparent 120px), var(--bg);
+  background-attachment: local, scroll, scroll; overscroll-behavior: contain; }
+.ob-wheel::-webkit-scrollbar { display: none; }
+.ob-wpad { height: 80px; }
+.ob-witem { height: 40px; line-height: 40px; text-align: center; scroll-snap-align: center; color: var(--muted); font-size: 1.05rem; cursor: pointer; user-select: none; }
+.ob-witem.is-on { color: var(--ink); font-weight: 800; font-size: 1.2rem; }
+.ob-dur { text-align: center; margin: 12px 0 14px; font-weight: 700; font-size: 1.05rem; color: var(--brand); }
+.ob-dur.is-bad { color: var(--err); }
+.ob-pop-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ob-pop-btns button { height: 48px; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.ob-pop-cancel { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.ob-pop-ok { border: 0; background: var(--brand); color: #fff; }
+.ob-pop-ok:disabled { opacity: .5; }
+
+/* Buttons */
+.ob-act { width: 100%; min-height: 54px; margin-top: 12px; padding: 12px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; font: inherit; font-size: 1.05rem; font-weight: 700; line-height: 1.25; cursor: pointer; }
+.ob-act2 { width: 100%; min-height: 48px; margin-top: 10px; padding: 10px; border: 1px solid #d1d5db; border-radius: 14px; background: var(--card); color: #374151; font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
+.ob-act:disabled, .ob-act2:disabled { opacity: .6; }
+.ob-error { color: var(--err); font-weight: 600; margin: 10px 0 0; }
+.ob-error:empty { display: none; }
+.ob-c-msg .tick:first-of-type { margin-top: 0 !important; }
+
+@media (min-width: 900px) {
+  .ob { max-width: 1040px; }
+  .ob-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+}
