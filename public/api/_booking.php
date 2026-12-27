@@ -114,7 +114,7 @@ function bk_http(string $method, string $url, $body = null, array $headers = [])
   $data = json_decode($raw, true) ?? [];
   if ($code >= 400) {
     $msg = $data['error_description'] ?? ($data['error']['message'] ?? ($data['error'] ?? 'HTTP ' . $code));
-    throw new RuntimeException(is_string($msg) ? $msg : 'HTTP ' . $code);
+    throw new RuntimeException(is_string($msg) ? $msg : 'HTTP ' . $code, $code);
   }
   return $data;
 }
@@ -311,11 +311,17 @@ function bk_slots(bool $owner = false): array {
 }
 
 function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): array {
+  $event = bk_build_event($b, $s, $e);
+  return bk_insert_event($event) + ['created' => date(DATE_RFC3339)];
+}
+
+/** The yellow calendar entry of a new booking, not saved yet. */
+function bk_build_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): array {
   // fullAddress: already-formatted address (used by "Book again"); otherwise built from the form parts
   $addr = !empty($b['fullAddress']) ? $b['fullAddress'] : $b['address'] . ($b['unit'] ? ', ' . $b['unit'] : '') . ', ' . $b['city'] . ', ON ' . $b['postal'];
   // Our own event id (Google allows 0-9 + a-v), so the signed owner link can go in the description
-  $id = 'bk' . bin2hex(random_bytes(10));
-  try { $link = bk_action_url($id); } catch (Throwable $e) { $link = ''; }
+  $id = ($b['id'] ?? '') ?: 'bk' . bin2hex(random_bytes(10));
+  try { $link = bk_action_url($id); } catch (Throwable $x) { $link = ''; }
   $desc = implode("\n", [
     $link ? 'Open booking (Confirm / Change time / Decline): ' . $link : 'Booked online (website form). Confirm with the customer by text.',
     $link ? 'Make changes with this link, not in the calendar, so the customer gets the WhatsApp message.' : '',
@@ -334,7 +340,7 @@ function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): 
     '',
     'Photos: ' . ($b['photoCount'] ? $b['photoCount'] . ' sent to ' . BK_NOTIFY_TO : 'none'),
   ]);
-  $event = [
+  return [
     'id' => $id,
     'summary' => 'NEW: ' . $b['service'] . ' – ' . $b['firstName'] . ' ' . $b['lastName'] . ' (' . $b['city'] . ')',
     'location' => $addr,
@@ -349,8 +355,20 @@ function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): 
       // Price for the invoice draft (owner form only). Kept out of the title and notes, so no message or email can show it
       + (!empty($b['price']) ? ['bkPrice' => (string) $b['price']] : [])],
   ];
-  if (bk_mock()) { @file_put_contents(sys_get_temp_dir() . '/bk_mock_events.log', json_encode($event) . "\n", FILE_APPEND); return $event + ['created' => date(DATE_RFC3339)]; }
-  return bk_api('POST', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events', $event);
+}
+
+/** Price typed by the owner → "120" or "87.5"; '' = nothing typed; null = not a price. */
+function bk_price_in(string $v): ?string {
+  $v = preg_replace(['/[$\s]/', '/,(\d{1,2})$/', '/,(?=\d{3})/'], ['', '.$1', ''], $v);
+  return $v === '' || (preg_match('/^\d{1,5}(\.\d{1,2})?$/', $v) && (float) $v > 0) ? $v : null;
+}
+
+/** Calendar entries that touch one day, first one first (cancelled ones left out). */
+function bk_day_events(DateTimeImmutable $day): array {
+  $r = bk_api('GET', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events?' . http_build_query([
+    'timeMin' => $day->format(DATE_RFC3339), 'timeMax' => $day->modify('+1 day')->format(DATE_RFC3339),
+    'singleEvents' => 'true', 'orderBy' => 'startTime', 'maxResults' => 100, 'timeZone' => BK_TZ]));
+  return array_values(array_filter($r['items'] ?? [], fn($e) => ($e['status'] ?? '') !== 'cancelled'));
 }
 
 // ---------------- Validation ----------------

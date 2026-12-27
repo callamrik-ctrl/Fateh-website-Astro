@@ -99,7 +99,7 @@ button{width:100%;font-size:1.05rem;padding:14px;border-radius:10px;border:0;mar
 a{color:#2563eb;word-break:break-all}
 </style></head><body><div class="card">
 <h1>🟡 Owner booking</h1>
-<p class="sub">Adds a yellow NEW booking to the company calendar. The customer gets nothing until you press Confirm.</p>
+<p class="sub">Adds a yellow NEW booking to the company calendar. The customer gets no message now. You choose that when you press Confirm.</p>
 <form id="f" autocomplete="off">
 <label>Owner key <small>(saved on this device)</small></label><input name="key" id="key" type="password" required>
 <label>Customer name</label><input name="name" required>
@@ -128,7 +128,7 @@ document.getElementById('date').addEventListener('change',async e=>{
   slots.innerHTML=j.windows.length?j.windows.map(w=>'<span class="'+(w.free?'f':'t')+'">'+w.label+'</span>').join(''):'Closed that day.';});
 f.addEventListener('submit',async e=>{e.preventDefault();const b=document.getElementById('go');b.disabled=true;b.textContent='Booking…';
   try{const j=await post(new FormData(f));
-    if(j.ok)show('✅ Booked (yellow, waiting for you).\n'+j.when+'\n'+j.customer+'\n<a href="'+j.link+'">Open booking: Confirm / Change time / Decline</a>',true);
+    if(j.ok)show('✅ Booked (yellow, waiting for you). No message was sent to the customer.\n'+j.when+'\n'+j.customer+'\n<a href="'+j.link+'">Open booking: Confirm / Change time / Decline</a>',true);
     else show('❌ '+j.error+(j.fields?'\n'+Object.values(j.fields).join('\n'):''),false);
   }catch(err){show('❌ Network error',false)}b.disabled=false;b.textContent='Book it (yellow, not confirmed)';});
 </script></body></html><?php
@@ -161,7 +161,7 @@ $b = [
   'service' => $t('service', 80), 'details' => $t('details', 4000) ?: '(none given)',
   'lat' => '', 'lng' => '', 'photoCount' => 0,
   // Price for the Zoho draft (made on Confirm). Empty = the usual price, see BZ_AMOUNT in _zoho-draft.php
-  'price' => preg_replace(['/[$\s]/', '/,(\d{1,2})$/', '/,(?=\d{3})/'], ['', '.$1', ''], $t('price', 12)),
+  'price' => bk_price_in($t('price', 12)),
   // Who made it: Claude passes by=claude; the form page used by hand = owner
   'source' => (($_POST['by'] ?? '') === 'claude') ? 'Claude' : 'Owner (owner page)',
 ];
@@ -176,7 +176,7 @@ if (mb_strlen($b['address']) < 5) $err['address'] = 'Enter the street address.';
 if (!preg_match("/^[\p{L}' .-]{2,40}$/u", $b['city'])) $err['city'] = 'Enter the city.';
 if (!preg_match('/^[A-Z]\d[A-Z]\d[A-Z]\d$/', $postal)) $err['postal'] = 'Postal code looks wrong (like L6X 1A1).';
 if ($b['service'] === '') $err['service'] = 'Enter the service.';
-if ($b['price'] !== '' && (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $b['price']) || (float) $b['price'] <= 0)) $err['price'] = 'Price must be a number, like 120.';
+if ($b['price'] === null) $err['price'] = 'Price must be a number, like 120.';
 // Owner override: force=1 books even if the time is busy or already started.
 // Custom time: custom_start + custom_end (HH:MM) for any time on any day, outside the normal windows.
 $force = !empty($_POST['force']);

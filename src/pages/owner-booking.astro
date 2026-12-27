@@ -18,7 +18,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   <main class="ob">
     <header class="ob-head">
       <h1>New booking</h1>
-      <p>Saved in yellow. The customer gets nothing until you press Confirm.</p>
+      <p>Saved in yellow. The customer gets no message now. You choose that when you press Confirm.</p>
     </header>
 
     <form id="ob-form" novalidate autocomplete="off">
@@ -532,7 +532,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           booked = true; clearPicks(); moreBtn.hidden = true;
           saveKey(key()); showKey();
           done.hidden = false;
-          done.innerHTML = "<strong>✅ Booked (yellow)</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a></p>";
+          done.innerHTML = "<strong>✅ Booked (yellow). No message was sent to the customer.</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a><br>There you see the message and choose if it goes out.</p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
           if (/owner key/i.test(j.error || "")) { err.textContent = "❌ " + badKey(j.error); return; }
