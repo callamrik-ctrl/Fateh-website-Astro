@@ -8,7 +8,12 @@ require_once __DIR__ . '/_readers.php';
 require_once __DIR__ . '/_fill.php';
 const NS_FILE = 'tijori-statements.json', NS_HOUR = 2, NS_READ = 25, NS_STOP = 42;   // seconds: the server cuts a call after a minute, so one call reads for a while and the next goes on
 
-function ns_state(): array { $f = tj_dir() . '/' . NS_FILE; return (@is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : []) + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => [], 'more' => false]; }
+const NS_VERSION = 2;   // raise it when names are learned in another way: all files are read again (nothing is added twice)
+function ns_state(): array {
+  $f = tj_dir() . '/' . NS_FILE; $s = @is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : [];
+  if (($s['v'] ?? 1) < NS_VERSION) $s = ['v' => NS_VERSION, 'start' => $s['start'] ?? '', 'mail' => $s['mail'] ?? []];
+  return $s + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => [], 'more' => false, 'seen' => []];
+}
 function ns_save(array $s): void {
   $f = tj_dir() . '/' . NS_FILE;
   if (@file_put_contents("$f.new", json_encode($s, JSON_UNESCAPED_UNICODE), LOCK_EX) === false || !@rename("$f.new", $f)) throw new RuntimeException('The private folder can not be written.');
@@ -85,6 +90,7 @@ function ns_run(): int {
     usort($todo, fn($a, $b) => $a[3] <=> $b[3]);
     $names = array_values(array_unique(array_column(array_filter($acc, fn($a) => !$a['off']), 'tab')));
     $rows = []; if ($todo) foreach (tj_values(array_fill_keys($names, 'A1:L')) as $t => $v) $rows[$t] = st_tab($v);   // read once, kept up to date below
+    if ($rows) st_relearn($s['known'], $s['seen'], $rows);              // his corrections since the last time
     foreach ($todo as $n => [$f, $st, $err, $order]) {
       if (microtime(true) - $t0 > NS_STOP) { $rest += count($todo) - $n; break; }
       $new = strtotime($f['createdTime']) >= strtotime($s['start']);
@@ -109,6 +115,8 @@ function ns_run(): int {
             $now = ns_rows($a['tab']);
             if (count($now) !== count($tab) + count($p['new']) || count(st_pair($st, $now, 4)) !== count($st['rows'])) throw new RuntimeException('Written, but the check afterwards failed. Please look at the tab.');
             $tab = $rows[$a['tab']] = $now;
+            foreach ($p['new'] as $x) $s['seen'][] = [$a['tab'], $x['key'], $x['date'], $x['cents'], $x['name'], $x['cat']];
+            $s['seen'] = array_slice($s['seen'], -800);
             $q = count(array_filter($p['new'], fn($n) => $n['note'] !== ''));
             $say = $a['tab'] . ': ' . count($p['new']) . ' new entries, ' . date('M j', strtotime($st['from'])) . ' to ' . date('M j, Y', strtotime($st['to'])) . '. Balance matches.' . ($q ? " $q new names to check." : '') . ($p['gap'] ? ' ' . $p['gap'] : '');
           } elseif ($new) $say = $a['tab'] . ': ' . $name . ' was already in the sheet, nothing added.';

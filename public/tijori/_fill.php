@@ -10,6 +10,7 @@ function st_key(array $lines, int $amount): string {
     if (str_contains($x, '@')) continue;                                   // foreign currency rate
     $x = preg_replace('/\s{2,}.*$/', '', trim($x) === '' ? '' : preg_replace('/^(E-TRANSFER|CHEQUE|DEPOSIT|RETAIL PURCHASE|INTERNET \w+(?: PAY)?|ABM DEPOSIT|VISA DEBIT RETAIL)\s{2,}/', '$1 ', $x));
     if (preg_match('/^\d{4}\*+\d+$/', $x)) continue;                       // card number
+    $x = preg_replace('/\*([A-Z]{3,})\d{4,}\b/', ' $1', strtoupper($x));       // GOOGLE *ADS4147941982 -> GOOGLE ADS
     $x = preg_replace(['/\*(?=[A-Z0-9]*\d)[A-Z0-9]{8,}\b(?<!BILL)/', '/#?\d{3,}/', '/[#*\s]+$/'], ['', '', ''], strtoupper($x));
     $x = trim(preg_replace('/\s+/', ' ', $x));
     if ($x !== '') $l[] = $x;
@@ -58,6 +59,19 @@ function st_learn(array &$known, string $acct, array $st, array $tab): int {
   }
   return $n;
 }
+/** The owner's own corrections of rows this job wrote: a name or category changed in the tab counts from now on. $seen = [[tab, key, date, cents, name, category]]. */
+function st_relearn(array &$known, array &$seen, array $rows): int {
+  $n = 0;
+  foreach ($seen as &$x) {
+    [$acct, $key, $day, $cents, $name, $cat] = $x; $hit = [];
+    foreach ($rows[$acct] ?? [] as $t) if ($t['date'] === $day && $t['cents'] === $cents) $hit[] = $t;
+    if (count($hit) !== 1 || ($hit[0]['name'] === $name && $hit[0]['cat'] === $cat)) continue;   // two alike on one day: can't tell which
+    $t = $hit[0]; $v = [$t['name'], $t['cat'], $t['type'], $t['bp'], $t['date']];
+    foreach (["$acct\t$key", ($s = st_shop($key)) !== '' ? "*\t$s" : ''] as $id) if ($id !== '' && ($known[$id][4] ?? '') <= $t['date']) $known[$id] = $v;
+    $x[4] = $t['name']; $x[5] = $t['cat']; $n++;
+  }
+  return $n;
+}
 /** [name, category, type, business or personal, check note] for one entry. $cards = [tab => [rows, is business]] to tell which card a payment went to. */
 function st_name(array $r, string $acct, bool $business, bool $owed, array $known, array $cards): array {
   $key = st_key($r['lines'], $r['amount']); $in = $r['amount'] > 0; $bp = $business ? 'Business' : 'Personal';
@@ -74,6 +88,8 @@ function st_name(array $r, string $acct, bool $business, bool $owed, array $know
   }
   if ($k) return [$k[0], $k[1], $k[2], $k[3], ''];
   if ($s = st_shop($key)) if ($k = $known["*\t$s"] ?? null) return [$k[0], $k[1], $k[2], $business ? 'Business' : $k[3], ''];
+  if ($in && $owed && ($s = st_shop($key)) && ($k = $known["$acct\t-" . substr($key, 1)] ?? $known["*\t-" . substr($s, 1)] ?? null) && $k[2] === 'Expense')
+    return [preg_replace('/ \(refund\)$/', '', $k[0]) . ' (refund)', $k[1], 'Refund', $k[3], ''];   // money back from a shop that is known
   if (str_starts_with($first, 'E-TRANSFER')) {
     $who = st_title($r['lines'][1] ?? '') ?: 'unknown';
     if ($in) return ["E-transfer from $who", 'Income', 'Income', $bp, $business ? '' : FILL_NEW];
@@ -136,7 +152,7 @@ function st_plan(array $st, string $acct, bool $business, array $tab, array $kno
   $hasBal = $tab[0]['bal'] !== '';
   foreach ($st['rows'] as $i => $r) if (!isset($pair[$i])) {
     [$name, $cat, $type, $bp, $note] = st_name($r, $acct, $business, $owed, $known, $cards);
-    $new[] = ['date' => $r['date'], 'acct' => $acct, 'name' => $name, 'cat' => $cat, 'cents' => abs($r['amount']), 'type' => $type, 'bp' => $bp, 'note' => $note, 'done' => false, 'bal' => $hasBal ? round($sign * $r['balance'] / 100, 2) + 0 : ''];
+    $new[] = ['key' => st_key($r['lines'], $r['amount']), 'date' => $r['date'], 'acct' => $acct, 'name' => $name, 'cat' => $cat, 'cents' => abs($r['amount']), 'type' => $type, 'bp' => $bp, 'note' => $note, 'done' => false, 'bal' => $hasBal ? round($sign * $r['balance'] / 100, 2) + 0 : ''];
   }
   $gap = '';
   foreach ($tab as $t) if ($t['date'] < $st['from']) { if (!$owed && $hasBal && is_numeric($t['bal']) && (int) round($t['bal'] * 100) !== $st['open']) $gap = 'An earlier statement seems to be missing.'; elseif (strtotime($st['from']) - strtotime($t['date']) > 45 * 86400) $gap = 'An earlier statement may be missing.'; break; }
