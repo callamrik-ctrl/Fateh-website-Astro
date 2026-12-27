@@ -152,7 +152,7 @@ function st_plan(array $st, string $acct, bool $business, array $tab, array $kno
   $hasBal = $tab[0]['bal'] !== '';
   foreach ($st['rows'] as $i => $r) if (!isset($pair[$i])) {
     [$name, $cat, $type, $bp, $note] = st_name($r, $acct, $business, $owed, $known, $cards);
-    $new[] = ['key' => st_key($r['lines'], $r['amount']), 'date' => $r['date'], 'acct' => $acct, 'name' => $name, 'cat' => $cat, 'cents' => abs($r['amount']), 'type' => $type, 'bp' => $bp, 'note' => $note, 'done' => false, 'bal' => $hasBal ? round($sign * $r['balance'] / 100, 2) + 0 : ''];
+    $new[] = ['key' => st_key($r['lines'], $r['amount']), 'date' => $r['date'], 'acct' => $acct, 'name' => $name, 'cat' => $cat, 'cents' => abs($r['amount']), 'type' => $type, 'bp' => $bp, 'note' => $note, 'done' => false, 'bal' => round($sign * $r['balance'] / 100, 2) + 0];
   }
   $gap = '';
   foreach ($tab as $t) if ($t['date'] < $st['from']) { if (!$owed && $hasBal && is_numeric($t['bal']) && (int) round($t['bal'] * 100) !== $st['open']) $gap = 'An earlier statement seems to be missing.'; elseif (strtotime($st['from']) - strtotime($t['date']) > 45 * 86400) $gap = 'An earlier statement may be missing.'; break; }
