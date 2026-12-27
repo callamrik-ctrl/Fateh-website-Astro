@@ -12,7 +12,7 @@ const NS_VERSION = 2;   // raise it when names are learned in another way: all f
 function ns_state(): array {
   $f = tj_dir() . '/' . NS_FILE; $s = @is_readable($f) ? (array) json_decode((string) file_get_contents($f), true) : [];
   if (($s['v'] ?? 1) < NS_VERSION) $s = ['v' => NS_VERSION, 'start' => $s['start'] ?? '', 'mail' => $s['mail'] ?? []];
-  return $s + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => [], 'more' => false, 'seen' => []];
+  return $s + ['start' => '', 'files' => [], 'known' => [], 'last' => 0, 'mail' => [], 'more' => false, 'seen' => [], 'page' => []];
 }
 function ns_save(array $s): void {
   $f = tj_dir() . '/' . NS_FILE;
@@ -62,17 +62,19 @@ function ns_sheet(): array {
 }
 function ns_rows(string $tab): array { return st_tab(tj_values([$tab => 'A1:L'])[$tab]); }
 
-/** One short run. Returns how many files are left for the next one. */
-function ns_run(): int {
-  return tj_locked('statements', function () {
+/** One short run. Returns how many files are left for the next one. $press = number of the press of the button on the page. */
+function ns_run(string $press = ''): int {
+  return tj_locked('statements', function () use ($press) {
     $t0 = microtime(true); $s = ns_state(); if ($s['start'] === '') $s['start'] = gmdate('Y-m-d\TH:i:s\Z');
+    $click = $press !== '' && $press !== ($s['press'] ?? ''); if ($click) { $s['press'] = $press; $s['page'] = []; }   // first call of a new press
     $acc = ns_sheet(); $done = []; $list = []; $later = []; $left = 0; $rest = 0; $todo = [];
     foreach ($s['files'] as $f) if (!empty($f['md5'])) $done[$f['md5']] = true;
     foreach (ns_list() as $f) {
       $k = $s['files'][$f['id']] ?? null; $md5 = $f['md5Checksum'] ?? '';
       if ($k && ($k['md5'] ?? '') === $md5) {
         if ($k['r'] === 'later') { $later[] = [$k['order'], $f]; continue; }
-        if ($k['r'] !== 'wait' || $k['tries'] >= 3 || ($k['at'] ?? 0) > time() - 43200) continue;   // a file that failed is tried on three nights
+        $again = $click && strtotime($f['createdTime']) >= strtotime($s['start']);                  // the button tries a failed new file once more
+        if ($k['r'] !== 'wait' || (!$again && ($k['tries'] >= 3 || ($k['at'] ?? 0) > time() - 43200))) continue;   // the night tries it on three nights
       } elseif (!$k && $md5 !== '' && isset($done[$md5])) { $s['files'][$f['id']] = ['md5' => $md5, 'r' => 'copy', 'tries' => 0]; continue; }   // the same file twice
       if ($md5 !== '') $done[$md5] = true;
       $list[] = $f;
@@ -94,7 +96,7 @@ function ns_run(): int {
     foreach ($todo as $n => [$f, $st, $err, $order]) {
       if (microtime(true) - $t0 > NS_STOP) { $rest += count($todo) - $n; break; }
       $new = strtotime($f['createdTime']) >= strtotime($s['start']);
-      $r = 'ok'; $say = ''; $name = $f['name'];
+      $r = 'ok'; $say = ''; $name = $f['name']; $line = null;
       try {
         if (!$st) throw new RuntimeException($err);
         $a = $acc[substr($st['account'], -4)] ?? null;
@@ -105,29 +107,33 @@ function ns_run(): int {
           $p = st_plan($st, $a['tab'], $a['business'], $tab, $s['known'], $cards);
           if (!$new && $st['to'] <= $tab[0]['date']) $p['new'] = [];      // an old file of a time the tab already covers is only learned from
           if ($p['new'] && $left) { $s['files'][$f['id']] = ['md5' => $f['md5Checksum'] ?? '', 'r' => 'later', 'tries' => 0, 'order' => $order]; $rest++; ns_save($s); continue; }
-          if ($p['new']) {
+          if ($p['new']) [$p, $tab, $now] = tj_locked('save', function () use ($st, $a, $s, $cards) {   // nothing you save on the page can come in between
             $tab = ns_rows($a['tab']);                                  // fresh, right before writing
             $p = st_plan($st, $a['tab'], $a['business'], $tab, $s['known'], $cards);
-          }
-          if ($p['new']) {
+            if (!$p['new']) return [$p, $tab, $tab];
             tj_api('POST', ':batchUpdate', ['requests' => st_requests($a['id'], $tab, $p['new'])]);
             // Read back: every entry of the statement must now be there, and nothing that was there may be gone.
             $now = ns_rows($a['tab']);
+            return [$p, $tab, $now];
+          });
+          if ($p['new']) {
             if (count($now) !== count($tab) + count($p['new']) || count(st_pair($st, $now, 4)) !== count($st['rows'])) throw new RuntimeException('Written, but the check afterwards failed. Please look at the tab.');
             $tab = $rows[$a['tab']] = $now;
             foreach ($p['new'] as $x) $s['seen'][] = [$a['tab'], $x['key'], $x['date'], $x['cents'], $x['name'], $x['cat']];
             $s['seen'] = array_slice($s['seen'], -800);
             $q = count(array_filter($p['new'], fn($n) => $n['note'] !== ''));
+            $line = ['acc' => $a['tab'], 'n' => count($p['new']), 'from' => min(array_column($p['new'], 'date')), 'to' => max(array_column($p['new'], 'date')), 'names' => $q, 'gap' => $p['gap']];
             $say = $a['tab'] . ': ' . count($p['new']) . ' new entries, ' . date('M j', strtotime($st['from'])) . ' to ' . date('M j, Y', strtotime($st['to'])) . '. Balance matches.' . ($q ? " $q new names to check." : '') . ($p['gap'] ? ' ' . $p['gap'] : '');
-          } elseif ($new) $say = $a['tab'] . ': ' . $name . ' was already in the sheet, nothing added.';
+          } elseif ($new) { $say = $a['tab'] . ': ' . $name . ' was already in the sheet, nothing added.'; $line = ['acc' => $a['tab'], 'n' => 0]; }
           st_learn($s['known'], $a['tab'], $st, $tab);
         }
       } catch (Throwable $e) {
-        $r = 'wait'; if ($new) $say = 'NOT added: ' . $name . '. ' . $e->getMessage();
+        $r = 'wait'; if ($new) { $say = 'NOT added: ' . $name . '. ' . $e->getMessage(); $line = ['file' => $name, 'error' => $e->getMessage()]; }
       }
       $t = ($s['files'][$f['id']]['tries'] ?? 0) + 1;
       if ($r === 'wait' && $t > 1) $say = '';                          // said once
       $s['files'][$f['id']] = ['md5' => $f['md5Checksum'] ?? '', 'r' => $r, 'tries' => $t, 'at' => time()];
+      if ($line) $s['page'] = array_slice(array_merge($s['page'], [$line]), -40);
       if ($say !== '') { $s['mail'][] = $say; tj_log("statements: $say"); }
       ns_save($s);                                                     // after each file, so a stop in the middle loses nothing
     }
@@ -136,12 +142,23 @@ function ns_run(): int {
     return $left + $rest;
   });
 }
+/** The button on the page: one short run. The page asks again while something is left, and shows the lines at the end. */
+function ns_click(string $press): array {
+  @set_time_limit(0); ignore_user_abort(true);
+  if ($left = ns_run($press)) return ['left' => $left, 'lines' => []];
+  $lines = ns_state()['page'];
+  try { ns_mail(); } catch (Throwable $e) { tj_log('ERROR statements: ' . $e->getMessage()); }   // the night sends it then
+  return ['left' => 0, 'lines' => $lines];
+}
 /** Night job: safe to call by anyone at any time; the answer holds no names or figures. */
 function ns_night(): string {
   $s = ns_state(); $now = new DateTimeImmutable('now', bk_tz());
   if (!$s['more'] && (time() - $s['last'] < 3000 || (int) $now->format('G') < NS_HOUR)) return 'nothing due';
   @set_time_limit(0);
   if (ns_run()) return 'more to read';
+  return ns_mail();
+}
+function ns_mail(): string {
   return tj_locked('statements', function () {   // the lines wait in the private folder until the email is really sent
     $s = ns_state();
     if (!$s['files']) return 'no files shared';

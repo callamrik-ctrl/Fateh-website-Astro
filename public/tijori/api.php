@@ -19,6 +19,10 @@ try {
     tj_locked('save', fn() => tj_save((string) ($in['fn'] ?? ''), array_values((array) ($in['args'] ?? []))));
     bk_json(['ok' => true]);
   }
+  if ($a === 'statements' && $post) {
+    require_once __DIR__ . '/_statements.php';
+    bk_json(['ok' => true] + ns_click(substr(preg_replace('/\D/', '', (string) ($in['press'] ?? '')), 0, 20) ?: '1'));
+  }
   bk_json(['ok' => false, 'error' => 'Unknown action'], 404);
 } catch (Throwable $e) {
   $msg = $e->getMessage();

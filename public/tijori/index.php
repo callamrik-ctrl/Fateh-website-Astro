@@ -4,7 +4,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
-$v = '7';
+$v = '8';
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -34,6 +34,7 @@ $v = '7';
   <div class="ctl">
     <select class="sel" id="month" aria-label="Month" onchange="pickMonth(this.value)"></select>
     <button class="btn pri" onclick="if(D)addForm('')">+ Add expense</button>
+    <button class="btn" id="gs" onclick="if(D)getStatements()">Get new statements</button>
     <button class="ico" id="rf" title="Refresh" aria-label="Refresh" onclick="load()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-.9 5"/><path d="M20 4v7h-7"/></svg></button>
   </div>
 </div></div>

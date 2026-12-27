@@ -521,6 +521,38 @@ async function load(quiet) {
   }
   $('rf').classList.remove('spin');
 }
+// Button "Get new statements": the website reads new PDFs from Drive. It works in short steps, so ask until nothing is left.
+let getting = false;
+async function getStatements() {
+  if (getting) return;
+  getting = true; const b = $('gs'); b.disabled = true; b.textContent = 'Reading…';
+  const press = String(Date.now()); let r = null, err = '', bad = 0;
+  try { await saving; } catch (e) { }
+  for (let i = 0; i < 60 && !r; i++) {
+    try {
+      const j = await api('statements', {press: press}); bad = 0;
+      if (j.left) b.textContent = 'Reading… ' + j.left + ' left'; else r = j;
+    } catch (e) { err = e.message; if (!/No connection/.test(err) || ++bad > 2) break; await new Promise(x => setTimeout(x, 3000)); }
+  }
+  getting = false; b.disabled = false; b.textContent = 'Get new statements';
+  if (!D) return;
+  if (!r) { toast('Could not read the statements: ' + (err || 'try again'), true); return; }
+  const n = sum(r.lines, x => x.n || 0), open = $('pop').style.display === 'flex';
+  if (n && !open) await load(true);
+  if (!r.lines.length) toast('No new statement in Drive');
+  else if (open || $('pop').style.display === 'flex') toast(n ? n + ' new entries' : 'Nothing new to add');
+  else showStatements(r.lines, n);
+}
+function showStatements(lines, n) {
+  const accs = {}, bad = lines.filter(x => x.error);
+  lines.filter(x => !x.error).forEach(x => { const a = accs[x.acc] = accs[x.acc] || {n: 0, names: 0, from: '', to: '', gap: ''}; if (x.n) { a.n += x.n; a.names += x.names; a.from = !a.from || x.from < a.from ? x.from : a.from; a.to = x.to > a.to ? x.to : a.to; a.gap = x.gap || a.gap; } });
+  const names = Object.values(accs).reduce((s, a) => s + a.names, 0);
+  $('pbox').innerHTML = '<div class="ph"><h2>' + (n ? n + ' new entr' + (n === 1 ? 'y' : 'ies') : bad.length ? 'Not added' : 'Nothing new to add') + '</h2><button class="cl" aria-label="Close" onclick="closePop()">×</button></div><div class="gsl">' +
+    Object.keys(accs).sort((a, b) => accs[b].n - accs[a].n).map(k => { const a = accs[k]; return '<div><span>' + esc(accName(k)) + '<small>' + (a.n ? dShort(a.from) + (a.to !== a.from ? ' – ' + dShort(a.to) : '') : 'Already in the sheet') + '</small>' + (a.gap ? '<small class="red">' + esc(a.gap) + '</small>' : '') + '</span><b>' + (a.n || '') + '</b></div>'; }).join('') +
+    bad.map(x => '<div><span>' + esc(x.file) + '<small class="red">' + esc(x.error) + '</small></span></div>').join('') + '</div>' +
+    (names ? '<div class="small muted">' + names + ' new name' + (names === 1 ? '' : 's') + ' to check</div>' : '') + '<div class="acts"><button class="btn pri" onclick="closePop()">OK</button></div>';
+  $('pop').style.display = 'flex';
+}
 // Coming back to the page: read the sheet again by itself, never while you are typing
 const busy = () => !D || waiting || editing || drag || $('pop').style.display === 'flex' || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 function comeBack() { if (!document.hidden && $('login').hidden && Date.now() - lastLoad > 15000 && !busy()) { lastLoad = Date.now(); load(true); } }
