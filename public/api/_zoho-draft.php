@@ -1,7 +1,9 @@
 <?php
 // Zoho Books draft invoice for a confirmed booking (used by booking-action.php).
 //
-// Fateh's rules (Dec 27, 2026): every confirmed job gets a $100 draft, so no job goes unbilled.
+// Fateh's rules (Dec 27, 2026): every confirmed job gets a draft, so no job goes unbilled.
+//  - Its one line is the booking's service (or what he typed under "Other…") at the price from the booking form.
+//    The Details text never goes on it: his own notes and the customer's messages.
 //  - A job that already has a DRAFT for the same customer and the same work address gets no new one; that draft's number is used.
 //  - Nothing that exists in Zoho is ever changed or deleted. This file only reads, makes a NEW customer, makes a NEW draft
 //    and adds an internal comment to the draft it just made. Nothing is emailed.
@@ -17,8 +19,8 @@ const BZ_ON          = true;      // false = bookings work as before, no Zoho in
 const BZ_DEFAULT_TAX = '0';       // tax on the new draft: '0' or '13'
 const BZ_TAX_IDS     = ['0' => '2864030000000257695', '13' => '2864030000000074156']; // "Tax" 0%, "HST" 13%
 const BZ_CUSTOMER_TAX = BZ_DEFAULT_TAX; // default tax saved on a NEW customer made here (his word, Dec 27: 0%; he changes a bill to 13% himself)
-const BZ_ITEM        = 'Plumbing';
-const BZ_AMOUNT      = 100;
+const BZ_ITEM        = 'Plumbing'; // line name when a booking has no service
+const BZ_AMOUNT      = 120;        // price when a booking has none (website and older ones); the owner form starts with the same number
 const BZ_TEMPLATE_ID = '2864030000000017001';       // "Main "
 const BZ_FIELD_WORK_ADDRESS = '2864030000000381134'; // custom field "Work Address"
 const BZ_NOTES       = 'Thank you for your support. We truly appreciate your business and look forward to serving you again.';
@@ -256,6 +258,18 @@ function bz_pending(array $ev): array {
           'props' => ['bkInvState' => 'pending']];
 }
 
+/** What goes on the bill: price and service of a booking. The price is only in the event's private data, so no message can show it. */
+function bz_price(array $ev): float {
+  $p = $ev['extendedProperties']['private']['bkPrice'] ?? '';
+  return is_numeric($p) && $p > 0 ? round((float) $p, 2) : (float) BZ_AMOUNT;
+}
+function bz_item(array $ev): string {
+  $s = trim(preg_replace('/\s+/u', ' ', str_replace(['<', '>'], '', bz_desc_get((string) ($ev['description'] ?? ''), 'Service'))));
+  $s = preg_replace('/^(Return visit – )?Other…?$/u', '$1' . BZ_ITEM, $s); // the website's "Other" says nothing on a bill
+  return $s !== '' ? mb_substr($s, 0, 100) : BZ_ITEM;
+}
+function bz_money(float $v): string { return '$' . (floor($v) === $v ? number_format($v) : number_format($v, 2)); }
+
 // ---------------- Zoho: find ----------------
 /** Customers whose phone or mobile is this number. Stored numbers have many formats, so search the last 4 digits and compare. */
 function bz_by_phone(string $phone): array {
@@ -304,7 +318,7 @@ function bz_label(array $c): string { return mb_substr(bz_plain((string) ($c['co
 // ---------------- The job ----------------
 /**
  * Finds the job's open draft, or makes one.
- * $j: name, phone, email, address, date (Y-m-d); $create = false (tick off) only looks; $again = an earlier try did not finish.
+ * $j: name, phone, email, address, date (Y-m-d), item, price; $create = false (tick off) only looks; $again = an earlier try did not finish.
  * Returns ['state' => made|linked|none, 'number', 'id', 'check' => [notes], 'warn' => [notes for the page only]].
  */
 function bz_job(array $j, bool $create, bool $again = false): array {
@@ -363,16 +377,15 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   if (!$split) $check[] = $addr === '' ? 'no address on this booking' : 'the address could not be read fully';
   $twoLines = $split ? $split[0] . "\n" . $split[1] : $addr;
 
-  $newCustomer = false;
-  if ($cid === '') { $cid = bz_new_customer($name, $usable ? $j['phone'] : '', $j['email'], $twoLines, $check); $newCustomer = true; }
+  if ($cid === '') $cid = bz_new_customer($name, $usable ? $j['phone'] : '', $j['email'], $twoLines, $check);
 
   // 3. The draft. Terms are left out: Zoho puts his saved terms on by itself.
   $body = [
     'customer_id' => $cid, 'date' => $j['date'], 'payment_terms' => 0, 'payment_terms_label' => 'Due on Receipt',
     'template_id' => BZ_TEMPLATE_ID, 'notes' => BZ_NOTES,
-    'line_items' => [['name' => BZ_ITEM, 'rate' => BZ_AMOUNT, 'quantity' => 1, 'tax_id' => BZ_TAX_IDS[BZ_DEFAULT_TAX]]],
-    // Work address only in its own field; an existing customer's saved shipping address must not come along
-    'shipping_address' => ['address' => '', 'street2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => ''],
+    'line_items' => [['name' => $j['item'], 'rate' => $j['price'], 'quantity' => 1, 'tax_id' => BZ_TAX_IDS[BZ_DEFAULT_TAX]]],
+    // No 'shipping_address' here, not even an empty one: with it Zoho leaves the Bill To address blank (seen Dec 27).
+    // The work address is only in its own field; a customer's saved shipping address gets a note on the page.
   ];
   // Hard spaces inside "City, ON L6X 1A1" keep the field on 2 lines
   if ($addr !== '') $body['custom_fields'] = [['customfield_id' => BZ_FIELD_WORK_ADDRESS, 'value' => $split ? $split[0] . ', ' . str_replace(' ', "\u{00A0}", $split[1]) : $addr]];
@@ -382,10 +395,10 @@ function bz_job(array $j, bool $create, bool $again = false): array {
 
   // 4. Look at what Zoho made (it is never changed from here)
   $warn = [];
-  $want = round(BZ_AMOUNT * (1 + ((float) BZ_DEFAULT_TAX) / 100), 2);
+  $want = round($j['price'] * (1 + ((float) BZ_DEFAULT_TAX) / 100), 2);
   if (abs((float) ($inv['total'] ?? $want) - $want) > 0.005) $warn[] = 'The draft total is $' . number_format((float) $inv['total'], 2) . ', not $' . number_format($want, 2) . '. Check the tax.';
   if (trim((string) ($inv['shipping_address']['address'] ?? '')) !== '') $warn[] = 'The customer\'s saved shipping address is on the draft too. Clear it before you send the bill.';
-  if (!$newCustomer && isset($inv['billing_address']) && trim((string) ($inv['billing_address']['address'] ?? '')) === '') $warn[] = 'This customer has no billing address in Zoho. Add it before you send the bill.';
+  if (isset($inv['billing_address']) && trim((string) ($inv['billing_address']['address'] ?? '')) === '') $warn[] = 'The draft has no Bill To address. Add it before you send the bill.';
   if (($inv['status'] ?? 'draft') !== 'draft') $warn[] = 'Zoho did not keep this invoice as a draft. Check it.';
   $check = array_values($check);
   if ($check) {
@@ -445,7 +458,8 @@ function bz_run(string $eventId, bool $create, bool $again = false): array {
     $desc = (string) ($ev['description'] ?? '');
     $start = (new DateTimeImmutable($ev['start']['dateTime'] ?? ($ev['start']['date'] ?? 'now'), bk_tz()))->setTimezone(bk_tz());
     $r = bz_job(['name' => bz_desc_get($desc, 'Customer') ?: ($first === 'there' ? '' : $first), 'phone' => $phone, 'email' => preg_match('/\S+@\S+/', bz_desc_get($desc, 'Email'), $m) ? $m[0] : '',
-                 'address' => (string) ($ev['location'] ?? '') ?: bz_desc_get($desc, 'Address'), 'date' => $start->format('Y-m-d')], $create, $again) + ['error' => ''];
+                 'address' => (string) ($ev['location'] ?? '') ?: bz_desc_get($desc, 'Address'), 'date' => $start->format('Y-m-d'),
+                 'item' => bz_item($ev), 'price' => bz_price($ev)], $create, $again) + ['error' => ''];
   } catch (Throwable $e) {
     error_log('[booking] zoho draft: ' . $e->getMessage());
     $r['error'] = $e->getMessage();

@@ -108,6 +108,7 @@ a{color:#2563eb;word-break:break-all}
 <label>Street address (with unit if any)</label><input name="address" required>
 <div class="row"><div><label>City</label><input name="city" required></div><div><label>Postal code</label><input name="postal" required></div></div>
 <label>Service</label><input name="service" list="svc" required><datalist id="svc"><?= $services ?></datalist>
+<label>Price for the invoice ($, only you see it)</label><input name="price" inputmode="decimal" value="120" onfocus="this.select()">
 <label>Details</label><textarea name="details"></textarea>
 <div class="row"><div><label>Date</label><input name="date" id="date" type="date" required></div>
 <div><label>Time window</label><select name="window" id="win" required><?= $windows ?></select></div></div>
@@ -159,6 +160,8 @@ $b = [
   'address' => $t('address', 160), 'unit' => $t('unit', 60), 'city' => $t('city', 40), 'postal' => $postal,
   'service' => $t('service', 80), 'details' => $t('details', 4000) ?: '(none given)',
   'lat' => '', 'lng' => '', 'photoCount' => 0,
+  // Price for the Zoho draft (made on Confirm). Empty = the usual price, see BZ_AMOUNT in _zoho-draft.php
+  'price' => preg_replace(['/[$\s]/', '/,(\d{1,2})$/', '/,(?=\d{3})/'], ['', '.$1', ''], $t('price', 12)),
   // Who made it: Claude passes by=claude; the form page used by hand = owner
   'source' => (($_POST['by'] ?? '') === 'claude') ? 'Claude' : 'Owner (owner page)',
 ];
@@ -173,6 +176,7 @@ if (mb_strlen($b['address']) < 5) $err['address'] = 'Enter the street address.';
 if (!preg_match("/^[\p{L}' .-]{2,40}$/u", $b['city'])) $err['city'] = 'Enter the city.';
 if (!preg_match('/^[A-Z]\d[A-Z]\d[A-Z]\d$/', $postal)) $err['postal'] = 'Postal code looks wrong (like L6X 1A1).';
 if ($b['service'] === '') $err['service'] = 'Enter the service.';
+if ($b['price'] !== '' && (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $b['price']) || (float) $b['price'] <= 0)) $err['price'] = 'Price must be a number, like 120.';
 // Owner override: force=1 books even if the time is busy or already started.
 // Custom time: custom_start + custom_end (HH:MM) for any time on any day, outside the normal windows.
 $force = !empty($_POST['force']);

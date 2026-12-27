@@ -345,7 +345,9 @@ function bk_create_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): 
     // Kept on the event so the Confirm / Change time / Decline page can send the WhatsApp message
     'extendedProperties' => ['private' => [
       'bkFirst' => $b['firstName'], 'bkPhone' => $b['phone'], 'bkStatus' => 'new',
-    ] + ($b['lat'] !== '' ? ['bkLat' => $b['lat'], 'bkLng' => $b['lng']] : [])],
+    ] + ($b['lat'] !== '' ? ['bkLat' => $b['lat'], 'bkLng' => $b['lng']] : [])
+      // Price for the invoice draft (owner form only). Kept out of the title and notes, so no message or email can show it
+      + (!empty($b['price']) ? ['bkPrice' => (string) $b['price']] : [])],
   ];
   if (bk_mock()) { @file_put_contents(sys_get_temp_dir() . '/bk_mock_events.log', json_encode($event) . "\n", FILE_APPEND); return $event + ['created' => date(DATE_RFC3339)]; }
   return bk_api('POST', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events', $event);

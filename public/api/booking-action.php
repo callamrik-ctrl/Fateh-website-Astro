@@ -75,6 +75,7 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
       'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => $city, 'postal' => '',
       'service' => $svc, 'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 4000) ?: '(none given)',
       'lat' => '', 'lng' => '', 'photoCount' => 0, 'source' => 'Owner (book again)',
+      'price' => $ev['extendedProperties']['private']['bkPrice'] ?? '',
     ];
     try { $newEv = bk_create_event($b, $win[0], $win[1]); }
     catch (Throwable $e) { error_log('[booking] book again: ' . $e->getMessage()); ba_page('Could not save to the calendar. Try again.', '', 'bad'); }
@@ -122,6 +123,7 @@ $photoNote = preg_match('/^Photos:\s*(.+)$/m', $descText, $m) ? trim($m[1]) : ''
 if ($photoNote !== '' && $photoNote !== 'none') $photoNote = preg_replace('/ sent to .*/', ' (in the booking email)', $photoNote);
 
 $invState = bz_state($ev); // Zoho draft invoice of this job (see _zoho-draft.php)
+$invWhat = bz_money(bz_price($ev)) . ' for "' . bz_item($ev) . '"'; // what a new draft of this booking says
 
 $mkDetails = fn(string $st) => '<dl><dt>Job</dt><dd>' . ba_h($name) . '</dd><dt>When</dt><dd>' . ba_h($date . ', ' . $time) . '</dd>'
          . '<dt>Address</dt><dd>' . ba_h($addr) . '</dd><dt>Phone</dt><dd><a href="' . ba_h(bk_wa_url($phone)) . '">' . ba_h($phone) . '</a> <small>(WhatsApp)</small></dd>'
@@ -151,12 +153,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' && ($_REQUEST['a'] ?? '') === 
 
 /** What happened with the Zoho invoice, as a box for the page (with a "Create invoice" button when it was not made). */
 function ba_inv_box(array $r): string {
-  global $self;
+  global $self, $invWhat;
   $n = ba_h($r['number'] ?? ''); $old = !empty($r['old']); $err = (string) ($r['error'] ?? '');
-  $sum = '$' . BZ_AMOUNT . ', ' . BZ_DEFAULT_TAX . '% tax';
+  $what = ba_h($invWhat);
   [$ok, $t] = match ($r['state'] ?? 'off') {
-    'made' => [true, $old ? "🧾 Invoice $n" : "🧾 Draft invoice $n was made in Zoho ($sum). It was not emailed."],
-    'linked' => [true, $old ? "🧾 Invoice $n" : "🧾 This job already has an open draft, $n. No new one was made."],
+    'made' => [true, $old ? "🧾 Invoice $n" : "🧾 Draft invoice $n was made in Zoho: $what, " . BZ_DEFAULT_TAX . '% tax. It was not emailed.'],
+    'linked' => [true, $old ? "🧾 Invoice $n" : "🧾 This job already has an open draft, $n. No new one was made and $n was not changed, so this booking's price and service ($what) are not on it."],
     'none' => [false, '⚠️ This job has no bill. ' . ($old ? 'It was confirmed with the tick off.' : 'The tick was off, so no invoice was made.')
                       . ($err !== '' ? ' Zoho could not be checked for an open draft (' . ba_h($err) . ').' : '')],
     'pending' => [false, '⚠️ The Zoho invoice for this job is not made yet.'],
@@ -193,11 +195,11 @@ function ba_slot_opts(): string {
 /**
  * The "Send WhatsApp to customer" tick (on by default), a preview of that message and the form's button.
  * Used wherever this page messages the customer: Confirm, Change time and Decline.
- * $invoice: the same tick also makes the Zoho invoice. {D} and {T} in $vars follow the time picked in the form.
+ * $invoice: what the invoice will say, when the same tick also makes the Zoho invoice ('' = it doesn't). {D} and {T} in $vars follow the time picked in the form.
  */
-function ba_tick(string $phone, string $template, array $vars, bool $invoice, string $cls, string $on, string $off): string {
+function ba_tick(string $phone, string $template, array $vars, string $invoice, string $cls, string $on, string $off): string {
   $m = bk_wa_preview($template, $vars);
-  $invOn = 'Invoice: $' . BZ_AMOUNT . ' draft in Zoho, ' . BZ_DEFAULT_TAX . '% tax, not emailed. If this job already has an open draft, that one is used.';
+  $invOn = 'Invoice draft in Zoho: ' . $invoice . ', ' . BZ_DEFAULT_TAX . '% tax, not emailed. If this job already has an open draft, that one is used.';
   $invOff = 'No new invoice will be made. If this job already has an open draft, its number still goes on the calendar.';
   $js = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
   return '<input type="hidden" name="notify" value="0">'
@@ -376,7 +378,7 @@ if ($action === 'decline') {
     . '<a href="' . ba_h($self) . '"><button class="g" type="button">↩️ No, keep this booking</button></a>'
     . '<form method="post" action="' . ba_h($self) . '" autocomplete="off" onsubmit="this.querySelector(\'button\').disabled=true">'
     . '<input type="hidden" name="a" value="decline"><input type="hidden" name="sure" value="yes">'
-    . ba_tick($phone, 'cancelled', [$first, $date, $time], false, 'r', '❌ Yes, cancel and send WhatsApp', '❌ Yes, cancel without message') . '</form>', 'warn');
+    . ba_tick($phone, 'cancelled', [$first, $date, $time], '', 'r', '❌ Yes, cancel and send WhatsApp', '❌ Yes, cancel without message') . '</form>', 'warn');
 }
 
 // ---- Pick a new time ----
@@ -394,24 +396,24 @@ if ($action === 'reschedule' || $action === 'return') {
                  . '<textarea name="note" placeholder="What is left to do / parts to bring (optional)" style="width:100%;box-sizing:border-box;margin-top:10px;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:1rem;min-height:70px"></textarea>'
                  . '<button class="b" type="submit">↩️ Make return visit</button>'
                  // Moving a yellow booking also confirms it, so there the tick covers the invoice too, as on Confirm
-                 : ba_tick($phone, 'rescheduled', [$first, '{D}', '{T}', $addr], BZ_ON && $status === 'new', 'b', BZ_ON && $status === 'new' ? '🔁 Move, create invoice and send WhatsApp' : '🔁 Move booking and send WhatsApp',
+                 : ba_tick($phone, 'rescheduled', [$first, '{D}', '{T}', $addr], BZ_ON && $status === 'new' ? $invWhat : '', 'b', BZ_ON && $status === 'new' ? '🔁 Move, create invoice and send WhatsApp' : '🔁 Move booking and send WhatsApp',
                      BZ_ON && $status === 'new' ? '🔁 Move without invoice or message' : '🔁 Move booking without message')) . '</form>'
     . '<p class="small"><a href="' . ba_h($self) . '">← Back</a></p>');
 }
 
 // ---- Main page ----
 /** Confirm button with the invoice + message tick (on by default) and a preview of the message. */
-function ba_confirm_form(string $self, string $phone, array $vars): string {
+function ba_confirm_form(string $self, string $phone, array $vars, string $invWhat): string {
   return '<form method="post" action="' . ba_h($self) . '" autocomplete="off" onsubmit="this.querySelector(\'button\').disabled=true">'
     . '<input type="hidden" name="a" value="confirm">'
-    . ba_tick($phone, 'confirmed', $vars, BZ_ON, 'g',
+    . ba_tick($phone, 'confirmed', $vars, BZ_ON ? $invWhat : '', 'g',
         BZ_ON ? '✅ Confirm, create invoice and send WhatsApp' : '✅ Confirm and send WhatsApp',
         BZ_ON ? '✅ Confirm without invoice or message' : '✅ Confirm without message') . '</form>';
 }
 $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . ba_h($self) . '"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '')
   . '><input type="hidden" name="a" value="' . $a . '"><button class="' . $cls . '" type="submit">' . $label . '</button></form>';
 ba_page('Online booking', $invBox . $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
-  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars) : '')
+  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat) : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
   // Return visit only on confirmed bookings (a new/yellow one hasn't been visited yet)
   . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>')

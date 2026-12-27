@@ -85,6 +85,9 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <label class="ob-field" id="ob-service-other-wrap" hidden><span>Type the service</span>
           <input id="ob-service-other" placeholder="e.g. Toilet seat replace">
         </label>
+        <label class="ob-field"><span>Price for the invoice</span>
+          <span class="ob-price"><b>$</b><input id="ob-price" type="text" inputmode="decimal" value="120" maxlength="9" autocomplete="off"></span>
+        </label>
         <label class="ob-field"><span>Details</span><textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
       </section>
       </div></div>
@@ -285,6 +288,13 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var other = this.value === "other"; $("ob-service-other-wrap").hidden = !other; if (other) $("ob-service-other").focus();
     });
 
+    // Price: the first tap selects the whole number, so typing replaces it; a second tap puts the cursor where you tap.
+    var PRICE = "120", priceIn = $("ob-price"), freshTap = false; // same number as BZ_AMOUNT in _zoho-draft.php
+    function pickPrice() { priceIn.setSelectionRange(0, priceIn.value.length); }
+    priceIn.addEventListener("focus", function () { freshTap = true; setTimeout(pickPrice, 0); });
+    priceIn.addEventListener("click", function () { if (freshTap) { freshTap = false; pickPrice(); } });
+    priceIn.addEventListener("blur", function () { freshTap = false; if (!priceIn.value.trim()) priceIn.value = PRICE; });
+
     // ---------- Red marks on boxes filled from a screenshot ----------
     var BOX = { name: "ob-name", phone: "ob-phone", email: "ob-email", address: "ob-address", city: "ob-city", postal: "ob-postal", unit: "ob-unit", details: "ob-details" };
     /** Red mark with the reason; soft = only a light grey note (nothing to fix). */
@@ -446,7 +456,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (photoText && old.slice(-photoText.length) === photoText) old = old.slice(0, -photoText.length);
       old = old.replace(/\s+$/, "");
       photoText = r.text; detailsEl.value = (old ? old + "\n\n" : "\n\n") + r.text;
-      if (booked) { $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; done.hidden = true; }
+      if (booked) { $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; priceIn.value = PRICE; done.hidden = true; }
 
       // Day and time the customer asked for
       if (r.date) setDay(r);
@@ -513,7 +523,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var f = {
         by: "owner", name: $("ob-name").value, phone: $("ob-phone").value, email: $("ob-email").value,
         address: $("ob-address").value, unit: $("ob-unit").value, city: $("ob-city").value, postal: $("ob-postal").value,
-        service: service, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
+        service: service, price: priceIn.value.trim() || PRICE, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
         custom_start: cs, custom_end: ce, force: (picked.busy || picked.custom) ? "1" : "", alert: "1"
       };
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
@@ -671,6 +681,9 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink);
       font: inherit; -webkit-appearance: none; appearance: none;
     }
+    .ob-field > .ob-price { position: relative; margin: 0; color: var(--ink); font-size: 1rem; }
+    .ob-price b { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+    form .ob-field .ob-price input { padding-left: 28px; font-weight: 700; }
     .ob-field textarea { height: auto; min-height: 84px; resize: vertical; }
     .ob-field input::-webkit-date-and-time-value { text-align: left; }
     .ob-field input:focus, .ob-field textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
