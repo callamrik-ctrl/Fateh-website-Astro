@@ -1,0 +1,26 @@
+name: Bank statements
+
+# Asks the website every night to read new bank statement PDFs (public/tijori/_statements.php).
+# The website itself makes sure that nothing is read twice; the later runs are there in case the first one was skipped.
+on:
+  schedule:
+    - cron: "23 7,8,10 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bank-statements
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Ask the website
+        run: |
+          out=$(curl -sS -m 900 -X POST https://fatehplumelec.com/tijori/statements.php) || out="no answer"
+          echo "$out"
+          case "$out" in *'"ok":true'*) exit 0;; esac
+          exit 1
