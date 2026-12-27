@@ -247,7 +247,7 @@
   var STREET = new RegExp("\\b(?:\\d{1,5}-)?\\d{1,6}[A-Z]?[ ,]+(?!(?:" + NOTNUM + ")\\b)(?:[A-Z0-9][\\w'.\\-]*\\s+){1,4}?(?:" + TYPES + ")\\b\\.?(?:\\s+(?:north|south|east|west|[nsew])\\b)?", "i");
 
   function noContact(t) { return t.replace(/(?:\+?\s?1[\s.\-]*)?\(?\d{3}\)?[\s.\-]*\d{3}[\s.\-]*\d{4}(?!\d)/g, " ; ").replace(/\S+@\S+/g, " ; "); }
-  /** Number + name without Drive / Court ("4 Cedarcrest"), line by line. Only possible addresses: Google has the last word. */
+  /** Number + name without Drive / Court ("12 Maplewood"), line by line. Only possible addresses: Google has the last word. */
   function looseAddresses(groups) {
     var out = [], re = new RegExp("(?:^|[\\s,;:(\\-])((?:\\d{1,5}-)?\\d{1,6}[A-Z]?)[ ,]+(?!(?:" + NOTNUM + ")\\b)([A-Z][A-Z'.\\-]{2,}[^;!?]*)", "ig");
     groups.forEach(function (g) {
@@ -467,7 +467,7 @@
   var SAME = [["st", "street"], ["rd", "road"], ["dr", "drive"], ["ave", "av", "avenue"], ["blvd", "boulevard"], ["cres", "cr", "crsnt", "crescent"], ["crt", "ct", "court"], ["ln", "lane"], ["pl", "place"], ["trl", "trail"],
     ["cir", "circle"], ["terr", "ter", "terrace"], ["hts", "heights"], ["pkwy", "pky", "parkway"], ["sq", "square"], ["gdns", "gardens"], ["hwy", "highway"], ["n", "north"], ["s", "south"], ["e", "east"], ["w", "west"]];
   function one(w) { for (var i = 0; i < SAME.length; i++) if (SAME[i].indexOf(w) !== -1) return SAME[i][0]; return w; }
-  /** "23 Swansea Medows Drive" -> { no: "23", full: "swanseamedowsdr", name: "swanseamedows", type: "dr", dir: "" } */
+  /** "12 Maple Wood Drive" -> { no: "12", full: "maplewooddrive", name: "maplewood", type: "dr", dir: "" } */
   function street(s) {
     var w = s.toLowerCase().replace(/[.,]/g, " ").trim().split(/\s+/), r = { no: "", full: "", name: "", type: "", dir: "" };
     if (/^\d+[a-z]?$/.test(w[0])) r.no = w.shift();
