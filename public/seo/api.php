@@ -14,6 +14,7 @@ try {
   if (!se_logged_in()) bk_json(['ok' => false, 'error' => 'Please log in again.', 'login' => true], 401);
 
   if ($a === 'data') {
+    se_pick();
     $r = se_read('seo-report.json'); $s = se_settings(); $out = ['ok' => true, 'report' => $r ?: null, 'keywords' => $s['keywords'], 'mail_on' => $s['mail_on'], 'mail_next' => se_mail_next(), 'record' => array_map(fn($x) => array_diff_key($x, ['off' => 1]), se_read('seo-history.json')), 'running' => (bool) se_read('seo-work.json')];
     if ($r) $out['mail'] = array_intersect_key(se_mail($r), ['subject' => 1, 'html' => 1]);
     if ($r && ($r['google']['state'] ?? '') === 'ok') $out['verdict'] = ['w' => se_verdict($r, 'w'), 'm' => se_verdict($r, 'm')];

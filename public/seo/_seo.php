@@ -134,6 +134,20 @@ function se_change(string $what, $value): array {
     return $s;
   });
 }
+/** Main keywords picked for the owner on Dec 28, 2026: searches for a job, one for each main service, that Google really shows the site for.
+    They join his own list once; what he removes later stays away. */
+const SE_PICKED = ['plumbing services brampton', 'plumbing leak detection', 'leak detection near me', 'sewer backup brampton', 'water heater repair brampton', 'tankless water heater repair brampton', 'burst pipe plumber', 'sewer camera inspection',
+  'sewer line repair brampton', 'backwater valve installation in brampton', 'sump pump repair brampton', 'faucet installation brampton', 'plumber for clogged toilet', 'plumber to install bidet', 'reverse osmosis system installation brampton', 'commercial plumber brampton', 'grease trap cleaning',
+  'plumber vaughan', 'plumber caledon', 'emergency electrician brampton', 'electrical panel upgrades brampton', 'ev charger installation brampton'];
+function se_pick(): int {
+  if ((se_settings()['picked'] ?? '') === '2026-12-28') return count(se_settings()['keywords']);
+  return se_locked('settings', function () {
+    $s = se_settings(); if (($s['picked'] ?? '') === '2026-12-28') return count($s['keywords']);
+    $have = array_map('se_same', $s['keywords']);
+    foreach (SE_PICKED as $k) if (count($s['keywords']) < 40 && !in_array(se_same($k), $have, true)) $s['keywords'][] = $k;
+    $s['picked'] = '2026-12-28'; se_write('seo-settings.json', $s); return count($s['keywords']);
+  });
+}
 /** This week's Monday, 00:00 Toronto. */
 function se_monday(): DateTimeImmutable { $n = new DateTimeImmutable('now', bk_tz()); return $n->setTime(0, 0)->modify('-' . ((int) $n->format('N') - 1) . ' days'); }
 
