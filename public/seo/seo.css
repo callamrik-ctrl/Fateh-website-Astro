@@ -109,3 +109,4 @@ button.tile { text-align: left; position: relative; } button.tile:hover { border
 .heads s { text-decoration: none; } .tile .l { padding-right: 14px; }
 @media (max-width: 640px) { .heads s { display: none; } .heads button { text-decoration: underline; text-decoration-color: #c3cfe2; text-underline-offset: 4px; } .heads button.on { text-decoration-color: var(--blue); } .tile { padding: 14px; } .tile .l { font-size: 15px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; } .chip { flex: none; padding: 8px 12px; } .in .chips { margin: 0 -18px 10px; padding: 0 18px; } }
+.cells small { display: block; font-size: 13.5px; color: #6b7689; font-weight: 400; } .openp { flex: none; width: 48px; display: grid; place-items: center; color: var(--blue); font-weight: 600; font-size: 14.5px; text-decoration: none; }

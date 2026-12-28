@@ -36,6 +36,8 @@ function move(now, was) { if (!was) return ''; const d = Math.round(was) - Math.
 const pageNo = p => 'page ' + Math.ceil(Math.max(1, Math.round(p)) / 10);
 const seen = v => 'Seen ' + many(v[1], 'time', 'times') + ', ' + many(v[0], 'click', 'clicks');
 const path = u => u.replace('https://fatehplumelec.com', '') || '/';
+/** The page's own address, as it stands after the name wherever a page is named. */
+const addr = u => path(u) === '/' ? 'fatehplumelec.com' : path(u);
 const BAD = {
   dead: ['Does not open', 'Visitors see an error.'], moved: ['Moved to another address', 'The site map should list the new address.'], hidden: ['Hidden from Google', 'The page tells Google to stay away.'],
   canon: ['Points to another page', 'It tells Google that another page is the main one.'], notitle: ['No title', 'Google shows the title as the blue line.'], sametitle: ['Same title as another page', 'Each page needs its own title.'],
@@ -135,11 +137,11 @@ function tableIn(id) {
 }
 function line(r, cols) {
   const v = r.v && r.v[1] ? r.v : null, d = step(r), ch = !v ? '' : r.b ? move(v[2], r.b[2]) : r.b === null ? '<span class="ch same">new</span>' : '', el = r.a ? 'button' : 'div';
-  return `<div class="line${cols}"><${el} class="cells" ${r.a || ''}><span class="t"><b>${esc(r.n)}</b>${v ? `<span class="sub">${seen(v)}</span>` : ''}${r.s ? `<span>${r.s}</span>` : ''}${r.t || ''}</span><span class="c">${v ? num(v[0]) : ''}</span><span class="c">${v ? num(v[1]) : ''}</span><span class="c big">${v ? Math.round(v[2]) : ''}</span><span class="c chg">${ch}</span></${el}>${r.x || ''}</div>`;
+  return `<div class="line${cols}"><${el} class="cells" ${r.a || ''}><span class="t"><b>${esc(r.n)}</b>${r.u ? `<small>${esc(addr(r.u))}</small>` : ''}${v ? `<span class="sub">${seen(v)}</span>` : ''}${r.s ? `<span>${r.s}</span>` : ''}${r.t || ''}</span><span class="c">${v ? num(v[0]) : ''}</span><span class="c">${v ? num(v[1]) : ''}</span><span class="c big">${v ? Math.round(v[2]) : ''}</span><span class="c chg">${ch}</span></${el}>${r.x || ''}</div>`;
 }
 function relist(id) { const e = document.querySelector(`[data-list="${id}"]`); if (e) e.innerHTML = tableIn(id); }
 /** The page of his that stands best for a keyword, and how many more show. The place in the list is the place of this page. */
-const onPage = (n, c) => n >= 0 && R.pages[n] ? `<em>${ic('page')}${esc(R.pages[n].n)}${c > 1 ? `, and ${c - 1} more` : ''}</em>` : '';
+const onPage = (n, c) => n >= 0 && R.pages[n] ? `<em>${ic('page')}<span>${esc(R.pages[n].n)}${c > 1 ? `, and ${c - 1} more` : ''}<small>${esc(addr(R.pages[n].u))}</small></span></em>` : '';
 const kwLine = (k, n) => ({n: k[0], v: k[1], b: k[2], f: k[3] >= 0 && R.pages[k[3]] ? R.pages[k[3]].n : '', s: onPage(k[3], k[4]), a: `data-kw="${n}"`});
 function head(t, s) { return `<button class="back" data-go="${location.hash.startsWith('#week-') ? 'weeks' : ''}">${ic('back')} Back</button><div class="head"><h1>${t}</h1><p>${s}</p></div>`; }
 const segs = () => `<div class="seg" style="margin-bottom:14px"><button data-p="w" class="${P === 'w' ? 'on' : ''}">Week</button><button data-p="m" class="${P === 'm' ? 'on' : ''}">4 weeks</button></div>${has() ? `<p class="mut small" style="margin:-6px 0 12px">${range(R.total[P])}, searches in all of Canada</p>` : ''}`;
@@ -176,12 +178,12 @@ async function week() {
   const top = head('Week of ' + day(t.from), range(t));
   if (!WK[f]) { app.innerHTML = top + '<p class="loading">Asking Google about this week…</p>'; try { WK[f] = (await api('week&from=' + f)).week; } catch (e) { if (e.message) app.innerHTML = top + `<p class="empty">${esc(e.message)}</p>`; return; } if (location.hash !== '#week-' + f) return; }
   const W = WK[f], no = {}; R.pages.forEach((p, n) => no[p.u] = n);
-  app.innerHTML = top + breakdown('clicks', {t: W.total, label: num(W.total.i) + ' times seen, average place ' + Math.round(W.total.p), kw: W.kw.map(k => ({n: k[0], v: k[1], b: k[2], s: onPage(k[3], k[4])})), pg: W.pages.map(p => { const n = no[p[0]]; return {n: n === undefined ? path(p[0]) : R.pages[n].n, f: path(p[0]), v: p[1], b: p[2], a: n === undefined ? '' : `data-page="${n}"`}; })}) + '<p class="mut small">Up and down is against the week before it.</p>';
+  app.innerHTML = top + breakdown('clicks', {t: W.total, label: num(W.total.i) + ' times seen, average place ' + Math.round(W.total.p), kw: W.kw.map(k => ({n: k[0], v: k[1], b: k[2], s: onPage(k[3], k[4])})), pg: W.pages.map(p => { const n = no[p[0]]; return {n: n === undefined ? 'Old address' : R.pages[n].n, u: p[0], f: path(p[0]), v: p[1], b: p[2], a: n === undefined ? '' : `data-page="${n}"`}; })}) + '<p class="mut small">Up and down is against the week before it.</p>';
 }
 
 // ---------- Pages ----------
 const pageTag = p => p.extra ? '<span class="tag n">Old address</span>' : p.on === 0 ? '<span class="tag a">Not on Google</span>' : p.bad.includes('dead') ? '<span class="tag r">Does not open</span>' : '';
-const pageLine = n => { const p = R.pages[n]; return {n: p.n, f: path(p.u) + ' ' + p.main[0], v: p[P], b: p['p' + P], s: p[P] ? '' : has() ? 'Not seen in a search' : esc(path(p.u)), t: pageTag(p), a: `data-page="${n}"`, p}; };
+const pageLine = n => { const p = R.pages[n]; return {n: p.n, u: p.u, f: path(p.u) + ' ' + p.main[0], v: p[P], b: p['p' + P], s: p[P] ? '' : has() ? 'Not seen in a search' : '', t: pageTag(p), a: `data-page="${n}"`, p}; };
 function pages() {
   app.innerHTML = head('Pages', has() ? 'Tap a page to see its keywords. Tap a heading to sort.' : 'Tap a page to see what was found.') + (has() ? segs() : '') + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
     table('pages', R.pages.map((p, n) => pageLine(n)), {find, name: 'Page', chips: {off: ['Not on Google', r => r.p.on === 0], bad: ['Has a problem', r => r.p.bad.some(b => !SMALL.includes(b))], main: ['Services and blog', r => !r.p.shop && !r.p.extra], shop: ['Shop', r => r.p.shop]}});
@@ -197,12 +199,12 @@ function made(n) {
   if (!has()) return `<div class="made"><span>Made for</span><b>${esc(tc(k))}</b></div>`;
   const pick = (q, l) => l.find(x => x[1] === q && x[3] >= 3) || l.sort((a, b) => b[3] - a[3])[0], find = q => { const w = words(q), l = R.on.filter(x => words(x[1]) === w), own = pick(q, l.filter(x => x[0] === n)); return {own: own ? Math.round(own[4]) : 0, as: own && own[1] !== q ? own[1] : '', other: pick(q, l.filter(x => x[0] !== n && x[0] >= 0))}; };
   const f = find(k), short = k.replace(/ brampton$/, ''), g = short !== k ? find(short) : null;
-  const say = f.own ? `Place ${f.own}, ${pageNo(f.own)} on Google${f.as ? `, searched as “${esc(f.as)}”` : ''}` : f.other ? `Another page of yours shows for it: ${esc(R.pages[f.other[0]].n)}, place ${Math.round(f.other[4])}` : 'Does not show on Google for it yet';
+  const say = f.own ? `Place ${f.own}, ${pageNo(f.own)} on Google${f.as ? `, searched as “${esc(f.as)}”` : ''}` : f.other ? `Another page of yours shows for it: ${esc(R.pages[f.other[0]].n)} (${esc(addr(R.pages[f.other[0]].u))}), place ${Math.round(f.other[4])}` : 'Does not show on Google for it yet';
   return `<div class="made"><span>Made for</span><b>${esc(tc(k))}</b><span class="${f.own && f.own <= 10 ? 'ok' : ''}">${say}</span>${!f.own && g && g.own ? `<span>Without “Brampton”: place ${g.own}</span>` : ''}</div>`;
 }
 function pageSheet(n) {
   const p = R.pages[n], k = has() ? R.on.filter(x => x[0] === n) : [], w = p.on === 0 ? why(p) : null, known = k.reduce((s, x) => s + x[2], 0), all = p.m ? p.m[0] : 0, hid = all - known; delete LISTS.pagekw;
-  open(`<h2>${esc(p.n)}</h2><p><a class="link" style="padding-left:0" href="${esc(p.u)}" target="_blank" rel="noopener">Open the page</a></p>${p.on === 1 ? `<span class="tag g">On Google</span> <span class="mut small">${p.seen ? 'Google last read it on ' + day(p.seen) : ''}</span>` : ''}` + made(n) + three(p.m, k.length ? 'pagekw' : '') + (p.m ? '<p class="mut small" style="margin-top:6px">Last 4 weeks</p>' : '') +
+  open(`<h2>${esc(p.n)}</h2><p><a class="link" style="padding-left:0" href="${esc(p.u)}" target="_blank" rel="noopener">Open the page</a> <span class="mut small">${esc(addr(p.u))}</span></p>${p.on === 1 ? `<span class="tag g">On Google</span> <span class="mut small">${p.seen ? 'Google last read it on ' + day(p.seen) : ''}</span>` : ''}` + made(n) + three(p.m, k.length ? 'pagekw' : '') + (p.m ? '<p class="mut small" style="margin-top:6px">Last 4 weeks</p>' : '') +
     (w ? `<div class="why"><b>${esc(w[0])}</b>${esc(w[1])}</div>` : '') + (p.extra ? '<div class="why"><b>This address is not in your site map</b>It is an old address, or a page you do not list. It still shows on Google.</div>' : '') + p.bad.map(b => `<div class="why"><b>${BAD[b][0]}</b>${BAD[b][1]}</div>`).join('') +
     (has() ? `<h3 id="pk">Keywords this page shows for</h3>${hid > 0 ? `<p class="note">${known ? `${num(known)} of the ${num(all)} clicks are in this list.` : `None of the ${many(all, 'click', 'clicks')} is in this list.`} Google hides the words of rare searches to protect people, so ${many(hid, 'click has', 'clicks have')} no keyword here.</p>` : ''}${k.length ? table('pagekw', k.map(x => ({n: x[1], v: [x[2], x[3], x[4]], b: x[5] || null})), {name: 'Keyword', chips: known ? {click: ['Got clicks', r => r.v[0] > 0]} : {}}) : '<p class="mut">None in the last 4 weeks.</p>'}` : ''));
 }
@@ -210,7 +212,7 @@ function kwSheet(q) {
   const row = p => R.kw[p].find(k => k[0] === q), on = R.on.filter(x => x[1] === q && x[0] >= 0), m = row('m'), also = ways(q, 'm').filter(k => k[0] !== q); delete LISTS.kwpages; delete LISTS.also;
   const blk = (t, k) => `<h3>${t}</h3>${k ? three(k[1]) + (k[4] > 1 && Math.abs(Math.round(k[5]) - Math.round(k[1][2])) >= 2 ? `<p class="mut small" style="margin-top:6px">Place ${Math.round(k[1][2])} is your best page. All your pages together average ${Math.round(k[5])}.</p>` : '') : '<p class="mut">Not seen.</p>'}`;
   open(`<h2>${esc(tc(q))}</h2>` + blk('Last 7 days', row('w')) + blk('Last 4 weeks', m) +
-    `<h3>${on.length === 1 ? 'Page that shows' : 'Pages that show'}, last 4 weeks</h3>${m && m[6] > 1 ? `<p class="note">${m[6] === 2 ? 'Two' : m[6]} of your own pages show for this search, so they compete with each other.</p>` : ''}${on.length ? table('kwpages', on.map(x => ({n: R.pages[x[0]].n, v: [x[2], x[3], x[4]], b: x[5] || null, t: on.length > 1 && m && x[0] === m[3] ? '<span class="tag g">Best page</span>' : '', a: `data-page="${x[0]}"`})), {name: 'Page', sort: 'p', moves: on.length > 4}) : '<p class="mut">None in the last 4 weeks.</p>'}` +
+    `<h3>${on.length === 1 ? 'Page that shows' : 'Pages that show'}, last 4 weeks</h3>${m && m[6] > 1 ? `<p class="note">${m[6] === 2 ? 'Two' : m[6]} of your own pages show for this search, so they compete with each other.</p>` : ''}${on.length ? table('kwpages', on.map(x => ({n: R.pages[x[0]].n, u: R.pages[x[0]].u, x: `<a class="openp" href="${esc(R.pages[x[0]].u)}" target="_blank" rel="noopener" aria-label="Open this page">Open</a>`, v: [x[2], x[3], x[4]], b: x[5] || null, t: on.length > 1 && m && x[0] === m[3] ? '<span class="tag g">Best page</span>' : '', a: `data-page="${x[0]}"`})), {name: 'Page', sort: 'p', moves: on.length > 4, x: true}) : '<p class="mut">None in the last 4 weeks.</p>'}` +
     (also.length ? `<h3>The same words, typed another way</h3>${table('also', also.map(k => ({n: k[0], v: k[1], b: k[2], s: onPage(k[3], k[4]), a: `data-q="${esc(k[0])}"`})), {name: 'Keyword', moves: also.length > 4})}` : ''));
 }
 
@@ -218,7 +220,7 @@ function kwSheet(q) {
 function todo() {
   app.innerHTML = head('What to do first', 'Start at the top.') + (R.todo.length ? `<div class="box">${R.todo.map((t, n) => `<div class="todo"><span class="no">${n + 1}</span><div><h3>${esc(t.title)}</h3><p>${esc(t.do)}</p>${t.pages.length ? `<button class="link" data-todo="${n}">${t.pages.length === 1 ? 'See the page' : 'See the ' + t.pages.length + ' pages'}</button>` : ''}</div></div>`).join('')}</div>` : '<p class="empty">Nothing to do right now.</p>');
 }
-function pageList(title, sub, ns) { delete LISTS.some; open(`<h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub)}</p>${table('some', ns.map(n => { const p = R.pages[n], r = pageLine(n); return {...r, s: p.on === 0 ? esc(why(p)[0]) : esc(path(p.u)), t: ''}; }), {name: 'Page', moves: ns.length > 4})}`); }
+function pageList(title, sub, ns) { delete LISTS.some; open(`<h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub)}</p>${table('some', ns.map(n => { const p = R.pages[n], r = pageLine(n); return {...r, s: p.on === 0 ? esc(why(p)[0]) : '', t: ''}; }), {name: 'Page', moves: ns.length > 4})}`); }
 function checkGroups() { const g = {}; R.pages.forEach((p, n) => p.bad.forEach(b => (g[b] = g[b] || []).push(n))); const l = Object.keys(BAD).filter(b => g[b]).map(b => ({b, ns: g[b]})); if (R.broken.length) l.unshift({b: 'broken', ns: []}); return l.sort((x, y) => SMALL.includes(x.b) - SMALL.includes(y.b)); }
 const REASON = {};
 function check() {
