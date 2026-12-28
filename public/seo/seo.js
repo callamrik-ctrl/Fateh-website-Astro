@@ -65,13 +65,13 @@ function home() {
   if (!R) return app.innerHTML = h + `<div class="box pad"><h2>No report yet</h2><p class="mut" style="margin:6px 0 16px">The first one takes a few minutes.</p><button class="btn pri" data-do="run">Make the first report</button><p class="mut small" id="say" style="margin-top:10px"></p></div>`;
   const S = R.site;
   if (has()) {
-    const n = R.total[P], b = R.total['p' + P], [sg, say] = D.verdict[P], c = n.c - b.c, on = S.on, was = R.before && R.before.on;
-    h += `<div class="hero ${sg > 0 ? 'up' : sg < 0 ? 'down' : ''}"><span class="ar">${ic(sg > 0 ? 'up' : sg < 0 ? 'down' : 'same')}</span><div><h2>${esc(say)}</h2><p>${many(n.c, 'click', 'clicks')} from Google, ${c ? num(Math.abs(c)) + (c > 0 ? ' more' : ' less') + ' than' : 'the same as'} ${before()}.</p><p class="small mut">${range(n)}</p></div></div>
+    const n = R.total[P], b = R.total['p' + P], [sg, say, note] = D.verdict[P], c = n.c - b.c, on = S.on, was = R.before && R.before.on;
+    h += `<div class="hero ${sg > 0 ? 'up' : sg < 0 ? 'down' : ''}"><span class="ar">${ic(sg > 0 ? 'up' : sg < 0 ? 'down' : 'same')}</span><div><h2>${esc(say)}</h2><p>${many(n.c, 'click', 'clicks')} from Google, ${c ? num(Math.abs(c)) + (c > 0 ? ' more' : ' less') + ' than' : 'the same as'} ${before()}.</p>${note ? `<p>${esc(note)}</p>` : ''}<p class="small mut">${range(n)}</p></div></div>
     <div class="tiles">
       <div class="tile"><span class="l">Clicks</span><span class="n">${num(n.c)}</span>${diff(n.c, b.c)}<span class="x">Someone saw you on Google and opened your site</span></div>
       <div class="tile"><span class="l">Seen</span><span class="n">${num(n.i)}</span>${diff(n.i, b.i)}<span class="x">Times your site came up in a search</span></div>
       <div class="tile"><span class="l">Average place</span><span class="n">${n.i ? Math.round(n.p) : '–'}</span>${n.i && b.i ? (Math.round(n.p) === Math.round(b.p) ? '<span class="ch same">Same as before</span>' : move(n.p, b.p).replace(/(\d+)<\/span>$/, (m, x) => x + (Math.round(b.p) > Math.round(n.p) ? ' better' : ' lower') + '</span>')) : '<span></span>'}<span class="x">1 is the top. Places 1 to 10 are page 1</span></div>
-      <div class="tile"><span class="l">Pages on Google</span>${on === null ? '<span class="n">–</span><span></span><span class="x">Google has not answered about the pages yet</span>' : `<span class="n">${num(on)} <small>of ${num(S.pages)}</small></span>${was == null ? '<span></span>' : diff(on, was)}<span class="x">Only these can be found in a search</span>`}</div>
+      <div class="tile"><span class="l">Pages on Google</span>${on === null ? '<span class="n">–</span><span></span><span class="x">Google has not answered about the pages yet</span>' : `<span class="n">${num(on)} <small>of ${num(S.asked)}</small></span>${was == null ? '<span></span>' : diff(on, was)}<span class="x">Only these can be found in a search</span>`}</div>
     </div>`;
   } else h += setup();
   const kw = has() ? R.kw[P] : [], mine = has() ? mineList() : [], p1 = mine.filter(x => x.v && Math.round(x.v[2]) <= 10).length, big = checkGroups().filter(x => !SMALL.includes(x.b)).length, door = (go, icon, t, s, hot) => `<button class="door ${hot ? 'hot' : ''}" data-go="${go}"><span class="ico">${ic(icon)}</span><span><b>${t}</b><span class="s">${s}</span></span>${ic('go')}</button>`;
@@ -132,7 +132,7 @@ function mine() {
     `</div><p class="mut small">“Not seen” means nobody in Canada was shown your site for these words in this time.</p>`;
   $('addk').onsubmit = async e => { e.preventDefault(); const v = $('nk').value.trim(); if (!v) return; await setting('add', v); mine(); $('nk').focus(); };
 }
-async function setting(what, value) { try { const j = await api('set', {what, value}); D.keywords = j.keywords; D.mail_on = j.mail_on; } catch (e) { toast(e.message); } }
+async function setting(what, value) { try { const j = await api('set', {what, value}); D.keywords = j.keywords; D.mail_on = j.mail_on; D.mail_next = j.mail_next; } catch (e) { toast(e.message); } }
 function keywords() {
   const K = R.kw[P], F = {all: ['All', () => 1], up: ['Went up', k => k[2] && Math.round(k[2][2]) > Math.round(k[1][2])], down: ['Went down', k => k[2] && Math.round(k[2][2]) < Math.round(k[1][2])], p1: ['Page 1', k => Math.round(k[1][2]) <= 10], near: ['Almost page 1', k => Math.round(k[1][2]) > 10 && Math.round(k[1][2]) <= 20], fresh: ['New', k => !k[2]]};
   list('All keywords', 'What people typed when your site came up. The big number is your place.', K, F, k => k[0].includes(find.toLowerCase()), kwRow, 'Google leaves out some very rare searches.', true);
@@ -187,9 +187,9 @@ function weeks() {
 }
 function reviews() { const v = R.reviews; app.innerHTML = head('Google reviews', 'From your own daily review tracker.') + `<div class="tiles"><div class="tile"><span class="l">Stars</span><span class="n">${v.stars}</span><span class="x">Average of all reviews</span></div><div class="tile"><span class="l">Reviews</span><span class="n">${num(v.count)}</span><span class="x">On Google now</span></div><div class="tile"><span class="l">New</span><span class="n">${num(v.week)}</span><span class="x">In the 7 days before the last check</span></div><div class="tile"><span class="l">To answer</span><span class="n">${num(v.pending)}</span><span class="x">Low-star reviews still marked Pending in your tracker</span></div></div><p class="mut">Your place on Google Maps around Brampton is not here yet. Google does not give it out for free.</p>`; }
 function mail() {
-  app.innerHTML = head('Monday email', 'Goes to info@fatehplumelec.com, every Monday at 8 AM.') + `<div class="box pad sw"><span><b>Send it every Monday</b><br><span class="mut small" id="ms">${D.mail_on ? 'On. The next one comes on Monday.' : 'Off. Nothing is sent.'}</span></span><button role="switch" aria-checked="${D.mail_on}" aria-label="Send it every Monday" data-do="mail"></button></div>` +
-    (has() ? `<p class="mut small" style="margin:0 0 8px">This is how it looks:<br><b>${esc(D.mail.subject)}</b></p><iframe class="mail" sandbox="" title="Sample of the email"></iframe>` : '<p class="mut">The sample shows here once Google gives the numbers.</p>');
-  const f = app.querySelector('iframe'); if (f) f.srcdoc = D.mail.html;
+  app.innerHTML = head('Monday email', 'Goes to info@fatehplumelec.com, every Monday at 8 AM.') + `<div class="box pad sw"><span><b>Send it every Monday</b><br><span class="mut small" id="ms">${D.mail_on ? 'On. The next one goes out on ' + esc(D.mail_next) + '.' : 'Off. Nothing is sent.'}</span></span><button role="switch" aria-checked="${D.mail_on}" aria-label="Send it every Monday" data-do="mail"></button></div>` +
+    (has() ? `<p class="mut small" style="margin:0 0 8px">This is how it looks:<br><b>${esc(D.mail.subject)}</b></p><div class="mail" id="sample"></div>` : '<p class="mut">The sample shows here once Google gives the numbers.</p>');
+  const f = $('sample'); if (f) f.attachShadow({mode: 'open'}).innerHTML = '<div style="all:initial;display:block;pointer-events:none;line-height:1.4">' + D.mail.html + '</div>';   // built by our own server, every text in it escaped
 }
 
 // ---------- Moving around ----------

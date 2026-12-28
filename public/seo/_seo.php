@@ -12,6 +12,7 @@ const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';
 const SE_SITEMAPS = ['/sitemap.xml', '/shop-sitemap.xml'];
 const SE_START_HOUR = 3, SE_MAIL_HOUR = 8;      // Mondays, Toronto time
+const SE_VERSION = 2;                          // raise it when the report holds something new: a fresh one is made at the next call
 const SE_RUN = 20;                              // seconds one call works; the next call goes on from there
 const SE_KEYWORDS = ['plumber brampton', 'emergency plumber brampton', 'drain cleaning brampton', 'toilet repair brampton', 'water softener installation brampton',
                      'electrician brampton', 'plumber mississauga', 'electrician mississauga'];   // first list; he changes it on the page
@@ -241,6 +242,7 @@ function se_sitemap(): array {
 /** Is a new report due? The button on the page asks for one at any time, but not twice within 10 minutes. */
 function se_due(bool $button): bool {
   $r = se_read('seo-report.json'); if (!$r) return true;
+  if (($r['v'] ?? 1) < SE_VERSION) return true;
   $age = time() - (int) ($r['made'] ?? 0); $st = $r['google']['state'] ?? 'error';
   if ($button) return $st !== 'ok' || $age > 600;
   if ((int) $r['made'] < se_monday()->setTime(SE_START_HOUR, 0)->getTimestamp() && time() >= se_monday()->setTime(SE_START_HOUR, 0)->getTimestamp()) return true;
@@ -306,7 +308,11 @@ function se_step(array &$w): void {
     case 'index':                                              // 4. is the page on Google? (free, 2,000 questions a day)
       if (!in_array($w['google']['state'], ['ok', 'empty'], true)) { $w['step'] = 'finish'; return; }
       $todo = array_slice($w['map'], count($w['index']), 5);
-      if (!$todo) { $w['step'] = 'finish'; return; }
+      if (!$todo) {                                            // pages Google gave no answer for are asked once more
+        $none = array_keys(array_filter($w['index'], fn($x) => $x === null));
+        if ($none && empty($w['again'])) { $w['again'] = 1; foreach ($none as $u) unset($w['index'][$u]); $w['map'] = array_merge(array_values(array_diff($w['map'], $none)), $none); return; }
+        $w['step'] = 'finish'; return;
+      }
       $api = bk_mock() ? getenv('SEO_MOCK_GSC') . '/inspect' : 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect'; $post = $to = [];
       foreach ($todo as $u) { $to[$u] = $api; $post[$u] = json_encode(['inspectionUrl' => $u, 'siteUrl' => $w['google']['site'], 'languageCode' => 'en-US']); }
       $got = se_open($to, $post, array_merge(['Content-Type: application/json'], bk_mock() ? [] : ['Authorization: Bearer ' . se_token()]), 30); $denied = 0;
@@ -339,7 +345,7 @@ function se_name(array $f): string {
   return $n !== '' ? $n : (string) parse_url($f['u'], PHP_URL_PATH);
 }
 function se_finish(array $w): void {
-  $ok = $w['google']['state'] === 'ok'; $r = ['made' => time(), 'at' => date('M j, Y, g:i A'), 'google' => $w['google']];
+  $ok = $w['google']['state'] === 'ok'; $r = ['v' => SE_VERSION, 'made' => time(), 'at' => date('M j, Y, g:i A'), 'google' => $w['google']];
   // Totals and the weekly line come from the days
   if ($ok) {
     $sum = function (int $from, int $to) use ($w): array {
@@ -348,6 +354,7 @@ function se_finish(array $w): void {
       return ['from' => $a, 'to' => $b, 'c' => $c, 'i' => $i, 'p' => $i ? round($p / $i, 1) : 0];
     };
     $r['total'] = ['w' => $sum(-6, 0), 'pw' => $sum(-13, -7), 'm' => $sum(-27, 0), 'pm' => $sum(-55, -28)];
+    $from = date('Y-m-d', strtotime($w['last'] . ' -55 days')); $r['days'] = array_values(array_map(fn($d) => [$d[0], $d[1], $d[2]], array_filter($w['days'], fn($d) => $d[0] >= $from)));
     $first = min(array_column($w['days'], 0)); $r['trend'] = [];
     for ($n = 15; $n >= 0; $n--) { $s = $sum(-6 - 7 * $n, -7 * $n); if ($s['from'] >= $first) $r['trend'][] = $s; }
   }
@@ -445,13 +452,37 @@ function se_todo(array $r): array {
 }
 
 // ---------------- The Monday email ----------------
-/** Up, down or the same, in words: [sign, sentence]. */
-function se_verdict(array $now, array $was): array {
-  $c = $now['c'] - $was['c']; $i = $now['i'] - $was['i'];
-  $big = fn($d, $w) => abs($d) >= max(2, 0.05 * $w);
-  if ($big($c, $was['c'])) return $c > 0 ? [1, 'Your website went up'] : [-1, 'Your website went down'];
-  if ($big($i, $was['i']) && abs($i) >= 20) return $i > 0 ? [1, 'More people are seeing your website'] : [-1, 'Fewer people are seeing your website'];
-  return [0, 'Your website is steady'];
+/** Days with far more clicks (1) or views (2) than usual: they say little about how the website really does. [day => usual number]. */
+function se_odd(array $days, int $n): array {
+  $v = array_column($days, $n); if (count($v) < 28) return [];
+  sort($v); $mid = $v[intdiv(count($v), 2)]; $top = max($n === 1 ? 10 : 100, 4 * $mid); $o = [];
+  foreach ($days as $d) if ($d[$n] >= $top) $o[$d[0]] = $mid;
+  return $o;
+}
+/** What the figures say: [1 up | 0 | -1 down, sentence, note about unusual days]. $p = 'w' (week) or 'm' (4 weeks). */
+function se_verdict(array $r, string $p): array {
+  $now = $r['total'][$p]; $was = $r['total']["p$p"]; $days = $r['days'] ?? []; $note = '';
+  // Unusual days count as an ordinary day here; the numbers on the page stay as Google gives them
+  $fair = function (array $t, int $n) use ($days): array {
+    $x = $t[$n === 1 ? 'c' : 'i']; $hit = [];
+    foreach (se_odd($days, $n) as $day => $usual) if ($day >= $t['from'] && $day <= $t['to']) foreach ($days as $d) if ($d[0] === $day) { $x -= $d[$n] - $usual; $hit[$day] = $d[$n]; }
+    return [$x, $hit];
+  };
+  [$c, $h1] = $fair($now, 1); [$c0, $h0] = $fair($was, 1); [$i] = $fair($now, 2); [$i0] = $fair($was, 2);
+  $d = $c - $c0; $e = $i - $i0;
+  $click = abs($d) < max(2, 0.05 * $c0) ? 0 : (abs($d) < 1.6 * sqrt(max(1, $c + $c0)) ? 1 : 2) * ($d > 0 ? 1 : -1);   // small numbers jump by themselves: that is "a little"
+  $view = abs($e) < max(50, 0.1 * $i0) ? 0 : ($e > 0 ? 1 : -1);
+  if ($click === 2) $out = [1, 'Your website went up'];
+  elseif ($click === -2) $out = $view > 0 ? [0, 'Seen more, but fewer clicks'] : [-1, 'Your website went down'];
+  elseif ($view > 0) $out = $click < 0 ? [0, 'Seen more, clicks a little lower'] : [1, 'More people are seeing your website'];
+  elseif ($view < 0) $out = $click > 0 ? [0, 'Seen less, clicks a little higher'] : [-1, 'Fewer people are seeing your website'];
+  else $out = [0, $click > 0 ? 'A little higher than before' : ($click < 0 ? 'A little lower than before' : 'About the same as before')];
+  if ($h = $h1 + $h0) {
+    ksort($h); $k = array_keys($h); $f = fn($x) => date('M j', strtotime($x)); $run = count($k) > 1 && strtotime(end($k)) - strtotime($k[0]) <= (count($k) + 1) * 86400;
+    $when = count($k) === 1 ? $f($k[0]) : ($run ? $f($k[0]) . ' to ' . $f(end($k)) : implode(', ', array_map($f, array_slice($k, 0, -1))) . ' and ' . $f(end($k)));
+    $note = "$when had far more clicks than usual (" . array_sum($h) . " in " . (count($h) === 1 ? '1 day' : count($h) . ' days') . "). Without that extra: about $c clicks now, about $c0 before.";
+  }
+  return [...$out, $note];
 }
 /** The keyword that moved most, among those really searched: [keyword, was, now] or null. */
 function se_mover(array $r, int $dir): ?array {
@@ -469,19 +500,21 @@ function se_mail(array $r): array {
     $s = "This week's Google numbers could not be read. Please open the page to see why.";
     return ['subject' => 'Website report: numbers missing this week', 'text' => "$s\n\n" . SE_PAGE . "\n", 'html' => '<div style="font-family:Arial,sans-serif;font-size:16px;">' . $e($s) . '<br><br><a href="' . SE_PAGE . '">Open the report</a></div>'];
   }
-  $n = $r['total']['w']; $b = $r['total']['pw']; [$sign, $say] = se_verdict($n, $b);
+  $n = $r['total']['w']; $b = $r['total']['pw']; [$sign, $say, $note] = se_verdict($r, 'w');
   $more = fn($x, $y) => $x === $y ? 'same as the week before' : number_format(abs($x - $y)) . ($x > $y ? ' more' : ' less') . ' than the week before';
   $rows = [['Clicks from Google', number_format($n['c']), $more($n['c'], $b['c'])], ['Times seen on Google', number_format($n['i']), $more($n['i'], $b['i'])]];
   if ($m = se_mover($r, 1)) $rows[] = ['Went up', "“{$m[0]}”", "place {$m[1]} to {$m[2]}"];
   if ($m = se_mover($r, -1)) $rows[] = ['Went down', "“{$m[0]}”", "place {$m[1]} to {$m[2]}"];
   $col = $sign > 0 ? '#1b7f3b' : ($sign < 0 ? '#b3261e' : '#1f4f9c'); $bg = $sign > 0 ? '#e9f7ee' : ($sign < 0 ? '#fdeeec' : '#eaf1fc'); $ar = $sign > 0 ? '▲' : ($sign < 0 ? '▼' : '●');
-  $text = "$say this week (" . $d($n['from']) . ' to ' . $d($n['to']) . ").\n\n"; $html = '';
+  $text = "$say (" . $d($n['from']) . ' to ' . $d($n['to']) . ").\n" . ($note ? "$note\n" : '') . "\n"; $html = '';
   foreach ($rows as [$a, $v, $x]) { $text .= "$a: $v, $x\n";
     $html .= '<div style="padding:12px 2px;border-bottom:1px solid #e6e9ef;"><div style="color:#5b6472;font-size:14px;">' . $e($a) . '</div><div style="font-size:18px;color:#16233b;"><b>' . $e($v) . '</b> <span style="color:#5b6472;font-size:14px;">' . $e($x) . '</span></div></div>'; }
-  return ['subject' => "$say this week" . ($sign ? " $ar" : ''), 'text' => $text . "\nOpen the full report: " . SE_PAGE . "\n",
+  return ['subject' => "Website this week: " . lcfirst($say) . ($sign ? " $ar" : ''), 'text' => $text . "\nOpen the full report: " . SE_PAGE . "\n",
     'html' => '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:8px;"><div style="background:' . $bg . ';border-radius:12px;padding:18px;"><div style="font-size:21px;font-weight:bold;color:' . $col . ';">' . $ar . ' ' . $e($say) . '</div><div style="color:#44506a;font-size:14px;margin-top:4px;">'
-      . $d($n['from']) . ' to ' . $d($n['to']) . '</div></div>' . $html . '<div style="text-align:center;margin:20px 0 6px;"><a href="' . SE_PAGE . '" style="background:#1f4f9c;color:#fff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:10px;display:inline-block;">Open the full report</a></div></div>'];
+      . $d($n['from']) . ' to ' . $d($n['to']) . '</div>' . ($note ? '<div style="color:#44506a;font-size:14px;margin-top:6px;">' . $e($note) . '</div>' : '') . '</div>' . $html . '<div style="text-align:center;margin:20px 0 6px;"><a href="' . SE_PAGE . '" style="background:#1f4f9c;color:#fff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:10px;display:inline-block;">Open the full report</a></div></div>'];
 }
+/** The day the next Monday email goes out. */
+function se_mail_next(): string { $m = se_monday(); return (se_settings()['mailed'] >= $m->format('Y-m-d') || time() > $m->modify('+1 day')->getTimestamp() ? $m->modify('+7 days') : $m)->format('l, F j'); }
 /** Sends the Monday email if it is switched on and due. The week is written down as mailed BEFORE it goes out, so it never goes twice. */
 function se_mail_due(): string {
   $s = se_settings(); $mon = se_monday(); $now = time(); $key = $mon->format('Y-m-d');
@@ -498,4 +531,18 @@ function se_mail_due(): string {
     $s['mailed'] = $was; se_write('seo-settings.json', $s); se_log('ERROR Monday email: not taken by the mail server');
     return 'mail server did not take it';
   });
+}
+
+/** One look at the real email, sent once to the owner's own address, with the report's figures as a file. Goes out again only when SE_TEST changes. */
+const SE_TEST = '2026-12-28';
+function se_test(): string {
+  $r = se_read('seo-report.json'); if (SE_TEST === '' || ($r['google']['state'] ?? '') !== 'ok' || ($r['v'] ?? 1) < SE_VERSION) return '';
+  return se_locked('settings', function () use ($r) {
+    $s = se_settings(); if (($s['test'] ?? '') === SE_TEST) return '';
+    $s['test'] = SE_TEST; se_write('seo-settings.json', $s); $m = se_mail($r); $x = ['report' => $r]; $site = $r['google']['site'];
+    foreach ([['date', 'page'], ['date', 'query'], ['date', 'device']] as $dims) $x['burst ' . $dims[1]] = se_query($site, '2026-10-30', '2026-11-08', $dims);
+    $x['countries'] = se_google('POST', '/sites/' . rawurlencode($site) . '/searchAnalytics/query', ['startDate' => '2026-10-30', 'endDate' => '2026-11-08', 'dimensions' => ['date', 'country'], 'rowLimit' => 500, 'dataState' => 'final'])['rows'] ?? [];
+    $x['log'] = array_slice(file(se_dir() . '/seo-log.txt') ?: [], -30); foreach ($x['log'] as &$l) $l = preg_replace('/\d+\.\d+\.\d+\.\d+|[0-9a-f:]{12,}/i', '', $l);
+    return bk_mail(BK_NOTIFY_TO, 'TEST. ' . $m['subject'], $m['text'], [['seo-figures.txt', 'text/plain', json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]], null, $m['html']) ? 'test mailed' : 'test not taken';
+  }) ?? '';
 }

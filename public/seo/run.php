@@ -9,5 +9,5 @@ try {
   $r = se_run();
   if ($r['state'] === 'more' || $r['state'] === 'busy') bk_json(['ok' => true, 'state' => $r['state']]);
   $p = se_read('seo-report.json');
-  bk_json(['ok' => true, 'state' => $r['state'], 'google' => $p['google']['state'] ?? '', 'pages' => ($p['site']['open'] ?? 0) . ' of ' . ($p['site']['pages'] ?? 0) . ' open', 'mail' => se_mail_due()]);
+  bk_json(['ok' => true, 'state' => $r['state'], 'google' => $p['google']['state'] ?? '', 'pages' => ($p['site']['open'] ?? 0) . ' of ' . ($p['site']['pages'] ?? 0) . ' open', 'mail' => se_mail_due(), 'test' => se_test()]);
 } catch (Throwable $e) { se_log('ERROR run: ' . $e->getMessage()); bk_json(['ok' => false, 'state' => 'error'], 500); }
