@@ -57,6 +57,18 @@
   const stockOf = it => it.cur === null ? 0 : it.cur;
   const isLow = it => it.on && it.min !== null && stockOf(it) < it.min;
   const photoUrl = (key, s) => '/van/photo.php?k=' + encodeURIComponent(key) + '&s=' + s + '&v=' + S.photoV;
+  // Picture for pick lists (Add a product, Add products, bill lines): a real <img>, so it loads like any photo
+  const pickThumb = it => {
+    const box = h('span', { class: 'thumb pthumb' });
+    const none = () => { box.innerHTML = ''; box.append(h('span', { class: 'cam' }, '📷'), 'No photo'); };
+    if (!it.photo) { none(); return box; }
+    const img = h('img', { src: photoUrl(it.photo, 't'), alt: '', loading: 'lazy', decoding: 'async' });
+    img.onerror = none;
+    box.append(img);
+    return box;
+  };
+  const whereOf = it => [it.cat, it.sub || it.size].filter(Boolean).join(' › ');
+  const pickInfo = (it, extra) => h('div', { class: 'info' }, h('div', { class: 'pname2' }, label(it) + (it.on ? '' : ' (Off)')), h('div', { class: 'sub' }, whereOf(it) + (extra || '')));
   function matches(it, q) {
     if (!q) return true;
     const hay = (it.size + ' ' + it.cat + ' ' + it.fit + ' ' + it.notes).toLowerCase().replace(/["”]/g, '');
@@ -488,7 +500,7 @@
     return t;
   }
   // Computer: drag a photo file onto a product (its row, its picture or the photo box) to save it
-  function dropPhoto(el, it, after) {
+  function dropPhoto(el, it, after, onFile) {
     // A file from the computer, or a picture dragged from another browser window (that comes as its web address)
     const has = e => { const t = [...((e.dataTransfer && e.dataTransfer.types) || [])]; return t.includes('Files') || t.includes('text/uri-list') || t.includes('text/html'); };
     el.addEventListener('dragenter', e => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); el.classList.add('dropon'); });
@@ -502,6 +514,7 @@
       let f = [...(dt.files || [])].find(x => /^image\//.test(x.type) || /\.(jpe?g|jfif|png|webp|gif|bmp|avif)$/i.test(x.name));
       const url = f ? '' : droppedImageUrl(dt);
       if (!f && !url) return toast('Drop a photo (JPG, PNG or WebP)', null, true);
+      if (onFile) { try { if (!f) f = await imageFromUrl(url); onFile(f); } catch (err) { toast(err.message, null, true); } return; }
       toast('Saving photo…');
       try {
         if (!f) f = await imageFromUrl(url);
@@ -1414,14 +1427,49 @@
     const fit = h('input', { placeholder: 'Fitting / item, e.g. 90°', value: o.fit || '' });
     const min = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Required (optional)' });
     const price = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', placeholder: 'Supplier price (optional)' });
-    const body = h('div', { class: 'addform', hidden: !o.open }, cat, newCat, size, fit, min, price,
+    // Photo for the new product (optional), with a preview
+    let photoFile = null;
+    const pv = h('span', { class: 'thumb pthumb' }, h('span', { class: 'cam' }, '📷'), 'No photo');
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    file.addEventListener('change', () => {
+      const f = file.files[0]; if (!f) return;
+      photoFile = f; pv.innerHTML = ''; pv.append(h('img', { src: URL.createObjectURL(f), alt: '' }));
+      pbtn.textContent = 'Change photo';
+    });
+    const pbtn = h('button', { class: 'smallbtn', type: 'button', onclick: () => file.click() }, 'Add a photo');
+    const photoRow = h('div', { class: 'addphoto' }, pv, h('div', null, pbtn, h('div', { class: 'sub' }, 'Optional. You can add it later too.')), file);
+    dropPhoto(photoRow, null, null, f => { photoFile = f; pv.innerHTML = ''; pv.append(h('img', { src: URL.createObjectURL(f), alt: '' })); pbtn.textContent = 'Change photo'; });
+    // Products already in the list with a similar name, with their photos (so nothing is added twice)
+    const sim = h('div', { class: 'simlist' });
+    const drawSim = () => {
+      sim.innerHTML = '';
+      const words = (fit.value + ' ' + size.value).toLowerCase().replace(/["”]/g, '').split(/[^a-z0-9/.-]+/).filter(w => w.length > 1);
+      if (!words.length) return;
+      const c = cat.value === '__new' ? '' : cat.value;
+      const score = it => { const hay = (it.size + ' ' + it.fit).toLowerCase().replace(/["”]/g, ''); return words.filter(w => hay.includes(w)).length + (it.cat === c ? 0.5 : 0); };
+      const found = S.items.map(it => ({ it, n: score(it) })).filter(x => x.n >= Math.min(2, words.length)).sort((a, b) => b.n - a.n).slice(0, 6);
+      if (!found.length) return;
+      sim.append(h('div', { class: 'simhead' }, 'Already in the list (tap to open):'));
+      found.forEach(({ it }) => sim.append(h('button', { class: 'oline pickrow', type: 'button', onclick: () => itemSheet(it) }, pickThumb(it), pickInfo(it))));
+    };
+    let simT = null;
+    [fit, size].forEach(x => x.addEventListener('input', () => { clearTimeout(simT); simT = setTimeout(drawSim, 250); }));
+    cat.addEventListener('change', drawSim);
+    const body = h('div', { class: 'addform', hidden: !o.open }, cat, newCat, size, fit, sim, min, price, photoRow,
       h('button', { class: 'btn', onclick: async () => {
         const c = cat.value === '__new' ? newCat.value.trim() : cat.value;
         try {
-          await api('add', { cat: c, size: size.value.trim(), fit: fit.value.trim(), min: min.value, price: price.value, sub: o.sub || '' });
-          await load(); toast('Product added and turned On'); if (o.done) o.done(); render();
+          const j = await api('add', { cat: c, size: size.value.trim(), fit: fit.value.trim(), min: min.value, price: price.value, sub: o.sub || '' });
+          await load();
+          const added = (j && j.id && byId(j.id)) || S.items.find(it => it.cat === c && it.fit === fit.value.trim() && it.size === sizeFix(size.value));
+          if (photoFile && added) {
+            try { await uploadPhoto(added, photoFile); toast('Product added with its photo, turned On'); }
+            catch (e) { toast('Product added, but the photo did not save: ' + e.message, null, true); }
+          } else toast('Product added and turned On');
+          if (o.done) o.done(); render();
         } catch (e) { toast(e.message, null, true); }
       } }, 'Add product'));
+    if (o.fit || o.size) setTimeout(drawSim, 0);
     if (o.open) return body;
     return h('div', { class: 'card' }, h('button', { class: 'btn light', style: 'margin-top:0', onclick: () => { body.hidden = !body.hidden; } }, '+ Add a new product'), body);
   }
@@ -1485,8 +1533,7 @@
         const have = already.includes(it.id);
         const box = h('input', { type: 'checkbox', checked: have || chosen.has(it.id), disabled: have, style: 'width:22px;height:22px;flex:none' });
         box.addEventListener('change', () => { box.checked ? chosen.add(it.id) : chosen.delete(it.id); count(); });
-        list.append(h('label', { class: 'oline', style: 'cursor:pointer' }, box,
-          h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)') + (have ? ' · already in setup' : ''))));
+        list.append(h('label', { class: 'oline pickrow', style: 'cursor:pointer' }, box, pickThumb(it), pickInfo(it, have ? ' · already in setup' : '')));
       });
     };
     search.addEventListener('input', draw);
@@ -1674,9 +1721,7 @@
       if (opt.extra) { extraBox.innerHTML = ''; extraBox.append(opt.extra(search.value.trim())); }
       if (!found.length) list.append(h('div', { class: 'sub', style: 'padding:10px 0' }, 'Nothing matches.'));
       found.forEach(it => {
-        const ph = h('span', { class: 'thumb pthumb' });
-        if (it.photo) ph.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")'; else ph.append(h('span', { class: 'cam' }, '📷'), 'No photo');
-        list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, ph, h('div', { class: 'info' }, label(it) + (it.on ? '' : ' (Off)'))));
+        list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); cb(it.id); } }, pickThumb(it), pickInfo(it)));
       });
     };
     search.addEventListener('input', draw);

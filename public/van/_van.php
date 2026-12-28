@@ -218,6 +218,31 @@ function van_has_photo(string $key): bool {
   $d = van_photo_dir();
   return $d && (is_readable("$d/$key-t.webp") || is_readable("$d/$key-t.jpg"));
 }
+/**
+ * A product whose row says "Photo added" but whose photo file isn't under its own name (it was moved or
+ * renamed outside the page, so the photo didn't follow). If exactly one saved photo has the same fitting
+ * name under another category, copy it to this product's name. More than one match = unsure, leave it.
+ */
+function van_find_lost_photo(string $key, string $fit, string $mark): string {
+  static $files = null;
+  if (stripos($mark, 'photo added') === false) return '';
+  $dir = van_photo_dir();
+  if (!$dir) return '';
+  if ($files === null) {
+    $files = [];
+    foreach (array_merge(glob("$dir/*-t.webp") ?: [], glob("$dir/*-t.jpg") ?: []) as $f) $files[preg_replace('/-t\.(webp|jpg)$/', '', basename($f))] = true;
+  }
+  $fs = van_photo_key('', $fit);
+  if ($fs === '') return '';
+  $hits = array_values(array_filter(array_keys($files), fn($k) => $k !== $key && str_ends_with($k, '-' . $fs)));
+  if (count($hits) !== 1) return '';
+  $old = $hits[0];
+  foreach (['t', 'f'] as $sx) foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$old-$sx.$ext")) { @copy("$dir/$old-$sx.$ext", "$dir/$key-$sx.$ext"); @chmod("$dir/$key-$sx.$ext", 0600); }
+  if (!van_has_photo($key)) return '';
+  $files[$key] = true;
+  van_log("photo brought back: $old -> $key");
+  return $key;
+}
 /** Path of a saved photo (WebP first, older ones are JPG), or '' */
 function van_photo_file(string $dir, string $name): string {
   foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$name.$ext")) return "$dir/$name.$ext";
@@ -277,7 +302,7 @@ function van_load(): array {
       'sub' => trim((string) ($r[VC_SUB] ?? '')), 'sort' => van_num($r[VC_SORT] ?? ''),
       'on' => $on === true || strtoupper((string) $on) === 'TRUE',
       'price' => van_num($r[VC_PRICE] ?? ''), 'notes' => trim((string) ($r[VC_NOTES] ?? '')),
-      'photo' => van_has_photo($key) ? $key : '',
+      'photo' => van_has_photo($key) ? $key : van_find_lost_photo($key, $fit, (string) ($r[VC_PHOTO] ?? '')),
     ];
   }
   if ($missing) {
