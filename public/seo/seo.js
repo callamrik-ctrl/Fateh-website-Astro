@@ -157,7 +157,7 @@ function finder(id) { const f = $('find'); f.oninput = () => { find = f.value; L
 function keywords() {
   const place = (a, b) => r => r.v && Math.round(r.v[2]) >= a && Math.round(r.v[2]) <= b;
   app.innerHTML = head('All keywords', 'What people typed when your site came up. The place is that of your best page, named under each keyword.') + segs() + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
-    table('all', R.kw[P].map(kwLine), {find, name: 'Keyword', chips: {p1: ['Page 1', place(1, 10)], near: ['Almost page 1', place(11, 20)], click: ['Got clicks', r => r.v[0] > 0], fresh: ['New', r => !r.b]}}) + '<p class="mut small">Google leaves out very rare searches. It counts all of Canada and can not show one city, but a keyword with “Brampton” in it is a search for Brampton.</p>';
+    table('all', R.kw[P].map(kwLine), {find, name: 'Keyword', chips: {p1: ['Page 1', place(1, 10)], near: ['Page 2', place(11, 20)], click: ['Got clicks', r => r.v[0] > 0], fresh: ['New', r => !r.b]}}) + '<p class="mut small">Google leaves out very rare searches. It counts all of Canada and can not show one city, but a keyword with “Brampton” in it is a search for Brampton.</p>';
   finder('all');
 }
 
@@ -166,8 +166,8 @@ let tab = 'kw';
 const WHAT = {clicks: ['Clicks', 'c', 0], seen: ['Seen', 'i', 1], place: ['Average place', 'p', 2]};
 function breakdown(what, src) {
   const [name, k, n] = WHAT[what], T = src.t, big = what === 'clicks' ? num(T.c) : what === 'seen' ? num(T.i) : T.i ? Math.round(T.p) : '–', rows = tab === 'kw' ? src.kw : src.pg, sum = n < 2 ? rows.reduce((s, r) => s + (r.v ? r.v[n] : 0), 0) : 0, left = n < 2 ? T[k] - sum : 0;
-  const note = tab === 'kw' && left > 0 ? `This list holds ${num(sum)} of the ${num(T[k])}. Google hides the words of rare searches to protect people, so ${num(left)} ${what === 'clicks' ? (left === 1 ? 'click has' : 'clicks have') : 'have'} no keyword here. Pages show them all.`
-    : what === 'place' ? 'This is the average of every search together. Look at one keyword or page to see its real place.' : tab === 'pg' && left < -1 ? 'Pages add up to a little more, because two of your pages can show in one search.' : '';
+  const note = tab === 'kw' && left > 0 ? `This list holds ${num(sum)} of the ${num(T[k])}. Google hides the words of rare searches to protect people, so ${num(left)} ${what === 'clicks' ? (left === 1 ? 'click has' : 'clicks have') : 'have'} no keyword here.`
+    : what === 'place' ? 'This is the average of every search together. Look at one keyword or page to see its real place.' : tab === 'pg' && left > 0 ? `This list holds ${num(sum)} of the ${num(T[k])}. Google did not say which page got the other ${num(left)}.` : tab === 'pg' && left < -1 ? 'Pages add up to a little more, because two of your pages can show in one search.' : '';
   return `<div class="top big1"><span><b>${big}</b> ${what === 'place' ? 'average place' : what === 'seen' ? 'times seen' : 'clicks'}<br><span class="mut small">${src.label}</span></span><div class="seg"><button data-tab="kw" class="${tab === 'kw' ? 'on' : ''}">Keywords</button><button data-tab="pg" class="${tab === 'pg' ? 'on' : ''}">Pages</button></div></div>${note ? `<p class="note">${note}</p>` : ''}` +
     table('from-' + tab, rows, {sort: k, name: tab === 'kw' ? 'Keyword' : 'Page', chips: {click: ['Got clicks', r => r.v && r.v[0] > 0]}});
 }

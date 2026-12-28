@@ -494,10 +494,10 @@ function se_todo(array $r): array {
     elseif ($pos <= 10 && $i >= 80 && $c / $i < 0.01) $skip[] = [$q, $was, $pos, $pg, $i];
   }
   foreach (array_slice($drop, 0, 2) as [$q, $was, $pos, $pg]) $add(4, 'drop', "“{$q}” went down, from place $was to $pos", 'Look at the page that shows for it. Fresh text and photos usually help.', $pg >= 0 ? [$pg] : []);
-  foreach (array_slice($near, 0, 2) as [$q, $was, $pos, $pg, $i]) $add(5, 'near', "“{$q}” is almost on page 1 (place $pos)", "People saw you $i times for it this month. Add more about it on the page, and link to that page from others.", $pg >= 0 ? [$pg] : []);
+  foreach (array_slice($near, 0, 2) as [$q, $was, $pos, $pg, $i]) $add(5, 'near', "“{$q}” is on page 2 (place $pos)", "People saw you $i times for it this month. Add more about it on the page, and link to that page from others.", $pg >= 0 ? [$pg] : []);
   foreach (array_slice($skip, 0, 1) as [$q, $was, $pos, $pg, $i]) $add(6, 'skip', "“{$q}”: seen $i times, almost nobody tapped", "You are on page 1 (place $pos). A clearer page title gets more taps.", $pg >= 0 ? [$pg] : []);
   $off = array_keys(array_filter($P, fn($p) => $p['on'] === 0 && !$p['shop'])); $offShop = array_keys(array_filter($P, fn($p) => $p['on'] === 0 && $p['shop']));
-  if ($off) $add(4, 'off', $n($off, 'service or blog page is not on Google', 'service or blog pages are not on Google'), 'Nobody can find them in a search yet. Tap to see why for each page.', $off);
+  if ($off) $add(4, 'off', $n($off, 'page is not on Google, shop not counted', 'pages are not on Google, shop not counted'), 'Nobody can find them in a search yet. Tap to see why for each page.', $off);
   if ($a = $with('notitle')) $add(5, 'notitle', $n($a, 'page has no title', 'pages have no title'), 'Google shows the title as the blue line. Ask Claude to write it.', $a);
   if ($a = $with('sametitle')) $add(7, 'sametitle', $n($a, 'page shares its title', 'pages share the same title'), 'Google can not tell them apart. Each page needs its own title.', $a);
   if ($a = $with('nodesc')) $add(7, 'nodesc', $n($a, 'page has no description', 'pages have no description'), 'The description is the grey text under the title on Google. Ask Claude to write it.', $a);
@@ -526,13 +526,13 @@ function se_verdict(array $r, string $p): array {
   };
   [$c, $h1] = $fair($now, 1); [$c0, $h0] = $fair($was, 1); [$i] = $fair($now, 2); [$i0] = $fair($was, 2);
   $d = $c - $c0; $e = $i - $i0;
-  $click = abs($d) < max(2, 0.05 * $c0) ? 0 : (abs($d) < 1.6 * sqrt(max(1, $c + $c0)) ? 1 : 2) * ($d > 0 ? 1 : -1);   // small numbers jump by themselves: that is "a little"
+  $click = abs($d) < max(2, 0.05 * $c0) ? 0 : (abs($d) < 1.6 * sqrt(max(1, $c + $c0)) ? 1 : 2) * ($d > 0 ? 1 : -1);   // 2 = more than small numbers jump by themselves. The words never say how big, the figures under them do
   $view = abs($e) < max(50, 0.1 * $i0) ? 0 : ($e > 0 ? 1 : -1);
   if ($click === 2) $out = [1, 'Your website went up'];
   elseif ($click === -2) $out = $view > 0 ? [0, 'Seen more, but fewer clicks'] : [-1, 'Your website went down'];
-  elseif ($view > 0) $out = $click < 0 ? [0, 'Seen more, clicks a little lower'] : [1, 'More people are seeing your website'];
-  elseif ($view < 0) $out = $click > 0 ? [0, 'Seen less, clicks a little higher'] : [-1, 'Fewer people are seeing your website'];
-  else $out = [0, $click > 0 ? 'A little higher than before' : ($click < 0 ? 'A little lower than before' : 'About the same as before')];
+  elseif ($view > 0) $out = $click < 0 ? [0, 'Seen more, but fewer clicks'] : [1, 'More people are seeing your website'];
+  elseif ($view < 0) $out = $click > 0 ? [0, 'Seen less, but more clicks'] : [-1, 'Fewer people are seeing your website'];
+  else $out = [0, $click > 0 ? 'More clicks than before' : ($click < 0 ? 'Fewer clicks than before' : 'About the same as before')];
   if ($h = $h1 + $h0) {
     ksort($h); $k = array_keys($h); $f = fn($x) => date('M j', strtotime($x)); $run = count($k) > 1 && strtotime(end($k)) - strtotime($k[0]) <= (count($k) + 1) * 86400;
     $when = count($k) === 1 ? $f($k[0]) : ($run ? $f($k[0]) . ' to ' . $f(end($k)) : implode(', ', array_map($f, array_slice($k, 0, -1))) . ' and ' . $f(end($k)));
@@ -567,7 +567,7 @@ function se_mail(array $r): array {
     $html .= '<div style="padding:12px 2px;border-bottom:1px solid #e6e9ef;"><div style="color:#5b6472;font-size:14px;">' . $e($a) . '</div><div style="font-size:18px;color:#16233b;"><b>' . $e($v) . '</b> <span style="color:#5b6472;font-size:14px;">' . $e($x) . '</span></div></div>'; }
   return ['subject' => "Website this week: " . lcfirst($say) . ($sign ? " $ar" : ''), 'text' => $text . "\nOpen the full report: " . SE_PAGE . "\n",
     'html' => '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:8px;"><div style="background:' . $bg . ';border-radius:12px;padding:18px;"><div style="font-size:21px;font-weight:bold;color:' . $col . ';">' . $ar . ' ' . $e($say) . '</div><div style="color:#44506a;font-size:14px;margin-top:4px;">'
-      . $d($n['from']) . ' to ' . $d($n['to']) . '</div>' . ($note ? '<div style="color:#44506a;font-size:14px;margin-top:6px;">' . $e($note) . '</div>' : '') . '</div>' . $html . '<div style="text-align:center;margin:20px 0 6px;"><a href="' . SE_PAGE . '" style="background:#1f4f9c;color:#fff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:10px;display:inline-block;">Open the full report</a></div></div>'];
+      . $d($n['from']) . ' to ' . $d($n['to']) . '</div>' . ($note ? '<div style="color:#44506a;font-size:14px;margin-top:6px;">' . $e($note) . '</div>' : '') . '</div>' . $html . '<div style="text-align:center;margin:20px 0 6px;"><a href="' . SE_PAGE . '" style="background:#eaf1fc;color:#1f4f9c;border:2px solid #1f4f9c;text-decoration:none;font-weight:bold;font-size:16px;padding:12px 26px;border-radius:10px;display:inline-block;">Open the full report</a></div></div>'];
 }
 /** The day the next Monday email goes out. */
 function se_mail_next(): string { $m = se_monday(); return (se_settings()['mailed'] >= $m->format('Y-m-d') || time() > $m->modify('+1 day')->getTimestamp() ? $m->modify('+7 days') : $m)->format('l, F j'); }
@@ -587,29 +587,4 @@ function se_mail_due(): string {
     $s['mailed'] = $was; se_write('seo-settings.json', $s); se_log('ERROR Monday email: not taken by the mail server');
     return 'mail server did not take it';
   });
-}
-
-/** One look at the real email, sent once to the owner's own address, with a few figures to check under it. Goes out again only when SE_TEST changes. */
-const SE_TEST = '2026-12-28b';
-function se_test(): string {
-  $r = se_read('seo-report.json'); if (SE_TEST === '' || ($r['google']['state'] ?? '') !== 'ok' || ($r['v'] ?? 1) < SE_VERSION) return '';
-  return se_locked('settings', function () use ($r) {
-    $s = se_settings(); if (($s['test'] ?? '') === SE_TEST) return '';
-    $s['test'] = SE_TEST; se_write('seo-settings.json', $s); $m = se_mail($r); $o = []; $n = fn($i) => $i >= 0 ? (string) parse_url($r['pages'][$i]['u'], PHP_URL_PATH) : '-';
-    foreach (['w', 'm'] as $p) $o[] = "$p: " . implode(' / ', array_slice(se_verdict($r, $p), 1)) . ' ' . json_encode([$r['total'][$p], $r['total']["p$p"]]);
-    $o[] = 'days ' . implode(' ', array_map(fn($d) => substr($d[0], 5) . '=' . $d[1], $r['days']));
-    $o[] = 'asked ' . $r['site']['asked'] . ' on ' . $r['site']['on'] . ' of ' . $r['site']['pages'];
-    $w = []; foreach ($r['pages'] as $p) if (!$p['extra']) { $k = ($p['shop'] ? 'shop' : 'main') . ' ' . ($p['on'] === null ? 'no answer' : $p['why']); $w[$k][] = $p; }
-    foreach ($w as $k => $l) $o[] = count($l) . " $k" . (str_starts_with($k, 'main') && !$l[0]['on'] ? ': ' . implode(' ', array_map(fn($p) => parse_url($p['u'], PHP_URL_PATH) . '(' . $p['seen'] . ',' . ($p['m'][1] ?? 0) . ')', $l)) : '');
-    $sum = array_fill_keys(array_keys($r['pages']), 0); foreach ($r['on'] as $x) if ($x[0] >= 0) $sum[$x[0]] += $x[2];
-    $o[] = 'pairs ' . $r['pairs'] . ' kept ' . count($r['on']) . ', page clicks (known by keyword): '; foreach ($r['pages'] as $i => $p) if (($p['m'][0] ?? 0) > 0) $o[] = '  ' . $n($i) . ' ' . $p['m'][0] . " ({$sum[$i]})";
-    $norm = function ($k) { $w = array_filter(preg_split('/\W+/', $k), fn($x) => $x !== '' && !in_array($x, ['in', 'the', 'a', 'for', 'of', 'and', 'on', 'ontario'], true)); $w = array_map(fn($x) => strlen($x) > 3 ? rtrim($x, 's') : $x, $w); sort($w); return implode(' ', $w); };
-    foreach ($s['keywords'] as $k) { $o[] = "KEY $k"; foreach (['w', 'm'] as $p) foreach ($r['kw'][$p] as $x) if ($norm($x[0]) === $norm($k)) $o[] = "  $p '$x[0]' " . json_encode(array_slice($x, 1, 2)) . ' best ' . $n($x[3]) . " of $x[4], average $x[5]"; foreach ($r['on'] as $x) if ($norm($x[1]) === $norm($k)) $o[] = "    m '$x[1]' " . $n($x[0]) . " seen $x[3] clicks $x[2] place $x[4]"; }
-    $o[] = 'todo: '  . implode(' | ', array_column($r['todo'], 'title')); $o[] = 'two or more own pages: ' . count(array_filter($r['kw']['m'], fn($x) => $x[6] > 1)) . ' of ' . count($r['kw']['m']) . ', page 1: ' . count(array_filter($r['kw']['m'], fn($x) => round($x[1][2]) <= 10)); $c = []; foreach ($r['pages'] as $p) $c[$p['main'][1]] = ($c[$p['main'][1]] ?? 0) + 1; $o[] = 'main ' . json_encode($c);
-    foreach ($r['trend'] as $t) if ($t['from'] <= '2026-11-03' && $t['to'] >= '2026-11-03') { $k = se_week($t['from']); usort($k['pages'], fn($a, $b) => $b[1][0] <=> $a[1][0]); usort($k['kw'], fn($a, $b) => $b[1][0] <=> $a[1][0]);
-      $o[] = $t['from'] . ' pages ' . implode(' ', array_map(fn($x) => parse_url($x[0], PHP_URL_PATH) . '=' . $x[1][0], array_slice($k['pages'], 0, 12))) . ' keywords ' . implode(', ', array_map(fn($x) => $x[0] . '=' . $x[1][0], array_slice($k['kw'], 0, 8))); }
-    foreach (['device', 'query'] as $q) { $v = se_query($r['google']['site'], '2026-11-02', '2026-11-05', [$q]); usort($v, fn($a, $b) => $b[1] <=> $a[1]); $o[] = "Nov 2-5 $q " . implode(', ', array_map(fn($x) => "$x[0]=$x[1]", array_slice($v, 0, 8))); }
-    $t = implode("\n", $o);
-    return bk_mail(BK_NOTIFY_TO, 'TEST 2: ' . $m['subject'], $m['text'] . "\n\nFigures for checking:\n$t", [], null, $m['html'] . '<hr><p style="font:13px Arial;color:#666;">Figures for checking (only in this test):</p><pre style="font-size:11px;color:#666;white-space:pre-wrap;">' . htmlspecialchars($t) . '</pre>') ? 'test mailed' : 'test not taken';
-  }) ?? '';
 }
