@@ -124,3 +124,9 @@ button.tile { text-align: left; position: relative; } button.tile:hover { border
 .line.flat .t { grid-row: auto; } .line.flat .t small { display: block; } .pts { text-align: right; padding-right: 16px; font-size: 15px; color: var(--mut); } .pts b { font-size: 22px; color: var(--ink); } .pts small { display: block; font-size: 14px; }
 .mt { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; padding: 0 16px; font-size: 15px; line-height: 1.35; color: #44506a; } .mt > i { flex: none; } .mt em { display: block; font-style: normal; color: var(--red); font-weight: 600; }
 .pt small .mut { display: block; color: var(--mut); }
+
+/* What was changed */
+.chgs { display: grid; gap: 12px; } .chg2 { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; } .chg2 h3 { font-size: 19px; line-height: 1.25; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; } .ba div { background: var(--bg); border-radius: 12px; padding: 10px 12px; } .ba span:not(.ch) { display: block; color: var(--mut); font-size: 14.5px; } .ba b { font-size: 21px; line-height: 1.25; }
+.did { margin: 10px 0; padding-left: 20px; } .did li { margin: 4px 0; } .left { background: var(--ambl); border-radius: 12px; padding: 10px 12px; font-size: 16px; } .chg2 .link { padding-left: 0; margin-top: 4px; }
+@media (min-width: 720px) { .chgs { grid-template-columns: 1fr 1fr; align-items: start; } }

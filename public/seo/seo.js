@@ -6,7 +6,7 @@ const num = n => Math.round(n).toLocaleString('en-CA'), many = (n, a, b) => num(
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], day = s => s ? MN[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10) : '';
 const tc = s => s.replace(/(^|\s)(?!(?:in|for|of|and|the|near|to)\s)\p{Ll}/gu, m => m.toUpperCase());
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1), before = () => P === 'w' ? 'the week before' : 'the 4 weeks before';
-const ICON = {score: 'M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h10', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z', key: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', page: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7', check: 'M4 12l5 5L20 6', bars: 'M5 20V11M12 20V4M19 20v-6', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', heart: 'M12 3a6 6 0 016 6c0 5-6 12-6 12S6 14 6 9a6 6 0 016-6zM12 7a2 2 0 100 4 2 2 0 000-4z', go: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M5 11l7-7 7 7', down: 'M12 4v15M5 13l7 7 7-7', same: 'M4 12h16M14 6l6 6-6 6'};
+const ICON = {score: 'M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h10', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z', key: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', page: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7', check: 'M4 12l5 5L20 6', pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', bars: 'M5 20V11M12 20V4M19 20v-6', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', heart: 'M12 3a6 6 0 016 6c0 5-6 12-6 12S6 14 6 9a6 6 0 016-6zM12 7a2 2 0 100 4 2 2 0 000-4z', go: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M5 11l7-7 7 7', down: 'M12 4v15M5 13l7 7 7-7', same: 'M4 12h16M14 6l6 6-6 6'};
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 
 async function api(a, body) {
@@ -83,6 +83,7 @@ function home() {
   h += door('pages', 'page', 'Pages', has() && S.on !== null ? num(S.on) + ' of ' + num(S.pages) + ' on Google' : num(S.pages) + ' pages');
   h += door('score', 'score', 'Page check', 'Title, description and 12 points for every page');
   const no = S.on === null ? 0 : S.asked - S.on; h += door('check', 'check', 'Problems', [no ? num(no) + ' pages not on Google' : '', big ? many(big, 'other thing', 'other things') : ''].filter(String).join(', ') || 'None found');
+  if (CH().length) h += door('changes', 'pen', 'What was changed', many(new Set(CH().map(c => c.page)).size, 'page', 'pages') + ', last on ' + day(CH()[0].day));
   if (has() && R.trend.length > 1) h += door('weeks', 'bars', 'Week by week', 'The last ' + R.trend.length + ' weeks');
   if (R.reviews) h += door('reviews', 'heart', 'Google reviews', R.reviews.stars + ' stars, ' + num(R.reviews.count) + ' reviews');
   h += door('mail', 'mail', 'Monday email', D.mail_on ? 'On, every Monday at 8 AM' : 'Off');
@@ -279,6 +280,23 @@ function weeks() {
   const T = R.trend, one = (k, t, w) => { const max = Math.max(1, ...T.map(x => x[k])), s = picked[k] == null ? T.length - 1 : picked[k]; return `<div class="box chart"><h3>${t}</h3><p class="pick"><b>${num(T[s][k])}</b> ${w}, ${range(T[s])} <button class="link" data-week="${T[s].from}">See where from</button></p><div class="bars">${T.map((x, n) => `<button class="${n === s ? 'on' : ''}" data-bar="${k},${n}" aria-label="${range(x)}: ${num(x[k])}" title="${range(x)}: ${num(x[k])}"><i style="height:${x[k] / max * 100}%"></i></button>`).join('')}</div><div class="axis"><span>${day(T[0].from)}</span><span>${day(T[T.length - 1].to)}</span></div></div>`; };
   app.innerHTML = head('Week by week', 'Tap a week to see where its clicks came from.') + one('c', 'Clicks', 'clicks') + one('i', 'Times seen', 'times') + table('weeks', T.map((x, n) => ({n: range(x), v: [x.c, x.i, x.p], b: n ? [T[n - 1].c, T[n - 1].i, T[n - 1].p] : undefined, w: n, a: `data-week="${x.from}"`})), {name: 'Week', sort: 'n', moves: false}) + `<p class="mut small">The average place can drop when your site starts to show for new searches. That is fine if clicks and times seen go up.</p>`;
 }
+// ---------- What was changed on the pages, and whether it helped ----------
+const CH = () => (D.changes && D.changes.list) || [], pageAt = u => R.pages.findIndex(p => path(p.u) === u), nameAt = u => { const n = pageAt(u); return n < 0 ? u : R.pages[n].n; };
+/** The place of one page for exactly these words in the last 4 weeks. */
+const placeOf = (u, q) => { const n = pageAt(u), x = has() ? R.on.find(x => x[0] === n && x[1] === q) : null; return x ? x[4] : null; };
+const nth = p => p === null || p === undefined ? 'not seen' : 'place ' + Math.round(p);
+function changes() {
+  const C = CH(), days = [...new Set(C.map(c => c.day))], to = has() ? R.total.m.to : '';
+  const card = c => {
+    const w = c.was, now = placeOf(c.page, c.key), late = to > c.day, n = pageAt(c.page);
+    return `<div class="chg2"><h3>${esc(nameAt(c.page))}</h3><p class="mut small">${esc(addr('https://fatehplumelec.com' + c.page))}</p>
+      <div class="ba"><div><span>Before</span><b>${w ? cap(nth(w.own)) : 'Not kept'}</b></div><div><span>Now, last 4 weeks</span><b>${late ? cap(nth(now)) + (w && w.own && now ? ' ' + move(now, w.own) : '') : 'Too early'}</b></div></div>
+      <p class="small mut">For “${esc(c.key)}”.${w && w.first ? ` Before, ${esc(nameAt(w.first[0]))} stood higher, at place ${Math.round(w.first[1])}.` : ''}</p>
+      <ul class="did">${c.did.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${c.left.length ? `<p class="left"><b>Still needed from you:</b> ${c.left.map(esc).join('. ')}.</p>` : ''}${n >= 0 ? `<button class="link" data-page="${n}">See this page</button>` : ''}</div>`; };
+  app.innerHTML = head('What was changed', 'Each change, with your place on Google before it.') + days.map(d => { const fair = new Date(d + 'T12:00:00Z'); fair.setUTCDate(fair.getUTCDate() + 30); const f = fair.toISOString().slice(0, 10);
+    return `<div class="head sec"><h2>${day(d)}, ${d.slice(0, 4)}</h2>${to < f ? `<p>Google needs some weeks. Judge it after ${day(f)}, when all 4 weeks are after the change.</p>` : ''}</div><div class="chgs">${C.filter(c => c.day === d).map(card).join('')}</div>`; }).join('') +
+    (D.changes.left.length ? `<div class="head sec"><h2>Still open</h2></div><div class="box">${D.changes.left.map(x => `<div class="row"><span class="t"><b>${esc(x)}</b></span></div>`).join('')}</div>` : '');
+}
 function reviews() { const v = R.reviews; app.innerHTML = head('Google reviews', 'From your own daily review tracker.') + `<div class="tiles"><div class="tile"><span class="l">Stars</span><span class="n">${v.stars}</span><span class="x">Average of all reviews</span></div><div class="tile"><span class="l">Reviews</span><span class="n">${num(v.count)}</span><span class="x">On Google now</span></div><div class="tile"><span class="l">New</span><span class="n">${num(v.week)}</span><span class="x">In the 7 days before the last check</span></div><div class="tile"><span class="l">To answer</span><span class="n">${num(v.pending)}</span><span class="x">Low-star reviews still marked Pending in your tracker</span></div></div><p class="mut">Your place on Google Maps around Brampton is not here yet. Google does not give it out for free.</p>`; }
 function mail() {
   app.innerHTML = head('Monday email', 'Goes to info@fatehplumelec.com, every Monday at 8 AM.') + `<div class="box pad sw"><span><b>Send it every Monday</b><br><span class="mut small" id="ms">${D.mail_on ? 'On. The next one goes out on ' + esc(D.mail_next) + '.' : 'Off. Nothing is sent.'}</span></span><button role="switch" aria-checked="${D.mail_on}" aria-label="Send it every Monday" data-do="mail"></button></div>` +
@@ -287,7 +305,7 @@ function mail() {
 }
 
 // ---------- Moving around ----------
-const V = {'': home, clicks: from('clicks'), seen: from('seen'), place: from('place'), week, do: todo, mine, all: keywords, pages, check, weeks, reviews, mail, score: checked}, NEED = ['mine', 'all', 'weeks', 'clicks', 'seen', 'place', 'week'];
+const V = {'': home, clicks: from('clicks'), seen: from('seen'), place: from('place'), week, do: todo, mine, all: keywords, pages, check, weeks, reviews, mail, score: checked, changes}, NEED = ['mine', 'all', 'weeks', 'clicks', 'seen', 'place', 'week'];
 let at = null;
 function draw() { if (!D) return; let h = location.hash.slice(1), v = h.startsWith('week-') ? 'week' : h; if (!V[v] || !R || (NEED.includes(v) && !has()) || (v === 'reviews' && !R.reviews)) v = ''; if (h !== at) { at = h; find = ''; for (const k in LISTS) delete LISTS[k]; scrollTo(0, 0); } V[v](); }
 addEventListener('hashchange', () => { shut(); draw(); });

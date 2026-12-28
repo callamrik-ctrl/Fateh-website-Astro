@@ -1,11 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import ServiceGuide from "../components/ServiceGuide.astro";
 import Credentials from "../components/Credentials.astro";
 import BusinessMap from "../components/BusinessMap.astro";
 
-const title = "Plumber in Brampton, Ontario | 24/7 | Fateh Plumbing";
-const description = "Plumber in Brampton for leaks, drains, water heaters, sewer backups, and urgent repairs. Licensed and insured, 24/7 emergency service.";
+const title = "Plumber in Brampton, Ontario | Licensed | Fateh Plumbing";
+const description = "Local plumber in Brampton for repairs, drains, water heaters, toilets and leaks. Red Seal certified, licensed and insured. Free on-site assessment.";
 const canonical = "https://fatehplumelec.com/brampton-plumber.html";
 
 const plumberSchema = {
@@ -51,7 +53,7 @@ const plumberSchema = {
     "https://www.tiktok.com/@fateh.plumbing",
   ],
   serviceType: [
-    "Emergency plumbing",
+    "Residential plumbing",
     "Drain cleaning",
     "Water heater repair",
     "Leak detection",
@@ -62,75 +64,71 @@ const plumberSchema = {
   ],
 };
 
+const guide = {
+  eyebrow: "Plumbing in Brampton",
+  title: "What to know before you hire a plumber here",
+  intro: "Houses, water and rules are not the same everywhere. This is what matters in Brampton.",
+  blocks: [
+    {
+      title: "Older homes: Downtown, Peel Village, Bramalea",
+      paragraphs: [
+        "Houses from the 1960s and 1970s, and older ones near Downtown Brampton, can still have some of their first pipes, valves and drains. Shut-off valves seize, steel pipe closes up with rust, and cast iron drains wear thin along the bottom.",
+        "Before a renovation, let a plumber look at what is behind the wall. A new shower on a worn drain is a bathroom you may have to open twice."
+      ],
+    },
+    {
+      title: "Newer homes: Springdale, Castlemore, Mount Pleasant, Credit Valley",
+      paragraphs: [
+        "Newer does not mean trouble-free. Homes built between 1995 and 2007 can have Kitec pipe, which is known to fail. Many have a finished basement or a second unit, so one drain now serves two kitchens.",
+        "Upstairs laundry rooms and bathrooms over the garage are also common here. Those are the places where small leaks and frozen pipes start. More on pipe types is on our <a href=\"pipe-repair.html\">pipe repair</a> page."
+      ],
+    },
+    {
+      title: "What the water does to taps and heaters",
+      paragraphs: ["Brampton gets its water from Lake Ontario, and the Region of Peel calls it moderately hard. Over the years that means white crust on taps, a shower head that sprays sideways and scale in the water heater. Cleaning helps for a while. A <a href=\"water-softener.html\">water softener</a> deals with the cause."],
+    },
+    {
+      title: "How to choose a plumber in Brampton",
+      points: [
+        "Plumbing is a compulsory trade in Ontario. You can look up a plumber's name in the public register of Skilled Trades Ontario.",
+        "Ask for proof of insurance. It protects your home if something goes wrong.",
+        "Ask for the quote in writing, with what is included and what is not.",
+        "Ask about the warranty. Ours is 6 months on workmanship.",
+        "Read recent reviews, and see how the company answers the bad ones."
+      ],
+    },
+    {
+      title: "Permits and who owns the pipe",
+      paragraphs: [
+        "Installing or altering plumbing can need a building permit from the City of Brampton, for example for a new basement bathroom. The Building Division answers questions at 905-874-2401.",
+        "The water pipe from your property line into the house is yours to look after. The street side and the water meter belong to the Region of Peel."
+      ],
+    },
+    {
+      title: "Landlords, tenants and second units",
+      paragraphs: [
+        "We work in many homes where a family lives upstairs and a tenant below. We can talk to both, agree on a time that works, and explain to the owner what was found.",
+        "If two kitchens share one drain, ask for a cleaning before it blocks. It is a shorter visit than a backup in the basement unit."
+      ],
+    },
+  ],
+};
+
+const faqs = [
+  ["How do I find a good plumber in Brampton?", "Check that the plumber is registered with Skilled Trades Ontario, insured, and gives a written quote. Then read recent Google reviews. A local plumber can usually come back quickly if something needs a second look."],
+  ["Can a plumber come the same day?", "Often, yes. We are based in Brampton. Call 647-980-9211 in the morning for the best chance, and send a photo so we can bring the right parts."],
+  ["Do you give free quotes?", "Yes. We offer a free on-site assessment and a clear quote before any work starts."],
+  ["Do you do small plumbing jobs?", "Yes. A running toilet, a dripping tap or a stuck valve is everyday work for us. You can put several small jobs on one visit."],
+  ["Can you fix clogged drains and toilets?", "Yes. We clear sinks, tubs, toilets, floor drains and main lines. If the same drain keeps blocking, we may suggest a camera inspection to see why."],
+  ["Do you repair or replace water heaters?", "Both. We repair no-hot-water problems, valves and connections. If the tank itself leaks, it has to be replaced."],
+  ["Which parts of Brampton do you serve?", "All of Brampton, including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village and Downtown Brampton."],
+  ["Do you work for landlords and businesses?", "Yes. We work for homeowners, landlords, restaurants, shops and property managers in Brampton."],
+];
+
 const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "Do you provide same-day plumbing service in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Fateh Plumbing & Electric provides fast plumbing service in Brampton, often the same day you call. Active leaks, sewer backups, burst pipes, and no-hot-water situations are treated as urgent calls.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you offer 24/7 emergency plumbing in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Call 647-980-9211 for urgent plumbing problems such as burst pipes, sewer backups, active leaks, overflowing toilets, and emergency shutoff support.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "What plumbing services do you provide in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Services include emergency plumbing, drain cleaning, leak detection, pipe repair, sewer line repair, water heater repair, toilet repair, faucet repair, sump pump repair, and fixture service.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Can you fix clogged drains and toilets?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh Plumbing & Electric helps with clogged sinks, clogged toilets, slow tubs, floor drains, kitchen drains, recurring blockages, and main drain concerns.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you repair water heaters in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. We help with no hot water, leaking tanks, pilot or ignition issues, replacement planning, and related plumbing connections.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Should I shut off the water before calling a plumber?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "If water is actively leaking, shut off the nearest fixture valve or the main water shutoff if it is safe to do so. Then call for help and describe what is happening.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which Brampton neighbourhoods do you serve?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Fateh Plumbing & Electric serves Brampton neighbourhoods including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village, and nearby areas.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you handle residential and commercial plumbing?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. We help homeowners, landlords, restaurants, retail units, property managers, and small businesses with plumbing repairs and service calls.",
-      },
-    },
-  ],
+  mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
 };
 ---
 
@@ -138,139 +136,25 @@ const faqSchema = {
   <script type="application/ld+json" set:html={JSON.stringify(plumberSchema)} />
   <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
 
-  <div class="top-bar">
-    <div class="top-bar-inner">
-      <div class="top-left">
-        <a class="top-email" href="mailto:info@fatehplumelec.com">✉ info@fatehplumelec.com</a>
-        <span>Licensed & Insured • Red Seal Certified • We also speak Punjabi & Hindi</span>
-      </div>
-      <a class="emergency-pill" href="tel:+16479809211">24/7 EMERGENCY SERVICE</a>
-    </div>
-  </div>
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="Fateh Plumbing & Electric home">
-      <img class="brand-logo" fetchpriority="high" src="assets/fateh-logo-clean.webp" alt="Fateh Plumbing & Electric logo" width="242" height="120">
-    </a>
-    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
-      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-    </button>
-    <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span aria-hidden="true">☰</span></button>
-    <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Plumbing</button>
-        <div class="mega-menu plumbing-menu">
-          <div><p class="mega-heading"><span class="menu-icon">♨</span> Kitchen Plumbing</p>
-            <a href="kitchen-sink-installation.html">Install Kitchen Sink</a>
-            <a href="clogged-kitchen-sink.html">Clogged Kitchen Sink</a>
-            <a href="faucet-repair.html">Kitchen Faucet Repair</a>
-            <a href="garbage-disposal-repair.html">Kitchen Sink Leak Repair</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">❈</span> Bathroom & Fixtures</p>
-            <a href="bathroom-plumbing.html">Bathroom Plumbing</a>
-            <a href="faucet-repair.html">Faucet Repair</a>
-            <a href="clogged-sink.html">Clogged Sink & Toilet</a>
-            <a href="drain-cleaning.html">Drain Cleaning</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">♧</span> Water & Systems</p>
-            <a href="water-heater-repair.html">Water Heater Service</a>
-            <a href="reverse-osmosis-system.html">RO & Water Softener</a>
-            <a href="sump-pump-repair.html">Sump Pump Installation</a>
-            <a href="backwater-valve.html">Backwater Valve</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">♢</span> Repairs & Emergencies</p>
-            <a href="leak-detection.html">Leak Detection & Repair</a>
-            <a href="pipe-repair.html">Pipe Repair & Replacement</a>
-            <a href="basement-plumbing.html">Basement Plumbing</a>
-            <a href="new-construction-plumbing.html">New Construction Plumbing</a>
-            <a href="water-service-upgrade.html">Water Service Upgrade</a><a href="calculators.html">Trade Calculators</a>
-            <a class="danger-link" href="emergency-plumber.html">24/7 Emergency Plumbing</a>
-          </div>
-          <div class="mega-cta">
-            <img src="https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=70" alt="Residential plumbing fixture and faucet service" width="360" height="190">
-            <p class="mega-heading">24/7 Emergency</p>
-            <p>Burst pipe? Major leak? We respond across Brampton and the GTA.</p>
-            <a class="button" href="tel:+16479809211">647-980-9211</a>
-            <small>Available right now</small>
-          </div>
-        </div>
-      </div>
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Electrical</button>
-                <div class="mega-menu electrical-menu">
-          <div><p class="mega-heading">Panels & Power</p>
-            <a href="panel-upgrade.html">Panel Upgrade</a>
-            <a href="ev-charger-installation.html">EV Charger Installation</a>
-            <a href="generator-installation.html">Generator Installation</a>
-            <a href="subpanel-installation.html">Subpanel Installation</a>
-            <a href="surge-protection.html">Surge Protection</a><a href="calculators.html">Trade Calculators</a>
-          </div>
-          <div><p class="mega-heading">Wiring & Repair</p>
-            <a href="electrical-repair.html">Electrical Repair</a>
-            <a href="new-construction-electrician.html">New Construction Electrician</a>
-            <a href="house-rewiring.html">House Rewiring</a>
-            <a href="outlet-switch-install.html">Outlet &amp; Switch Install</a>
-          </div>
-          <div><p class="mega-heading">Lighting &amp; Smart Home</p>
-            <a href="pot-light-installation.html">Pot Light Installation</a>
-            <a href="lighting-smart-home.html">Lighting Installation</a>
-            <a href="ceiling-fan-installation.html">Ceiling Fan Installation</a>
-            <a href="smart-home-wiring.html">Smart Home Wiring</a>
-            <a href="outdoor-lighting.html">Outdoor Lighting</a>
-            <a href="driveway-lighting.html">Driveway Lighting</a>
-          </div>
-          <div><p class="mega-heading">Emergency &amp; Safety</p>
-            <a href="emergency-electrician.html">Emergency Electrician</a>
-            <a href="electrical-safety-inspection.html">Electrical Safety Inspection</a>
-            <a href="smoke-co-detectors.html">Smoke &amp; CO Detectors</a>
-            <a class="all-electrical-link" href="electrical-services.html">All Electrical Services →</a>
-          </div>
-          <div class="mega-cta">
-            <p class="mega-heading">Electrical Service</p>
-            <p>Panel, EV, wiring, lighting and emergency electrical support.</p>
-            <a class="button" href="contact.html">Free On-Site Assessment</a>
-          </div>
-        </div>
-      </div>
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Commercial</button>
-        <div class="mega-menu commercial-menu">
-          <div><p class="mega-heading">Restaurant & Food Service</p><a href="restaurant-plumbing.html">Restaurant Plumbing</a><a href="commercial-kitchen-plumbing.html">Commercial Kitchen Plumbing</a><a href="grease-trap-cleaning.html">Grease Trap Cleaning</a><a href="grease-trap-installation.html">Grease Trap Installation</a></div>
-          <div><p class="mega-heading">Property & General</p><a href="commercial.html">All Commercial Services</a><a href="maintenance-contracts.html">Maintenance Contracts</a><a href="property-management-plumbing.html">Property Management</a><a href="property-management-plumbing.html">Plaza & Tenant Plumbing</a></div>
-          <div><p class="mega-heading">Inspections & Diagnostics</p><a href="sewer-camera-inspection.html">Sewage Line Inspection</a><a href="sewer-camera-inspection.html">Video Camera Inspection</a><a href="commercial.html">Industrial Plumbing</a></div>
-          <div><p class="mega-heading">Compliance & Safety</p><a href="backflow-prevention.html">Annual Backflow Testing</a><a href="backflow-prevention.html">Backflow Prevention</a><a href="commercial-emergency.html">24/7 Commercial Emergency</a></div>
-          <div class="mega-cta">
-            <p class="mega-heading">Commercial Service</p>
-            <p>Restaurants, retail, condos and property managers. Same-day response across the GTA.</p>
-            <a class="button" href="tel:+16479809211">647-980-9211</a>
-            <small>Get a free assessment</small>
-          </div>
-        </div>
-      </div>
-      <a href="blog.html">Blog</a>
-      <a href="about.html">About</a>
-      <a href="contact.html">Contact</a>
-      <a href="/shop/" style="display:inline-flex;align-items:center;gap:7px;color:#fff;background:#c8202f;padding:8px 16px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 2px 8px rgba(200,32,47,.25)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="flex:0 0 auto"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>Shop</a>
-    </nav>
-    <a class="call-link" href="tel:+16479809211">Call 647-980-9211</a>
-  </header>
+  <SiteHeader />
 
   <main class="page-hero brampton-plumber-hero">
     <div>
-      <p class="eyebrow">Brampton plumber • Same-day service • 24/7 emergency help</p>
+      <p class="eyebrow">Your local Brampton plumber • Red Seal certified</p>
       <h1>Plumber in Brampton, Ontario</h1>
-      <p>Need a local plumber in Brampton? Fateh Plumbing & Electric helps homeowners, landlords, restaurants, property managers, and small businesses with emergency plumbing, drain cleaning, leak repair, water heater issues, sewer concerns, and everyday service calls.</p>
+      <p>Need a local plumber in Brampton? Fateh Plumbing & Electric is based right here at 5 Loomis Rd. We repair and install plumbing for homeowners, landlords, restaurants and small businesses, from one dripping tap to a new water heater.</p>
       <div class="hero-actions">
         <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
         <a class="button secondary" href="contact.html">Get a free quote</a>
       </div>
       <div class="hero-proof-row" aria-label="Service highlights">
-        <span>24/7 emergency calls</span>
         <span>Licensed & insured</span>
-        <span>Brampton based</span>
+        <span>Free on-site assessment</span>
+        <span>English, Punjabi & Hindi</span>
       </div>
     </div>
     <div class="hero-service-card">
-      <img src="https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=70" alt="Professional plumber repairing residential plumbing pipework" width="760" height="520">
+      <img src="/assets/service-photos/toilet-tank-repair-brampton.webp" alt="Plumber repairing a toilet tank in a Brampton home" width="760" height="520">
     </div>
   </main>
 
@@ -310,38 +194,30 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Local plumbing service</p>
       <h2>Reliable plumbing service for Brampton homes and businesses</h2>
-      <p>When plumbing fails, you need a local plumber who can understand the problem quickly and explain the next step clearly. Fateh Plumbing & Electric helps with active leaks, clogged drains, toilet and faucet repairs, sewer line concerns, sump pump issues, pipe repairs, water heater problems, and commercial plumbing service calls.</p>
-      <p>Whether the issue is urgent or something you have been meaning to fix for weeks, our goal is to protect the property, find the cause, and complete a repair that makes sense for the home or business. You can call for emergency plumbing, drain cleaning, leak repair, water heater service, fixture repair, and general plumbing work across Brampton.</p>
-      <p>Tell us what you are seeing: water on the floor, slow drains, sewage smell, no hot water, a running toilet, a leaking faucet, low pressure, or a sump pump that will not start. From there, we help you choose the right service path.</p>
+      <p>A good local plumber saves you from two things: waiting, and guessing. Fateh Plumbing & Electric works out of Brampton, so we know the houses here, and what a cold January does to pipes in a garage. You explain the problem once, and the same company looks at it, quotes it and fixes it.</p>
+      <p>Most of our days are normal plumbing: toilets that run, taps that drip, sinks that drain slowly, water heaters that quit, a shut-off valve that no longer closes. We also take on planned work, like a new bathroom, a basement unit, a water softener or new pipes in an older home.</p>
+      <p>Want to see everything we do? The full list is on our page for <a href="services.html" style="font-weight:700;color:#2563eb;">plumbing services in Brampton</a>.</p>
     </div>
     <aside class="quick-card booking-card">
       <p class="eyebrow">Need help now?</p>
       <h2>Call Fateh for a Brampton plumber</h2>
-      <p>Tell us what is happening, where you are located, and whether water is actively leaking, backing up, or shut off.</p>
+      <p>Tell us your address, what is wrong, and when someone is home. A photo of the fixture helps us bring the right parts.</p>
       <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
       <a class="button secondary" href="contact.html">Request service online</a>
       <ul class="mini-links">
-        <li>Emergency plumbing</li>
-        <li>Drain and sewer problems</li>
-        <li>Water heater and fixture repairs</li>
+        <li>Repairs and replacements</li>
+        <li>Drains, toilets, taps and water heaters</li>
+        <li>Renovation and basement plumbing</li>
       </ul>
     </aside>
   </section>
 
   <section class="band service-hub-band">
     <div class="section-heading">
-      <p class="eyebrow">Plumbing services in Brampton</p>
-      <h2>Our most requested services</h2>
+      <p class="eyebrow">What we are asked for most</p>
+      <h2>Everyday jobs for our Brampton plumbers</h2>
     </div>
     <div class="service-hub-grid">
-      <article>
-        <span class="hub-icon emergency-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3v10"></path><path d="M7 9l5-6 5 6"></path><path d="M5 21h14"></path><path d="M8 17h8"></path></svg>
-        </span>
-        <h3><a href="emergency-plumber.html">Emergency Plumber Brampton</a></h3>
-        <p>For burst pipes, sewer backups, overflowing toilets, active leaks, no-water situations, and urgent plumbing problems that cannot wait.</p>
-        <a class="text-link" href="emergency-plumber.html">View emergency plumbing</a>
-      </article>
       <article>
         <span class="hub-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M5 5v6a5 5 0 0 0 5 5h1"></path><path d="M19 19v-6a5 5 0 0 0-5-5h-1"></path><path d="M8 19h8"></path><path d="M8 5h8"></path></svg>
@@ -371,8 +247,8 @@ const faqSchema = {
           <svg viewBox="0 0 24 24"><path d="M4 16h7"></path><path d="M13 16h7"></path><path d="M11 13h2v6h-2z"></path><path d="M7 8l3 3"></path><path d="M10 5 5 10"></path></svg>
         </span>
         <h3><a href="pipe-repair.html">Pipe Repair Brampton</a></h3>
-        <p>For burst pipes, corroded lines, frozen pipe damage, low pressure, damaged supply piping, and water line repairs.</p>
-        <a class="text-link" href="pipe-repair.html">View pipe repair</a>
+        <p>For drips, pinhole leaks, corroded joints and old pipes that need a new section.</p>
+        <a class="text-link" href="pipe-repair.html">Pipe repair in Brampton</a>
       </article>
       <article>
         <span class="hub-icon" aria-hidden="true">
@@ -398,6 +274,14 @@ const faqSchema = {
         <p>For failed pumps, noisy pumps, float switch problems, battery backup planning, and basement flood prevention.</p>
         <a class="text-link" href="sump-pump-repair.html">View sump pumps</a>
       </article>
+      <article>
+        <span class="hub-icon emergency-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10"></path><path d="M7 9l5-6 5 6"></path><path d="M5 21h14"></path><path d="M8 17h8"></path></svg>
+        </span>
+        <h3><a href="emergency-plumber.html">Emergency Plumber Brampton</a></h3>
+        <p>Water or sewage you cannot stop? This page has the first steps and the 24/7 number.</p>
+        <a class="text-link" href="emergency-plumber.html">24/7 emergency plumber in Brampton</a>
+      </article>
     </div>
   </section>
 
@@ -409,7 +293,7 @@ const faqSchema = {
     <div class="problem-grid">
       <article>
         <strong>Water is actively leaking</strong>
-        <p>Shut off the nearest valve if safe, then call for leak detection or emergency plumbing help.</p>
+        <p>Close the nearest valve first. If the leak stops, we can find and repair it on a normal visit.</p>
         <a href="leak-detection.html">Leak detection</a>
       </article>
       <article>
@@ -440,21 +324,21 @@ const faqSchema = {
     </div>
   </section>
 
+  <ServiceGuide guide={guide} />
+
   <section class="content">
     <div>
-      <p class="eyebrow">Emergency plumbing</p>
-      <h2>When a Brampton plumbing problem needs urgent help</h2>
-      <p>Some plumbing problems can be scheduled. Others need fast action because water damage gets expensive quickly. Call immediately if you have a burst pipe, sewage backing up into the basement, water near electrical equipment, a toilet that will not stop overflowing, a water heater leaking from the tank, or a fixture that cannot be isolated with a shutoff valve.</p>
-      <p>If it is safe, shut off the nearest valve or the main water supply before calling. Take a quick photo or video of the issue if you can do it safely. That helps explain the situation clearly and lets the technician prepare for the type of repair: leak repair, pipe replacement, drain clearing, sewer inspection, water heater isolation, or fixture shutoff work.</p>
+      <p class="eyebrow">Is it urgent?</p>
+      <h2>When a normal visit is not soon enough</h2>
+      <p>Most plumbing can wait for a time that suits you. If water or sewage is moving and you cannot stop it, do not book online. Go to our page for an <a href="emergency-plumber.html" style="font-weight:700;color:#2563eb;">emergency plumber in Brampton</a>, or if a pipe has split, to <a href="burst-pipe-repair.html" style="font-weight:700;color:#2563eb;">burst pipe repair</a>. Both tell you what to shut off first.</p>
     </div>
-    <aside class="quick-card urgent-card">
-      <h2>Emergency signs</h2>
+    <aside class="quick-card">
+      <h2>Good to have ready</h2>
       <ul class="check-list">
-        <li>Water actively leaking or spreading</li>
-        <li>Sewage backup or strong drain odor</li>
-        <li>No working toilet in the home</li>
-        <li>No hot water for essential needs</li>
-        <li>Basement water near valuables or panels</li>
+        <li>Your address, and parking if it is a condo</li>
+        <li>A photo of the problem and of the fixture</li>
+        <li>The age of the water heater or toilet</li>
+        <li>Other small jobs for the same visit</li>
       </ul>
     </aside>
   </section>
@@ -462,8 +346,8 @@ const faqSchema = {
   <section class="photo-feature-section">
     <div class="photo-feature-copy">
       <p class="eyebrow">Prepared for real plumbing calls</p>
-      <h2>Repairs, replacements and urgent plumbing help without the guesswork</h2>
-      <p>From a leaking water heater to a clogged kitchen sink, a plumbing call should feel clear from the first conversation. Fateh helps confirm what is urgent, what can be scheduled, and what information will help the technician arrive prepared.</p>
+      <h2>Repair or replace? You get a straight answer</h2>
+      <p>A ten-year-old toilet with a worn flapper needs a small part, not a new toilet. A water heater that leaks from the tank is finished, whatever anyone promises. We tell you which one you have, and what we would do in our own home.</p>
       <ul class="check-list">
         <li>Drain, toilet, faucet and fixture repairs</li>
         <li>Water heater leaks, no-hot-water calls and replacement planning</li>
@@ -471,8 +355,8 @@ const faqSchema = {
       </ul>
       <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
     </div>
-    <div class="photo-feature-media">
-      <img src="https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=900&q=70" alt="Professional plumber preparing tools for a residential service call" width="760" height="560">
+    <div class="photo-feature-media photo-tall">
+      <img src="/assets/service-photos/sewer-line-repair-brampton.webp" alt="New drain pipe joined to an old line below a Brampton home" width="942" height="1611" loading="lazy">
     </div>
   </section>
 
@@ -484,7 +368,7 @@ const faqSchema = {
     </div>
     <div class="proof-grid">
       <article><strong>Brampton based</strong><span>Local service for Brampton neighbourhoods and nearby GTA communities.</span></article>
-      <article><strong>Ready for urgent calls</strong><span>Emergency support for leaks, backups, burst pipes, and plumbing problems that cannot wait.</span></article>
+      <article><strong>Red Seal certified</strong><span>The national standard for skilled trades, for plumbing and electrical.</span></article>
       <article><strong>Clear repair options</strong><span>We explain what is happening and help you choose a practical next step.</span></article>
     </div>
   </section>
@@ -561,8 +445,8 @@ const faqSchema = {
       <h2>From first call to finished repair</h2>
     </div>
     <div class="process-steps">
-      <article><span>1</span><h3>Describe the issue</h3><p>Call or request service and explain the symptom: leak, clog, backup, no hot water, running toilet, low pressure, or sump pump trouble.</p></article>
-      <article><span>2</span><h3>Confirm urgency</h3><p>We help identify whether it needs emergency attention or can be scheduled for the next available service window.</p></article>
+      <article><span>1</span><h3>Describe the issue</h3><p>Call or send a request, and tell us what you see: a leak, a clog, no hot water, a running toilet or weak pressure.</p></article>
+      <article><span>2</span><h3>Agree on a time</h3><p>We offer the next open time and tell you what the visit includes.</p></article>
       <article><span>3</span><h3>Inspect and explain</h3><p>The technician checks the fixture, drain, pipe, water heater, pump, or sewer concern and explains the likely repair path.</p></article>
       <article><span>4</span><h3>Repair and prevent</h3><p>After the repair, you get practical advice to reduce repeat clogs, leaks, backups, water damage, or fixture failure.</p></article>
     </div>
@@ -572,9 +456,9 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Brampton service areas</p>
       <h2>Plumbing help across Brampton neighbourhoods</h2>
-      <p>Fateh Plumbing & Electric operates from Brampton and helps customers across nearby neighbourhoods. If you are dealing with a leak, clog, backup, no hot water, or a fixture problem, tell us your area and what is happening so we can guide the next step.</p>
+      <p>Fateh Plumbing & Electric operates from Brampton and helps customers across nearby neighbourhoods. Our address is 5 Loomis Rd, in the north-west of the city, close to Mount Pleasant and Fletcher's Meadow.</p>
       <p>We serve homes, rental units, restaurants, retail spaces, small businesses, and managed properties across Brampton and nearby GTA communities.</p>
-      <p>Common Brampton calls include a <a href="clogged-toilet.html" style="font-weight:700;color:#2563eb;">clogged toilet</a>, a hidden leak that needs <a href="leak-detection.html" style="font-weight:700;color:#2563eb;">leak detection</a>, <a href="garbage-disposal-repair.html" style="font-weight:700;color:#2563eb;">garburator repair</a> and <a href="emergency-plumber.html" style="font-weight:700;color:#2563eb;">burst pipe and emergency plumbing</a>.</p>
+      <p>Common Brampton calls include a <a href="clogged-toilet.html" style="font-weight:700;color:#2563eb;">clogged toilet</a>, a hidden leak that needs <a href="leak-detection.html" style="font-weight:700;color:#2563eb;">leak detection</a>, <a href="garbage-disposal-repair.html" style="font-weight:700;color:#2563eb;">garburator repair</a> and <a href="water-heater-repair.html" style="font-weight:700;color:#2563eb;">water heater repair</a>.</p>
       <p>Outside Brampton? We also have local pages for <a href="mississauga-plumber.html" style="font-weight:700;color:#2563eb;">Mississauga plumber</a>, <a href="vaughan-plumber.html" style="font-weight:700;color:#2563eb;">Vaughan plumber</a>, <a href="caledon-plumber.html" style="font-weight:700;color:#2563eb;">Caledon plumber</a>, <a href="etobicoke-plumber.html" style="font-weight:700;color:#2563eb;">Etobicoke plumber</a> and <a href="markham-plumber.html" style="font-weight:700;color:#2563eb;">Markham plumber</a>.</p>
       <BusinessMap title="Fateh Plumbing & Electric, Brampton plumber at 5 Loomis Rd" />
     </div>
@@ -598,7 +482,7 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Book a Brampton plumber</p>
       <h2>Tell us what is leaking, clogged, backing up, or not working</h2>
-      <p>Call Fateh Plumbing & Electric and describe the issue. We will help confirm the best next step for emergency plumbing, drain cleaning, leak repair, water heater service, sewer concerns, or fixture repairs.</p>
+      <p>Call Fateh Plumbing & Electric and describe the issue. We will tell you the best next step, whether it is a small repair, a drain cleaning or a new fixture.</p>
     </div>
     <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
   </section>
@@ -608,14 +492,7 @@ const faqSchema = {
       <p class="eyebrow">Plumber in Brampton FAQ</p>
       <h2>Common questions before calling a Brampton plumber</h2>
     </div>
-    <details><summary>Do you provide same-day plumbing service in Brampton?</summary><p>Fateh Plumbing & Electric provides fast plumbing service in Brampton, often the same day you call. Active leaks, sewer backups, burst pipes, and no-hot-water situations are treated as urgent calls.</p></details>
-    <details><summary>Do you offer 24/7 emergency plumbing in Brampton?</summary><p>Yes. Call 647-980-9211 for urgent plumbing problems such as burst pipes, sewer backups, overflowing toilets, active leaks, and emergency shutoff support.</p></details>
-    <details><summary>What plumbing services do you provide?</summary><p>Fateh helps with emergency plumbing, drain cleaning, clogged toilets, leak detection, pipe repair, sewer line repair, water heater repair, toilet repair, faucet repair, sump pump repair, kitchen plumbing, and commercial plumbing calls.</p></details>
-    <details><summary>Can you fix clogged drains and clogged toilets?</summary><p>Yes. We help with clogged sinks, blocked toilets, slow tubs, kitchen drains, floor drains, recurring clogs, and main drain concerns. If the issue keeps returning, a camera inspection or sewer line service may be recommended.</p></details>
-    <details><summary>Do you repair water heaters in Brampton?</summary><p>Yes. We help with no hot water, leaking tanks, inconsistent temperature, pilot or ignition issues, replacement planning, and plumbing connections around the water heater.</p></details>
-    <details><summary>Should I shut off the water before calling?</summary><p>If water is actively leaking, shut off the nearest fixture valve or the main water shutoff if it is safe to do so. If water is near electrical equipment, avoid touching the area and call for help right away.</p></details>
-    <details><summary>Which Brampton neighbourhoods do you serve?</summary><p>Fateh serves Brampton areas including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village, Downtown Brampton, and nearby communities.</p></details>
-    <details><summary>Do you handle residential and commercial plumbing?</summary><p>Yes. Fateh helps homeowners, landlords, restaurants, retail units, property managers, and small businesses with plumbing repairs, emergency calls, maintenance issues, and service planning.</p></details>
+    {faqs.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
   </section>
   <SiteFooter />
 </BaseLayout>

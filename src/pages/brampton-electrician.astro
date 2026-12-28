@@ -1,11 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import ServiceGuide from "../components/ServiceGuide.astro";
 import Credentials from "../components/Credentials.astro";
 import BusinessMap from "../components/BusinessMap.astro";
 
-const title = "Electrician in Brampton | Fateh Electric";
-const description = "Electrician in Brampton for repairs, panels, EV chargers, lighting, and wiring help. Free on-site assessment for electrical work.";
+const title = "Electrician in Brampton for Homes | Fateh Electric";
+const description = "Local electrician in Brampton for outlets, breakers, panels, EV chargers, pot lights and wiring at home. Red Seal certified. Free on-site assessment.";
 const canonical = "https://fatehplumelec.com/brampton-electrician.html";
 
 const electricianSchema = {
@@ -51,7 +53,7 @@ const electricianSchema = {
     "https://www.tiktok.com/@fateh.plumbing",
   ],
   serviceType: [
-    "Emergency electrical service",
+    "Residential electrical service",
     "Electrical troubleshooting",
     "Panel upgrades",
     "EV charger installation",
@@ -62,75 +64,82 @@ const electricianSchema = {
   ],
 };
 
+const guide = {
+  eyebrow: "Electrical work in Brampton",
+  title: "What to know before you call an electrician",
+  intro: "Short answers for the electrical questions Brampton homeowners have most.",
+  blocks: [
+    {
+      title: "Signs that a circuit needs a look",
+      points: [
+        "The same breaker trips again after you reset it.",
+        "Lights dim when the microwave, dryer or air conditioner starts.",
+        "An outlet or a plug feels warm, or a switch buzzes.",
+        "Half of a room has no power, and no breaker has tripped.",
+        "You use extension cords every day, because there are not enough outlets.",
+        "Outlets in the kitchen, bathroom or outside have no test and reset buttons."
+      ],
+    },
+    {
+      title: "Homes from the 1960s and 1970s",
+      paragraphs: [
+        "Many houses in Bramalea and other older parts of Brampton are from that time. Homes built from about the mid-1960s to the late 1970s may have aluminum wiring. The Electrical Safety Authority says it is safe when the connections are made properly, but outlets and switches must be approved for it.",
+        "Some insurance companies want an inspection before they cover such a home. If you are buying one, look at the wiring and the panel before you close. More on this is on our <a href=\"house-rewiring.html\">house rewiring</a> page."
+      ],
+    },
+    {
+      title: "Is your panel big enough?",
+      paragraphs: [
+        "A 60 or 100 amp service was plenty when a home had one stove and no air conditioner. Add a hot tub, a heat pump, a second kitchen in the basement and an EV, and it can be too small.",
+        "The answer comes from a load calculation and not from a guess. You can try our free <a href=\"electrical-load-calculator.html\">electrical load calculator</a> first. If it is close, we check the real loads before anyone talks about a <a href=\"panel-upgrade.html\">panel upgrade</a>."
+      ],
+    },
+    {
+      title: "EV chargers in a Brampton garage",
+      paragraphs: [
+        "A Level 2 charger needs its own 240 volt circuit, sized for the charger. The things that decide the job are the space in your panel, the distance to the garage, and whether the wire can run through an unfinished basement.",
+        "If the panel is nearly full, a charger that limits itself can sometimes avoid an upgrade. Ask about it when we do the <a href=\"ev-charger-installation.html\">EV charger installation</a> visit."
+      ],
+    },
+    {
+      title: "Basements, kitchens and second units",
+      paragraphs: [
+        "Most wiring calls in newer Brampton homes come from a finished basement. A second kitchen needs its own circuits, smoke alarms have to be planned in, and all of it is easier before the drywall.",
+        "Call before the walls are closed. Moving an outlet on open studs is easy. Moving it after the tiles are up is not."
+      ],
+    },
+    {
+      title: "Permits and inspection in Ontario",
+      paragraphs: [
+        "Almost all electrical work in Ontario must be reported to the Electrical Safety Authority (ESA), which can inspect it. The work is filed by a licensed electrical contractor. Where a job needs that, we arrange it with an ESA/ECRA licensed electrical contractor, including the ESA notification.",
+        "Ask for the certificate when the job is done and keep it. Your insurance company or a future buyer may want to see it."
+      ],
+    },
+    {
+      title: "Safe to do yourself, and not",
+      paragraphs: [
+        "<strong>Fine:</strong> reset a breaker once, press the test button on a bathroom outlet every month, change a light bulb, label your panel."
+      ],
+      after: "<strong>Leave it to an electrician:</strong> anything inside the panel, a breaker that trips again, new circuits, and any outlet that is warm, black or wet.",
+    },
+  ],
+};
+
+const faqs = [
+  ["What does an electrician do at a home visit?", "We look at the problem, test the circuit and check the panel. Then we explain what failed, what the repair includes and the quote. Work starts only after you agree."],
+  ["Do you do small electrical jobs?", "Yes. One dead outlet, a switch or a new light is a normal visit. You can put several small jobs on one visit."],
+  ["Why does my breaker keep tripping?", "Usually too much is running on one circuit, an appliance has a fault, or a wire or breaker is worn. Reset it once. If it trips again, leave it off and have it checked."],
+  ["Do you install EV chargers in Brampton?", "Yes. We check the panel and the load first, then plan the circuit, the breaker and the wire route to your garage or driveway."],
+  ["Do I need a permit for electrical work?", "Most electrical work in Ontario needs a notification to the Electrical Safety Authority, and the licensed electrical contractor files it. We tell you before the work starts if yours does."],
+  ["Can you add pot lights or outlets?", "Yes. We add pot lights, outlets, switches, dimmers and outdoor lights, and we check that the circuit can carry them."],
+  ["Which parts of Brampton do you serve?", "All of Brampton, including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village and Downtown Brampton."],
+  ["Do you speak Punjabi or Hindi?", "Yes. We speak English, Punjabi and Hindi."],
+];
+
 const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "Do you provide electrician service in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh Plumbing & Electric provides electrician service in Brampton for homes, rental properties, restaurants, retail units, small businesses, and property managers.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you offer emergency electrician service in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Call 647-980-9211 for urgent electrical issues such as sparks, burning smells, repeated breaker trips, partial power loss, damaged wiring, and unsafe outlets or switches.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "What electrical services do you provide in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Services include electrical troubleshooting, panel upgrades, breaker repairs, outlet and switch repair, wiring repair, lighting installation, EV charger installation, smart home setup, and safety checks.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Can you help with panel upgrades?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh helps with electrical panel upgrade planning, breaker issues, capacity concerns, and service improvements for renovations, appliances, EV chargers, and safer power distribution.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you install EV chargers in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh installs EV charging circuits and chargers for Brampton homes, including load considerations, breaker work, wiring, and clean installation planning.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "What should I do if I smell burning or see sparks?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Stop using the affected outlet, switch, breaker, appliance, or fixture. If it is safe, turn off the related breaker and call for electrical help. Do not touch wet or damaged electrical equipment.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which Brampton neighbourhoods do you serve?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Fateh Plumbing & Electric serves Brampton neighbourhoods including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village, and nearby areas.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you help residential and commercial electrical customers?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh helps homeowners, landlords, restaurants, retail units, offices, small businesses, and property managers with electrical repairs, upgrades, installations, and urgent service calls.",
-      },
-    },
-  ],
+  mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
 };
 ---
 
@@ -138,139 +147,25 @@ const faqSchema = {
   <script type="application/ld+json" set:html={JSON.stringify(electricianSchema)} />
   <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
 
-  <div class="top-bar">
-    <div class="top-bar-inner">
-      <div class="top-left">
-        <a class="top-email" href="mailto:info@fatehplumelec.com">✉ info@fatehplumelec.com</a>
-        <span>Licensed & Insured • Red Seal Certified • We also speak Punjabi & Hindi</span>
-      </div>
-      <a class="emergency-pill" href="tel:+16479809211">24/7 EMERGENCY SERVICE</a>
-    </div>
-  </div>
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="Fateh Plumbing & Electric home">
-      <img class="brand-logo" fetchpriority="high" src="assets/fateh-logo-clean.webp" alt="Fateh Plumbing & Electric logo" width="242" height="120">
-    </a>
-    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
-      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-    </button>
-    <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span aria-hidden="true">☰</span></button>
-    <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Plumbing</button>
-        <div class="mega-menu plumbing-menu">
-          <div><p class="mega-heading"><span class="menu-icon">♨</span> Kitchen Plumbing</p>
-            <a href="kitchen-sink-installation.html">Install Kitchen Sink</a>
-            <a href="clogged-kitchen-sink.html">Clogged Kitchen Sink</a>
-            <a href="faucet-repair.html">Kitchen Faucet Repair</a>
-            <a href="garbage-disposal-repair.html">Kitchen Sink Leak Repair</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">❈</span> Bathroom & Fixtures</p>
-            <a href="bathroom-plumbing.html">Bathroom Plumbing</a>
-            <a href="faucet-repair.html">Faucet Repair</a>
-            <a href="clogged-sink.html">Clogged Sink & Toilet</a>
-            <a href="drain-cleaning.html">Drain Cleaning</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">♧</span> Water & Systems</p>
-            <a href="water-heater-repair.html">Water Heater Service</a>
-            <a href="reverse-osmosis-system.html">RO & Water Softener</a>
-            <a href="sump-pump-repair.html">Sump Pump Installation</a>
-            <a href="backwater-valve.html">Backwater Valve</a>
-          </div>
-          <div><p class="mega-heading"><span class="menu-icon">♢</span> Repairs & Emergencies</p>
-            <a href="leak-detection.html">Leak Detection & Repair</a>
-            <a href="pipe-repair.html">Pipe Repair & Replacement</a>
-            <a href="basement-plumbing.html">Basement Plumbing</a>
-            <a href="new-construction-plumbing.html">New Construction Plumbing</a>
-            <a href="water-service-upgrade.html">Water Service Upgrade</a><a href="calculators.html">Trade Calculators</a>
-            <a class="danger-link" href="emergency-plumber.html">24/7 Emergency Plumbing</a>
-          </div>
-          <div class="mega-cta">
-            <img src="https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=70" alt="Residential plumbing fixture and faucet service" width="360" height="190">
-            <p class="mega-heading">24/7 Emergency</p>
-            <p>Burst pipe? Major leak? We respond across Brampton and the GTA.</p>
-            <a class="button" href="tel:+16479809211">647-980-9211</a>
-            <small>Available right now</small>
-          </div>
-        </div>
-      </div>
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Electrical</button>
-                <div class="mega-menu electrical-menu">
-          <div><p class="mega-heading">Panels & Power</p>
-            <a href="panel-upgrade.html">Panel Upgrade</a>
-            <a href="ev-charger-installation.html">EV Charger Installation</a>
-            <a href="generator-installation.html">Generator Installation</a>
-            <a href="subpanel-installation.html">Subpanel Installation</a>
-            <a href="surge-protection.html">Surge Protection</a><a href="calculators.html">Trade Calculators</a>
-          </div>
-          <div><p class="mega-heading">Wiring & Repair</p>
-            <a href="electrical-repair.html">Electrical Repair</a>
-            <a href="new-construction-electrician.html">New Construction Electrician</a>
-            <a href="house-rewiring.html">House Rewiring</a>
-            <a href="outlet-switch-install.html">Outlet &amp; Switch Install</a>
-          </div>
-          <div><p class="mega-heading">Lighting &amp; Smart Home</p>
-            <a href="pot-light-installation.html">Pot Light Installation</a>
-            <a href="lighting-smart-home.html">Lighting Installation</a>
-            <a href="ceiling-fan-installation.html">Ceiling Fan Installation</a>
-            <a href="smart-home-wiring.html">Smart Home Wiring</a>
-            <a href="outdoor-lighting.html">Outdoor Lighting</a>
-            <a href="driveway-lighting.html">Driveway Lighting</a>
-          </div>
-          <div><p class="mega-heading">Emergency &amp; Safety</p>
-            <a href="emergency-electrician.html">Emergency Electrician</a>
-            <a href="electrical-safety-inspection.html">Electrical Safety Inspection</a>
-            <a href="smoke-co-detectors.html">Smoke &amp; CO Detectors</a>
-            <a class="all-electrical-link" href="electrical-services.html">All Electrical Services →</a>
-          </div>
-          <div class="mega-cta">
-            <p class="mega-heading">Electrical Service</p>
-            <p>Panel, EV, wiring, lighting and emergency electrical support.</p>
-            <a class="button" href="contact.html">Free On-Site Assessment</a>
-          </div>
-        </div>
-      </div>
-      <div class="mega-wrap ">
-        <button class="mega-trigger" type="button" aria-expanded="false">Commercial</button>
-        <div class="mega-menu commercial-menu">
-          <div><p class="mega-heading">Restaurant & Food Service</p><a href="restaurant-plumbing.html">Restaurant Plumbing</a><a href="commercial-kitchen-plumbing.html">Commercial Kitchen Plumbing</a><a href="grease-trap-cleaning.html">Grease Trap Cleaning</a><a href="grease-trap-installation.html">Grease Trap Installation</a></div>
-          <div><p class="mega-heading">Property & General</p><a href="commercial.html">All Commercial Services</a><a href="maintenance-contracts.html">Maintenance Contracts</a><a href="property-management-plumbing.html">Property Management</a><a href="property-management-plumbing.html">Plaza & Tenant Plumbing</a></div>
-          <div><p class="mega-heading">Inspections & Diagnostics</p><a href="sewer-camera-inspection.html">Sewage Line Inspection</a><a href="sewer-camera-inspection.html">Video Camera Inspection</a><a href="commercial.html">Industrial Plumbing</a></div>
-          <div><p class="mega-heading">Compliance & Safety</p><a href="backflow-prevention.html">Annual Backflow Testing</a><a href="backflow-prevention.html">Backflow Prevention</a><a href="commercial-emergency.html">24/7 Commercial Emergency</a></div>
-          <div class="mega-cta">
-            <p class="mega-heading">Commercial Service</p>
-            <p>Restaurants, retail, condos and property managers. Same-day response across the GTA.</p>
-            <a class="button" href="tel:+16479809211">647-980-9211</a>
-            <small>Get a free assessment</small>
-          </div>
-        </div>
-      </div>
-      <a href="blog.html">Blog</a>
-      <a href="about.html">About</a>
-      <a href="contact.html">Contact</a>
-      <a href="/shop/" style="display:inline-flex;align-items:center;gap:7px;color:#fff;background:#c8202f;padding:8px 16px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 2px 8px rgba(200,32,47,.25)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="flex:0 0 auto"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>Shop</a>
-    </nav>
-    <a class="call-link" href="tel:+16479809211">Call 647-980-9211</a>
-  </header>
+  <SiteHeader />
 
   <main class="page-hero brampton-electrician-hero electrical-page-hero">
     <div>
-      <p class="eyebrow">Brampton electrician • Licensed electrical service • Emergency help</p>
+      <p class="eyebrow">Your local Brampton electrician • Red Seal certified</p>
       <h1>Electrician in Brampton</h1>
-      <p>Need a local electrician in Brampton? Fateh Plumbing & Electric helps homeowners, landlords, restaurants, property managers, and small businesses with electrical repairs, upgrades, wiring, lighting, EV chargers, and urgent electrical service across Brampton and nearby GTA communities.</p>
+      <p>Need a local electrician in Brampton? Fateh Plumbing & Electric does electrical work for homeowners and landlords: dead outlets, breakers that trip, new lights, EV chargers, panel upgrades and wiring for a basement or a renovation.</p>
       <div class="hero-actions">
         <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
         <a class="button secondary" href="contact.html">Request service</a>
       </div>
       <div class="hero-proof-row" aria-label="Service highlights">
-        <span>24/7 emergency calls</span>
         <span>Licensed & insured</span>
-        <span>Brampton based</span>
+        <span>Free on-site assessment</span>
+        <span>English, Punjabi & Hindi</span>
       </div>
     </div>
-    <div class="hero-service-card">
-      <img src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=900&q=70" alt="Licensed electrician working on a residential electrical panel" width="760" height="520">
+    <div class="hero-service-card hero-photo-tall">
+      <img src="/assets/service-photos/new-electrical-panel-installation-brampton.webp" alt="New electrical panel installed in a Brampton home" width="1050" height="1400">
     </div>
   </main>
 
@@ -280,8 +175,8 @@ const faqSchema = {
         <svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path></svg>
       </span>
       <div>
-        <h2>Emergency electrical</h2>
-        <p>Help for sparks, burning smells, power loss, and unsafe wiring.</p>
+        <h2>Repairs at home</h2>
+        <p>Outlets, switches, breakers and lights that stopped working.</p>
       </div>
     </article>
     <article class="trust-feature">
@@ -299,7 +194,7 @@ const faqSchema = {
       </span>
       <div>
         <h2>Licensed & insured</h2>
-        <p>Professional electrical service for homes and businesses.</p>
+        <p>Red Seal certified electrical work for your home.</p>
       </div>
     </article>
   </section>
@@ -309,19 +204,19 @@ const faqSchema = {
   <section class="content plumber-intro">
     <div>
       <p class="eyebrow">Local electrical service</p>
-      <h2>Licensed electrical help for Brampton homes and businesses</h2>
-      <p>When an electrical problem shows up, you need someone who can take it seriously, explain the risk clearly, and complete the work properly. Fateh Plumbing & Electric helps with electrical repairs, breaker issues, outlets and switches, lighting, wiring, panel upgrades, EV charger installation, smart home setup, and emergency electrician calls in Brampton.</p>
-      <p>Some electrical work is planned, such as adding lighting, installing a charger, upgrading a panel, or preparing a renovation. Other calls are urgent, especially when there are sparks, burning smells, flickering lights, repeated breaker trips, partial power loss, or water near electrical equipment.</p>
-      <p>Tell us what you are seeing: which room is affected, whether a breaker trips, whether anything smells hot, whether lights are flickering, or whether an outlet, switch, appliance, or panel feels unsafe. From there, we help you choose the right service path.</p>
+      <h2>An electrician who explains it before touching it</h2>
+      <p>Electricity at home should be boring. When a light flickers, an outlet dies or a breaker trips twice in a week, something changed, and it is worth finding out what. A local Brampton electrician can look at it before it turns into a bigger repair.</p>
+      <p>Fateh Plumbing & Electric does repairs, upgrades and new wiring in houses, townhouses, condos and rental units. We work in both trades, so if your renovation needs a new circuit and a new drain, you deal with one company.</p>
+      <p>For a list of every electrical job we do at home, see our <a href="electrical-services.html" style="font-weight:700;color:#dc2626;">electrical services</a> page.</p>
     </div>
     <aside class="quick-card booking-card">
       <p class="eyebrow">Need help now?</p>
       <h2>Call Fateh for a Brampton electrician</h2>
-      <p>Tell us what is happening, where you are located, and whether the issue is urgent, planned, or related to a repair, panel, outlet, lighting, wiring, or EV charger.</p>
+      <p>Tell us your address and what you need. For a panel or an EV charger, a photo of the open panel door helps us a lot.</p>
       <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
       <a class="button secondary" href="contact.html">Request service online</a>
       <ul class="mini-links">
-        <li>Emergency electrical service</li>
+        <li>Electrical repairs at home</li>
         <li>Panel, breaker and wiring work</li>
         <li>Lighting, EV charger and smart home setup</li>
       </ul>
@@ -330,18 +225,10 @@ const faqSchema = {
 
   <section class="band service-hub-band electrical-hub-band">
     <div class="section-heading">
-      <p class="eyebrow">Electrical services in Brampton</p>
-      <h2>Our most requested services</h2>
+      <p class="eyebrow">What we are asked for most</p>
+      <h2>Everyday jobs for our Brampton electricians</h2>
     </div>
     <div class="service-hub-grid">
-      <article>
-        <span class="hub-icon emergency-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path></svg>
-        </span>
-        <h3><a href="emergency-electrician.html">Emergency Electrician Brampton</a></h3>
-        <p>For sparks, burning smells, power loss, unsafe outlets, repeated breaker trips, damaged wiring, and electrical issues that should not wait.</p>
-        <a class="text-link" href="emergency-electrician.html">View emergency electrical</a>
-      </article>
       <article>
         <span class="hub-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 7h6"></path><path d="M9 11h2"></path><path d="M13 11h2"></path><path d="M9 15h2"></path><path d="M13 15h2"></path></svg>
@@ -372,7 +259,7 @@ const faqSchema = {
         </span>
         <h3><a href="electrical-repair.html">Electrical Repairs</a></h3>
         <p>For outlets that stop working, switches that fail, flickering lights, buzzing fixtures, hot plates, and troubleshooting calls.</p>
-        <a class="text-link" href="electrical-services.html">View electrical repairs</a>
+        <a class="text-link" href="electrical-repair.html">View electrical repairs</a>
       </article>
       <article>
         <span class="hub-icon" aria-hidden="true">
@@ -388,7 +275,7 @@ const faqSchema = {
         </span>
         <h3><a href="electrical-safety-inspection.html">Electrical Safety Checks</a></h3>
         <p>For safety concerns, older wiring, rental property checks, renovation planning, overloaded circuits, and visible damage.</p>
-        <a class="text-link" href="electrical-services.html">View safety checks</a>
+        <a class="text-link" href="electrical-safety-inspection.html">View safety checks</a>
       </article>
       <article>
         <span class="hub-icon" aria-hidden="true">
@@ -397,6 +284,14 @@ const faqSchema = {
         <h3><a href="lighting-smart-home.html">Smart Home Setup</a></h3>
         <p>For smart switches, smart dimmers, lighting controls, connected devices, and clean setup that works with your home.</p>
         <a class="text-link" href="lighting-smart-home.html">View smart home setup</a>
+      </article>
+      <article>
+        <span class="hub-icon emergency-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path></svg>
+        </span>
+        <h3><a href="emergency-electrician.html">Emergency Electrician Brampton</a></h3>
+        <p>Sparks, smoke, a burning smell or a hot panel? This page has the first steps and the number to call.</p>
+        <a class="text-link" href="emergency-electrician.html">Emergency electrician in Brampton</a>
       </article>
     </div>
   </section>
@@ -430,31 +325,31 @@ const faqSchema = {
       <article>
         <strong>Outlets or switches failed</strong>
         <p>Dead outlets, loose switches, hot plates, buzzing, or damaged devices should be checked safely.</p>
-        <a href="electrical-services.html">Electrical repair</a>
+        <a href="outlet-switch-install.html">Outlets and switches</a>
       </article>
       <article>
         <strong>Renovation or new circuit</strong>
-        <p>Basements, kitchens, appliances, lighting, and offices may need dedicated circuits or wiring changes.</p>
+        <p>Basements, kitchens, appliances and a home office may need their own circuits or new wiring.</p>
         <a href="electrical-services.html">Wiring service</a>
       </article>
     </div>
   </section>
 
+  <ServiceGuide guide={guide} electrical />
+
   <section class="content">
     <div>
-      <p class="eyebrow">Emergency electrical service</p>
-      <h2>When an electrical issue needs urgent help</h2>
-      <p>Some electrical jobs can be scheduled. Others need fast attention because they can create shock, fire, or equipment damage risk. Call immediately if you notice sparks, smoke, a burning smell, a breaker that will not reset, partial power loss, buzzing from the panel, damaged wiring, or water near an outlet, switch, appliance, or panel.</p>
-      <p>If it is safe, stop using the affected device and turn off the related breaker. Do not touch wet electrical equipment, exposed wiring, or a panel that smells hot. A quick photo or short description can help explain the issue, but safety comes first.</p>
+      <p class="eyebrow">Is it urgent?</p>
+      <h2>When it should not wait for a booking</h2>
+      <p>If you see sparks or smoke, smell something burning, or feel heat on an outlet or the panel, stop using that circuit and switch its breaker off if you can reach it safely. Then go to our page for an <a href="emergency-electrician.html" style="font-weight:700;color:#dc2626;">emergency electrician in Brampton</a>. If there is a fire, leave the house and call 911.</p>
     </div>
-    <aside class="quick-card urgent-card">
-      <h2>Emergency signs</h2>
+    <aside class="quick-card">
+      <h2>Good to have ready</h2>
       <ul class="check-list">
-        <li>Sparks, smoke or burning smell</li>
-        <li>Breaker trips again and again</li>
-        <li>Partial power loss in the home</li>
-        <li>Hot outlet, switch, plug or panel</li>
-        <li>Water near outlets or electrical panels</li>
+        <li>A photo of the panel with the door open</li>
+        <li>Which breaker trips, and what was running</li>
+        <li>The age of the home, if you know it</li>
+        <li>The model of the EV charger or appliance</li>
       </ul>
     </aside>
   </section>
@@ -463,7 +358,7 @@ const faqSchema = {
     <div class="photo-feature-copy">
       <p class="eyebrow">Prepared for real electrical calls</p>
       <h2>Repairs, upgrades and installations handled with clear next steps</h2>
-      <p>From a tripping breaker to a planned EV charger, an electrical call should feel organized from the first conversation. Fateh helps confirm what is urgent, what can be scheduled, and what information will help the technician arrive prepared.</p>
+      <p>A breaker that trips is doing its job. The question is why. We look for the reason first, a tired breaker, too much on one circuit or damaged wire, and then tell you what the repair is and what it is not.</p>
       <ul class="check-list">
         <li>Panel upgrades, breaker work and power troubleshooting</li>
         <li>Outlet, switch, lighting, wiring and smart home repairs</li>
@@ -471,8 +366,8 @@ const faqSchema = {
       </ul>
       <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
     </div>
-    <div class="photo-feature-media">
-      <img src="https://images.unsplash.com/photo-1610056494052-6a4f83a8368c?auto=format&fit=crop&w=900&q=70" alt="Electrician installing and checking residential wiring" width="760" height="560">
+    <div class="photo-feature-media photo-tall">
+      <img src="/assets/service-photos/electrical-panel-upgrade-brampton.webp" alt="Electrical panel with new breakers and neat wiring" width="960" height="1280" loading="lazy">
     </div>
   </section>
 
@@ -480,11 +375,11 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Why choose Fateh</p>
       <h2>Why work with us</h2>
-      <p>Electrical work should be handled carefully and explained clearly. Fateh keeps the service call simple: practical options, respectful communication, and local help for Brampton homes, rental properties, restaurants, retail units, and small businesses.</p>
+      <p>Electrical work should be handled carefully and explained clearly. Fateh keeps the service call simple: practical options, respectful communication, and local help for Brampton homes and rental properties.</p>
     </div>
     <div class="proof-grid">
       <article><strong>Brampton based</strong><span>Local service for Brampton neighbourhoods and nearby GTA communities.</span></article>
-      <article><strong>Ready for urgent calls</strong><span>Emergency support for sparks, power loss, breaker trouble, and unsafe electrical issues.</span></article>
+      <article><strong>Red Seal certified</strong><span>The national standard for skilled trades in Canada.</span></article>
       <article><strong>Clear service options</strong><span>We explain what is happening and help you choose a practical next step.</span></article>
     </div>
   </section>
@@ -509,32 +404,32 @@ const faqSchema = {
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Kulvinder S</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
-            <p>The customer appreciated clear communication, careful work, and a professional service visit from start to finish.</p>
-            <small>Professional home service</small>
+            <p>Mika and his apprentice worked through a difficult kitchen sink blockage, explained the extra work clearly, and left the sink draining properly.</p>
+            <small>Kitchen sink drain service</small>
           </article>
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Massagical C</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
-            <p>Fateh fit the job into a busy schedule, answered questions in detail, and helped the customer understand the next step.</p>
-            <small>Electrical troubleshooting help</small>
+            <p>They fit the job into a busy schedule, cleared the kitchen sink drain, helped with a faucet, and gave detailed answers.</p>
+            <small>Drain cleaning and faucet help</small>
           </article>
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Jennifer M</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
-            <p>A late-night issue was handled quickly and professionally, giving the homeowner timely help when the repair felt stressful.</p>
-            <small>Emergency service</small>
+            <p>Late-night faucet trouble was handled quickly and professionally, giving the homeowner timely help when the repair felt stressful.</p>
+            <small>Emergency faucet repair</small>
           </article>
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Dipesh S</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
             <p>The technician arrived on time, explained the installation process, finished carefully, and left the workspace clean.</p>
-            <small>Installation service</small>
+            <small>Faucet installation</small>
           </article>
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Ama A</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
-            <p>The work was completed cleanly and tested before the customer used the space again.</p>
-            <small>Home service call</small>
+            <p>After a kitchen countertop upgrade, Fateh connected and tested the sink and faucet quickly so the kitchen could be used again.</p>
+            <small>Kitchen sink connection</small>
           </article>
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Nav</strong></div>
@@ -545,8 +440,8 @@ const faqSchema = {
           <article class="review-card">
             <div class="review-card-head"><span class="google-word" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></span><strong>Mellad A</strong></div>
             <div class="stars" aria-hidden="true">★★★★★</div>
-            <p>An urgent service call received a quick response, honest communication, and a repair the customer described positively.</p>
-            <small>Urgent service call</small>
+            <p>An emergency water leak received a quick response, honest service, and a repair the customer described as perfectly fixed.</p>
+            <small>Emergency water leak</small>
           </article>
         </div>
       </div>
@@ -562,7 +457,7 @@ const faqSchema = {
     </div>
     <div class="process-steps">
       <article><span>1</span><h3>Describe the issue</h3><p>Call or request service and explain the symptom: breaker trips, sparks, power loss, outlet trouble, lighting issue, panel concern, or EV charger need.</p></article>
-      <article><span>2</span><h3>Confirm safety</h3><p>We help identify whether it needs emergency attention or can be scheduled for the next available service window.</p></article>
+      <article><span>2</span><h3>Make it safe</h3><p>We tell you if a breaker should stay off until we come, and offer the next open time.</p></article>
       <article><span>3</span><h3>Inspect and explain</h3><p>The technician checks the panel, circuit, wiring, outlet, switch, fixture, charger, or device and explains the likely service path.</p></article>
       <article><span>4</span><h3>Repair and test</h3><p>After the work, the electrical repair or installation is checked so you know what was done and what to watch for next.</p></article>
     </div>
@@ -572,8 +467,8 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Brampton service areas</p>
       <h2>Electrical help across Brampton neighbourhoods</h2>
-      <p>Fateh Plumbing & Electric operates from Brampton and helps customers across nearby neighbourhoods. If you are dealing with a power issue, outlet problem, panel concern, lighting upgrade, EV charger plan, or urgent electrical situation, tell us your area and what is happening so we can guide the next step.</p>
-      <p>We serve homes, rental units, restaurants, retail spaces, small businesses, and managed properties across Brampton and nearby GTA communities.</p>
+      <p>Fateh Plumbing & Electric operates from Brampton and helps customers across nearby neighbourhoods. Our address is 5 Loomis Rd, in the north-west of the city, close to Mount Pleasant and Fletcher's Meadow.</p>
+      <p>We work in houses, townhouses, condos, basement apartments and rental homes across Brampton and nearby GTA communities.</p>
       <p>Outside Brampton? We also have local pages for <a href="mississauga-electrician.html" style="font-weight:700;color:#dc2626;">Mississauga electrician</a>, <a href="vaughan-electrician.html" style="font-weight:700;color:#dc2626;">Vaughan electrician</a>, <a href="caledon-electrician.html" style="font-weight:700;color:#dc2626;">Caledon electrician</a>, <a href="etobicoke-electrician.html" style="font-weight:700;color:#dc2626;">Etobicoke electrician</a> and <a href="markham-electrician.html" style="font-weight:700;color:#dc2626;">Markham electrician</a>.</p>
       <BusinessMap title="Fateh Plumbing & Electric, Brampton electrician at 5 Loomis Rd" />
     </div>
@@ -596,8 +491,8 @@ const faqSchema = {
   <section class="brampton-cta-band electrical-cta-band">
     <div>
       <p class="eyebrow">Book a Brampton electrician</p>
-      <h2>Tell us what is tripping, sparking, flickering, or not working</h2>
-      <p>Call Fateh Plumbing & Electric for emergency electrical service, panel upgrades, outlet and switch repair, lighting, wiring, EV chargers, and smart home setup.</p>
+      <h2>Tell us what is tripping, flickering or not working</h2>
+      <p>Call for outlets and switches, breakers and panels, lighting, wiring, EV chargers and smart home setup.</p>
     </div>
     <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
   </section>
@@ -607,14 +502,7 @@ const faqSchema = {
       <p class="eyebrow">Electrician in Brampton FAQ</p>
       <h2>Common questions before calling a Brampton electrician</h2>
     </div>
-    <details><summary>Do you provide electrician service in Brampton?</summary><p>Yes. Fateh Plumbing & Electric helps Brampton homeowners, landlords, restaurants, retail units, offices, small businesses, and property managers with electrical repairs, upgrades, installations, and urgent service calls.</p></details>
-    <details><summary>Do you offer emergency electrician service?</summary><p>Yes. Call 647-980-9211 for urgent electrical issues such as sparks, burning smells, power loss, repeated breaker trips, damaged wiring, unsafe outlets, and water near electrical equipment.</p></details>
-    <details><summary>What electrical services do you provide?</summary><p>Fateh helps with electrical troubleshooting, panel upgrades, breaker repairs, outlet and switch repair, wiring repair, lighting installation, EV charger installation, smart home setup, and safety checks.</p></details>
-    <details><summary>Can you help with panel upgrades?</summary><p>Yes. We help with panel upgrade planning, breaker concerns, extra capacity for renovations, EV chargers, large appliances, and safer power distribution.</p></details>
-    <details><summary>Do you install EV chargers in Brampton?</summary><p>Yes. Fateh installs EV charging circuits and chargers for Brampton homes, including breaker work, wiring, charger placement, and clean installation planning.</p></details>
-    <details><summary>What should I do if I smell burning or see sparks?</summary><p>Stop using the affected outlet, switch, breaker, appliance, or fixture. If it is safe, turn off the related breaker and call for electrical help. Do not touch wet or damaged electrical equipment.</p></details>
-    <details><summary>Which Brampton neighbourhoods do you serve?</summary><p>Fateh serves Brampton areas including Bramalea, Springdale, Castlemore, Mount Pleasant, Heart Lake, Fletcher's Meadow, Credit Valley, Peel Village, Downtown Brampton, and nearby communities.</p></details>
-    <details><summary>Do you help residential and commercial electrical customers?</summary><p>Yes. Fateh helps homeowners, landlords, restaurants, retail units, property managers, and small businesses with electrical repairs, emergency calls, upgrades, installations, and maintenance issues.</p></details>
+    {faqs.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
   </section>
   <SiteFooter />
 </BaseLayout>

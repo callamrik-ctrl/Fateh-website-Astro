@@ -4,6 +4,8 @@ import SiteHeader from "./SiteHeader.astro";
 import SiteFooter from "./SiteFooter.astro";
 import LocalDetails from "./LocalDetails.astro";
 import ServiceExtras from "./ServiceExtras.astro";
+import ServiceGuide from "./ServiceGuide.astro";
+import ReviewScore from "./ReviewScore.astro";
 
 const {
   title,
@@ -36,6 +38,8 @@ const {
   faqTitle = "Common questions before booking bathroom plumbing service",
   faqs = [],
   local = null,
+  guide = null,
+  reviews = null,
 } = Astro.props;
 
 const plumberSchema = {
@@ -129,7 +133,7 @@ const faqSchema = {
     </div>
   </main>
 
-  <section class="home-trust-banner plumber-trust-banner" aria-label="Bathroom service highlights">
+  <section class="home-trust-banner plumber-trust-banner" aria-label="Service highlights">
     {trust.map((item) => (
       <article class="trust-feature">
         <span class="trust-feature-icon" aria-hidden="true">
@@ -192,6 +196,8 @@ const faqSchema = {
       ))}
     </div>
   </section>
+
+  <ServiceGuide guide={guide} />
 
   <section class="content plumber-intro">
     <div>
@@ -260,6 +266,8 @@ const faqSchema = {
       ))}
     </div>
   </section>
+
+  {reviews && <ReviewScore {...reviews} />}
 
   <ServiceExtras canonical={canonical} />
   <LocalDetails local={local} />

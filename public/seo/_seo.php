@@ -9,6 +9,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 require_once dirname(__DIR__) . '/api/_booking.php';
 require_once __DIR__ . '/_keywords.php';
 require_once __DIR__ . '/_points.php';
+require_once __DIR__ . '/_changes.php';
 
 const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES_PER_HOUR = 5, SE_MAX_FAILS = 5, SE_FAIL_WINDOW = 900, SE_FAILS_PER_DAY = 15;
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';

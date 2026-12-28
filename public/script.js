@@ -294,6 +294,7 @@ const plumbingMegaMenuHtml = [
     '<a href="pipe-repair.html">Pipe Repair</a>',
     '<a href="burst-pipe-repair.html">Burst Pipe Repair</a>',
     '<a href="main-drain-backup.html">Main Drain Backup</a>',
+    '<a class="all-electrical-link" href="services.html">All Plumbing Services →</a>',
   '</div>',
   '<div class="mega-footer">',
     '<p>Burst pipe, blocked drain, leak, or no hot water? Fateh Plumbing & Electric serves Brampton and nearby GTA communities.</p>',

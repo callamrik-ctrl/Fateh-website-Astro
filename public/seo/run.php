@@ -6,6 +6,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bk_json(['ok' => false], 405);
 try {
+  se_changes();   // keeps the place before a change, from the report that stands now
   $r = se_run();
   if ($r['state'] === 'more' || $r['state'] === 'busy') bk_json(['ok' => true, 'state' => $r['state']]);
   $p = se_read('seo-report.json');

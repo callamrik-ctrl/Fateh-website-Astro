@@ -1,0 +1,24 @@
+---
+// Google rating of the business on service pages. script.js puts the live numbers from the owner's review tracker in the card; the ones here are the fallback.
+const { title = "What customers say about Fateh Plumbing & Electric", text = "Read what customers from Brampton and the GTA write about us on Google, in their own words." } = Astro.props;
+---
+<section class="review-showcase review-score-only" aria-label="Google reviews">
+  <div class="review-showcase-head">
+    <div>
+      <p class="eyebrow">Google reviews</p>
+      <h2>{title}</h2>
+      <p>{text} <a href="https://www.google.com/maps/search/?api=1&query=Fateh+Plumbing+%26+Electric%2C+5+Loomis+Rd%2C+Brampton%2C+ON+L7A+4X9" target="_blank" rel="noopener">See our Google reviews</a></p>
+    </div>
+    <div class="review-score-card" aria-label="Google Business Profile rating">
+      <span class="review-source">Google Business Profile</span>
+      <strong>4.8/5</strong>
+      <span class="stars" aria-hidden="true">★★★★★</span>
+      <small>Based on 192 Google reviews</small>
+    </div>
+  </div>
+</section>
+<style is:global>
+  .review-score-only .review-showcase-head { margin-bottom: 0; }
+  .review-score-only p a { color: #2563eb; font-weight: 700; }
+  .theme-dark .review-score-only p a { color: #8ec7ff; }
+</style>

@@ -4,7 +4,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import Credentials from "../components/Credentials.astro";
 
 const title = "Fateh Plumbing & Electric | Brampton Plumbing & Electrical";
-const description = "Plumbing & electrical services Brampton and GTA. Licensed and insured help for repairs, emergencies, upgrades, and free on-site assessment.";
+const description = "Plumbing and electrical services in Brampton and the GTA from one licensed, insured local team. Repairs, upgrades, installations. Free on-site assessment.";
 const canonical = "https://fatehplumelec.com/";
 
 const localBusinessSchema = {
@@ -42,62 +42,27 @@ const localBusinessSchema = {
   serviceType: [
     "Plumbing services",
     "Electrical services",
-    "Emergency plumbing",
-    "Emergency electrical service",
     "Drain cleaning",
     "Water heater repair",
     "Electrical panel upgrades",
     "EV charger installation",
     "Lighting installation",
-    "Commercial plumbing and electrical service",
+    "Commercial plumbing service",
   ],
 };
+
+const faqs = [
+  ["Do you provide plumbing and electrical services in Brampton?", "Yes. We are one local company for both trades. See our <a href=\"services.html\">plumbing services</a> and our <a href=\"electrical-services.html\">electrical services</a>."],
+  ["Can I call at night or on a weekend?", "Yes, 647-980-9211 is open 24/7. If something is leaking or sparking right now, start with our <a href=\"emergency-plumber.html\">emergency plumber</a> or <a href=\"emergency-electrician.html\">emergency electrician</a> page."],
+  ["Do I get a quote before the work starts?", "Yes. We offer a free on-site assessment and a clear quote before any work starts."],
+  ["Are you licensed and insured?", "Yes. Fateh Plumbing & Electric is licensed and insured, and Red Seal certified in plumbing and electrical."],
+  ["Do you serve areas outside Brampton?", "Yes. We also work in Mississauga, Vaughan, Caledon, Etobicoke and Markham. Call with your address and we will tell you what is possible."],
+];
 
 const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "Do you provide plumbing and electrical services in Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh Plumbing & Electric provides plumbing and electrical services from Brampton across nearby GTA communities for homeowners, landlords, businesses, restaurants, and property managers.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Can I call for emergency plumbing or electrical service?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Call 647-980-9211 for urgent plumbing or electrical issues such as active leaks, sewer backups, burst pipes, sparks, burning smells, power loss, or repeated breaker trips.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which plumbing services do you handle?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Plumbing services include emergency plumbing, drain cleaning, leak detection, pipe repair, sewer line repair, water heater repair, toilet and faucet repair, sump pump repair, and commercial plumbing.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which electrical services do you handle?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Electrical services include emergency electrician calls, electrical repairs, panel upgrades, EV charger installation, lighting installation, wiring, smart home setup, and troubleshooting.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Do you serve areas outside Brampton?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Fateh is based in Brampton and serves nearby GTA communities. Call with your location and the service needed so we can help with the right plumbing or electrical service.",
-      },
-    },
-  ],
+  mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a.replace(/<[^>]+>/g, "") } })),
 };
 ---
 
@@ -163,6 +128,7 @@ const faqSchema = {
             <a href="pipe-repair.html">Pipe Repair</a>
             <a href="burst-pipe-repair.html">Burst Pipe Repair</a>
             <a href="main-drain-backup.html">Main Drain Backup</a>
+            <a class="all-electrical-link" href="services.html">All Plumbing Services →</a>
           </div>
           <div class="mega-cta">
             <img src="https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=900&q=70" alt="Residential plumbing fixture and faucet service" width="360" height="190">
@@ -235,9 +201,9 @@ const faqSchema = {
 
   <main class="hero home-hero">
     <div class="hero-copy reveal-on-scroll reveal-left">
-      <p class="eyebrow">24/7 Emergency Service • Licensed & Insured</p>
+      <p class="eyebrow">Brampton based • Licensed & Insured • Open 24/7</p>
       <h1>Plumbing & electrical services in Brampton</h1>
-      <p>Fateh Plumbing & Electric helps homeowners, landlords, restaurants, small businesses, and property managers with urgent repairs, planned upgrades, and everyday service calls from Brampton across nearby GTA communities. Looking for a <a href="brampton-plumber.html" style="font-weight:700;color:#2563eb;">plumber in Brampton</a> or an <a href="brampton-electrician.html" style="font-weight:700;color:#dc2626;">electrician in Brampton</a>? Start with our local service pages.</p>
+      <p>Fateh Plumbing & Electric helps homeowners, landlords, restaurants, small businesses, and property managers with repairs, planned upgrades, and everyday service calls from Brampton across nearby GTA communities. Looking for a <a href="brampton-plumber.html" style="font-weight:700;color:#2563eb;">plumber in Brampton</a> or an <a href="brampton-electrician.html" style="font-weight:700;color:#dc2626;">electrician in Brampton</a>? Start with our local service pages.</p>
       <div class="hero-actions reveal-on-scroll reveal-up">
         <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
         <a class="button secondary" href="contact.html">Get a free quote</a>
@@ -464,22 +430,22 @@ const faqSchema = {
         <span class="hub-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M5 5v6a5 5 0 0 0 5 5h1"></path><path d="M19 19v-6a5 5 0 0 0-5-5h-1"></path><path d="M8 19h8"></path><path d="M8 5h8"></path></svg>
         </span>
-        <strong>Plumbing</strong>
-        <span>Leaks, clogs, drains, water heaters, fixtures, pipes, sewer lines, sump pumps and urgent plumbing calls.</span>
+        <strong>Plumber in Brampton</strong>
+        <span>Taps, toilets, drains, water heaters and pipes at home.</span>
       </a>
       <a class="home-path-card electrical premium-card hover-lift" href="brampton-electrician.html">
         <span class="hub-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path></svg>
         </span>
-        <strong>Electrical</strong>
-        <span>Panel upgrades, EV chargers, lighting, outlets, switches, wiring, smart home setup and emergency electrician service.</span>
+        <strong>Electrician in Brampton</strong>
+        <span>Outlets, lights, panels, EV chargers and wiring at home.</span>
       </a>
       <a class="home-path-card commercial premium-card hover-lift" href="commercial.html">
         <span class="hub-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8v18"></path><path d="M14 8h4a2 2 0 0 1 2 2v11"></path><path d="M8 7h2"></path><path d="M8 11h2"></path><path d="M8 15h2"></path></svg>
         </span>
-        <strong>Commercial</strong>
-        <span>Restaurants, retail units, offices, managed properties, maintenance calls and commercial emergency support.</span>
+        <strong>Commercial plumbing</strong>
+        <span>Restaurants, retail units, offices and managed properties.</span>
       </a>
     </div>
   </section>
@@ -491,51 +457,75 @@ const faqSchema = {
     </div>
     <div class="service-hub-grid stagger-group">
       <article class="premium-card hover-lift">
+        <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5v6a5 5 0 0 0 5 5h1"></path><path d="M19 19v-6a5 5 0 0 0-5-5h-1"></path><path d="M8 19h8"></path><path d="M8 5h8"></path></svg></span>
+        <h3><a href="services.html">Plumbing Services</a></h3>
+        <p>Every plumbing job we do, on one page.</p>
+        <a class="text-link" href="services.html">Plumbing services in Brampton</a>
+      </article>
+      <article class="premium-card hover-lift">
         <span class="hub-icon emergency-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path></svg></span>
         <h3><a href="emergency-plumber.html">Emergency Plumber</a></h3>
-        <p>For burst pipes, active leaks, sewer backups, overflowing fixtures and plumbing problems that need quick help.</p>
-        <a class="text-link" href="emergency-plumber.html">Get emergency plumbing help</a>
+        <p>Water or sewage you cannot stop.</p>
+        <a class="text-link" href="emergency-plumber.html">Emergency plumber in Brampton</a>
+      </article>
+      <article class="premium-card hover-lift">
+        <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5v6a5 5 0 0 0 5 5h1"></path><path d="M19 19v-6a5 5 0 0 0-5-5h-1"></path><path d="M8 19h8"></path><path d="M8 5h8"></path></svg></span>
+        <h3><a href="pipe-repair.html">Pipe Repair</a></h3>
+        <p>Drips, corrosion and old pipes.</p>
+        <a class="text-link" href="pipe-repair.html">Pipe repair in Brampton</a>
+      </article>
+      <article class="premium-card hover-lift">
+        <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3s6 6 6 10a6 6 0 0 1-12 0c0-4 6-10 6-10z"></path><circle cx="16.5" cy="16.5" r="3"></circle><path d="m19 19 2 2"></path></svg></span>
+        <h3><a href="burst-pipe-repair.html">Burst Pipe Repair</a></h3>
+        <p>Split and frozen pipes.</p>
+        <a class="text-link" href="burst-pipe-repair.html">Burst pipe repair in Brampton</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5v6a5 5 0 0 0 5 5h1"></path><path d="M19 19v-6a5 5 0 0 0-5-5h-1"></path><path d="M8 19h8"></path><path d="M8 5h8"></path></svg></span>
         <h3><a href="drain-cleaning.html">Drain Cleaning</a></h3>
-        <p>For clogged sinks, slow tubs, kitchen drains, blocked toilets, floor drains and recurring main drain issues.</p>
+        <p>Slow or blocked sinks, tubs and floor drains.</p>
         <a class="text-link" href="drain-cleaning.html">Get drain cleaning help</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"></rect><path d="M10 7h4"></path><path d="M12 12c1.4 1.5 2 2.5 2 3.7a2 2 0 0 1-4 0c0-1.2.6-2.2 2-3.7z"></path></svg></span>
         <h3><a href="water-heater-repair.html">Water Heater Repair</a></h3>
-        <p>For no hot water, leaking tanks, inconsistent temperature, replacement planning and water heater connections.</p>
+        <p>No hot water, or a leaking tank.</p>
         <a class="text-link" href="water-heater-repair.html">Get water heater help</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3s6 6 6 10a6 6 0 0 1-12 0c0-4 6-10 6-10z"></path><circle cx="16.5" cy="16.5" r="3"></circle><path d="m19 19 2 2"></path></svg></span>
         <h3><a href="leak-detection.html">Leak Detection</a></h3>
-        <p>For hidden leaks, ceiling stains, damp cabinets, running meters, wet walls and water damage concerns.</p>
+        <p>Stains, damp walls and hidden leaks.</p>
         <a class="text-link" href="leak-detection.html">Get leak detection help</a>
+      </article>
+      <article class="premium-card hover-lift">
+        <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 2v8"></path><path d="M17 2v8"></path><path d="M5 10h14"></path><path d="M8 22h8a3 3 0 0 0 3-3v-5H5v5a3 3 0 0 0 3 3z"></path></svg></span>
+        <h3><a href="electrical-services.html">Electrical Services</a></h3>
+        <p>Every electrical job we do at home.</p>
+        <a class="text-link" href="electrical-services.html">See electrical services</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon emergency-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"></path><path d="M4 4l2 2"></path><path d="M20 4l-2 2"></path></svg></span>
         <h3><a href="emergency-electrician.html">Emergency Electrician</a></h3>
-        <p>For sparks, burning smells, power loss, breaker trouble, unsafe outlets and electrical concerns that should not wait.</p>
+        <p>Sparks, burning smells and power loss.</p>
         <a class="text-link" href="emergency-electrician.html">Get emergency electrical help</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 7h6"></path><path d="M9 11h2"></path><path d="M13 11h2"></path><path d="M9 15h2"></path><path d="M13 15h2"></path></svg></span>
         <h3><a href="panel-upgrade.html">Panel Upgrade</a></h3>
-        <p>For older panels, breaker issues, renovations, added capacity, heavy appliances and safer power distribution.</p>
+        <p>Old, full or too small panels.</p>
         <a class="text-link" href="panel-upgrade.html">Plan a panel upgrade</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 2v8"></path><path d="M17 2v8"></path><path d="M5 10h14"></path><path d="M8 22h8a3 3 0 0 0 3-3v-5H5v5a3 3 0 0 0 3 3z"></path></svg></span>
         <h3><a href="ev-charger-installation.html">EV Charger Installation</a></h3>
-        <p>For Level 2 home chargers, garage charging, breaker work, wiring, load checks and clean charger setup.</p>
+        <p>Level 2 charging in your garage.</p>
         <a class="text-link" href="ev-charger-installation.html">Plan EV charger installation</a>
       </article>
       <article class="premium-card hover-lift">
         <span class="hub-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12c1 1 1 2 1 4h6c0-2 0-3 1-4a7 7 0 0 0-4-12z"></path></svg></span>
         <h3><a href="lighting-smart-home.html">Lighting & Smart Home</a></h3>
-        <p>For pot lights, fixtures, smart switches, dimmers, exterior lighting and connected home device setup.</p>
+        <p>Pot lights, dimmers and smart switches.</p>
         <a class="text-link" href="lighting-smart-home.html">Plan lighting service</a>
       </article>
     </div>
@@ -547,8 +537,8 @@ const faqSchema = {
       <h2>Repairs, upgrades and service calls without confusion</h2>
       <p>When water is leaking, power is acting up, or a planned upgrade needs a clean installation, the first step should be simple. Call Fateh, describe the issue, and get practical guidance for the next service visit.</p>
       <ul class="check-list">
-        <li>Emergency plumbing and emergency electrical calls</li>
-        <li>Residential, rental, restaurant, retail and small business service</li>
+        <li>One company for plumbing and electrical work at home</li>
+        <li>Plumbing for rental units, restaurants, shops and small businesses</li>
         <li>Practical options for repairs, upgrades, troubleshooting and installations</li>
       </ul>
       <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
@@ -566,7 +556,7 @@ const faqSchema = {
     </div>
     <div class="proof-grid stagger-group">
       <article class="premium-card hover-lift"><strong>One call, two trades</strong><span>Plumbing and electrical support under one local company.</span></article>
-      <article class="premium-card hover-lift"><strong>Emergency ready</strong><span>Help for active leaks, backups, sparks, power loss and other urgent issues.</span></article>
+      <article class="premium-card hover-lift"><strong>Open 24/7</strong><span>You can call at any hour, on any day of the week.</span></article>
       <article class="premium-card hover-lift"><strong>Nearby GTA coverage</strong><span>Brampton based, with service support for nearby communities.</span></article>
     </div>
   </section>
@@ -582,9 +572,10 @@ const faqSchema = {
     <aside class="quick-card area-card premium-card hover-lift reveal-on-scroll reveal-right">
       <h2>Quick links</h2>
       <div class="area-tags">
-        <a href="brampton-plumber.html">Brampton plumber</a>
-        <a href="brampton-electrician.html">Brampton electrician</a>
+        <a href="brampton-plumber.html">Plumber in Brampton</a>
+        <a href="brampton-electrician.html">Electrician in Brampton</a>
         <a href="services.html">Plumbing services</a>
+        <a href="emergency-plumber.html">Emergency plumber</a>
         <a href="electrical-services.html">Electrical services</a>
         <a href="commercial.html">Commercial service</a>
       </div>
@@ -664,7 +655,7 @@ const faqSchema = {
     <div class="photo-feature-copy reveal-on-scroll reveal-right">
       <p class="eyebrow">Plumbing, electrical and commercial</p>
       <h2>Tell us what is happening, and we will guide the next step</h2>
-      <p>Most calls start with a symptom: water on the floor, a clogged drain, no hot water, power loss, a tripping breaker, a panel upgrade, or a charger installation. Fateh helps narrow down the service needed and gives you a clear path forward.</p>
+      <p>Most calls start with a symptom: a clogged drain, no hot water, a tripping breaker, or a plan for a new bathroom or a charger. Fateh helps narrow down the service needed and gives you a clear path forward.</p>
       <ul class="check-list">
         <li>Plumbing help for urgent repairs and water-related problems</li>
         <li>Electrical help for safety concerns, upgrades and installations</li>
@@ -679,11 +670,7 @@ const faqSchema = {
       <p class="eyebrow">Common questions</p>
       <h2>Before you call Fateh Plumbing & Electric</h2>
     </div>
-    <details><summary>Do you provide plumbing and electrical services in Brampton?</summary><p>Yes. Fateh Plumbing & Electric provides plumbing and electrical services from Brampton across nearby GTA communities for homeowners, landlords, restaurants, retail units, small businesses and property managers.</p></details>
-    <details><summary>Can I call for emergency plumbing or electrical service?</summary><p>Yes. Call 647-980-9211 for urgent issues such as active leaks, sewer backups, burst pipes, sparks, burning smells, power loss, unsafe outlets or repeated breaker trips.</p></details>
-    <details><summary>Which plumbing services do you handle?</summary><p>Fateh helps with emergency plumbing, drain cleaning, leak detection, pipe repair, sewer line repair, water heater repair, toilet and faucet repair, sump pump repair, fixture service and commercial plumbing.</p></details>
-    <details><summary>Which electrical services do you handle?</summary><p>Fateh helps with emergency electrician calls, electrical repairs, panel upgrades, EV charger installation, lighting installation, wiring, smart home setup, troubleshooting and safety checks.</p></details>
-    <details><summary>Do you serve areas outside Brampton?</summary><p>Yes. Fateh is based in Brampton and serves nearby GTA communities. Call with your location and the service needed so we can help with the right plumbing or electrical service.</p></details>
+    {faqs.map(([q, a]) => <details><summary>{q}</summary><p set:html={a} /></details>)}
   </section>
   <SiteFooter />
 </BaseLayout>

@@ -1,0 +1,55 @@
+---
+// Longer, useful text for a service page: short blocks with a heading, paragraphs, steps or a list. Words come from the page's own data.
+// guide = { eyebrow, title, intro, blocks: [{ title, paragraphs, steps, points }], note }. Set electrical for the red look.
+const { guide, electrical = false } = Astro.props;
+---
+{guide && (
+  <section class:list={["service-guide", { "service-guide-electrical": electrical }]}>
+    <div class="service-guide-head">
+      <p class="eyebrow">{guide.eyebrow}</p>
+      <h2>{guide.title}</h2>
+      {guide.intro && <p set:html={guide.intro} />}
+    </div>
+    <div class="service-guide-blocks">
+      {guide.blocks.map((block) => (
+        <article>
+          <h3>{block.title}</h3>
+          {(block.paragraphs || []).map((text) => <p set:html={text} />)}
+          {block.steps && <ol>{block.steps.map((text) => <li set:html={text} />)}</ol>}
+          {block.points && <ul>{block.points.map((text) => <li set:html={text} />)}</ul>}
+          {block.after && <p set:html={block.after} />}
+        </article>
+      ))}
+    </div>
+  </section>
+)}
+<style is:global>
+  .service-guide { padding: 58px clamp(18px, 5vw, 72px); background: var(--paper); }
+  .theme-dark .service-guide { background: #0b1220; }
+  .service-guide-head { max-width: 780px; margin-bottom: 26px; }
+  .service-guide-head h2 { margin: 0 0 14px; line-height: 1.16; }
+  .service-guide-head p:last-child { color: var(--muted); margin: 0; }
+  .service-guide-blocks { columns: 2; column-gap: 22px; }
+  .service-guide-blocks article { break-inside: avoid; margin: 0 0 22px; padding: 24px 26px; border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: var(--radius); background: var(--white); }
+  .theme-dark .service-guide-blocks article { background: #111d31; }
+  .service-guide-electrical .service-guide-blocks article { border-top-color: #dc2626; }
+  .service-guide-blocks h3 { margin: 0 0 10px; font-size: 1.22rem; line-height: 1.25; }
+  .service-guide-blocks p { margin: 0 0 12px; line-height: 1.6; }
+  .service-guide-blocks ol, .service-guide-blocks ul { margin: 0 0 12px; padding-left: 22px; }
+  .service-guide-blocks li { margin: 8px 0; line-height: 1.55; }
+  .service-guide-blocks article > :last-child { margin-bottom: 0; }
+  .service-guide a { color: #2563eb; font-weight: 700; }
+  .service-guide-electrical a { color: #dc2626; }
+  .theme-dark .service-guide a { color: #8ec7ff; }
+  .theme-dark .service-guide-electrical a { color: #fca5a5; }
+  /* upright photos keep the height of a normal one */
+  .hero-photo-tall { height: 430px; }
+  .photo-tall { height: 520px; }
+  @media (max-width: 860px) {
+    .hero-photo-tall { height: 330px; }
+    .photo-tall { height: 380px; }
+    .service-guide { padding: 42px 18px; }
+    .service-guide-blocks { columns: 1; }
+    .service-guide-blocks article { padding: 20px 18px; }
+  }
+</style>
