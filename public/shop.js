@@ -490,7 +490,10 @@
           if (d.discount) { set("discount", "−" + money(d.discount)); set("discount_note", d.discount_note); }
           Object.keys(d.labour || {}).forEach(function (slug) {
             var l = d.labour[slug], el = list.querySelector('[data-lab="' + slug + '"]');
-            if (el) el.textContent = "Installation " + money(l.first) + (l.extra_units ? " + " + l.extra_units + " more × " + money(l.extra) + " (same visit)" : "");
+            var full = l.full_units == null ? 1 : l.full_units, parts = [];
+            if (full) parts.push((full > 1 ? full + " × " : "") + money(l.first));
+            if (l.extra_units) parts.push((full ? l.extra_units + " more × " : l.extra_units > 1 ? l.extra_units + " × " : "") + money(l.extra) + " (same visit)");
+            if (el) el.textContent = "Installation " + parts.join(" + ");
           });
           sum.hidden = false; quoted = true;
           buy.classList.remove("is-dim"); buy.removeAttribute("aria-disabled");

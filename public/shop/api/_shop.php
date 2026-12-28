@@ -34,7 +34,7 @@ function shop_num($v): ?float {
  *  Columns are found by their header text, so the admin panel can add columns at the end. */
 function shop_catalog(): array {
   // v3: sale price, go-live date, colours (variants)
-  $cache = sys_get_temp_dir() . '/shop_catalog6_' . md5(SHOP_SHEET_ID) . '.json';
+  $cache = sys_get_temp_dir() . '/shop_catalog7_' . md5(SHOP_SHEET_ID) . '.json';
   if (@is_readable($cache) && filemtime($cache) > time() - SHOP_CACHE_SECONDS) {
     $c = json_decode((string) file_get_contents($cache), true);
     if (is_array($c)) return $c;
@@ -55,6 +55,7 @@ function shop_catalog(): array {
   $col = function (string $start) use ($head) { foreach ($head as $i => $h) if ($h !== '' && str_starts_with($h, $start)) return $i; return null; };
   $c = ['show' => $col('show on website') ?? 0, 'id' => $col('product id') ?? 1, 'name' => $col('product name') ?? 3,
         'price' => $col('our product price') ?? 13, 'install' => $col('installation price') ?? 14,
+        'category' => $col('category') ?? 2, 'short' => $col('short description'), 'features' => $col('key features'), 'size' => $col('size'),
         'sale' => $col('sale price'), 'sale_ends' => $col('sale ends'), 'golive' => $col('go live on'), 'variants' => $col('colours'), 'stock' => $col('stock'), 'cost' => $col('supplier cost')];
   $get = fn($row, $k) => $c[$k] === null ? '' : ($row[$c[$k]] ?? '');
   $products = [];
@@ -72,6 +73,7 @@ function shop_catalog(): array {
       'sale_ends' => shop_date($get($row, 'sale_ends')),
       'variants'  => shop_variants((string) $get($row, 'variants')),
       'stock'     => shop_num($get($row, 'stock')),
+      'toilet'    => shop_toilet_kind((string) $get($row, 'category'), (string) $get($row, 'name'), $get($row, 'short') . ' ' . $get($row, 'features') . ' ' . $get($row, 'size'), shop_num($get($row, 'install'))),
     ];
   }
   // Settings rows, by position (see the Settings tab):
@@ -324,8 +326,21 @@ function shop_extra_labour(float $install, array $s): float {
   $r = max(1, (float) $s['round_to']);
   return max(0, round($install * (1 - $s['extra_pct'] / 100) / $r) * $r);
 }
+// Toilets have their own rule (Fateh, Dec 28 2026): in one visit the first 2 cost the full price, every one after that less.
+// It is used only while the product's installation price is exactly 'first'. Two-piece and one-piece toilets are counted
+// separately; different models of one kind count together. Any other price keeps the general rule above.
+const SHOP_TOILET_FULL_UNITS = 2;
+const SHOP_TOILET_RULES = ['two' => ['first' => 119, 'extra' => 100], 'one' => ['first' => 149, 'extra' => 129]];
+/** 'two', 'one', or '' when the toilet rule doesn't apply. Kind = what the name says, then the description, then the price. */
+function shop_toilet_kind(string $category, string $name, string $text, ?float $install): string {
+  if (stripos($category, 'toilet') === false || stripos($name, 'toilet') === false || preg_match('/\bbidet|\btoilet seat\b/i', $name)) return '';
+  $kind = '';
+  foreach ([$name, $text] as $t) if (preg_match('/\b(one|two|1|2)[\s‑–-]*(?:piece|pc)\b/iu', $t, $m)) { $kind = in_array(strtolower($m[1]), ['two', '2'], true) ? 'two' : 'one'; break; }
+  foreach (SHOP_TOILET_RULES as $k => $r) if ($install !== null && abs($install - $r['first']) < 0.005 && ($kind === '' || $kind === $k)) return $k;
+  return '';
+}
 /** Price breakdown for a cart at one address. $items = [['product','variant','qty']]. Amounts in cents.
- *  Same product: first unit full labour, each extra unit less (Settings). Different products: optional discount on
+ *  Same product: first unit full labour, each extra unit less (Settings). Toilets: SHOP_TOILET_RULES. Different products: optional discount on
  *  the 2nd and 3rd product's labour (never the most expensive one). Travel once per order. */
 function shop_cart_quote(array $items, string $address, ?float $lat = null, ?float $lng = null, string $promoCode = ''): array {
   $cat = shop_catalog(); $s = $cat['settings'];
@@ -356,20 +371,22 @@ function shop_cart_quote(array $items, string $address, ?float $lat = null, ?flo
   // Labour per product (colours of one product count as the same product)
   $bySlug = [];
   foreach ($lines as $i => $l) $bySlug[$l['product']][] = $i;
-  $labour = []; $mix = [];
+  $labour = []; $mix = []; $toilets = [];   // $toilets: units counted so far, per kind
   foreach ($bySlug as $slug => $idx) {
     $units = array_sum(array_map(fn($i) => $lines[$i]['qty'], $idx));
     $first = $lines[$idx[0]]['install'];
-    $extra = shop_extra_labour($first, $s);
-    $labour[$slug] = ['first' => (int) round($first * 100), 'extra' => (int) round($extra * 100), 'extra_units' => $units - 1,
+    $kind = $cat['products'][$slug]['toilet'] ?? '';
+    $extra = $kind !== '' ? SHOP_TOILET_RULES[$kind]['extra'] : shop_extra_labour($first, $s);
+    $full = $kind !== '' ? min($units, max(0, SHOP_TOILET_FULL_UNITS - ($toilets[$kind] ?? 0))) : 1;
+    if ($kind !== '') $toilets[$kind] = ($toilets[$kind] ?? 0) + $units;
+    $labour[$slug] = ['first' => (int) round($first * 100), 'full_units' => $full, 'extra' => (int) round($extra * 100), 'extra_units' => $units - $full,
                       'name' => preg_replace('/ – [^–]+$/', '', $lines[$idx[0]]['name'])];
-    $mix[$slug] = $first;
+    $mix[$kind !== '' ? "toilet:$kind" : $slug] = $first;   // toilets of one kind are one product here
   }
   $discount = 0; $discountNote = '';
   if ($s['mix_on'] && count($mix) > 1) {
     arsort($mix);
-    foreach (array_slice(array_keys($mix), 1, 2) as $slug) {
-      $f = $labour[$slug]['first'] / 100;
+    foreach (array_slice($mix, 1, 2) as $f) {
       $off = $s['mix_type'] === '%' ? $f - round($f * (1 - $s['mix_amount'] / 100) / max(1, $s['round_to'])) * max(1, $s['round_to']) : min($f, $s['mix_amount']);
       $discount += (int) round($off * 100);
     }
@@ -382,7 +399,7 @@ function shop_cart_quote(array $items, string $address, ?float $lat = null, ?flo
   $travel = (int) round(ceil(max(0, $min - $s['free_minutes']) / 15) * $s['fee_per_15'] * 100);
   $products = array_sum(array_map(fn($l) => $l['unit'] * $l['qty'], $lines));
   $addons = array_sum(array_map(fn($l) => array_sum(array_column($l['addons'], 'unit')) * $l['qty'], $lines));
-  $install = array_sum(array_map(fn($x) => $x['first'] + $x['extra'] * $x['extra_units'], $labour));
+  $install = array_sum(array_map(fn($x) => $x['first'] * $x['full_units'] + $x['extra'] * $x['extra_units'], $labour));
   $promo = ['amount' => 0, 'code' => '', 'pct' => 0, 'excluded' => [], 'error' => ''];
   if (trim($promoCode) !== '') $promo = shop_promo_apply($lines, $promoCode, $cat['promos'] ?? []);
   $sub = $products + $addons + $install - $discount - $promo['amount'] + $travel;
@@ -421,8 +438,8 @@ function shop_start_order(array $q, array $c): array {
     foreach ($l['addons'] ?? [] as $a) $items[] = ['name' => 'Add-on: ' . mb_substr($a['name'], 0, 200), 'quantity' => (string) $l['qty'], 'base_price_money' => $money($a['unit'])];
   }
   foreach ($q['labour'] as $x) {
-    $items[] = ['name' => 'Installation – ' . mb_substr($x['name'], 0, 200), 'quantity' => '1', 'base_price_money' => $money($x['first'])];
-    if ($x['extra_units'] > 0) $items[] = ['name' => 'Installation – extra unit, same visit', 'quantity' => (string) $x['extra_units'], 'base_price_money' => $money($x['extra'])];
+    if ($x['full_units'] > 0) $items[] = ['name' => 'Installation – ' . mb_substr($x['name'], 0, 200), 'quantity' => (string) $x['full_units'], 'base_price_money' => $money($x['first'])];
+    if ($x['extra_units'] > 0) $items[] = ['name' => 'Installation – extra unit, same visit' . ($x['full_units'] > 0 ? '' : ' – ' . mb_substr($x['name'], 0, 200)), 'quantity' => (string) $x['extra_units'], 'base_price_money' => $money($x['extra'])];
   }
   if ($q['travel'] > 0) $items[] = ['name' => 'Travel fee', 'quantity' => '1', 'base_price_money' => $money($q['travel'])];
   $order = ['location_id' => $sq['location_id'], 'reference_id' => $orderId, 'line_items' => $items,
@@ -496,7 +513,7 @@ function shop_confirm_order(string $orderId): string {
     } catch (Throwable $e) { error_log('[shop] promo count: ' . $e->getMessage()); }
   }
   shop_sheet('PUT', '/values/' . rawurlencode("Orders!T$row") . '?valueInputOption=RAW', ['values' => [[$stockNote ?: 'No stock items']]]);
-  @unlink(sys_get_temp_dir() . '/shop_catalog6_' . md5(SHOP_SHEET_ID) . '.json');
+  @unlink(sys_get_temp_dir() . '/shop_catalog7_' . md5(SHOP_SHEET_ID) . '.json');
   $inv = shop_after_paid($orderId, $data, $paidTotal, $row);
   bk_mail(BK_NOTIFY_TO, "Shop order PAID – $orderId – " . ($data[4] ?? '') . ($inv ? " – Invoice $inv" : ''), "Payment confirmed by Square.\n\nOrder: $orderId\nItems:\n" . ($data[9] ?? '')
     . "\nInstall time requested: " . ($data[8] ?? '') . "\nCustomer: " . ($data[4] ?? '') . ', ' . ($data[5] ?? '') . "\nAddress: " . ($data[7] ?? '')
