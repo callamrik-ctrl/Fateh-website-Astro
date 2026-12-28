@@ -332,7 +332,7 @@ switch ($action) {
   // Labour rules (Settings tab rows 13–18)
   case 'settings':
     $s = shop_catalog()['settings'];
-    bk_json(['ok' => true, 'settings' => $s + ['toilet_rules' => SHOP_TOILET_RULES, 'toilet_full' => SHOP_TOILET_FULL_UNITS]]);
+    bk_json(['ok' => true, 'settings' => $s + ['labour_steps' => SHOP_LABOUR_STEPS]]);
 
   case 'settings_save':
     $v = (array) ($in['settings'] ?? []);

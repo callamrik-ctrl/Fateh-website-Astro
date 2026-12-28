@@ -5,13 +5,11 @@
   function dollars(n) { return money(Math.round(n * 100)); }
 
   // Quantity on the product page (the server allows up to 5 of one product), and the installation price that goes with it.
-  var MAX_QTY = 5, qty = 1, labour = null;   // labour = {first, full_units, extra} in cents, from catalog.php
-  // "2 × $119.00 + 1 more × $100.00 (same visit)" – same wording on the product page and in the cart
-  function labourText(l) {
-    var full = l.full_units == null ? 1 : l.full_units, parts = [];
-    if (full) parts.push((full > 1 ? full + " × " : "") + money(l.first));
-    if (l.extra_units) parts.push((full ? l.extra_units + " more × " : l.extra_units > 1 ? l.extra_units + " × " : "") + money(l.extra) + " (same visit)");
-    return parts.join(" + ");
+  var MAX_QTY = 5, qty = 1, labour = null;   // labour = price of the 1st, 2nd ... piece in cents (the last repeats), from catalog.php
+  // "2 × $119.00 + 1 more × $100.00 (same visit)" – same wording on the product page and in the cart.
+  // steps = [{price, qty}]; later = already past the full price, because of another model in the cart
+  function labourText(steps, later) {
+    return steps.map(function (t, i) { return (i ? t.qty + " more × " : t.qty > 1 ? t.qty + " × " : "") + money(t.price); }).join(" + ") + (steps.length > 1 || later ? " (same visit)" : "");
   }
   function qtyName() { return (qty > 1 ? qty + " × " : "") + (document.querySelector("[data-product]") || { dataset: {} }).dataset.name; }
   function showQty() {
@@ -25,8 +23,12 @@
     var inst = document.querySelector(".pd-inst-price"), split = document.querySelector("[data-inst-split]"); if (!inst || !split) return;
     split.hidden = qty < 2;
     if (!labour) { split.textContent = "Enter your address to see the installation price for " + qty + "."; return; }
-    var full = Math.min(qty, labour.full_units), l = { first: labour.first, full_units: full, extra: labour.extra, extra_units: qty - full };
-    inst.textContent = money(l.first * full + l.extra * l.extra_units); split.textContent = labourText(l);
+    var steps = [], total = 0;
+    for (var i = 0; i < qty; i++) {
+      var c = labour[Math.min(i, labour.length - 1)], last = steps[steps.length - 1]; total += c;
+      if (last && last.price === c) last.qty++; else steps.push({ price: c, qty: 1 });
+    }
+    inst.textContent = money(total); split.textContent = labourText(steps);
   }
 
   // Live prices from the Google Sheet (cached on the server for 5 minutes).
@@ -533,7 +535,7 @@
           if (d.discount) { set("discount", "−" + money(d.discount)); set("discount_note", d.discount_note); }
           Object.keys(d.labour || {}).forEach(function (slug) {
             var l = d.labour[slug], el = list.querySelector('[data-lab="' + slug + '"]');
-            if (el) el.textContent = "Installation " + labourText(l);
+            if (el) el.textContent = "Installation " + labourText(l.steps, l.later);
           });
           sum.hidden = false; quoted = true;
           buy.classList.remove("is-dim"); buy.removeAttribute("aria-disabled");

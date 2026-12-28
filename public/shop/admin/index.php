@@ -476,7 +476,7 @@ td:first-child,th:first-child{padding-left:18px}
               <label class="field">Default installation price for new products ($)<input name="default_install" type="number" step="1" min="0"></label>
               <label class="field">Same product, extra unit – labour less by (%)<input name="extra_pct" type="number" step="1" min="0" max="100"></label>
               <label class="field">Round the result to nearest ($)<input name="round_to" type="number" step="1" min="1"></label>
-              <div class="note full">Toilets have their own rule in one visit. Two-piece: first 2 at $119 each, then $100 each. One-piece: first 2 at $149 each, then $129 each.</div>
+              <div class="note full">Toilets and bidets have their own prices in one order. Two-piece toilets: first 2 at $119 each, then $100 each. One-piece toilets: first 2 at $149 each, then $129 each. Bidets: 1st $99, 2nd $85, then $60 each.</div>
             </div>
             <div style="border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;align-items:center;gap:14px">
               <button type="button" class="sw" id="mix-sw" aria-pressed="false" aria-label="Discount on different products"></button>
@@ -1002,14 +1002,17 @@ td:first-child,th:first-child{padding-left:18px}
     var depts = []; D.categories.forEach(function (c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
     $("#depts").innerHTML = depts.map(function (d) { return "<option value='" + A.esc(d) + "'>"; }).join("");
   }
-  // Same check as shop_toilet_kind() in shop/api/_shop.php: which toilet rule fits, and is the price the one it needs?
-  function toiletRule(inst) {
-    var R = (window.ADM_SET || {}).toilet_rules, n = heading();
-    if (!R || !/toilet/i.test(F.category.value) || !/toilet/i.test(n) || /\bbidet|\btoilet seat\b/i.test(n)) return null;
-    var m = null; [n, [F.short.value, F.features.value, F.size.value].join(" ")].forEach(function (t) { m = m || t.match(/\b(one|two|1|2)[\s‑–-]*(?:piece|pc)\b/i); });
-    var k = m ? (/two|2/i.test(m[1]) ? "two" : "one") : "";
-    if (!k) Object.keys(R).forEach(function (x) { if (inst === R[x].first) k = x; });
-    return k ? { kind: k, first: R[k].first, extra: R[k].extra, on: inst === R[k].first } : null;
+  // Same check as shop_labour_kind() in shop/api/_shop.php: which labour steps fit, and is the price the one they need?
+  function labourRule(inst) {
+    var R = (window.ADM_SET || {}).labour_steps, n = heading(), k = "", m = null; if (!R) return null;
+    if (/bidet/i.test(F.category.value) || /bidet/i.test(n)) k = "bidet";
+    else {
+      if (!/toilet/i.test(F.category.value) || !/toilet/i.test(n) || /\btoilet seat\b/i.test(n)) return null;
+      [n, [F.short.value, F.features.value, F.size.value].join(" ")].forEach(function (t) { m = m || t.match(/\b(one|two|1|2)[\s‑–-]*(?:piece|pc)\b/i); });
+      if (m) k = /two|2/i.test(m[1]) ? "two" : "one"; else ["two", "one"].forEach(function (x) { if (inst === R[x][0]) k = x; });
+    }
+    return k ? { name: { two: "Two-piece toilets", one: "One-piece toilets", bidet: "Bidets" }[k], first: R[k][0], on: inst === R[k][0],
+      text: "1st " + A.money(R[k][0]) + ", 2nd " + A.money(R[k][1]) + ", then " + A.money(R[k][2]) + " each" } : null;
   }
   function update() {
     document.querySelectorAll("[data-nosale]").forEach(function (el) { el.hidden = vars.length > 0; });
@@ -1022,8 +1025,8 @@ td:first-child,th:first-child{padding-left:18px}
     var inst = num(F.install.value), price = num(F.price.value), cost = num(F.cost.value);
     var ST = window.ADM_SET || { extra_pct: 15, round_to: 5 };
     $("#extra").textContent = inst == null ? "–" : A.money(Math.round(inst * (1 - ST.extra_pct / 100) / ST.round_to) * ST.round_to) + "  (" + ST.extra_pct + "% less, rounded to $" + ST.round_to + ")";
-    var TR = toiletRule(inst);
-    if (TR && TR.on) $("#extra").textContent = "First " + ST.toilet_full + " " + A.money(TR.first) + " each, then " + A.money(TR.extra) + " each";
+    var LR = labourRule(inst);
+    if (LR && LR.on) $("#extra").textContent = LR.text;
     var total = (price || 0) + (inst || 0), fee = total ? total * 0.028 + 0.30 : null;
     $("#m-total").textContent = total ? A.money(total) : "–";
     $("#m-cost").textContent = A.money(cost);
@@ -1036,7 +1039,7 @@ td:first-child,th:first-child{padding-left:18px}
     $("#m-keepnote").textContent = keep == null ? "" : (keep < (inst || 0) ? "Less than your installation price (" + A.money(inst) + ") – the product price doesn't cover your cost and the Square fee." : "Your full installation price is covered.");
     var cb = catBase(F.category.value);
     $("#inst-note").textContent = F.category.value ? (cb != null ? "Base price for " + F.category.value + ": " + A.money(cb) + " (change it in the Categories tab). A price typed here is used for this product only." : "No base price set for " + F.category.value + " – default " + A.money(defInstall()) + ". Set one in the Categories tab.") : "";
-    if (TR && !TR.on) $("#inst-note").textContent += " " + (TR.kind === "one" ? "One" : "Two") + "-piece toilets use the \"first " + ST.toilet_full + " full price, then " + A.money(TR.extra) + "\" rule only when the installation price is " + A.money(TR.first) + ".";
+    if (LR && !LR.on) $("#inst-note").textContent += " " + LR.name + " use their own prices (" + LR.text + ") only when the installation price is " + A.money(LR.first) + ".";
     var b = $("#m-badge"); b.hidden = margin == null;
     b.className = "badge " + (low ? "low" : "good");
     b.textContent = low ? "Low or no margin – this product will be left out of promo codes" : "Promo codes can apply (product price only)";

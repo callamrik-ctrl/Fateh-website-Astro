@@ -9,9 +9,8 @@ try {
     if ($p['price'] === null) continue;
     $now = shop_price_now($p, $p['variants'][0]['code'] ?? '');
     $onSale = !$p['variants'] && $now && $now['price'] < $p['price'];
-    $lab = $p['install'] !== null ? shop_labour_rule($p, $c['settings']) : null;   // installation when more than one is ordered
     $out[$slug] = ['show' => $p['show'], 'price' => $now ? $now['price'] : $p['price'], 'install' => $p['install'],
-      'labour' => $lab ? ['first' => (int) round($p['install'] * 100), 'full_units' => $lab['full'], 'extra' => (int) round($lab['extra'] * 100)] : null,
+      'labour' => $p['install'] === null ? null : array_map(fn($x) => (int) round($x * 100), shop_labour_steps($p, $c['settings'])),   // 1st, 2nd ... piece; the last repeats
       'regular' => $onSale ? $p['price'] : null, 'sale_ends' => $onSale ? $p['sale_ends'] : null,
       'variants' => array_map(fn($v) => ['code' => $v['code'], 'price' => (float) $v['price']], $p['variants']), 'oos' => !empty($p['oos']),
       'addons' => array_values(array_map(fn($id) => ['id' => $id, 'name' => $c['addons'][$id]['name'], 'price' => $c['addons'][$id]['price']],
