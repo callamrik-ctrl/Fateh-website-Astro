@@ -414,7 +414,7 @@ html.modal, html.modal body { overflow: hidden; }
 }
 
 /* ---- Dec 28: drag dots, eye button, hidden categories, job setup ---- */
-.dragging::before { content: "⋮"; flex: none; color: #6b7a90; font-size: 22px; font-weight: 700; line-height: 1; margin: 0 2px 0 -4px; }
+.dragging::before { content: "\22EE"; flex: none; color: #6b7a90; font-size: 22px; font-weight: 700; line-height: 1; margin: 0 2px 0 -4px; }
 .dragging, .dragging * { cursor: grabbing !important; }
 .eyeb { flex: none; border: 0; background: none; color: #9aa8bc; padding: 4px; border-radius: 8px; display: inline-flex; margin-left: 2px; }
 .eyeb:hover { color: var(--blue); background: #eef3fa; }
