@@ -412,3 +412,15 @@ html.modal, html.modal body { overflow: hidden; }
   .thumb.big { width: 60px; height: 60px; }
   .dtop { margin-bottom: 6px; }
 }
+
+/* ---- Dec 28: drag dots, eye button, hidden categories, job setup ---- */
+.dragging::before { content: "⋮"; flex: none; color: #6b7a90; font-size: 22px; font-weight: 700; line-height: 1; margin: 0 2px 0 -4px; }
+.dragging, .dragging * { cursor: grabbing !important; }
+.eyeb { flex: none; border: 0; background: none; color: #9aa8bc; padding: 4px; border-radius: 8px; display: inline-flex; margin-left: 2px; }
+.eyeb:hover { color: var(--blue); background: #eef3fa; }
+.eyei { display: inline-flex; }
+.ghead.ghid { opacity: .6; background: #f4f5f7; }
+.hidline { padding: 10px 14px 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: .03em; }
+.ready ol.shortlist { margin: 6px 0 0; padding-left: 22px; }
+.ready ol.shortlist li { padding: 1px 0; }
+div.sname { cursor: pointer; }

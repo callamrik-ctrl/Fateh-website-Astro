@@ -42,7 +42,7 @@
   }
   const fmtN = n => (n === null || n === undefined || n === '') ? '–' : String(n);
   const MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
-  const label = it => [it.size, MATERIALS.includes(it.cat) ? it.cat : '', it.fit].filter(Boolean).join(' ');
+  const label = it => [it.size, (MATERIALS.includes(it.cat) || (S.groups || []).some(g => g.key === it.cat && g.mat)) ? it.cat : '', it.fit].filter(Boolean).join(' ');
   const byId = id => S.items.find(i => i.id === id);
   // iPhone "smart" quotes and inch marks (″ ” “ ’ ‘ ′) become plain " and ' while typing, so 4″ and 4" stay one size
   const normQ = v => v.replace(/[″”“„‟]/g, '"').replace(/[′’‘‚‛]/g, "'");
@@ -165,6 +165,7 @@
   // ---------- Plumbing | Electrical, sizes, storage ----------
   const ELEC_CATS = new Set(['Electrical', 'Wire', 'Boxes', 'Devices', 'Breakers', 'Connectors', 'Lighting']);
   const gdom = cat => (S.groups.find(g => g.key === cat) || {}).dom || '';
+  const isHid = cat => !!(S.groups.find(g => g.key === cat) || {}).hidden;   // eye button: category kept, shown at the bottom
   const isElec = it => ELEC_CATS.has(it.cat) || gdom(it.cat) === 'elec';
   const subOf = it => it.sub || it.size || '';           // sub-group: his own name, else the size
   const subLabel = sname => sname || 'General';
@@ -295,9 +296,9 @@
   function listView(garage) {
     const frag = document.createDocumentFragment();
     const shown = it => inDom(it) && (garage ? stoOf(it) > 0 : (it.on || S.showOff || stoOf(it) > 0));
-    const cats = ['All', ...[...new Set(S.items.filter(shown).map(it => it.cat))].sort((a, b) => gIndex(a) - gIndex(b))];
+    const cats = ['All', ...[...new Set(S.items.filter(shown).map(it => it.cat))].filter(c => !isHid(c)).sort((a, b) => gIndex(a) - gIndex(b))];
     if (!cats.includes(S.cat)) S.cat = 'All';
-    const sizes = [...new Set(S.items.filter(it => shown(it) && simpleSize(it.size)).map(it => it.size))].sort((a, b) => sizeNums(a)[0] - sizeNums(b)[0]);
+    const sizes = [...new Set(S.items.filter(it => shown(it) && !isHid(it.cat) && simpleSize(it.size)).map(it => it.size))].sort((a, b) => sizeNums(a)[0] - sizeNums(b)[0]);
     if (S.size && !sizes.includes(S.size)) S.size = '';
     const search = searchBox(garage ? 'Search storage…' : 'Search all products: 2 90, pex tee…', () => drawRows());
     const off = h('input', { type: 'checkbox', checked: S.showOff, onchange: e => { S.showOff = e.target.checked; render(); } });
@@ -317,7 +318,7 @@
     const main = h('main');
     function drawRows() {
       main.innerHTML = '';
-      let list = S.items.filter(it => shown(it) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat) && (!S.size || bigSize(it.size) === S.size));
+      let list = S.items.filter(it => shown(it) && matches(it, S.q) && (S.cat === 'All' || it.cat === S.cat) && (!S.size || (bigSize(it.size) === S.size && !isHid(it.cat))));
       if (S.size) {   // one size picked: per category, the plain fittings first, then reducers/bushings (4" × 3") after them
         const catAt = {}; list.forEach((it, i) => { if (!(it.cat in catAt)) catAt[it.cat] = i; });
         list = list.map((it, i) => [it, i]).sort((x, y) => catAt[x[0].cat] - catAt[y[0].cat] || (x[0].size !== S.size) - (y[0].size !== S.size) || x[1] - y[1]).map(x => x[0]);
@@ -343,12 +344,18 @@
       // folding groups: category, then sub-group (his name, else size), in the order he set
       const cats = [];
       for (const it of list) { let c = cats.find(x => x.name === it.cat); if (!c) cats.push(c = { name: it.cat, items: [], first: cats.length }); c.items.push(it); }
-      cats.sort((x, y) => gIndex(x.name) - gIndex(y.name) || x.first - y.first);
+      cats.sort((x, y) => isHid(x.name) - isHid(y.name) || gIndex(x.name) - gIndex(y.name) || x.first - y.first);
+      const hidCount = cats.filter(c => isHid(c.name)).length;
+      let hidLine = false;
       const lowTxt = arr => { const n = garage ? 0 : arr.filter(isLow).length; return n ? h('span', { class: 'glow' }, n + ' low') : ''; };
       for (const c of cats) {
         const open = S.cat === c.name || S.openCats.has(c.name);
-        const head = h('div', { class: 'ghead' + (open ? ' open' : ''), role: 'button', 'data-dk': 'cat', 'data-key': c.name },
-          h('span', { class: 'arrow' }, open ? '▾' : '▸'), h('span', { class: 'gname' }, c.name), h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items));
+        const hid = isHid(c.name);
+        if (hid && !hidLine) { hidLine = true; main.append(h('div', { class: 'hidline' }, 'Hidden categories (' + hidCount + ')  ·  tap 👁 to show one again')); }
+        const eye = garage ? '' : h('button', { class: 'eyeb' + (hid ? ' shut' : ''), title: hid ? 'Show ' + c.name + ' again' : 'Hide ' + c.name + ' (moves to the bottom)', 'aria-label': hid ? 'Show category' : 'Hide category',
+          onclick: e => { e.stopPropagation(); toggleHidden(c.name); } }, eyeSvg(hid));
+        const head = h('div', { class: 'ghead' + (open ? ' open' : '') + (hid ? ' ghid' : ''), role: 'button', 'data-dk': 'cat', 'data-key': c.name },
+          h('span', { class: 'arrow' }, open ? '▾' : '▸'), h('span', { class: 'gname' }, c.name), h('span', { class: 'gcount' }, c.items.length), lowTxt(c.items), eye);
         tapOrRename(head, head.querySelector('.gname'), () => { S.openCats.has(c.name) ? S.openCats.delete(c.name) : S.openCats.add(c.name); drawRows(); },
           garage ? null : () => inlineRename(head.querySelector('.gname'), [{ v: c.name, ph: 'Category name' }], v => renameCat(c.name, v[0])));
         if (!garage) holdDrag(head, 'cat');
@@ -359,7 +366,8 @@
         for (const it of c.items) { const k = subOf(it); let g = gs.find(x => x.name === k); if (!g) gs.push(g = { name: k, items: [], first: gs.length }); g.items.push(it); }
         gs.sort((x, y) => gIndex(c.name + '|' + x.name) - gIndex(c.name + '|' + y.name) || x.first - y.first);
         const rowOf = (it, grpKey) => { const r = itemRow(it, garage); r.dataset.cat = c.name; r.dataset.grp = grpKey; r.dataset.dk = 'row'; r.dataset.key = it.id; if (!garage) holdDrag(r, 'row'); return r; };
-        const tools = withAdd => garage ? '' : h('div', { class: 'gtools', 'data-cat': c.name }, withAdd ? addHereRow(c.name, '') : '', h('button', { class: 'addhere', onclick: () => newSub(c.name) }, '+ New sub-group in ' + c.name));
+        const tools = withAdd => garage ? '' : h('div', { class: 'gtools', 'data-cat': c.name }, withAdd ? addHereRow(c.name, '') : '', h('button', { class: 'addhere', onclick: () => newSub(c.name) }, '+ New sub-group in ' + c.name),
+          h('button', { class: 'addhere', onclick: () => dupCategory(c.name) }, '⧉ Duplicate ' + c.name + ' with all its products'));
         if (gs.length === 1 && !gs[0].name) { c.items.forEach(it => main.append(rowOf(it, c.name + '|'))); main.append(tools(true)); continue; }
         for (const g of gs) {
           const key = c.name + '|' + g.name;
@@ -486,6 +494,56 @@
   }
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('drop', e => e.preventDefault());
+  // ---------- Dec 28: eye button (hide a category), duplicate a whole category ----------
+  function eyeSvg(shut) {
+    const sp = h('span', { class: 'eyei' });
+    sp.innerHTML = shut
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.9 10.9 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.2 3.9M6.6 6.6C3.7 8.4 2 12 2 12s3.5 6 10 6a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    return sp;
+  }
+  function toggleHidden(cat) {
+    let g = S.groups.find(x => x.key === cat);
+    if (!g) { g = { key: cat, dom: isElec({ cat }) ? 'elec' : 'plumb' }; S.groups.push(g); }
+    g.hidden = !g.hidden;
+    if (g.hidden) { S.openCats.delete(cat); if (S.cat === cat) S.cat = 'All'; }
+    saveGroups();
+    toast(g.hidden ? cat + ' hidden, it is at the bottom now' : cat + ' is back in the list');
+    render();
+  }
+  function dupCategory(cat) {
+    const src = S.items.filter(it => it.cat === cat);
+    const isMat = MATERIALS.includes(cat) || (S.groups.find(g => g.key === cat) || {}).mat;
+    const sample = src.find(it => it.size) || src[0];
+    const inp = h('input', { type: 'text', maxlength: '40', placeholder: 'Name on every fitting, e.g. System 15', style: 'width:100%;padding:10px;font-size:16px;border:1px solid #c9ced8;border-radius:8px' });
+    const ex = h('p', { class: 'note', style: 'margin:8px 0' });
+    const photos = h('input', { type: 'checkbox' });
+    const go = h('button', { class: 'btn' }, 'Make the copy (' + src.length + ' products)');
+    const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const newFit = (fit, to) => { const re = new RegExp('(^|[^A-Za-z0-9])' + esc(cat) + '(?![A-Za-z0-9])', 'i'); return re.test(fit) ? fit.replace(new RegExp('(^|[^A-Za-z0-9])' + esc(cat) + '(?![A-Za-z0-9])', 'gi'), '$1' + to) : (isMat ? fit : to + ' ' + fit); };
+    const drawEx = () => {
+      const to = inp.value.trim();
+      ex.textContent = !sample ? '' : 'Example: ' + label(sample) + '  →  ' + (to ? [sample.size, isMat ? to : '', newFit(sample.fit, to)].filter(Boolean).join(' ') : '…');
+      go.disabled = !to;
+    };
+    inp.addEventListener('input', drawEx);
+    go.addEventListener('click', async () => {
+      const to = inp.value.trim(); if (!to) return;
+      go.disabled = true;
+      try {
+        const j = await api('dupcat', { from: cat, to, photos: photos.checked });
+        shade.remove(); await load(); S.openCats.add(to); S.cat = 'All';
+        toast(j.added + ' products copied into ' + to + (j.skipped ? ' (' + j.skipped + ' were already there)' : '')); render();
+      } catch (e) { toast(e.message, null, true); go.disabled = false; }
+    });
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, 'Duplicate ' + cat),
+      h('p', { class: 'note' }, 'Every product in ' + cat + ' is copied with its size and sub-group. The name you type takes the place of "' + cat + '" in each product name. Copies are On, with van stock, storage, minimum and price empty. Products already in that category are not added twice.'),
+      inp, ex, h('label', { class: 'glab', style: 'display:flex;gap:8px;align-items:center' }, photos, 'Copy the photos too (untick when the colour is different)'),
+      go, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade); drawEx(); inp.focus();
+  }
+
   // ---------- Round 8: tap / double-tap names, rename in place, hold-and-drag ----------
   // one tap = open, two quick taps on the name = rename
   function tapOrRename(el, nameEl, single, dbl) {
@@ -592,7 +650,7 @@
         api('arrange', { ids: keys }).then(() => toast('Order saved')).catch(e => toast(e.message, null, true));
       } else {
         const keep = S.groups.filter(g => !keys.includes(g.key));
-        S.groups = keep.concat(keys.map(k => ({ key: k, dom: gdom(k) })));
+        S.groups = keep.concat(keys.map(k => S.groups.find(g => g.key === k) || { key: k, dom: gdom(k) }));
         api('groups', { groups: S.groups }).then(() => toast('Order saved')).catch(e => toast(e.message, null, true));
       }
       render();
@@ -1078,7 +1136,7 @@
       banner.innerHTML = '';
       if (!sl.length) banner.append(h('b', null, '✓ Ready to go'), h('div', null, 'Everything for this job is in the van.'));
       else banner.append(h('b', null, '✗ ' + sl.length + ' item' + (sl.length === 1 ? '' : 's') + ' short for this job'),
-        h('div', null, sl.slice(0, 6).map(l => label(byId(l.id)) + ' (need ' + l.qty + ' more)').join(', ') + (sl.length > 6 ? ' and ' + (sl.length - 6) + ' more' : '') + '. Short items are red below.'));
+        h('ol', { class: 'shortlist' }, sl.map(l => h('li', null, label(byId(l.id)) + ': need ' + l.qty + ' more'))));
       const notAdded = sl.filter(l => !inOrder(l.id));
       addAll.hidden = !notAdded.length;
       addAll.textContent = 'Add all short items to the order (' + notAdded.length + ')';
@@ -1087,7 +1145,7 @@
       const n = addToOrder(shortLines().filter(l => !inOrder(l.id)));
       toast(n + ' added to the order list'); render();
     });
-    if (entries.length) main.append(banner, summary, h('p', { class: 'note' }, 'Tap a name to change stock or need. Tap the red Order box to add it to the order list.'));
+    if (entries.length) main.append(banner, summary, h('p', { class: 'note' }, 'Tap a name to change stock or need, double-tap it to rename. Red Order box = add to the order list.'));
     const list = h('div', { class: 'slist' });
     for (const x of entries) list.append(setupRow(s, x, drawSummary));
     main.append(list, addAll);
@@ -1104,7 +1162,6 @@
     const ordBox = h('button', { class: 'nbox ord' }, ordLab, ordN);
     const nums = h('div', { class: 'nums' },
       h('div', { class: 'nbox' }, h('span', null, 'In stock'), haveN),
-      h('div', { class: 'nbox' }, h('span', null, 'Need'), needN),
       ordBox);
     const needSmall = h('div', { class: 'sub' });
     const row = h('div', { class: 'srow' });
@@ -1123,7 +1180,10 @@
       else { const short = Math.max(0, x.qty - stockOf(it)); if (!short) return; addToOrder([{ id: it.id, qty: short }]); toast('Added to the order list'); }
       draw();
     });
-    const nameBtn = h('button', { class: 'sname', onclick: () => { S.openEdit = S.openEdit === it.id ? null : it.id; editor.hidden = S.openEdit !== it.id; } }, label(it), h('span', { class: 'pen' }, ' ✎'));
+    const nameBtn = h('div', { class: 'sname', role: 'button' }, h('span', { class: 'pname' }, label(it)));
+    const nameEl = nameBtn.querySelector('.pname');
+    tapOrRename(nameBtn, nameEl, () => { S.openEdit = S.openEdit === it.id ? null : it.id; editor.hidden = S.openEdit !== it.id; },
+      () => inlineRename(nameEl, [{ v: it.size, ph: 'Size', small: true }, { v: it.fit, ph: 'Name' }], v => renameItem(it, v[0], v[1])));
     // Small edit box that opens right inside the row
     const stockIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
     const needIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: x.qty });

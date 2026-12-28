@@ -167,7 +167,7 @@ function van_mock_put(array $d): void { @mkdir(sys_get_temp_dir() . '/van-mock',
 /** Raw rows: [items, setups, setupItems] */
 function van_sheet_rows(): array {
   if (bk_mock()) { $d = van_mock_get(); return [$d['items'], $d['setups'], $d['setupItems'], $d['check'] ?? [], $d['groups'] ?? []]; }
-  $ranges = [van_q(VAN_TAB) . '!A2:Q', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B', van_q(VAN_GROUPS_TAB) . '!A2:B'];
+  $ranges = [van_q(VAN_TAB) . '!A2:Q', van_q(VAN_SETUPS_TAB) . '!A2:B', van_q(VAN_SETUP_ITEMS) . '!A2:C', van_q(VAN_CHECK_TAB) . '!A2:B', van_q(VAN_GROUPS_TAB) . '!A2:D'];
   $r = bk_api('GET', van_url('/values:batchGet') . '?' . implode('&', array_map(fn($x) => 'ranges=' . rawurlencode($x), $ranges))
     . '&valueRenderOption=UNFORMATTED_VALUE');
   $v = $r['valueRanges'] ?? [];
@@ -298,7 +298,9 @@ function van_load(): array {
   foreach ($groupRows as $r) {
     $k0 = trim((string) ($r[0] ?? '')); $k = van_norm($k0); if ($k !== $k0) $gFix = true;
     if ($k === '' || isset($gSeen[$k])) { if ($k !== '') $gFix = true; continue; }
-    $gSeen[$k] = true; $groups[] = ['key' => $k, 'dom' => trim((string) ($r[1] ?? ''))];
+    $gSeen[$k] = true;
+    $flag = fn($v) => $v === true || in_array(strtoupper(trim((string) $v)), ['TRUE', 'YES', '1', 'HIDDEN', 'MAT'], true);
+    $groups[] = ['key' => $k, 'dom' => trim((string) ($r[1] ?? '')), 'hidden' => $flag($r[2] ?? ''), 'mat' => $flag($r[3] ?? '')];
   }
   if ($gFix) { try { van_save_groups($groups); } catch (Throwable $e) { van_log('group quote fix failed: ' . $e->getMessage()); } }
   return ['items' => $items, 'setups' => array_values($setups), 'check' => $check, 'groups' => $groups];
@@ -797,11 +799,89 @@ function van_save_groups(array $groups): void {
     $k = mb_substr(trim(van_norm((string) ($g['key'] ?? ''))), 0, 90);
     $dom = in_array($g['dom'] ?? '', ['plumb', 'elec'], true) ? $g['dom'] : '';
     if ($k === '' || isset($seen[$k]) || preg_match('/^[=+\-@]/', $k)) continue;
-    $seen[$k] = true; $rows[] = [$k, $dom];
+    // C = hidden (eye button: category kept, shown at the bottom), D = material (its name shows in product names, like ABS)
+    $seen[$k] = true; $rows[] = [$k, $dom, !empty($g['hidden']) ? 'hidden' : '', !empty($g['mat']) ? 'mat' : ''];
   }
   if (bk_mock()) { $d = van_mock_get(); $d['groups'] = $rows; van_mock_put($d); return; }
-  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_GROUPS_TAB) . '!A2:B300']]);
-  if ($rows) van_write_ranges([['range' => van_q(VAN_GROUPS_TAB) . '!A2:B' . (count($rows) + 1), 'values' => $rows]]);
+  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_GROUPS_TAB) . '!A2:D300']]);
+  if ($rows) van_write_ranges([['range' => van_q(VAN_GROUPS_TAB) . '!A2:D' . (count($rows) + 1), 'values' => $rows]]);
+}
+
+const VAN_MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
+
+/** New product name in a copied category: the old category word is replaced by the new name (1-1/2" ABS 45° -> 1-1/2" System 15 45°). */
+function van_dup_fit(string $fit, string $from, string $to, bool $catShown): string {
+  $n = preg_replace('/(?<![A-Za-z0-9])' . preg_quote($from, '/') . '(?![A-Za-z0-9])/i', $to, $fit, -1, $c);
+  if ($c) return $n;
+  return $catShown ? $fit : trim($to . ' ' . $fit);   // name doesn't show the category: put the new name in front
+}
+
+/** Copies a whole category (every product with size, sub-group and order) under a new name. Products already there are not added twice.
+ *  Copies are On, with no van stock, storage, minimum, price or setups. Photos only when asked. */
+function van_dup_category(string $from, string $to, bool $photos): array {
+  $to = mb_substr(trim(preg_replace('/\s+/', ' ', van_norm($to))), 0, 40);
+  if ($to === '' || preg_match('/^[=+\-@]/', $to) || mb_strtolower($to) === mb_strtolower($from)) throw new RuntimeException('Type a new name');
+  $d = van_load();
+  $src = array_values(array_filter($d['items'], fn($it) => $it['cat'] === $from));
+  if (!$src) throw new RuntimeException('No products in ' . $from);
+  $gFrom = null; foreach ($d['groups'] as $g) if ($g['key'] === $from) $gFrom = $g;
+  $catShown = in_array($from, VAN_MATERIALS, true) || !empty($gFrom['mat']);
+  $have = [];
+  foreach ($d['items'] as $it) if ($it['cat'] === $to) $have[mb_strtolower($it['size'] . '|' . $it['fit'])] = true;
+  usort($src, fn($a, $b) => $a['row'] <=> $b['row']);
+  $new = []; $skipped = 0;
+  foreach ($src as $it) {
+    $fit = mb_substr(van_dup_fit($it['fit'], $from, $to, $catShown), 0, 80);
+    $k = mb_strtolower($it['size'] . '|' . $fit);
+    if (isset($have[$k])) { $skipped++; continue; }
+    $have[$k] = true;
+    $new[] = ['size' => $it['size'], 'fit' => $fit, 'sub' => van_dup_fit($it['sub'] ?? '', $from, $to, true), 'sort' => $it['sort'], 'oldFit' => $it['fit']];
+  }
+  if ($new) {
+    $rows = van_sheet_rows()[0];
+    $max = van_last_id(); $last = 1;
+    foreach ($rows as $i => $r) {
+      if (trim((string) ($r[VC_FIT] ?? '')) !== '' || trim((string) ($r[VC_CAT] ?? '')) !== '') $last = $i + 2;
+      if (preg_match('/^V(\d+)$/', (string) ($r[VC_ID] ?? ''), $m)) $max = max($max, (int) $m[1]);
+    }
+    $first = $last + 1; $af = []; $ln = []; $pq = [];
+    foreach ($new as $i => $n) {
+      $id = sprintf('V%03d', $max + 1 + $i);
+      $af[] = [$to, $n['size'], $n['fit'], 'Coming soon', '', ''];
+      $ln[] = [true, '', $id];
+      $pq[] = [$n['sub'], $n['sort'] === null ? '' : $n['sort']];
+    }
+    $end = $first + count($new) - 1;
+    if (bk_mock()) {
+      $md = van_mock_get();
+      foreach ($new as $i => $n) $md['items'][] = [$to, $n['size'], $n['fit'], 'Coming soon', '', '', '', '', '', '', '', true, '', $ln[$i][2], '', $pq[$i][0], $pq[$i][1]];
+      van_mock_put($md);
+    } else {
+      van_write_ranges([
+        ['range' => van_q(VAN_TAB) . "!A$first:F$end", 'values' => $af],
+        ['range' => van_q(VAN_TAB) . "!L$first:N$end", 'values' => $ln],
+        ['range' => van_q(VAN_TAB) . "!P$first:Q$end", 'values' => $pq],
+      ]);
+    }
+    van_set_last_id($max + count($new));
+    if ($photos && ($dir = van_photo_dir())) foreach ($new as $n) {
+      $old = van_photo_key($from, $n['oldFit']); $nk = van_photo_key($to, $n['fit']);
+      if (van_has_photo($old) && !van_has_photo($nk)) foreach (['t', 'f'] as $sx) foreach (['webp', 'jpg'] as $ext) if (is_readable("$dir/$old-$sx.$ext")) { @copy("$dir/$old-$sx.$ext", "$dir/$nk-$sx.$ext"); @chmod("$dir/$nk-$sx.$ext", 0600); }
+    }
+  }
+  // group order: the new category right after the old one, its sub-groups in the same order, same side
+  $groups = $d['groups']; $keys = array_column($groups, 'key');
+  if (!in_array($to, $keys, true)) {
+    $add = [['key' => $to, 'dom' => $gFrom['dom'] ?? '', 'hidden' => false, 'mat' => $catShown]];
+    foreach ($groups as $g) if (str_starts_with($g['key'], $from . '|')) {
+      $nk = $to . '|' . van_dup_fit(substr($g['key'], strlen($from) + 1), $from, $to, true);
+      if (!in_array($nk, $keys, true)) $add[] = ['key' => $nk, 'dom' => $g['dom'], 'hidden' => false, 'mat' => false];
+    }
+    $pos = array_search($from, $keys, true);
+    if ($pos === false) $groups = array_merge($groups, $add); else array_splice($groups, $pos + 1, 0, $add);
+    van_save_groups($groups);
+  }
+  return ['added' => count($new), 'skipped' => $skipped];
 }
 
 /** Order of products inside a group: the IDs in the order he set. */

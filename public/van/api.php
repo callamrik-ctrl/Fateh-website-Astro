@@ -58,6 +58,11 @@ try {
     van_log('setups saved');
     bk_json(['ok' => true]);
   }
+  if ($a === 'dupcat' && $post) {
+    $r = van_dup_category((string) ($in['from'] ?? ''), (string) ($in['to'] ?? ''), !empty($in['photos']));
+    van_log('dupcat ' . ($in['from'] ?? '') . ' -> ' . ($in['to'] ?? '') . ' added ' . $r['added']);
+    bk_json(['ok' => true] + $r);
+  }
   if ($a === 'groups' && $post) { van_save_groups((array) ($in['groups'] ?? [])); van_log('groups saved'); bk_json(['ok' => true]); }
   if ($a === 'arrange' && $post) { van_arrange(array_values(array_filter(array_map('strval', (array) ($in['ids'] ?? [])), fn($x) => preg_match('/^V\d+$/', $x)))); van_log('arrange'); bk_json(['ok' => true]); }
   if ($a === 'dup' && $post) {
