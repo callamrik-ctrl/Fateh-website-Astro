@@ -7,12 +7,13 @@
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_response_code(404); exit; }
 
 require_once dirname(__DIR__) . '/api/_booking.php';
+require_once __DIR__ . '/_keywords.php';
 
 const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES_PER_HOUR = 5, SE_MAX_FAILS = 5, SE_FAIL_WINDOW = 900, SE_FAILS_PER_DAY = 15;
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';
 const SE_SITEMAPS = ['/sitemap.xml', '/shop-sitemap.xml'];
 const SE_START_HOUR = 3, SE_MAIL_HOUR = 8;      // Mondays, Toronto time
-const SE_VERSION = 2;                          // raise it when the report holds something new: a fresh one is made at the next call
+const SE_VERSION = 4;                          // raise it when the report holds something new: a fresh one is made at the next call
 const SE_RUN = 20;                              // seconds one call works; the next call goes on from there
 const SE_KEYWORDS = ['plumber brampton', 'emergency plumber brampton', 'drain cleaning brampton', 'toilet repair brampton', 'water softener installation brampton',
                      'electrician brampton', 'plumber mississauga', 'electrician mississauga'];   // first list; he changes it on the page
@@ -223,7 +224,8 @@ function se_facts(string $url, array $r): array {
   $f['noindex'] = str_contains(strtolower($t('//meta[@name="robots"]/@content')) . $r['robots'], 'noindex');
   $f['canon'] = se_url($t('//link[@rel="canonical"]/@href'), $url);
   $f['noalt'] = $x->query('//img[not(@alt)]')->length;
-  $f['badld'] = 0; foreach ($x->query('//script[@type="application/ld+json"]') as $s) if (json_decode($s->nodeValue) === null) $f['badld']++;
+  $f['badld'] = 0; $f['key'] = '';
+  foreach ($x->query('//script[@type="application/ld+json"]') as $s) { $j = json_decode($s->nodeValue, true); if ($j === null) $f['badld']++; elseif (is_string($j['keywords'] ?? null)) $f['key'] = trim($j['keywords']); }
   $f['links'] = []; $base = se_url($t('//head/base/@href'), $url) ?: $url;
   foreach ($x->query('//a[@href]') as $a) if (($l = se_url($a->getAttribute('href'), $base)) !== '' && $l !== $url) $f['links'][$l] = 1;
   $f['links'] = array_keys($f['links']);
@@ -278,7 +280,7 @@ function se_step(array &$w): void {
         }
         $L = $w['last']; $P = ['w' => [-6, 0], 'pw' => [-13, -7], 'm' => [-27, 0], 'pm' => [-55, -28]]; $D = ['q' => ['query'], 'p' => ['page'], 'pq' => ['page', 'query']];
         foreach ($P as $p => [$a, $b]) foreach ($D as $d => $dims) {
-          if (isset($w['q']["$d-$p"]) || ($d === 'pq' && ($p === 'pw' || $p === 'pm'))) continue;
+          if (isset($w['q']["$d-$p"]) || ($d === 'pq' && $p === 'pw')) continue;
           $w['q']["$d-$p"] = se_query($w['google']['site'], $day($L, $a), $day($L, $b), $dims); return;
         }
         $w['google']['state'] = 'ok';
@@ -344,6 +346,22 @@ function se_name(array $f): string {
   $n = trim(preg_split('/\s+[|–—]\s+/u', $n)[0] ?? $n);
   return $n !== '' ? $n : (string) parse_url($f['u'], PHP_URL_PATH);
 }
+/** The search a page was made for: [keyword, 'ok' | 'none' (not made for a search) | 'unclear']. From the site's plan, else from what the page says itself. */
+function se_main(array $f): array {
+  $path = (string) parse_url($f['u'], PHP_URL_PATH); $t = trim(preg_split('/\s+\|\s+/u', (string) ($f['title'] ?? ''))[0] ?? '');
+  if (($f['key'] ?? '') !== '') return [mb_strtolower($f['key']), 'ok'];
+  if (isset(SE_PLAN[$path])) {
+    $k = SE_PLAN[$path]; if ($k === '') return ['', 'none'];
+    return [stripos($t, 'Brampton') !== false && !str_contains($k, 'brampton') ? "$k brampton" : $k, 'ok'];       // the title aims at Brampton, so the search does too
+  }
+  $shop = str_starts_with($path, '/shop/'); $product = str_contains($t, '(FPE');
+  $k = trim(preg_replace(['/\s*\(.*$/u', '/\s+[–—-]\s+.*$/u', '/\s+with Installation$/i', '/\s+Services?$/i', '/\s+(Canada|Ontario)$/i'], '', $t));
+  if ($k === '' || str_ends_with($k, '?') || str_word_count($k) > 9 || ($shop && !$product && (str_contains($k, '&') || in_array($k, ['Bathroom', 'Kitchen'], true)))) return ['', 'unclear'];
+  if ($shop) return [mb_strtolower($k), 'ok'];
+  // Title and main heading must speak of the same thing
+  $w = fn($x) => array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($x)), fn($y) => mb_strlen($y) > 3 && !in_array($y, ['brampton', 'services', 'installation'], true));
+  return array_intersect(array_map(fn($y) => rtrim($y, 's'), $w($k)), array_map(fn($y) => rtrim($y, 's'), $w((string) ($f['name'] ?? '')))) ? [mb_strtolower($k), 'ok'] : ['', 'unclear'];
+}
 function se_finish(array $w): void {
   $ok = $w['google']['state'] === 'ok'; $r = ['v' => SE_VERSION, 'made' => time(), 'at' => date('M j, Y, g:i A'), 'google' => $w['google']];
   // Totals and the weekly line come from the days
@@ -383,31 +401,52 @@ function se_finish(array $w): void {
       }
     }
     $ix = $w['index'][$u] ?? null; $v = fn($p) => $S[$p][$u] ?? null;
-    $r['pages'][] = ['u' => $u, 'n' => se_name($f), 'words' => $f['words'] ?? 0, 'shop' => $shop, 'extra' => !empty($f['extra']), 'on' => $ix[0] ?? null, 'why' => $ix[1] ?? '', 'seen' => $ix[2] ?? '', 'bad' => $bad,
+    $r['pages'][] = ['u' => $u, 'n' => se_name($f), 'words' => $f['words'] ?? 0, 'shop' => $shop, 'extra' => !empty($f['extra']), 'main' => empty($f['extra']) && $f['code'] === 200 ? se_main($f) : ['', 'none'], 'on' => $ix[0] ?? null, 'why' => $ix[1] ?? '', 'seen' => $ix[2] ?? '', 'bad' => $bad,
       'w' => $v('w'), 'pw' => $v('pw'), 'm' => $v('m'), 'pm' => $v('pm')];
   }
   // Broken links: which page holds them
   $r['broken'] = [];
   foreach ($w['links'] as $l => $code) if ($code === 0 || $code >= 400) if ($code !== 401 && $code !== 403) $r['broken'][] = ['to' => $l, 'on' => array_slice($in[$l] ?? [], 0, 50)];
   // Keywords: [keyword, now [clicks, seen, place], before [..], best page]
-  $r['kw'] = ['w' => [], 'm' => []]; $r['on'] = [];
+  $r['kw'] = ['w' => [], 'm' => []]; $r['on'] = []; $old = [];
+  foreach ($w['q']['pq-pm'] ?? [] as [$u, $q, $c, $i, $pos]) if (($n = $no[se_url($u) ?: $u] ?? -1) >= 0) $old["$n $q"] = [$c, $i, round($pos, 1)];
   foreach (['w' => 'pw', 'm' => 'pm'] as $p => $before) {
-    $a = se_sum($w['q']["q-$p"] ?? []); $b = se_sum($w['q']["q-$before"] ?? []); $best = [];
-    foreach ($w['q']["pq-$p"] ?? [] as [$u, $q, $c, $i, $pos]) { $n = $no[se_url($u) ?: $u] ?? -1; if (!isset($best[$q]) || $i > $best[$q][1]) $best[$q] = [$n, $i]; if ($p === 'm') $r['on'][] = [$n, $q, $c, $i, round($pos, 1)]; }
+    $a = se_sum($w['q']["q-$p"] ?? []); $b = se_sum($w['q']["q-$before"] ?? []); $best = $many = [];
+    foreach ($w['q']["pq-$p"] ?? [] as [$u, $q, $c, $i, $pos]) { $n = $no[se_url($u) ?: $u] ?? -1; if ($n >= 0) $many[$q][$n] = 1; if (!isset($best[$q]) || $i > $best[$q][1]) $best[$q] = [$n, $i]; if ($p === 'm') $r['on'][] = [$n, $q, $c, $i, round($pos, 1), $old["$n $q"] ?? null]; }
     uasort($a, fn($x, $y) => $y[1] <=> $x[1]); $a = array_slice($a, 0, 2000, true);
-    foreach ($a as $q => $v) $r['kw'][$p][] = [(string) $q, $v, $b[$q] ?? null, $best[$q][0] ?? -1];
+    foreach ($a as $q => $v) $r['kw'][$p][] = [(string) $q, $v, $b[$q] ?? null, $best[$q][0] ?? -1, count($many[$q] ?? [])];
     $r['gone'][$p] = count(array_diff_key($b, se_sum($w['q']["q-$p"] ?? [])));
   }
-  usort($r['on'], fn($x, $y) => $y[3] <=> $x[3]); $r['on'] = array_slice($r['on'], 0, 5000);
+  usort($r['on'], fn($x, $y) => $y[3] <=> $x[3]); $r['pairs'] = count($r['on']); $r['on'] = array_slice($r['on'], 0, 12000);
   try { $r['reviews'] = se_reviews(); } catch (Throwable $e) { $r['reviews'] = null; se_log('ERROR reviews: ' . $e->getMessage()); }
   $map = array_filter($r['pages'], fn($p) => !$p['extra']); $known = array_filter($map, fn($p) => $p['on'] !== null);
   $r['site'] = ['pages' => count($map), 'on' => $known ? count(array_filter($known, fn($p) => $p['on'])) : null, 'asked' => count($known), 'open' => count(array_filter($map, fn($p) => !in_array('dead', $p['bad'], true))), 'links' => count($r['broken'])];
   $r['todo'] = se_todo($r);
-  $h = se_read('seo-history.json'); $r['before'] = null;
-  foreach ($h as $x) if (($x['week'] ?? '') < se_monday()->format('Y-m-d')) $r['before'] = $x;
-  $h = array_values(array_filter($h, fn($x) => ($x['week'] ?? '') !== se_monday()->format('Y-m-d')));
-  $h[] = ['week' => se_monday()->format('Y-m-d'), 'pages' => $r['site']['pages'], 'on' => $r['site']['on']]; se_write('seo-history.json', array_slice($h, -110));
+  // The record: one line a week of what is on Google and which problems are open
+  $mon = se_monday()->format('Y-m-d'); $h = array_values(array_filter(se_read('seo-history.json'), fn($x) => ($x['week'] ?? '') < $mon)); $prev = $h ? end($h) : null; $r['before'] = $prev;
+  $path = fn($p) => (string) parse_url($p['u'], PHP_URL_PATH); $off = array_values(array_map($path, array_filter($map, fn($p) => $p['on'] === 0))); $why = $bad = [];
+  foreach ($map as $p) { if ($p['on'] === 0) $why[$p['why']] = ($why[$p['why']] ?? 0) + 1; foreach ($p['bad'] as $b) $bad[$b] = ($bad[$b] ?? 0) + 1; }
+  if ($r['broken']) $bad['broken'] = count($r['broken']);
+  $x = ['week' => $mon, 'day' => date('Y-m-d'), 'pages' => $r['site']['pages'], 'on' => $r['site']['on'], 'why' => $why, 'bad' => $bad, 'off' => $off, 'in' => [], 'out' => []];
+  if (isset($prev['off']) && $r['site']['on'] !== null) { $now = array_map($path, array_filter($map, fn($p) => $p['on'] === 1)); $x['in'] = array_values(array_intersect($prev['off'], $now)); $x['out'] = array_values(array_diff($off, $prev['off'])); }
+  $h[] = $x; foreach ($h as $i => &$y) if ($i < count($h) - 3) unset($y['off']); unset($y);   // the full list of missing pages is only needed for the last weeks
+  se_write('seo-history.json', array_slice($h, -156));
   se_write('seo-report.json', $r); se_log('report made, Search Console: ' . $r['google']['state']);
+}
+/** Where the clicks of one week came from: asked from Google when a week is opened, then kept. */
+function se_week(string $from): array {
+  $r = se_read('seo-report.json'); $t = null; foreach ($r['trend'] ?? [] as $x) if ($x['from'] === $from) $t = $x;
+  if (!$t || ($r['google']['state'] ?? '') !== 'ok') throw new RuntimeException('This week is not in the report.');
+  $f = "seo-week-$from.json"; if ($c = se_read($f)) return $c;
+  $b = [date('Y-m-d', strtotime("$from -7 days")), date('Y-m-d', strtotime("$from -1 day"))]; $site = $r['google']['site']; $no = [];
+  foreach ($r['pages'] as $n => $p) $no[$p['u']] = $n;
+  $o = []; $q = se_sum(se_query($site, $t['from'], $t['to'], ['query'])); $q0 = se_sum(se_query($site, $b[0], $b[1], ['query'])); $p = se_sum(se_query($site, $t['from'], $t['to'], ['page']), true); $p0 = se_sum(se_query($site, $b[0], $b[1], ['page']), true);
+  uasort($q, fn($x, $y) => $y[1] <=> $x[1]); $o = ['total' => $t, 'kw' => [], 'pages' => []];
+  $best = $many = []; foreach (se_query($site, $t['from'], $t['to'], ['page', 'query']) as [$u, $k, $c, $i]) if (($n = $no[se_url($u) ?: $u] ?? -1) >= 0) { $many[$k][$n] = 1; if (!isset($best[$k]) || $i > $best[$k][1]) $best[$k] = [$n, $i]; }
+  foreach (array_slice($q, 0, 2000, true) as $k => $v) $o['kw'][] = [(string) $k, $v, $q0[$k] ?? null, $best[$k][0] ?? -1, count($many[$k] ?? [])];
+  foreach ($p as $k => $v) $o['pages'][] = [$k, $v, $p0[$k] ?? null];
+  foreach (glob(se_dir() . '/seo-week-*.json') ?: [] as $old) if (filemtime($old) < time() - 8 * 86400) @unlink($old);
+  se_write($f, $o); return $o;
 }
 /** Stars and number of Google reviews, from the owner's own daily tracker. */
 function se_reviews(): ?array {
@@ -533,16 +572,25 @@ function se_mail_due(): string {
   });
 }
 
-/** One look at the real email, sent once to the owner's own address, with the report's figures as a file. Goes out again only when SE_TEST changes. */
-const SE_TEST = '2026-12-28';
+/** One look at the real email, sent once to the owner's own address, with a few figures to check under it. Goes out again only when SE_TEST changes. */
+const SE_TEST = '2026-12-28b';
 function se_test(): string {
   $r = se_read('seo-report.json'); if (SE_TEST === '' || ($r['google']['state'] ?? '') !== 'ok' || ($r['v'] ?? 1) < SE_VERSION) return '';
   return se_locked('settings', function () use ($r) {
     $s = se_settings(); if (($s['test'] ?? '') === SE_TEST) return '';
-    $s['test'] = SE_TEST; se_write('seo-settings.json', $s); $m = se_mail($r); $x = ['report' => $r]; $site = $r['google']['site'];
-    foreach ([['date', 'page'], ['date', 'query'], ['date', 'device']] as $dims) $x['burst ' . $dims[1]] = se_query($site, '2026-10-30', '2026-11-08', $dims);
-    $x['countries'] = se_google('POST', '/sites/' . rawurlencode($site) . '/searchAnalytics/query', ['startDate' => '2026-10-30', 'endDate' => '2026-11-08', 'dimensions' => ['date', 'country'], 'rowLimit' => 500, 'dataState' => 'final'])['rows'] ?? [];
-    $x['log'] = array_slice(file(se_dir() . '/seo-log.txt') ?: [], -30); foreach ($x['log'] as &$l) $l = preg_replace('/\d+\.\d+\.\d+\.\d+|[0-9a-f:]{12,}/i', '', $l);
-    return bk_mail(BK_NOTIFY_TO, 'TEST. ' . $m['subject'], $m['text'], [['seo-figures.txt', 'text/plain', json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]], null, $m['html']) ? 'test mailed' : 'test not taken';
+    $s['test'] = SE_TEST; se_write('seo-settings.json', $s); $m = se_mail($r); $o = []; $n = fn($i) => $i >= 0 ? (string) parse_url($r['pages'][$i]['u'], PHP_URL_PATH) : '-';
+    foreach (['w', 'm'] as $p) $o[] = "$p: " . implode(' / ', array_slice(se_verdict($r, $p), 1)) . ' ' . json_encode([$r['total'][$p], $r['total']["p$p"]]);
+    $o[] = 'days ' . implode(' ', array_map(fn($d) => substr($d[0], 5) . '=' . $d[1], $r['days']));
+    $o[] = 'asked ' . $r['site']['asked'] . ' on ' . $r['site']['on'] . ' of ' . $r['site']['pages'];
+    $w = []; foreach ($r['pages'] as $p) if (!$p['extra']) { $k = ($p['shop'] ? 'shop' : 'main') . ' ' . ($p['on'] === null ? 'no answer' : $p['why']); $w[$k][] = $p; }
+    foreach ($w as $k => $l) $o[] = count($l) . " $k" . (str_starts_with($k, 'main') && !$l[0]['on'] ? ': ' . implode(' ', array_map(fn($p) => parse_url($p['u'], PHP_URL_PATH) . '(' . $p['seen'] . ',' . ($p['m'][1] ?? 0) . ')', $l)) : '');
+    $sum = array_fill_keys(array_keys($r['pages']), 0); foreach ($r['on'] as $x) if ($x[0] >= 0) $sum[$x[0]] += $x[2];
+    $o[] = 'pairs ' . $r['pairs'] . ' kept ' . count($r['on']) . ', page clicks (known by keyword): '; foreach ($r['pages'] as $i => $p) if (($p['m'][0] ?? 0) > 0) $o[] = '  ' . $n($i) . ' ' . $p['m'][0] . " ({$sum[$i]})";
+    $o[] = 'todo: ' . implode(' | ', array_column($r['todo'], 'title')); $c = []; foreach ($r['pages'] as $p) $c[$p['main'][1]] = ($c[$p['main'][1]] ?? 0) + 1; $o[] = 'main ' . json_encode($c);
+    foreach ($r['trend'] as $t) if ($t['from'] <= '2026-11-03' && $t['to'] >= '2026-11-03') { $k = se_week($t['from']); usort($k['pages'], fn($a, $b) => $b[1][0] <=> $a[1][0]); usort($k['kw'], fn($a, $b) => $b[1][0] <=> $a[1][0]);
+      $o[] = $t['from'] . ' pages ' . implode(' ', array_map(fn($x) => parse_url($x[0], PHP_URL_PATH) . '=' . $x[1][0], array_slice($k['pages'], 0, 12))) . ' keywords ' . implode(', ', array_map(fn($x) => $x[0] . '=' . $x[1][0], array_slice($k['kw'], 0, 8))); }
+    foreach (['device', 'query'] as $q) { $v = se_query($r['google']['site'], '2026-11-02', '2026-11-05', [$q]); usort($v, fn($a, $b) => $b[1] <=> $a[1]); $o[] = "Nov 2-5 $q " . implode(', ', array_map(fn($x) => "$x[0]=$x[1]", array_slice($v, 0, 8))); }
+    $t = implode("\n", $o);
+    return bk_mail(BK_NOTIFY_TO, 'TEST 2: ' . $m['subject'], $m['text'] . "\n\nFigures for checking:\n$t", [], null, $m['html'] . '<hr><p style="font:13px Arial;color:#666;">Figures for checking (only in this test):</p><pre style="font-size:11px;color:#666;white-space:pre-wrap;">' . htmlspecialchars($t) . '</pre>') ? 'test mailed' : 'test not taken';
   }) ?? '';
 }

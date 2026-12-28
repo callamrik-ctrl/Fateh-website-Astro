@@ -83,3 +83,29 @@ ol.steps { margin: 12px 0 18px; padding-left: 24px; } ol.steps li { margin: 12px
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 ol.steps a { color: var(--blue); font-weight: 600; }
+
+/* The list used everywhere: headings to sort by */
+.heads, .cells { display: grid; grid-template-columns: minmax(0, 1fr) 76px 84px 76px 92px; align-items: center; }
+.heads { background: #f3f7fd; border-bottom: 1px solid var(--line); } .heads.hasx { padding-right: 48px; }
+.heads button { background: none; border: 0; color: var(--mut); font-size: 14.5px; font-weight: 600; min-height: 46px; padding: 6px 4px; text-align: center; white-space: nowrap; } .heads button:first-child { text-align: left; padding-left: 16px; } .heads button:hover { color: var(--blue); } .heads button.on { color: var(--blue); }
+.heads i { font-style: normal; margin-left: 3px; opacity: .45; } .heads .on i { opacity: 1; }
+.line { display: flex; align-items: stretch; border-top: 1px solid var(--line); } .heads + .line { border-top: 0; } .cells { flex: 1; min-width: 0; width: 100%; text-align: left; background: none; border: 0; padding: 12px 0; min-height: 62px; } button.cells:hover { background: #f7faff; }
+.cells .t { padding: 0 8px 0 16px; min-width: 0; } .cells .t b { display: block; font-weight: 600; line-height: 1.3; } .cells .t > span:not(.tag) { display: block; color: var(--mut); font-size: 15px; } .cells .t .sub { display: none !important; } .cells .c { text-align: center; } .cells .big { font-size: 22px; font-weight: 700; } .cells .ch { font-size: 15px; } .line .del { width: 48px; height: auto; }
+.chip.up:not(.on) { color: var(--green); } .chip.down:not(.on) { color: var(--red); }
+.facts button { text-align: left; border: 1px solid transparent; background: var(--bg); border-radius: 12px; padding: 10px; font-size: 14.5px; color: var(--mut); } .facts button:hover { border-color: #b9cbe8; }
+.made { background: var(--bluel); border-radius: 12px; padding: 12px 14px; margin-top: 12px; } .made span { display: block; font-size: 15px; color: var(--mut); } .made b { display: block; font-size: 19px; line-height: 1.3; } .made .ok { color: var(--green); font-weight: 600; }
+.note { background: #f3f5f9; color: #44506a; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 15px; }
+.in .chips { margin-bottom: 10px; } .in h3 { scroll-margin-top: 8px; }
+@media (max-width: 640px) {
+  .heads { display: flex; justify-content: space-between; padding: 0 6px; } .heads.hasx { padding-right: 6px; } .heads button, .heads button:first-child { padding: 6px 5px; font-size: 14px; }
+  .cells { grid-template-columns: minmax(0, 1fr) 84px; padding: 11px 0; } .cells .c { display: none; } .cells .big, .cells .chg { display: block; grid-column: 2; } .cells .t { grid-row: 1 / span 2; } .cells .big { font-size: 24px; line-height: 1.1; align-self: end; } .cells .chg { align-self: start; } .cells .big:empty { display: none; } .cells .t .sub { display: block !important; }
+}
+@media (min-width: 720px) { .in { max-width: 720px; } }
+
+button.tile { text-align: left; position: relative; } button.tile:hover { border-color: #b9cbe8; } button.tile::after { content: ""; position: absolute; right: 16px; top: 22px; width: 8px; height: 8px; border: solid #9aa7bb; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.big1 { align-items: center; margin: 2px 0 14px; } .big1 > span > b { font-size: 34px; line-height: 1.1; }
+.sec { margin: 24px 0 10px; } .sec h2 { font-size: 20px; line-height: 1.25; } .pick .link { padding: 4px 6px; }
+.cells em { font-style: normal; display: flex; gap: 5px; align-items: flex-start; font-size: 14px; color: #44506a; margin-top: 2px; } .cells em svg { width: 15px; height: 15px; margin-top: 2px; opacity: .6; }
+.heads s { text-decoration: none; } .tile .l { padding-right: 14px; }
+@media (max-width: 640px) { .heads s { display: none; } .heads button { text-decoration: underline; text-decoration-color: #c3cfe2; text-underline-offset: 4px; } .heads button.on { text-decoration-color: var(--blue); } .tile { padding: 14px; } .tile .l { font-size: 15px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; } .chip { flex: none; padding: 8px 12px; } .in .chips { margin: 0 -18px 10px; padding: 0 18px; } }
