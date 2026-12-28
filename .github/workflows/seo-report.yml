@@ -34,6 +34,7 @@ jobs:
           done
           case "$out" in *'too early'*) ;; *) exit 0;; esac
           wait=$(( $(TZ=America/Toronto date -d 'today 08:00:20' +%s) - $(date +%s) ))
+          if [ "$wait" -gt 16000 ]; then echo "Too long until 8 AM, a later run sends the email"; exit 0; fi
           if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
           for i in 1 2 3; do
             out=$(ask); echo "$out"
