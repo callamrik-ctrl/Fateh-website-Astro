@@ -235,17 +235,17 @@ const faqSchema = {
       </div>
       <div class="offers-window">
         <div class="offers-track">
-          <a class="offer-card" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system" width="720" height="1279" loading="lazy" decoding="async"></a>
+          <a class="offer-card" data-ends="2027-01-01T00:00:00-05:00" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system. Ends December 31, 2026" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/shower-panel-installation-offer.webp" alt="Limited-time offer: shower panel plus installation for $895" width="720" height="1279" loading="lazy" decoding="async"></a>
-          <a class="offer-card" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system" width="720" height="1279" loading="lazy" decoding="async"></a>
+          <a class="offer-card" data-ends="2027-01-01T00:00:00-05:00" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system. Ends December 31, 2026" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" href="contact.html"><img src="assets/promos/shower-panel-installation-offer.webp" alt="Limited-time offer: shower panel plus installation for $895" width="720" height="1279" loading="lazy" decoding="async"></a>
-          <a class="offer-card" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system" width="720" height="1279" loading="lazy" decoding="async"></a>
+          <a class="offer-card" data-ends="2027-01-01T00:00:00-05:00" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system. Ends December 31, 2026" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax" width="720" height="1279" loading="lazy" decoding="async"></a>
           <a class="offer-card" aria-hidden="true" tabindex="-1" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
@@ -279,17 +279,27 @@ const faqSchema = {
     @media (min-width: 1025px) and (max-width: 1279px) { .offers-panel { --per: 2; } }
   </style>
   <script is:inline>
+    // An offer with an end date has data-ends on its cards: the first moment it is over, Toronto time. From then on it is taken out here.
+    // Works on the visitor's clock, so an old copy of the page is right too.
+    const offerOver = (a) => Date.now() >= Date.parse(a.dataset.ends);
+    const dropEndedOffers = (track) => track.querySelectorAll("[data-ends]").forEach((a) => { if (offerOver(a)) a.remove(); });
+    // A page left open over the end: load it again when the visitor comes back to it.
+    const offersOnReturn = () => { if (!document.hidden && [...document.querySelectorAll("[data-ends]")].some(offerOver)) location.reload(); };
+    document.addEventListener("visibilitychange", offersOnReturn); window.addEventListener("pageshow", offersOnReturn);
     (() => {
       const panel = document.querySelector(".offers-panel");
-      if (!panel || !matchMedia("(min-width: 1025px)").matches) return;
+      if (!panel) return;
       const track = panel.querySelector(".offers-track");
+      dropEndedOffers(track);
+      if (!matchMedia("(min-width: 1025px)").matches) return;
       const n = track.querySelectorAll(".offer-card:not([aria-hidden])").length;
       let pos = n, timer = null;
       const step = () => { const c = track.children[0]; return c.getBoundingClientRect().width + parseFloat(getComputedStyle(track).gap || 0); };
       const place = (animate) => { track.style.transition = animate ? "" : "none"; track.style.transform = `translateX(${-pos * step()}px)`; if (!animate) track.offsetHeight; };
-      const go = (d) => { pos += d; place(true); };
-      track.addEventListener("transitionend", () => { if (pos >= 2 * n) { pos -= n; place(false); } else if (pos < n) { pos += n; place(false); } });
-      const start = () => { stop(); timer = setInterval(() => go(1), 5000); };
+      const wrap = () => { if (pos >= 2 * n) { pos -= n; place(false); } else if (pos < n) { pos += n; place(false); } };
+      const go = (d) => { wrap(); pos += d; place(true); }; // wrap first: fast clicks must not run past the copies
+      track.addEventListener("transitionend", wrap);
+      const start = () => { stop(); timer = setInterval(() => { if (!document.hidden) go(1); }, 5000); };
       const stop = () => { if (timer) clearInterval(timer); timer = null; };
       panel.querySelector(".offers-prev").addEventListener("click", () => { go(-1); start(); });
       panel.querySelector(".offers-next").addEventListener("click", () => { go(1); start(); });
@@ -304,17 +314,17 @@ const faqSchema = {
   <section class="promo-slider" aria-label="Current offers" aria-roledescription="carousel">
     <div class="promo-heading"><h2>Featured Services &amp; Offers</h2></div>
     <div class="promo-track" tabindex="0">
-      <a class="promo-slide" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included" width="720" height="1279" loading="lazy" decoding="async"></a>
+      <a class="promo-slide" data-ends="2027-01-01T00:00:00-05:00" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included. Ends December 31, 2026" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax, save $200, no expiry" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/shower-panel-installation-offer.webp" alt="Limited-time offer: shower panel plus installation for $895" width="720" height="1279" loading="lazy" decoding="async"></a>
-      <a class="promo-slide" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included" width="720" height="1279" fetchpriority="high" decoding="async"></a>
+      <a class="promo-slide" data-ends="2027-01-01T00:00:00-05:00" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included. Ends December 31, 2026" width="720" height="1279" fetchpriority="high" decoding="async"></a>
       <a class="promo-slide" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax, save $200, no expiry" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" href="contact.html"><img src="assets/promos/shower-panel-installation-offer.webp" alt="Limited-time offer: shower panel plus installation for $895" width="720" height="1279" loading="lazy" decoding="async"></a>
-      <a class="promo-slide" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/black-friday-water-softener-ro-package.webp" alt="Black Friday deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included" width="720" height="1279" loading="lazy" decoding="async"></a>
+      <a class="promo-slide" data-ends="2027-01-01T00:00:00-05:00" aria-hidden="true" tabindex="-1" href="water-softener.html"><img src="assets/promos/year-end-water-softener-ro-package.webp" alt="Year End Deal: $500 off a whole house water package with a water softener and kitchen RO system, equipment and installation included. Ends December 31, 2026" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="faucet-repair.html"><img src="assets/promos/kitchen-faucet-installation-offer.webp" alt="Kitchen faucets starting from $89 plus labour" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="contact.html"><img src="assets/promos/5-visit-plumbing-electrical-service-package.webp" alt="5-visit service package for minor plumbing and electrical repairs, $399.50 plus tax, save $200, no expiry" width="720" height="1279" loading="lazy" decoding="async"></a>
       <a class="promo-slide" aria-hidden="true" tabindex="-1" href="ev-charger-installation.html"><img src="assets/promos/ev-charger-installation-offer.webp" alt="EV charger installation starting from $1,199" width="720" height="1279" loading="lazy" decoding="async"></a>
@@ -360,21 +370,23 @@ const faqSchema = {
       const root = document.querySelector(".promo-slider");
       if (!root) return;
       const track = root.querySelector(".promo-track");
+      dropEndedOffers(track);
       const n = track.querySelectorAll(".promo-slide:not([aria-hidden])").length;
       const dots = [...root.querySelectorAll(".promo-dots button")];
+      dots.splice(n).forEach((d) => d.remove());
       // Endless loop: the page has a copy of all slides before and after the real ones.
       const all = [...track.querySelectorAll(".promo-slide")]; // [copy | real | copy]
       let pos = n, timer = null, settle = null;
       const leftOf = (i) => all[i].offsetLeft - (track.clientWidth - all[i].clientWidth) / 2;
       const jump = (i) => { track.style.scrollBehavior = "auto"; track.scrollLeft = leftOf(i); track.style.scrollBehavior = ""; };
-      const go = (i) => { pos = i; track.scrollTo({ left: leftOf(i), behavior: "smooth" }); };
+      const go = (i) => { if (!all[i]) i = n; pos = i; track.scrollTo({ left: leftOf(i), behavior: "smooth" }); };
       const nearest = () => { const mid = track.scrollLeft + track.clientWidth / 2; let best = 0, dist = Infinity;
         all.forEach((s, i) => { const d = Math.abs(s.offsetLeft + s.clientWidth / 2 - mid); if (d < dist) { dist = d; best = i; } }); return best; };
       const mark = () => { const i = nearest(); pos = i; const r = i % n;
         all.forEach((s, k) => s.classList.toggle("is-active", k === i)); dots.forEach((d, k) => d.classList.toggle("is-active", k === r)); };
       // After scrolling stops on a copy, slip back to the same real slide without animation.
       const recentre = () => { const i = nearest(); if (i < n || i >= 2 * n) { jump(n + (i % n)); } mark(); };
-      const start = () => { stop(); timer = setInterval(() => go(pos + 1), 5000); };
+      const start = () => { stop(); timer = setInterval(() => { if (!document.hidden) go(pos + 1); }, 5000); };
       const stop = () => { if (timer) clearInterval(timer); timer = null; };
       track.addEventListener("scroll", () => { requestAnimationFrame(mark); clearTimeout(settle); settle = setTimeout(recentre, 160); }, { passive: true });
       root.querySelector(".promo-prev").addEventListener("click", () => { go(pos - 1); start(); });
