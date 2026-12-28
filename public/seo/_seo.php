@@ -13,7 +13,7 @@ const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';
 const SE_SITEMAPS = ['/sitemap.xml', '/shop-sitemap.xml'];
 const SE_START_HOUR = 3, SE_MAIL_HOUR = 8;      // Mondays, Toronto time
-const SE_VERSION = 4;                          // raise it when the report holds something new: a fresh one is made at the next call
+const SE_VERSION = 5;                          // raise it when the report holds something new: a fresh one is made at the next call
 const SE_RUN = 20;                              // seconds one call works; the next call goes on from there
 const SE_KEYWORDS = ['plumber brampton', 'emergency plumber brampton', 'drain cleaning brampton', 'toilet repair brampton', 'water softener installation brampton',
                      'electrician brampton', 'plumber mississauga', 'electrician mississauga'];   // first list; he changes it on the page
@@ -280,7 +280,7 @@ function se_step(array &$w): void {
         }
         $L = $w['last']; $P = ['w' => [-6, 0], 'pw' => [-13, -7], 'm' => [-27, 0], 'pm' => [-55, -28]]; $D = ['q' => ['query'], 'p' => ['page'], 'pq' => ['page', 'query']];
         foreach ($P as $p => [$a, $b]) foreach ($D as $d => $dims) {
-          if (isset($w['q']["$d-$p"]) || ($d === 'pq' && $p === 'pw')) continue;
+          if (isset($w['q']["$d-$p"])) continue;
           $w['q']["$d-$p"] = se_query($w['google']['site'], $day($L, $a), $day($L, $b), $dims); return;
         }
         $w['google']['state'] = 'ok';
@@ -339,6 +339,28 @@ function se_sum(array $rows, bool $url = false): array {
     $o[$k][0] += $c; $o[$k][1] += $i; $o[$k][2] += $p * $i;
   }
   foreach ($o as &$v) $v[2] = $v[1] ? round($v[2] / $v[1], 1) : 0;
+  return $o;
+}
+/** The page that stands best for each keyword: [keyword => [page number, place, how many pages show]]. A page seen only once or twice,
+    or in less than a tenth of the searches, does not count as the best one. */
+function se_best(array $pairs, array $no): array {
+  $by = []; foreach ($pairs as [$u, $q, $c, $i, $p]) if (($n = $no[se_url($u) ?: $u] ?? -1) >= 0) { $x = $by[$q][$n] ?? [0, 0.0]; $by[$q][$n] = [$x[0] + $i, $x[1] + $p * $i]; }
+  $o = [];
+  foreach ($by as $q => $l) {
+    $all = array_sum(array_column($l, 0)); $ok = array_filter($l, fn($x) => $x[0] >= max(3, 0.1 * $all)); if (!$ok) { arsort($l); $ok = array_slice($l, 0, 1, true); }
+    uasort($ok, fn($a, $b) => $a[1] / $a[0] <=> $b[1] / $b[0]); $n = array_key_first($ok); $o[$q] = [$n, round($ok[$n][1] / $ok[$n][0], 1), count($l)];
+  }
+  return $o;
+}
+/** Rows of [keyword, now [clicks, seen, place], before [..], his best page, how many pages show, Google's average of all his pages].
+    The place of a keyword is everywhere the place of his best page for exactly these words. */
+function se_kw(array $now, array $was, array $pairs, array $pairs0, array $no): array {
+  $a = se_sum($now); $b = se_sum($was); $x = se_best($pairs, $no); $y = se_best($pairs0, $no); $o = [];
+  uasort($a, fn($p, $q) => $q[1] <=> $p[1]);
+  foreach (array_slice($a, 0, 2000, true) as $q => $v) {
+    $avg = $v[2]; $z = $b[$q] ?? null; if (isset($x[$q])) $v[2] = $x[$q][1]; if ($z && isset($y[$q])) $z[2] = $y[$q][1];
+    $o[] = [(string) $q, $v, $z, $x[$q][0] ?? -1, $x[$q][2] ?? 0, $avg];
+  }
   return $o;
 }
 function se_name(array $f): string {
@@ -410,13 +432,8 @@ function se_finish(array $w): void {
   // Keywords: [keyword, now [clicks, seen, place], before [..], best page]
   $r['kw'] = ['w' => [], 'm' => []]; $r['on'] = []; $old = [];
   foreach ($w['q']['pq-pm'] ?? [] as [$u, $q, $c, $i, $pos]) if (($n = $no[se_url($u) ?: $u] ?? -1) >= 0) $old["$n $q"] = [$c, $i, round($pos, 1)];
-  foreach (['w' => 'pw', 'm' => 'pm'] as $p => $before) {
-    $a = se_sum($w['q']["q-$p"] ?? []); $b = se_sum($w['q']["q-$before"] ?? []); $best = $many = [];
-    foreach ($w['q']["pq-$p"] ?? [] as [$u, $q, $c, $i, $pos]) { $n = $no[se_url($u) ?: $u] ?? -1; if ($n >= 0) $many[$q][$n] = 1; if (!isset($best[$q]) || $i > $best[$q][1]) $best[$q] = [$n, $i]; if ($p === 'm') $r['on'][] = [$n, $q, $c, $i, round($pos, 1), $old["$n $q"] ?? null]; }
-    uasort($a, fn($x, $y) => $y[1] <=> $x[1]); $a = array_slice($a, 0, 2000, true);
-    foreach ($a as $q => $v) $r['kw'][$p][] = [(string) $q, $v, $b[$q] ?? null, $best[$q][0] ?? -1, count($many[$q] ?? [])];
-    $r['gone'][$p] = count(array_diff_key($b, se_sum($w['q']["q-$p"] ?? [])));
-  }
+  foreach (['w' => 'pw', 'm' => 'pm'] as $p => $before) $r['kw'][$p] = se_kw($w['q']["q-$p"] ?? [], $w['q']["q-$before"] ?? [], $w['q']["pq-$p"] ?? [], $w['q']["pq-$before"] ?? [], $no);
+  foreach ($w['q']['pq-m'] ?? [] as [$u, $q, $c, $i, $pos]) { $n = $no[se_url($u) ?: $u] ?? -1; $r['on'][] = [$n, $q, $c, $i, round($pos, 1), $old["$n $q"] ?? null]; }
   usort($r['on'], fn($x, $y) => $y[3] <=> $x[3]); $r['pairs'] = count($r['on']); $r['on'] = array_slice($r['on'], 0, 12000);
   try { $r['reviews'] = se_reviews(); } catch (Throwable $e) { $r['reviews'] = null; se_log('ERROR reviews: ' . $e->getMessage()); }
   $map = array_filter($r['pages'], fn($p) => !$p['extra']); $known = array_filter($map, fn($p) => $p['on'] !== null);
@@ -440,10 +457,9 @@ function se_week(string $from): array {
   $f = "seo-week-$from.json"; if ($c = se_read($f)) return $c;
   $b = [date('Y-m-d', strtotime("$from -7 days")), date('Y-m-d', strtotime("$from -1 day"))]; $site = $r['google']['site']; $no = [];
   foreach ($r['pages'] as $n => $p) $no[$p['u']] = $n;
-  $o = []; $q = se_sum(se_query($site, $t['from'], $t['to'], ['query'])); $q0 = se_sum(se_query($site, $b[0], $b[1], ['query'])); $p = se_sum(se_query($site, $t['from'], $t['to'], ['page']), true); $p0 = se_sum(se_query($site, $b[0], $b[1], ['page']), true);
-  uasort($q, fn($x, $y) => $y[1] <=> $x[1]); $o = ['total' => $t, 'kw' => [], 'pages' => []];
-  $best = $many = []; foreach (se_query($site, $t['from'], $t['to'], ['page', 'query']) as [$u, $k, $c, $i]) if (($n = $no[se_url($u) ?: $u] ?? -1) >= 0) { $many[$k][$n] = 1; if (!isset($best[$k]) || $i > $best[$k][1]) $best[$k] = [$n, $i]; }
-  foreach (array_slice($q, 0, 2000, true) as $k => $v) $o['kw'][] = [(string) $k, $v, $q0[$k] ?? null, $best[$k][0] ?? -1, count($many[$k] ?? [])];
+  $get = fn($d) => [se_query($site, $t['from'], $t['to'], $d), se_query($site, $b[0], $b[1], $d)];
+  [$q, $q0] = $get(['query']); [$p, $p0] = $get(['page']); [$x, $x0] = $get(['page', 'query']); $p = se_sum($p, true); $p0 = se_sum($p0, true);
+  $o = ['total' => $t, 'kw' => se_kw($q, $q0, $x, $x0, $no), 'pages' => []];
   foreach ($p as $k => $v) $o['pages'][] = [$k, $v, $p0[$k] ?? null];
   foreach (glob(se_dir() . '/seo-week-*.json') ?: [] as $old) if (filemtime($old) < time() - 8 * 86400) @unlink($old);
   se_write($f, $o); return $o;
@@ -586,7 +602,9 @@ function se_test(): string {
     foreach ($w as $k => $l) $o[] = count($l) . " $k" . (str_starts_with($k, 'main') && !$l[0]['on'] ? ': ' . implode(' ', array_map(fn($p) => parse_url($p['u'], PHP_URL_PATH) . '(' . $p['seen'] . ',' . ($p['m'][1] ?? 0) . ')', $l)) : '');
     $sum = array_fill_keys(array_keys($r['pages']), 0); foreach ($r['on'] as $x) if ($x[0] >= 0) $sum[$x[0]] += $x[2];
     $o[] = 'pairs ' . $r['pairs'] . ' kept ' . count($r['on']) . ', page clicks (known by keyword): '; foreach ($r['pages'] as $i => $p) if (($p['m'][0] ?? 0) > 0) $o[] = '  ' . $n($i) . ' ' . $p['m'][0] . " ({$sum[$i]})";
-    $o[] = 'todo: ' . implode(' | ', array_column($r['todo'], 'title')); $c = []; foreach ($r['pages'] as $p) $c[$p['main'][1]] = ($c[$p['main'][1]] ?? 0) + 1; $o[] = 'main ' . json_encode($c);
+    $norm = function ($k) { $w = array_filter(preg_split('/\W+/', $k), fn($x) => $x !== '' && !in_array($x, ['in', 'the', 'a', 'for', 'of', 'and', 'on', 'ontario'], true)); $w = array_map(fn($x) => strlen($x) > 3 ? rtrim($x, 's') : $x, $w); sort($w); return implode(' ', $w); };
+    foreach ($s['keywords'] as $k) { $o[] = "KEY $k"; foreach (['w', 'm'] as $p) foreach ($r['kw'][$p] as $x) if ($norm($x[0]) === $norm($k)) $o[] = "  $p '$x[0]' " . json_encode(array_slice($x, 1, 2)) . ' best ' . $n($x[3]) . " of $x[4], average $x[5]"; foreach ($r['on'] as $x) if ($norm($x[1]) === $norm($k)) $o[] = "    m '$x[1]' " . $n($x[0]) . " seen $x[3] clicks $x[2] place $x[4]"; }
+    $o[] = 'todo: '  . implode(' | ', array_column($r['todo'], 'title')); $c = []; foreach ($r['pages'] as $p) $c[$p['main'][1]] = ($c[$p['main'][1]] ?? 0) + 1; $o[] = 'main ' . json_encode($c);
     foreach ($r['trend'] as $t) if ($t['from'] <= '2026-11-03' && $t['to'] >= '2026-11-03') { $k = se_week($t['from']); usort($k['pages'], fn($a, $b) => $b[1][0] <=> $a[1][0]); usort($k['kw'], fn($a, $b) => $b[1][0] <=> $a[1][0]);
       $o[] = $t['from'] . ' pages ' . implode(' ', array_map(fn($x) => parse_url($x[0], PHP_URL_PATH) . '=' . $x[1][0], array_slice($k['pages'], 0, 12))) . ' keywords ' . implode(', ', array_map(fn($x) => $x[0] . '=' . $x[1][0], array_slice($k['kw'], 0, 8))); }
     foreach (['device', 'query'] as $q) { $v = se_query($r['google']['site'], '2026-11-02', '2026-11-05', [$q]); usort($v, fn($a, $b) => $b[1] <=> $a[1]); $o[] = "Nov 2-5 $q " . implode(', ', array_map(fn($x) => "$x[0]=$x[1]", array_slice($v, 0, 8))); }

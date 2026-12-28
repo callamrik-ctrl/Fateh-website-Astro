@@ -112,14 +112,9 @@ async function run() {
 
 // ---------- Keywords ----------
 const words = s => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(w => w && !['in', 'the', 'a', 'for', 'of', 'and', 'on', 'ontario'].includes(w)).map(w => w.length > 3 ? w.replace(/s$/, '') : w).sort().join(' ');
-/** My own keywords: the same words in another order count as the same search. */
-function mineList() {
-  const by = {}; R.kw[P].forEach(k => (by[words(k[0])] = by[words(k[0])] || []).push(k));
-  return D.keywords.map(q => {
-    const l = by[words(q)] || [], add = n => { const x = l.map(k => k[n]).filter(Boolean); if (!x.length) return null; const i = x.reduce((s, v) => s + v[1], 0); return [x.reduce((s, v) => s + v[0], 0), i, i ? x.reduce((s, v) => s + v[2] * v[1], 0) / i : 0]; };
-    return {q, v: add(1), b: add(2), pg: l.length ? l[0][3] : -1, n: l.length ? l[0][4] : 0, l};
-  });
-}
+/** The rows of a keyword in one period: the exact words first. The same words in another order or with a small "in" stand in when the exact ones were hardly searched. */
+const ways = (q, p) => { const w = words(q), l = R.kw[p].filter(k => words(k[0]) === w), x = l.find(k => k[0] === q); return x && (x[1][1] >= 3 || l.length === 1) ? [x, ...l.filter(k => k !== x)] : l; };
+const mineList = () => D.keywords.map(q => { const l = ways(q, P), k = l[0]; return {q, v: k ? k[1] : null, b: k ? k[2] : null, pg: k ? k[3] : -1, n: k ? k[4] : 0, as: k && k[0] !== q ? k[0] : ''}; });
 /* One list for every place: a line on top to sort by, and chips for what goes up or down.
    A row: {n: name, s: small line, t: tag, v: [clicks, seen, place] now, b: the same before, a: attributes of the button, x: button at the end} */
 const LISTS = {}, HEADS = [['n', 'Name'], ['c', 'Clicks'], ['i', 'Seen'], ['p', 'Place'], ['d', 'Up / down']];
@@ -143,15 +138,15 @@ function line(r, cols) {
   return `<div class="line${cols}"><${el} class="cells" ${r.a || ''}><span class="t"><b>${esc(r.n)}</b>${v ? `<span class="sub">${seen(v)}</span>` : ''}${r.s ? `<span>${r.s}</span>` : ''}${r.t || ''}</span><span class="c">${v ? num(v[0]) : ''}</span><span class="c">${v ? num(v[1]) : ''}</span><span class="c big">${v ? Math.round(v[2]) : ''}</span><span class="c chg">${ch}</span></${el}>${r.x || ''}</div>`;
 }
 function relist(id) { const e = document.querySelector(`[data-list="${id}"]`); if (e) e.innerHTML = tableIn(id); }
-/** The page of his that shows for a keyword (the one seen most), and how many more there are. */
+/** The page of his that stands best for a keyword, and how many more show. The place in the list is the place of this page. */
 const onPage = (n, c) => n >= 0 && R.pages[n] ? `<em>${ic('page')}${esc(R.pages[n].n)}${c > 1 ? `, and ${c - 1} more` : ''}</em>` : '';
 const kwLine = (k, n) => ({n: k[0], v: k[1], b: k[2], f: k[3] >= 0 && R.pages[k[3]] ? R.pages[k[3]].n : '', s: onPage(k[3], k[4]), a: `data-kw="${n}"`});
 function head(t, s) { return `<button class="back" data-go="${location.hash.startsWith('#week-') ? 'weeks' : ''}">${ic('back')} Back</button><div class="head"><h1>${t}</h1><p>${s}</p></div>`; }
 const segs = () => `<div class="seg" style="margin-bottom:14px"><button data-p="w" class="${P === 'w' ? 'on' : ''}">Week</button><button data-p="m" class="${P === 'm' ? 'on' : ''}">4 weeks</button></div>${has() ? `<p class="mut small" style="margin:-6px 0 12px">${range(R.total[P])}, searches in all of Canada</p>` : ''}`;
 function mine() {
   const l = mineList();
-  app.innerHTML = head('My keywords', 'Your own list. Place 1 is the top of Google.') + segs() + `<form class="addk" id="addk"><input class="find" id="nk" maxlength="80" placeholder="Add a keyword" aria-label="Add a keyword"><button class="btn pri">Add</button></form>` +
-    (l.length ? table('mine', l.map((x, n) => ({n: tc(x.q), v: x.v, b: x.b, s: x.v ? onPage(x.pg, x.n) : '', t: x.v ? '' : '<span class="tag n">Not seen in any search</span>', a: `data-mine="${n}"`, x: `<button class="del" data-del="${n}" aria-label="Remove ${esc(x.q)}">×</button>`})), {x: true, name: 'Keyword'}) : '<div class="box"><p class="empty">Add the searches you want to be found for.</p></div>') +
+  app.innerHTML = head('My keywords', 'Place 1 is the top of Google. It is the place of your best page, named under each keyword.') + segs() + `<form class="addk" id="addk"><input class="find" id="nk" maxlength="80" placeholder="Add a keyword" aria-label="Add a keyword"><button class="btn pri">Add</button></form>` +
+    (l.length ? table('mine', l.map((x, n) => ({n: tc(x.q), v: x.v, b: x.b, s: x.v ? (x.as ? `Searched as “${esc(x.as)}”` : '') + onPage(x.pg, x.n) : '', t: x.v ? '' : '<span class="tag n">Not seen in any search</span>', a: `data-mine="${n}"`, x: `<button class="del" data-del="${n}" aria-label="Remove ${esc(x.q)}">×</button>`})), {x: true, name: 'Keyword'}) : '<div class="box"><p class="empty">Add the searches you want to be found for.</p></div>') +
     `<p class="mut small">“Not seen” means nobody in Canada was shown your site for these words in this time.</p>`;
   $('addk').onsubmit = async e => { e.preventDefault(); const v = $('nk').value.trim(); if (!v) return; await setting('add', v); mine(); $('nk').focus(); };
 }
@@ -159,7 +154,7 @@ async function setting(what, value) { try { const j = await api('set', {what, va
 function finder(id) { const f = $('find'); f.oninput = () => { find = f.value; LISTS[id].o.find = find; LISTS[id].lim = 40; relist(id); }; }
 function keywords() {
   const place = (a, b) => r => r.v && Math.round(r.v[2]) >= a && Math.round(r.v[2]) <= b;
-  app.innerHTML = head('All keywords', 'What people typed when your site came up. Tap a heading to sort.') + segs() + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
+  app.innerHTML = head('All keywords', 'What people typed when your site came up. The place is that of your best page, named under each keyword.') + segs() + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
     table('all', R.kw[P].map(kwLine), {find, name: 'Keyword', chips: {p1: ['Page 1', place(1, 10)], near: ['Almost page 1', place(11, 20)], click: ['Got clicks', r => r.v[0] > 0], fresh: ['New', r => !r.b]}}) + '<p class="mut small">Google leaves out very rare searches. It counts all of Canada and can not show one city, but a keyword with “Brampton” in it is a search for Brampton.</p>';
   finder('all');
 }
@@ -200,9 +195,9 @@ function made(n) {
   const [k, st] = R.pages[n].main; if (R.pages[n].extra) return '';
   if (st !== 'ok') return `<div class="made"><span>Made for</span><b>${st === 'none' ? 'No keyword' : 'Not clear'}</b><span>${st === 'none' ? 'This page is not made for a search.' : 'The title does not say one clear keyword.'}</span></div>`;
   if (!has()) return `<div class="made"><span>Made for</span><b>${esc(tc(k))}</b></div>`;
-  const find = q => { const w = words(q), l = R.on.filter(x => words(x[1]) === w), own = l.filter(x => x[0] === n), sum = a => { const i = a.reduce((s, x) => s + x[3], 0); return i ? Math.round(a.reduce((s, x) => s + x[4] * x[3], 0) / i) : 0; }; return {own: sum(own), other: l.filter(x => x[0] !== n && x[0] >= 0).sort((a, b) => b[3] - a[3])[0]}; };
+  const pick = (q, l) => l.find(x => x[1] === q && x[3] >= 3) || l.sort((a, b) => b[3] - a[3])[0], find = q => { const w = words(q), l = R.on.filter(x => words(x[1]) === w), own = pick(q, l.filter(x => x[0] === n)); return {own: own ? Math.round(own[4]) : 0, as: own && own[1] !== q ? own[1] : '', other: pick(q, l.filter(x => x[0] !== n && x[0] >= 0))}; };
   const f = find(k), short = k.replace(/ brampton$/, ''), g = short !== k ? find(short) : null;
-  const say = f.own ? `Place ${f.own}, ${pageNo(f.own)} on Google` : f.other ? `Another page of yours shows for it: ${esc(R.pages[f.other[0]].n)}, place ${Math.round(f.other[4])}` : 'Does not show on Google for it yet';
+  const say = f.own ? `Place ${f.own}, ${pageNo(f.own)} on Google${f.as ? `, searched as “${esc(f.as)}”` : ''}` : f.other ? `Another page of yours shows for it: ${esc(R.pages[f.other[0]].n)}, place ${Math.round(f.other[4])}` : 'Does not show on Google for it yet';
   return `<div class="made"><span>Made for</span><b>${esc(tc(k))}</b><span class="${f.own && f.own <= 10 ? 'ok' : ''}">${say}</span>${!f.own && g && g.own ? `<span>Without “Brampton”: place ${g.own}</span>` : ''}</div>`;
 }
 function pageSheet(n) {
@@ -211,11 +206,12 @@ function pageSheet(n) {
     (w ? `<div class="why"><b>${esc(w[0])}</b>${esc(w[1])}</div>` : '') + (p.extra ? '<div class="why"><b>This address is not in your site map</b>It is an old address, or a page you do not list. It still shows on Google.</div>' : '') + p.bad.map(b => `<div class="why"><b>${BAD[b][0]}</b>${BAD[b][1]}</div>`).join('') +
     (has() ? `<h3 id="pk">Keywords this page shows for</h3>${hid > 0 ? `<p class="note">${known ? `${num(known)} of the ${num(all)} clicks are in this list.` : `None of the ${many(all, 'click', 'clicks')} is in this list.`} Google hides the words of rare searches to protect people, so ${many(hid, 'click has', 'clicks have')} no keyword here.</p>` : ''}${k.length ? table('pagekw', k.map(x => ({n: x[1], v: [x[2], x[3], x[4]], b: x[5] || null})), {name: 'Keyword', chips: known ? {click: ['Got clicks', r => r.v[0] > 0]} : {}}) : '<p class="mut">None in the last 4 weeks.</p>'}` : ''));
 }
-function kwSheet(q, l) {
-  const names = l.map(k => k[0]), on = R.on.filter(x => names.includes(x[1]) && x[0] >= 0), get = p => { const k = R.kw[p].filter(x => names.includes(x[0])); const i = k.reduce((s, x) => s + x[1][1], 0); return i ? [k.reduce((s, x) => s + x[1][0], 0), i, k.reduce((s, x) => s + x[1][2] * x[1][1], 0) / i] : null; };
-  const blk = (t, v) => `<h3>${t}</h3>${v ? three(v) : '<p class="mut">Not seen.</p>'}`; delete LISTS.kwpages;
-  open(`<h2>${esc(tc(q))}</h2>` + blk('Last 7 days', get('w')) + blk('Last 4 weeks', get('m')) + (names.length > 1 ? `<p class="mut small" style="margin-top:10px">Together: ${names.map(esc).join(', ')}</p>` : '') +
-    `<h3>${on.length === 1 ? 'Page that shows' : 'Pages that show'}</h3>${on.length ? table('kwpages', on.map(x => ({n: R.pages[x[0]].n, v: [x[2], x[3], x[4]], b: x[5] || null, a: `data-page="${x[0]}"`})), {name: 'Page', moves: on.length > 4}) : '<p class="mut">None in the last 4 weeks.</p>'}`);
+function kwSheet(q) {
+  const row = p => R.kw[p].find(k => k[0] === q), on = R.on.filter(x => x[1] === q && x[0] >= 0), m = row('m'), also = ways(q, 'm').filter(k => k[0] !== q); delete LISTS.kwpages; delete LISTS.also;
+  const blk = (t, k) => `<h3>${t}</h3>${k ? three(k[1]) + (k[4] > 1 && Math.abs(Math.round(k[5]) - Math.round(k[1][2])) >= 2 ? `<p class="mut small" style="margin-top:6px">Place ${Math.round(k[1][2])} is your best page. All your pages together average ${Math.round(k[5])}.</p>` : '') : '<p class="mut">Not seen.</p>'}`;
+  open(`<h2>${esc(tc(q))}</h2>` + blk('Last 7 days', row('w')) + blk('Last 4 weeks', m) +
+    `<h3>${on.length === 1 ? 'Page that shows' : 'Pages that show'}, last 4 weeks</h3>${on.length ? table('kwpages', on.map(x => ({n: R.pages[x[0]].n, v: [x[2], x[3], x[4]], b: x[5] || null, t: on.length > 1 && m && x[0] === m[3] ? '<span class="tag g">Best page</span>' : '', a: `data-page="${x[0]}"`})), {name: 'Page', sort: 'p', moves: on.length > 4}) : '<p class="mut">None in the last 4 weeks.</p>'}` +
+    (also.length ? `<h3>The same words, typed another way</h3>${table('also', also.map(k => ({n: k[0], v: k[1], b: k[2], s: onPage(k[3], k[4]), a: `data-q="${esc(k[0])}"`})), {name: 'Keyword', moves: also.length > 4})}` : ''));
 }
 
 // ---------- To do, check, weeks, reviews, email ----------
@@ -274,9 +270,9 @@ document.addEventListener('click', async e => {
   else if (d.rec) recSheet(+d.rec);
   else if (d.f) { const [id, c] = d.f.split(':'); LISTS[id].chip = c; LISTS[id].lim = LISTS[id].o.lim || 40; if (c === 'up' || c === 'down') { LISTS[id].sort = 'd'; LISTS[id].dir = c === 'up' ? -1 : 1; } relist(id); }
   else if (d.more) { LISTS[d.more].lim += 100; relist(d.more); }
-  else if (d.kw) { const k = R.kw[P][+d.kw]; kwSheet(k[0], [k]); } else if (d.mine) { const x = mineList()[+d.mine]; kwSheet(x.q, x.l); }
+  else if (d.kw) { const k = R.kw[P][+d.kw]; kwSheet(k[0]); } else if (d.mine) { const x = mineList()[+d.mine]; kwSheet(x.as || x.q); }
   else if (d.del) { const q = D.keywords[+d.del]; await setting('remove', q); mine(); toast('Removed “' + q + '”'); }
-  else if (d.page) pageSheet(+d.page); else if (d.todo) { const t = R.todo[+d.todo]; t.pages.length === 1 ? pageSheet(t.pages[0]) : pageList(t.title, t.do, t.pages); }
+  else if (d.q) kwSheet(d.q); else if (d.page) pageSheet(+d.page); else if (d.todo) { const t = R.todo[+d.todo]; t.pages.length === 1 ? pageSheet(t.pages[0]) : pageList(t.title, t.do, t.pages); }
   else if (d.bad) pageList(BAD[d.bad][0], BAD[d.bad][1], checkGroups().find(x => x.b === d.bad).ns);
   else if (d.bar) { const [k, n] = d.bar.split(','); picked[k] = +n; weeks(); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); toast('Copied'); } catch (x) { toast('Hold the text to copy it.'); } }
