@@ -4,6 +4,31 @@
   function money(cents) { return "$" + (cents / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function dollars(n) { return money(Math.round(n * 100)); }
 
+  // Quantity on the product page (the server allows up to 5 of one product), and the installation price that goes with it.
+  var MAX_QTY = 5, qty = 1, labour = null;   // labour = {first, full_units, extra} in cents, from catalog.php
+  // "2 × $119.00 + 1 more × $100.00 (same visit)" – same wording on the product page and in the cart
+  function labourText(l) {
+    var full = l.full_units == null ? 1 : l.full_units, parts = [];
+    if (full) parts.push((full > 1 ? full + " × " : "") + money(l.first));
+    if (l.extra_units) parts.push((full ? l.extra_units + " more × " : l.extra_units > 1 ? l.extra_units + " × " : "") + money(l.extra) + " (same visit)");
+    return parts.join(" + ");
+  }
+  function qtyName() { return (qty > 1 ? qty + " × " : "") + (document.querySelector("[data-product]") || { dataset: {} }).dataset.name; }
+  function showQty() {
+    var box = document.querySelector("[data-qty-box]"); if (!box) return;
+    box.querySelector("[data-qty-n]").textContent = qty;
+    box.querySelector('[data-qty="-1"]').disabled = qty <= 1; box.querySelector('[data-qty="1"]').disabled = qty >= MAX_QTY;
+    box.querySelector("[data-qty-max]").hidden = qty < MAX_QTY;
+    var each = document.querySelector(".pd-bigprice [data-live-price]"), note = document.querySelector("[data-price-note]");
+    var cents = each ? Math.round(parseFloat(each.textContent.replace(/[^0-9.]/g, "")) * 100) : NaN;
+    if (note) note.textContent = qty > 1 ? "each" + (cents ? " · " + qty + " for " + money(cents * qty) : "") : "product price";
+    var inst = document.querySelector(".pd-inst-price"), split = document.querySelector("[data-inst-split]"); if (!inst || !split) return;
+    split.hidden = qty < 2;
+    if (!labour) { split.textContent = "Enter your address to see the installation price for " + qty + "."; return; }
+    var full = Math.min(qty, labour.full_units), l = { first: labour.first, full_units: full, extra: labour.extra, extra_units: qty - full };
+    inst.textContent = money(l.first * full + l.extra * l.extra_units); split.textContent = labourText(l);
+  }
+
   // Live prices from the Google Sheet (cached on the server for 5 minutes).
   if (document.querySelector("[data-live-price]")) {
     fetch(API + "catalog.php").then(function (r) { return r.json(); }).then(function (d) {
@@ -41,6 +66,9 @@
         if (buy) { buy.classList.add("is-dim", "is-off"); buy.setAttribute("aria-disabled", "true"); buy.dataset.live = "0"; buy.textContent = "Not available right now"; }
         var ac = pm.querySelector("[data-add-cart]"); if (ac) { ac.dataset.off = "1"; ac.hidden = true; }
       }
+      if (pp && pp.labour) labour = pp.labour;
+      if (pp && pp.show === false) { var qb = pm.querySelector("[data-qty-box]"); if (qb) qb.hidden = true; }
+      showQty();
       if (pp && pp.oos) showOutOfStock(pm);
       if (pp && pp.addons && pp.addons.length && !pp.oos) showAddons(pp.addons);
     }).catch(function () {});
@@ -233,6 +261,7 @@
   // Address check: travel fee + total
   var qf = document.querySelector("[data-quote-form]");
   if (qf) {
+    var quoteNo = 0;
     var box = qf.closest("[data-quote]"), msg = box.querySelector("[data-quote-msg]"), sum = box.querySelector("[data-quote-sum]");
     var addr = qf.querySelector("input[name=address]"), latIn = qf.querySelector("input[name=lat]"), lngIn = qf.querySelector("input[name=lng]");
     try { localStorage.removeItem("fatehShopAddress"); } catch (e) {}
@@ -272,22 +301,25 @@
       e.preventDefault();
       var a = addr.value.trim(); if (a.length < 6) { msg.textContent = "Please choose your address from the list, or type your street address and city."; return; }
       msg.textContent = "Checking your address…"; sum.hidden = true;
-      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ product: box.dataset.quote, variant: box.dataset.variant || "", qty: 1, addons: pickedAddons() }], promo: pdPromo(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
+      var asked = ++quoteNo, n = qty;   // quantity or colour changed meanwhile: only the newest answer counts
+      fetch(API + "cart-quote.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ product: box.dataset.quote, variant: box.dataset.variant || "", qty: n, addons: pickedAddons() }], promo: pdPromo(), address: a, lat: latIn.value || null, lng: lngIn.value || null }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          if (asked !== quoteNo) return;
           var far = document.querySelector("[data-far-call]"), buyBtn = document.querySelector("[data-buy]"), coForm = document.querySelector("[data-checkout]");
           if (far) {
             far.hidden = !d.far;
             var wa = far.querySelector("[data-far-wa]");
-            if (wa) wa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order the " + (document.querySelector("[data-product]") || {}).dataset.name + " with installation, but the website says my address is outside the online-order area. Address: " + a + ". Can you send me a quote?");
+            if (wa) wa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order " + (n > 1 ? "" : "the ") + qtyName() + " with installation, but the website says my address is outside the online-order area. Address: " + a + ". Can you send me a quote?");
           }
           if (buyBtn) buyBtn.hidden = !!d.far || (coForm && !coForm.hidden);
           if (buyBtn && d.ok) { buyBtn.classList.remove("is-dim"); buyBtn.removeAttribute("aria-disabled"); var bn = buyBtn.querySelector("[data-buy-note]"); if (bn) bn.textContent = canCheckout ? "Pick a time and pay securely" : "Your total is shown above"; }
           var soonWa = document.querySelector("[data-soon-wa]");
-          if (soonWa) soonWa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order the " + (document.querySelector("[data-product]") || {}).dataset.name + " with installation. Address: " + a + ".");
+          if (soonWa) soonWa.href = "https://wa.me/16479809211?text=" + encodeURIComponent("Hi Fateh Plumbing & Electric, I'd like to order " + (n > 1 ? "" : "the ") + qtyName() + " with installation. Address: " + a + ".");
           if (d.far && coForm) coForm.hidden = true;
           if (!d.ok) { msg.textContent = d.error || "Something went wrong. Please call 647-980-9211."; return; }
           var set = function (k, v) { var el = sum.querySelector('[data-q="' + k + '"]'); if (el) el.textContent = v; };
+          set("product_label", n > 1 ? "Product × " + n : "Product");
           set("product", money(d.product + (d.addons || 0))); set("install", money(d.install));
           set("travel", d.travel ? money(d.travel) : "Free"); set("hst", money(d.hst)); set("total", money(d.total));
           // Promo code (typed above the total): shown as its own line, product price only
@@ -298,9 +330,19 @@
           msg.textContent = "Here is your total for this address.";
 
         })
-        .catch(function () { msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
+        .catch(function () { if (asked === quoteNo) msg.textContent = "We couldn't check the address right now. Please call 647-980-9211."; });
     });
   }
+
+  // − / + on the product page: price, installation, address total, cart and checkout all follow this number
+  document.querySelectorAll("[data-qty-box] [data-qty]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      qty = Math.max(1, Math.min(MAX_QTY, qty + (+b.dataset.qty))); showQty();
+      var ab = document.querySelector("[data-add-cart]"); if (ab && ab.classList.contains("is-added")) { ab.classList.remove("is-added"); ab.textContent = "Add to cart"; }
+      var a = document.getElementById("pd-address");
+      if (qf && a && a.value.trim().length > 5) { if (qf.requestSubmit) qf.requestSubmit(); else qf.dispatchEvent(new Event("submit", { cancelable: true })); }
+    });
+  });
 
   // Promo code box above the total on the product page: Apply (or Enter) works the total out again
   function pdPromo() { var i = document.querySelector("[data-pd-promo]"); return i ? i.value.trim() : ""; }
@@ -349,7 +391,7 @@
     co.addEventListener("submit", function (e) {
       e.preventDefault();
       var m = co.querySelector("[data-co-msg]"), btn = co.querySelector("button[type=submit]");
-      var f = new FormData(co), body = { product: document.querySelector("[data-quote]").dataset.quote, variant: document.querySelector("[data-quote]").dataset.variant || "", addons: pickedAddons(), address: document.getElementById("pd-address").value.trim(),
+      var f = new FormData(co), qb2 = document.querySelector("[data-quote]"), body = { items: [{ product: qb2.dataset.quote, variant: qb2.dataset.variant || "", qty: qty, addons: pickedAddons() }], address: document.getElementById("pd-address").value.trim(),
         lat: (document.querySelector("[data-quote-form] input[name=lat]") || {}).value || null, lng: (document.querySelector("[data-quote-form] input[name=lng]") || {}).value || null };
       f.forEach(function (v, k) { body[k] = k === "agree" ? true : v; });
       body.promo = pdPromo();
@@ -357,7 +399,7 @@
       btn.disabled = true; m.textContent = "Opening secure payment…";
       fetch(API + "checkout.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
-        .then(function (d) { if (d.ok && d.url) { try { sessionStorage.setItem("fatehShopPending", JSON.stringify({ order: d.order, name: document.querySelector("[data-product]").dataset.name, date: new Date().toISOString().slice(0, 10) })); } catch (e) {} location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
+        .then(function (d) { if (d.ok && d.url) { try { sessionStorage.setItem("fatehShopPending", JSON.stringify({ order: d.order, name: qtyName(), date: new Date().toISOString().slice(0, 10) })); } catch (e) {} location.href = d.url; } else { m.textContent = d.error || "Something went wrong. Please call 647-980-9211."; btn.disabled = false; } })
         .catch(function () { m.textContent = "Something went wrong. Please call 647-980-9211."; btn.disabled = false; });
     });
   }
@@ -399,7 +441,7 @@
       document.querySelectorAll(".pd-swatches [data-variant]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       var box = document.querySelector("[data-quote]"); if (box) box.dataset.variant = b.dataset.variant;
       var set = function (sel, v) { var el = document.querySelector(sel); if (el && v) el.textContent = v; };
-      set("[data-colour-name]", b.dataset.vColour); set(".pd-bigprice [data-live-price]", b.dataset.vPrice); set("[data-sku]", b.dataset.vSku);
+      set("[data-colour-name]", b.dataset.vColour); set(".pd-bigprice [data-live-price]", b.dataset.vPrice); set("[data-sku]", b.dataset.vSku); showQty();
       var img = document.getElementById("pd-main-img"); if (img && b.dataset.vPhoto) img.src = b.dataset.vPhoto;
       var qf = document.querySelector("[data-quote-form]"), addr = document.getElementById("pd-address");
       if (qf && addr && addr.value.trim().length > 5) { if (qf.requestSubmit) qf.requestSubmit(); else qf.dispatchEvent(new Event("submit", { cancelable: true })); }
@@ -427,11 +469,12 @@
     var img = document.getElementById("pd-main-img"), price = document.querySelector(".pd-bigprice [data-live-price]");
     var adds = pickedAddons(), addNames = Array.prototype.map.call(document.querySelectorAll("[data-addon]:checked"), function (x) { return x.dataset.name; });
     var hit = c.filter(function (x) { return x.product === pm.dataset.product && (x.variant || "") === v && (x.addons || []).join() === adds.join(); })[0];
-    if (hit) hit.qty = Math.min(5, (hit.qty || 1) + 1);
-    else c.push({ product: pm.dataset.product, variant: v, qty: 1, addons: adds, addonNames: addNames, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
+    var had = hit ? hit.qty || 1 : 0, now = Math.min(MAX_QTY, had + qty);
+    if (hit) hit.qty = now;
+    else c.push({ product: pm.dataset.product, variant: v, qty: now, addons: adds, addonNames: addNames, name: pm.dataset.name, colour: v && cn ? cn.textContent : "", price: price ? price.textContent : pm.dataset.price, img: img ? img.src : (pm.dataset.img || "") });
     cartSet(c);
     addBtn.classList.add("is-added");
-    addBtn.innerHTML = "Added ✓ <a href='" + SHOP + "cart.html'>View cart</a>";
+    addBtn.innerHTML = (now - had < qty ? "Cart has the maximum of " + MAX_QTY : "Added" + (qty > 1 ? " " + qty : "") + " ✓") + " <a href='" + SHOP + "cart.html'>View cart</a>";
   });
 
   var cp = document.querySelector("[data-cart-page]");
@@ -490,10 +533,7 @@
           if (d.discount) { set("discount", "−" + money(d.discount)); set("discount_note", d.discount_note); }
           Object.keys(d.labour || {}).forEach(function (slug) {
             var l = d.labour[slug], el = list.querySelector('[data-lab="' + slug + '"]');
-            var full = l.full_units == null ? 1 : l.full_units, parts = [];
-            if (full) parts.push((full > 1 ? full + " × " : "") + money(l.first));
-            if (l.extra_units) parts.push((full ? l.extra_units + " more × " : l.extra_units > 1 ? l.extra_units + " × " : "") + money(l.extra) + " (same visit)");
-            if (el) el.textContent = "Installation " + parts.join(" + ");
+            if (el) el.textContent = "Installation " + labourText(l);
           });
           sum.hidden = false; quoted = true;
           buy.classList.remove("is-dim"); buy.removeAttribute("aria-disabled");
@@ -577,7 +617,7 @@
       if (qf2 && a2 && a2.value.trim().length > 5) { if (qf2.requestSubmit) qf2.requestSubmit(); else qf2.dispatchEvent(new Event("submit", { cancelable: true })); } });
   }
   function showOutOfStock(pm) {
-    ["[data-add-cart]", "[data-buy]", "[data-quote]", "[data-checkout]"].forEach(function (sel) { var el = pm.querySelector(sel); if (el) el.hidden = true; });
+    ["[data-qty-box]", "[data-add-cart]", "[data-buy]", "[data-quote]", "[data-checkout]"].forEach(function (sel) { var el = pm.querySelector(sel); if (el) el.hidden = true; });
     var pa = pm.querySelector(".pd-actions"); if (pa) pa.style.display = "none";
     var buy = pm.querySelector("[data-buy]"); if (!buy || pm.querySelector("[data-oos]")) return;
     var box = document.createElement("div"); box.className = "pd-oos"; box.setAttribute("data-oos", "");

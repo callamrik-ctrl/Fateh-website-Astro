@@ -339,6 +339,12 @@ function shop_toilet_kind(string $category, string $name, string $text, ?float $
   foreach (SHOP_TOILET_RULES as $k => $r) if ($install !== null && abs($install - $r['first']) < 0.005 && ($kind === '' || $kind === $k)) return $k;
   return '';
 }
+/** Labour of one product: how many units pay the full price, and what each further one costs. In dollars. */
+function shop_labour_rule(array $p, array $s): array {
+  $k = $p['toilet'] ?? '';
+  return $k !== '' ? ['kind' => $k, 'full' => SHOP_TOILET_FULL_UNITS, 'extra' => SHOP_TOILET_RULES[$k]['extra']]
+                   : ['kind' => '', 'full' => 1, 'extra' => shop_extra_labour((float) $p['install'], $s)];
+}
 /** Price breakdown for a cart at one address. $items = [['product','variant','qty']]. Amounts in cents.
  *  Same product: first unit full labour, each extra unit less (Settings). Toilets: SHOP_TOILET_RULES. Different products: optional discount on
  *  the 2nd and 3rd product's labour (never the most expensive one). Travel once per order. */
@@ -353,14 +359,14 @@ function shop_cart_quote(array $items, string $address, ?float $lat = null, ?flo
     if (!$p || !$p['show'] || !empty($p['oos']) || $p['price'] === null || $p['install'] === null) return ['ok' => false, 'error' => 'One item in your cart is not available right now. Please remove it.', 'gone' => $slug];
     $now = shop_price_now($p, $variant);
     if (!$now) return ['ok' => false, 'error' => 'Please choose a colour for ' . $p['name'] . '.'];
-    $key = "$slug|$variant";
-    if (isset($seen[$key])) { $lines[$seen[$key]]['qty'] = min(5, $lines[$seen[$key]]['qty'] + $qty); continue; }
-    $seen[$key] = count($lines);
     $adds = [];
     foreach (array_unique(array_map(fn($a) => preg_replace('/[^a-z0-9-]/', '', strtolower((string) $a)), (array) ($it['addons'] ?? []))) as $aid) {
       $a = $cat['addons'][$aid] ?? null;
       if ($a && in_array($slug, $a['on'], true)) $adds[] = ['id' => $aid, 'name' => $a['name'], 'unit' => (int) round($a['price'] * 100)];
     }
+    $key = "$slug|$variant|" . implode(',', array_column($adds, 'id'));   // same product with other add-ons stays its own line
+    if (isset($seen[$key])) { $lines[$seen[$key]]['qty'] = min(5, $lines[$seen[$key]]['qty'] + $qty); continue; }
+    $seen[$key] = count($lines);
     $vcost = $p['cost']; foreach ($p['variants'] as $vv) if ($vv['code'] === $variant && isset($vv['cost'])) $vcost = shop_num($vv['cost']);
     $onSale = !$p['variants'] && $now['price'] < $p['price'];
     $lines[] = ['product' => $slug, 'variant' => $variant, 'qty' => $qty, 'name' => $p['name'] . ($now['label'] ? ' – ' . $now['label'] : ''),
@@ -375,9 +381,8 @@ function shop_cart_quote(array $items, string $address, ?float $lat = null, ?flo
   foreach ($bySlug as $slug => $idx) {
     $units = array_sum(array_map(fn($i) => $lines[$i]['qty'], $idx));
     $first = $lines[$idx[0]]['install'];
-    $kind = $cat['products'][$slug]['toilet'] ?? '';
-    $extra = $kind !== '' ? SHOP_TOILET_RULES[$kind]['extra'] : shop_extra_labour($first, $s);
-    $full = $kind !== '' ? min($units, max(0, SHOP_TOILET_FULL_UNITS - ($toilets[$kind] ?? 0))) : 1;
+    ['kind' => $kind, 'full' => $full, 'extra' => $extra] = shop_labour_rule($cat['products'][$slug], $s);
+    $full = min($units, max(0, $full - ($kind !== '' ? $toilets[$kind] ?? 0 : 0)));
     if ($kind !== '') $toilets[$kind] = ($toilets[$kind] ?? 0) + $units;
     $labour[$slug] = ['first' => (int) round($first * 100), 'full_units' => $full, 'extra' => (int) round($extra * 100), 'extra_units' => $units - $full,
                       'name' => preg_replace('/ – [^–]+$/', '', $lines[$idx[0]]['name'])];

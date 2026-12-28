@@ -87,7 +87,7 @@ const firstPhoto = p ? (p.photos.length ? photoUrl(p, p.photos[0]) : NO_PHOTO) :
 // Same Google Maps key as the booking page (PUBLIC_GOOGLE_MAPS_KEY in Hostinger) for address auto-fill.
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
-<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261220b`]}>
+<BaseLayout bodyClass="shop-body" title={title} description={description} canonical={canonical} schemas={schemas} noindex={pageNoindex} baseHref={`${SITE}/`} ogImage={ogImage} ogType={p ? "product" : "website"} stylesheets={[`${SITE}/shop.css?v=20261228b`]}>
   <ShopHeader active={active} />
   <div class="shop-page">
 
@@ -208,7 +208,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <span class="shop-card-cat">{cat.name}</span>
           <h1>{p.name}</h1>
           <p class="pd-meta">{[p.brand && `Brand: ${p.brand}`, (p.variants?.[0]?.model || p.model) && `Model: ${p.variants?.[0]?.model || p.model}`].filter(Boolean).join(" · ")}{(p.variants?.[0]?.sku || p.sku) && <span class="pd-sku"> · SKU: <span data-sku>{p.variants?.[0]?.sku || p.sku}</span></span>}</p>
-          <p class="pd-bigprice"><strong data-live-price={p.slug}>{money(p.variants?.[0]?.price ?? p.price)}</strong> <s class="pd-was" data-was hidden></s> <span>product price</span></p>
+          <p class="pd-bigprice"><strong data-live-price={p.slug}>{money(p.variants?.[0]?.price ?? p.price)}</strong> <s class="pd-was" data-was hidden></s> <span data-price-note>product price</span></p>
           <p class="pd-sale-note" data-sale-note hidden></p>
           {p.variants?.length > 0 && (
             <div class="pd-colours">
@@ -223,10 +223,20 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             </div>
           )}
 
+          <div class="pd-qty" data-qty-box>
+            <span id="pd-qty-l">Quantity</span>
+            <div class="pd-qty-c" role="group" aria-labelledby="pd-qty-l">
+              <button type="button" data-qty="-1" aria-label="One less" disabled>−</button>
+              <output data-qty-n aria-live="polite">1</output>
+              <button type="button" data-qty="1" aria-label="One more">+</button>
+            </div>
+            <small data-qty-max hidden>You can order up to 5 online. Need more? <a href="tel:+16479809211">Call 647-980-9211</a>.</small>
+          </div>
+
           <div class="pd-price" data-quote={p.slug} data-variant={p.variants?.[0]?.code ?? ""}>
             <label class="pd-inst">
               <input type="checkbox" checked disabled />
-              <span><strong>Installation by our licensed {p.electrical ? "electricians" : "plumbers"}</strong> <em>(required)</em><br /><small>This product is sold with installation only.</small></span>
+              <span><strong>Installation by our licensed {p.electrical ? "electricians" : "plumbers"}</strong> <em>(required)</em><br /><small>This product is sold with installation only.</small><small class="pd-inst-split" data-inst-split hidden></small></span>
               <span class="pd-inst-price" data-live-install={p.slug}>{money(p.install)}</span>
             </label>
             <ul class="pd-badges">
@@ -247,7 +257,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
             </form>
 
             <dl class="pd-sum" data-quote-sum hidden>
-              <div><dt>Product</dt><dd data-q="product"></dd></div>
+              <div><dt data-q="product_label">Product</dt><dd data-q="product"></dd></div>
               <div><dt>Installation</dt><dd data-q="install"></dd></div>
               <div><dt>Travel</dt><dd data-q="travel"></dd></div>
               <div class="pd-promo-row"><dt><label for="pd-promo">Promo code</label></dt><dd><span class="pd-promo-in"><input id="pd-promo" data-pd-promo autocomplete="off" placeholder="Optional" /><button type="button" data-pd-promo-apply>Apply</button></span><small class="pd-promo-msg" data-pd-promo-msg role="status" aria-live="polite"></small></dd></div>
@@ -346,5 +356,5 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
   </div>
   <div class="pd-lightbox" data-lightbox hidden role="dialog" aria-modal="true" aria-label="Product photo"><button type="button" class="pd-lb-close" data-lightbox-close aria-label="Close">✕</button><button type="button" class="pd-lb-nav pd-lb-prev" data-lb-prev aria-label="Previous photo">‹</button><img alt="" /><button type="button" class="pd-lb-nav pd-lb-next" data-lb-next aria-label="Next photo">›</button><span class="pd-lb-count" data-lb-count></span></div>
   <ShopFooter />
-  <script is:inline src={`${SITE}/shop.js?v=20261228a`}></script>
+  <script is:inline src={`${SITE}/shop.js?v=20261228b`}></script>
 </BaseLayout>
