@@ -38,7 +38,7 @@
     if (undo) t.append(h('button', { onclick: () => { t.hidden = true; undo(); } }, 'Undo'));
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 5000 : 3000);
+    toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 3000);
   }
   const fmtN = n => (n === null || n === undefined || n === '') ? '–' : String(n);
   const MATERIALS = ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'];
@@ -203,11 +203,11 @@
       h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade); inp.focus(); inp.select();
   }
-  async function setGroupOf(ids, cat, sub, msg) {
+  async function setGroupOf(ids, cat, sub, msg, undo) {
     try {
       await api('bulk', { ids, fields: { cat, sub } });
       ids.forEach(id => { const it = byId(id); if (it) { it.cat = cat; it.sub = sub; } });
-      toast(msg); render();
+      toast(msg, undo); render();
     } catch (e) { toast(e.message, null, true); }
   }
   function renameSub(cat, oldSub) {
@@ -595,28 +595,36 @@
     });
   }
   // the name turns into a box right where it is, with "Save name"
+  // the name turns into a box right where it is. It saves by itself (Enter, tapping elsewhere, leaving the page); Esc or Cancel puts it back.
   function inlineRename(nameEl, fields, onSave) {
     if (nameEl.querySelector('.renbox')) return;
     const old = [...nameEl.childNodes];
     const stopEv = e => e.stopPropagation();
     const box = h('span', { class: 'renbox', onclick: stopEv });
     const ins = fields.map(f => h('input', { type: 'text', value: f.v || '', placeholder: f.ph, maxlength: '80', class: f.small ? 'rsmall' : '' }));
-    const restore = () => { nameEl.innerHTML = ''; old.forEach(n => nameEl.append(n)); };
-    const save = h('button', { class: 'rsave', onclick: async e => {
-      e.stopPropagation();
+    let done = false;
+    const stopWatch = () => { document.removeEventListener('pointerdown', outside, true); window.removeEventListener('pagehide', onLeave); };
+    const restore = () => { done = true; stopWatch(); if (box.isConnected) { nameEl.innerHTML = ''; old.forEach(n => nameEl.append(n)); } };
+    const commit = async () => {
+      if (done) return;
       const vals = ins.map(i => i.value.trim());
-      if (!vals[vals.length - 1]) return toast('The name cannot be empty', null, true);
       if (vals.every((v, i) => v === (fields[i].v || ''))) return restore();
-      save.disabled = true;
-      try { await onSave(vals); } catch (err) { toast(err.message, null, true); save.disabled = false; }
-    } }, 'Save name');
+      if (!vals[vals.length - 1]) { toast('A name cannot be empty, the old name stays', null, true); return restore(); }
+      done = true; stopWatch();
+      try { await onSave(vals); }
+      catch (err) { done = false; toast('Not saved: ' + err.message + '. What you typed is still there.', null, true); document.addEventListener('pointerdown', outside, true); window.addEventListener('pagehide', onLeave); }
+    };
+    const outside = e => { if (!box.contains(e.target)) commit(); };
+    const onLeave = () => commit();
     const cancel = h('button', { class: 'rcancel', onclick: e => { e.stopPropagation(); restore(); } }, 'Cancel');
     ins.forEach(i => {
-      i.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); if (e.key === 'Escape') cancel.click(); });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') restore(); });
       i.addEventListener('mousedown', stopEv); i.addEventListener('touchstart', stopEv, { passive: true });
+      i.addEventListener('blur', () => setTimeout(() => { if (!box.contains(document.activeElement)) commit(); }, 150));
     });
-    box.append(...ins, save, cancel);
+    box.append(...ins, cancel);
     nameEl.innerHTML = ''; nameEl.append(box);
+    document.addEventListener('pointerdown', outside, true); window.addEventListener('pagehide', onLeave);
     const f = ins[ins.length - 1]; f.focus(); f.select();
   }
   async function renameCat(old, name) {
@@ -632,21 +640,22 @@
     if (S.openCats.has(old)) { S.openCats.delete(old); S.openCats.add(name); }
     [...S.openSizes].forEach(k => { if (k.startsWith(old + '|')) { S.openSizes.delete(k); S.openSizes.add(name + k.slice(old.length)); } });
     if (S.cat === old) S.cat = name;
-    toast('Category renamed to ' + name); render();
+    toast('Category renamed to ' + name, () => renameCat(name, old).catch(e => toast(e.message, null, true))); render();
   }
   async function renameSubTo(cat, oldSub, name) {
     const ids = S.items.filter(it => it.cat === cat && subOf(it) === oldSub).map(it => it.id);
     const g = S.groups.find(x => x.key === cat + '|' + oldSub); if (g) { g.key = cat + '|' + name; saveGroups(); }
     if (S.openSizes.has(cat + '|' + oldSub)) { S.openSizes.delete(cat + '|' + oldSub); S.openSizes.add(cat + '|' + name); }
-    await setGroupOf(ids, cat, name, 'Sub-group renamed to ' + name);
+    await setGroupOf(ids, cat, name, 'Sub-group renamed to ' + name, () => renameSubTo(cat, name, oldSub));
   }
   async function renameItem(it, size, fit) {
     size = sizeFix(size);
+    const was = { size: it.size, fit: it.fit };
     const hadPhoto = it.photo;
     await api('update', { id: it.id, fields: { size, fit } });
     it.size = size; it.fit = fit;
     if (hadPhoto) it.photo = photoKey(it);
-    toast('Name saved'); render();
+    toast('Name saved', () => renameItem(it, was.size, was.fit).catch(e => toast(e.message, null, true))); render();
   }
 
   // Hold a line about half a second, then drag it up or down (phone and computer). Saved on drop.
@@ -812,7 +821,7 @@
     });
     drawMove();
     const startSto = it.sto;
-    const close = () => { shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
+    const close = () => { const nb = shade.querySelector('.namebox'); if (nb && nb.editing && nb.commit) nb.commit(); shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
     const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
       h('div', { class: 'sheet' },
         h('div', { class: 'dtop' }, thumbEl(it, 'big'), nameBox(it)),
@@ -847,32 +856,65 @@
   // Name with a pencil: tap it to change the size or the name of the product
   function nameBox(it) {
     const box = h('div', { class: 'namebox' });
+    const orig = { size: it.size, fit: it.fit };   // as it was when the popup opened, for Undo
+    let changed = false;
+    const undo = async () => {
+      try {
+        const hadPhoto = it.photo;
+        await api('update', { id: it.id, fields: { size: orig.size, fit: orig.fit } });
+        it.size = orig.size; it.fit = orig.fit; if (hadPhoto) it.photo = photoKey(it);
+        changed = false; if (box.isConnected) show(); else render();
+        toast('Name put back: ' + label(it));
+      } catch (e) { toast('Undo did not work: ' + e.message, null, true); }
+    };
     const show = () => {
+      box.editing = false; box.commit = null;
       box.innerHTML = '';
       const h2 = h('h2', { class: 'dtname', title: 'Double-tap to change the name' }, label(it));
       let last = 0;
       h2.addEventListener('click', () => { const n = Date.now(); if (n - last < 320) { last = 0; edit(); } else last = n; });
-      box.append(h2, h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off') + ' · double-tap the name to change it'));
+      box.append(h2, h('div', { class: 'sub' }, it.cat + (it.on ? '' : ' · Off') + ' · double-tap the name to change it',
+        changed ? h('button', { class: 'undob', onclick: undo }, '↩ Undo name change') : ''));
     };
     const edit = () => {
       const size = h('input', { type: 'text', value: it.size, placeholder: 'Size, e.g. 2" (can be empty)', maxlength: '40' });
       const fit = h('input', { type: 'text', value: it.fit, placeholder: 'Name, e.g. Cleanout tee with plug', maxlength: '80' });
-      const save = h('button', { class: 'smallbtn done', onclick: async () => {
+      const wrap = h('div', { class: 'nameedit' });
+      let busy = false;
+      const stopWatch = () => { document.removeEventListener('pointerdown', outside, true); window.removeEventListener('pagehide', onLeave); };
+      // saves by itself: Enter, leaving the boxes, tapping anything else, closing the popup, leaving the page
+      const commit = async opt => {
+        if (busy || !box.editing) return;
         const f = { size: sizeFix(size.value), fit: fit.value.trim() };
-        if (!f.fit) return toast('The name cannot be empty', null, true);
-        if (f.size === it.size && f.fit === it.fit) return show();
-        save.disabled = true;
+        if (f.size === it.size && f.fit === it.fit) { stopWatch(); show(); return; }
+        if (!f.fit) { stopWatch(); show(); toast('A name cannot be empty, the old name stays', null, true); return; }
+        if (opt && opt.leaving) {   // page is closing: send it anyway
+          try { fetch('/van/api.php?a=update', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Van': '1' }, body: JSON.stringify({ id: it.id, fields: f }) }); } catch (e) {}
+          return;
+        }
+        busy = true;
         try {
           const hadPhoto = it.photo;
           await api('update', { id: it.id, fields: f });
           it.size = f.size; it.fit = f.fit;
           if (hadPhoto) it.photo = photoKey(it);   // the photo moves with the new name
-          show(); toast('Name saved');
-        } catch (e) { save.disabled = false; toast(e.message, null, true); }
-      } }, 'Save name');
+          changed = true; stopWatch();
+          if (box.isConnected) show(); else render();
+          toast('Name saved: ' + label(it), undo);
+        } catch (e) { toast('Name not saved: ' + e.message + '. What you typed is still there.', null, true); }
+        busy = false;
+      };
+      const outside = e => { if (!wrap.contains(e.target)) commit(); };
+      const onLeave = () => commit({ leaving: true });
+      [size, fit].forEach(i => {
+        i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { stopWatch(); show(); } });
+        i.addEventListener('blur', () => setTimeout(() => { if (box.editing && !wrap.contains(document.activeElement)) commit(); }, 150));
+      });
+      box.editing = true; box.commit = commit;
       box.innerHTML = '';
-      box.append(h('div', { class: 'nameedit' }, h('label', null, 'Size', size), h('label', null, 'Name', fit),
-        h('div', { style: 'display:flex;gap:6px' }, save, h('button', { class: 'smallbtn done', onclick: show }, 'Cancel'))));
+      wrap.append(h('label', null, 'Size', size), h('label', null, 'Name', fit), h('div', { class: 'sub' }, 'Saves by itself when you leave the box. Esc puts it back.'));
+      box.append(wrap);
+      document.addEventListener('pointerdown', outside, true); window.addEventListener('pagehide', onLeave);
       fit.focus();
     };
     show();

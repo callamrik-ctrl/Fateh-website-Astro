@@ -424,3 +424,5 @@ html.modal, html.modal body { overflow: hidden; }
 .ready ol.shortlist { margin: 6px 0 0; padding-left: 22px; }
 .ready ol.shortlist li { padding: 1px 0; }
 div.sname { cursor: pointer; }
+.undob { border: 0; background: none; color: var(--blue2); font-weight: 700; font-size: 13px; padding: 0 0 0 8px; text-decoration: underline; }
+.rcancel { font-size: 13px; padding: 5px 10px; border-radius: 6px; border: 1px solid #1f3b57; background: #fff; color: #1f3b57; }
