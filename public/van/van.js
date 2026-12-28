@@ -267,7 +267,7 @@
   async function deleteItems(ids, after) {
     const names = ids.map(id => byId(id)).filter(Boolean).map(label);
     if (!names.length) return;
-    if (!confirm('Delete ' + (names.length === 1 ? '"' + names[0] + '"' : names.length + ' products') + ' for good? It also comes out of job setups and Van check. Bill and job records stay.')) return;
+    if (!confirm('Delete ' + (names.length === 1 ? '"' + names[0] + '"' : names.length + ' products') + ' for good?\n\nDelete removes ' + (names.length === 1 ? 'the product' : 'them') + ' everywhere, with ' + (names.length === 1 ? 'its' : 'their') + ' van stock and storage. It also comes out of job setups and Van check. Bill and job records stay.\n\nOnly want it somewhere else? Press Cancel and use Change next to Group in the product (or Move group when several are ticked).')) return;
     try {
       await api('delete', { ids });
       const gone = new Set(ids);
@@ -413,13 +413,16 @@
   function bulkBar() {
     const n = S.sel.size;
     const ids = () => [...S.sel];
-    const run = async (fields, msg) => {
+    const run = async (fields, msg, keepSel) => {
       if (!n) return toast('Tick some products first', null, true);
       try {
         const j = await api('bulk', { ids: ids(), fields });
         ids().forEach(id => { const it = byId(id); if (it) Object.assign(it, fields); });
         (j.checkAdded || []).forEach(c => { if (!S.check.some(x => x.id === c.id)) S.check.push(c); });
-        toast(msg); S.sel = null; render();
+        toast(msg);
+        const y = window.scrollY;
+        S.sel = keepSel ? new Set() : null; render();   // after a move: stay where he was, still selecting, for the next batch
+        window.scrollTo(0, y);
       } catch (e) { toast(e.message, null, true); }
     };
     const numAsk = (title, cb) => {
@@ -428,11 +431,41 @@
         h('button', { class: 'btn', onclick: () => { if (inp.value === '' || +inp.value < 0) return; shade.remove(); cb(Math.round(+inp.value)); } }, 'Set for all'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
       document.body.append(shade); inp.focus();
     };
+    // Move many products at once: category and sub-group, saved in one go
     const catAsk = () => {
-      const cats = [...new Set(S.items.map(i => i.cat))];
-      const sel = h('select', { style: 'width:100%;padding:10px;font-size:16px' }, cats.map(c => h('option', null, c)));
-      const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' }, h('h2', null, 'Move to group'), h('p', { class: 'note' }, n + ' products'), sel,
-        h('button', { class: 'btn', onclick: () => { shade.remove(); run({ cat: sel.value }, n + ' moved to ' + sel.value); } }, 'Move'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+      if (!n) return toast('Tick some products first', null, true);
+      const first = byId(ids()[0]) || {};
+      const cats = [...new Set(S.items.map(i => i.cat).concat(S.groups.filter(g => !g.key.includes('|')).map(g => g.key)))].sort((a, b) => gIndex(a) - gIndex(b));
+      const catSel = h('select', { class: 'gsel' }, cats.map(c => h('option', { selected: c === first.cat }, c)), h('option', { value: '__new' }, '+ New category…'));
+      const catNew = h('input', { type: 'text', placeholder: 'New category name', maxlength: '40', hidden: true });
+      const subSel = h('select', { class: 'gsel' });
+      const subNew = h('input', { type: 'text', placeholder: 'New sub-group name', maxlength: '40', hidden: true });
+      const fillSubs = () => {
+        const c = catSel.value;
+        const subs = [...new Set(S.items.filter(i => i.cat === c && i.sub).map(i => i.sub)
+          .concat(S.groups.filter(g => g.key.startsWith(c + '|')).map(g => g.key.slice(c.length + 1)).filter(x => x && S.items.some(i => i.cat === c && i.sub === x))))]
+          .sort((a, b) => gIndex(c + '|' + a) - gIndex(c + '|' + b));
+        subSel.innerHTML = '';
+        subSel.append(h('option', { value: '' }, 'By size (no sub-group)'), ...subs.map(x => h('option', { value: x }, x)), h('option', { value: '__new' }, '+ New sub-group…'));
+        subNew.hidden = true;
+      };
+      catSel.addEventListener('change', () => { catNew.hidden = catSel.value !== '__new'; fillSubs(); });
+      subSel.addEventListener('change', () => { subNew.hidden = subSel.value !== '__new'; });
+      fillSubs();
+      const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+        h('h2', null, 'Move ' + n + ' product' + (n === 1 ? '' : 's')),
+        h('label', { class: 'glab' }, 'Category', catSel, catNew), h('label', { class: 'glab' }, 'Sub-group', subSel, subNew),
+        h('p', { class: 'note' }, 'Van stock, minimum, price, photos and setups stay as they are.'),
+        h('button', { class: 'btn', onclick: () => {
+          const cat = catSel.value === '__new' ? catNew.value.trim() : catSel.value;
+          const sub = subSel.value === '__new' ? subNew.value.trim() : subSel.value;
+          if (!cat) return toast('Type the category name', null, true);
+          if (subSel.value === '__new' && !sub) return toast('Type the sub-group name', null, true);
+          if (catSel.value === '__new' && !S.groups.some(g => g.key === cat)) { S.groups.push({ key: cat, dom: S.dom }); saveGroups(); }
+          shade.remove();
+          S.openCats.add(cat); if (sub) S.openSizes.add(cat + '|' + sub);
+          run({ cat, sub }, n + ' moved to ' + cat + (sub ? ' › ' + sub : ''), true);
+        } }, 'Move here'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
       document.body.append(shade);
     };
     return h('div', { class: 'bulkbar' }, h('div', { class: 'bcount' }, n + ' selected',
