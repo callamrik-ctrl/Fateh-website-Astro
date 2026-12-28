@@ -369,7 +369,9 @@ body.dragmode { user-select: none; -webkit-user-select: none; touch-action: none
 .pickrow .pthumb { width: 46px; height: 46px; font-size: 9px; }
 
 /* ---- phone fit (Dec 24) ---- */
-html, body { overscroll-behavior-y: none; }
+/* Only the page itself blocks pull-to-refresh. On body it stopped the mouse wheel in Chrome (body is its own scroll box because of overflow-x). */
+html { overscroll-behavior-y: none; }
+body { overscroll-behavior: auto; }
 html.modal, html.modal body { overflow: hidden; }
 .sbody > h2:first-child { display: none; }
 .sheet.hasbar { display: flex; flex-direction: column; overflow: hidden; padding: 0; max-height: 92vh; max-height: 92dvh; }
