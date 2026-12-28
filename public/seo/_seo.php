@@ -13,7 +13,7 @@ const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';
 const SE_SITEMAPS = ['/sitemap.xml', '/shop-sitemap.xml'];
 const SE_START_HOUR = 3, SE_MAIL_HOUR = 8;      // Mondays, Toronto time
-const SE_VERSION = 6;                          // raise it when the report holds something new: a fresh one is made at the next call
+const SE_VERSION = 7;                          // raise it when the report holds something new: a fresh one is made at the next call
 const SE_RUN = 20;                              // seconds one call works; the next call goes on from there
 const SE_KEYWORDS = ['plumber brampton', 'emergency plumber brampton', 'drain cleaning brampton', 'toilet repair brampton', 'water softener installation brampton',
                      'electrician brampton', 'plumber mississauga', 'electrician mississauga'];   // first list; he changes it on the page
