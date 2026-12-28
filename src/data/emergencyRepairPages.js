@@ -5,7 +5,7 @@ const commonRelated = [
   { title: "Burst Pipe Repair", href: "burst-pipe-repair.html", text: "Burst pipe repair, frozen water pipe leaks, thaw-related leaks, and winter pipe damage.", link: "View burst pipe repair" },
   { title: "Water Service Upgrade", href: "water-service-upgrade.html", text: "Main water line upgrades, low pressure concerns, old service piping, and water supply planning.", link: "View water service upgrade" },
   { title: "Main Drain Backup", href: "main-drain-backup.html", text: "Main drain backing up, basement floor drain backups, sewer backups, and urgent drain service.", link: "View main drain backup" },
-  { title: "Drain Cleaning", href: "drain-cleaning.html", text: "Clogged drains, slow drains, recurring blockages, floor drains, and emergency drain cleaning.", link: "View drain cleaning" },
+  { title: "Drain Cleaning", href: "drain-cleaning.html", text: "Clogged drains, slow drains, recurring blockages, floor drains, and emergency drain cleaning.", link: "One blocked drain? Drain cleaning" },
   { title: "Sewer Line Repair", href: "sewer-line-repair.html", text: "Sewer line repair, sewer repair near me calls, sewer line replacement, and trenchless repair planning.", link: "View sewer repair" },
 ];
 

@@ -27,7 +27,7 @@ const serviceGroups = [
     text: "Plan safer capacity for added loads, backup power, EV charging, and modern electrical use.",
     icon: icons.panel,
     services: [
-      { title: "Electrical Panel Upgrade", href: "panel-upgrade.html", text: "Panel capacity planning for renovations, EV chargers, breaker concerns, and added circuits." },
+      { title: "Electrical Panel Installation and Upgrades", href: "panel-upgrade.html", text: "A new or bigger breaker panel, and what to expect on the day." },
       { title: "EV Charger Installation", href: "ev-charger-installation.html", text: "Level 2 charger wiring, breaker sizing, garage placement, and panel readiness review." },
       { title: "Generator Installation", href: "generator-installation.html", text: "Backup power planning, panel readiness, generator connection review, and testing." },
       { title: "Subpanel Installation", href: "subpanel-installation.html", text: "Subpanel planning for garages, basements, workshops, additions, and equipment areas." },
@@ -39,7 +39,7 @@ const serviceGroups = [
     text: "Troubleshoot electrical problems and plan wiring updates for rooms, renovations, and older homes.",
     icon: icons.branch,
     services: [
-      { title: "Electrical Repair", href: "electrical-repair.html", text: "Troubleshooting for outlets, switches, breakers, lights, partial power, and unsafe symptoms." },
+      { title: "Electrical Repair in Brampton", href: "electrical-repair.html", text: "Something stopped working? Find your problem and see what is behind it." },
       { title: "House Rewiring", href: "house-rewiring.html", text: "Wiring updates for older homes, renovations, additions, outlets, lights, and circuits." },
       { title: "Outlet & Switch Install", href: "outlet-switch-install.html", text: "Outlet, switch, dimmer, timer, smart control, and device installation review." },
       { title: "New Construction Electrician", href: "new-construction-electrician.html", text: "Electrical rough-in planning for new builds, additions, garages, basements, and renovations." },
@@ -98,7 +98,7 @@ const viewLabel = (title) => {
 };
 
 const faqs = [
-  ["What electrical services do you provide?", "Fateh Plumbing & Electric helps with electrical repair, panel upgrades, EV charger installation, generator planning, subpanels, surge protection, lighting, wiring, safety inspections, and detector installation."],
+  ["What electrical services do you provide?", "For homes we do lighting, wiring, outlets and switches, EV chargers, generators, subpanels, surge protection, safety inspections, smoke and CO alarms, repairs and panel work. Each one has its own page with more detail."],
   ["Do you provide residential electrical services in Brampton?", "Yes. Fateh provides residential electrical services in Brampton and nearby GTA areas for repairs, upgrades, installations, wiring, lighting, and safety concerns."],
   ["When should I call an electrician right away?", "Call right away for sparks, burning smell, smoke, hot outlets, buzzing panels, repeated breaker trips, exposed wiring, partial power loss, or any electrical issue that feels unsafe."],
   ["Can you help with planned electrical upgrades?", "Yes. Planned work can include panel upgrades, EV chargers, subpanels, generators, pot lights, ceiling fans, smart controls, outdoor lighting, and wiring for renovations."],
@@ -178,7 +178,7 @@ const schema = {
     <div>
       <p class="eyebrow">Residential electrical services - Brampton & nearby GTA</p>
       <h1>Electrical Services in Brampton</h1>
-      <p>Fateh Plumbing & Electric helps homeowners, rental units, small businesses, and managed properties with electrical repair, panel upgrades, EV charger installation, lighting, wiring services, generators, safety inspections, and urgent electrical concerns.</p>
+      <p>These are all the electrical services we offer for houses, condos and rental homes in Brampton and nearby: lighting, wiring, EV chargers, generators, safety inspections and more. Pick the job below and you land on the page that explains it, or call and tell us what you need.</p>
       <div class="hero-actions">
         <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
         <a class="button secondary" href="contact.html">Request electrical service</a>
@@ -237,8 +237,9 @@ const schema = {
     <div class="electrical-copy">
       <p class="eyebrow">Electrical help without confusion</p>
       <h2>One local hub for repairs, upgrades, and installations</h2>
-      <p>Electrical service can be urgent, planned, or part of a larger renovation. The right next step depends on the symptom, the affected area, the panel condition, and what you want the system to support.</p>
-      <p>If you have sparks, a burning smell, partial power, repeated breaker trips, or an outlet that feels hot, avoid using the affected circuit and call for help. For planned work, start with the service category above or request a visit so the setup can be reviewed properly.</p>
+      <p>Some electrical jobs are urgent, some are planned months ahead, and some come up in the middle of a renovation. If something has stopped working, start with <a href="electrical-repair.html" style="font-weight:700;color:#dc2626;">electrical repair in Brampton</a>. If the panel is full or too small, read about <a href="panel-upgrade.html" style="font-weight:700;color:#dc2626;">electrical panel installation</a>. For everything else, use the list above.</p>
+      <p>Planning more than one thing? Tell us the whole list before you decide on the order. A car charger, a hot tub and a basement kitchen all draw from the same panel, and it is cheaper to plan them together than to open the wall three times.</p>
+      <p>Sparks, a burning smell or an outlet that feels hot are different. Stop using that circuit and call 647-980-9211. Do not wait for an answer to an online form.</p>
       <div class="electrical-inline-panel">
         <h3>Common reasons customers call</h3>
         <ul>
@@ -303,12 +304,12 @@ const schema = {
     <div class="electrical-copy">
       <p class="eyebrow">Service area</p>
       <h2>Electrician in Brampton and nearby GTA areas</h2>
-      <p>Fateh Plumbing & Electric operates from Brampton, Ontario and helps customers across nearby GTA communities with residential electrical services, electrical repair, lighting installation, panel work, EV chargers, wiring services, and safety concerns.</p>
+      <p>Fateh Plumbing & Electric operates from Brampton, Ontario and helps customers across nearby GTA communities with residential electrical services, from one new light switch to the wiring of a whole basement or an addition.</p>
       <p>When you call, share your neighbourhood, the room or area involved, what you need installed or repaired, and whether there are urgent symptoms such as sparks, heat, buzzing, smell, or repeated breaker trips.</p>
       <div class="electrical-inline-panel compact">
         <h3>Helpful details to mention</h3>
         <ul>
-          <li>Home, rental, small business, or managed property</li>
+          <li>House, townhouse, condo, or rental home</li>
           <li>Repair, upgrade, installation, or inspection need</li>
           <li>Panel location and breaker symptoms if relevant</li>
           <li>Any urgent safety warning signs</li>
@@ -334,7 +335,7 @@ const schema = {
   <section class="brampton-cta-band electrical-cta-band electrical-services-final-cta">
     <div>
       <p class="eyebrow">Electrical service</p>
-      <h2>Need electrical repair, installation, or upgrade planning?</h2>
+      <h2>Not sure which electrical service you need?</h2>
       <p>Call Fateh Plumbing & Electric for electrical services in Brampton, including panels, EV chargers, lighting, wiring, safety inspections, and urgent electrical concerns.</p>
     </div>
     <a class="button" href="tel:+16479809211">Call 647-980-9211</a>

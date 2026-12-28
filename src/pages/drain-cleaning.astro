@@ -1,9 +1,11 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import ServiceGuide from "../components/ServiceGuide.astro";
+import { serviceGuides } from "../data/serviceGuides.js";
 
-const title = "Drain Cleaning Brampton | Fateh Plumbing";
-const description = "Drain cleaning Brampton and GTA for clogged sinks, toilets, tubs, floor drains, and main drains. Licensed and insured service.";
+const title = "Drain Cleaning Brampton | Blocked Drains | Fateh Plumbing";
+const description = "Blocked drain in Brampton? Drain cleaning for sinks, tubs, showers, kitchen and floor drains. Licensed and insured. Call 647-980-9211, 24/7 for backups.";
 const canonical = "https://fatehplumelec.com/drain-cleaning.html";
 
 const plumberSchema = {
@@ -52,6 +54,14 @@ const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
   mainEntity: [
+    {
+      "@type": "Question",
+      name: "Do you clear blocked drains in Brampton the same day?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Often, yes. We are based in Brampton. Call 647-980-9211, tell us which drain is blocked and whether water is coming up anywhere, and we will tell you the next open time. A backup with sewage goes first, day or night.",
+      },
+    },
     {
       "@type": "Question",
       name: "Do you provide drain cleaning in Brampton?",
@@ -221,8 +231,8 @@ const faqSchema = {
   <main class="page-hero brampton-plumber-hero drain-cleaning-hero">
     <div>
       <p class="eyebrow">Drain cleaning • Clogged drains • Sewer backups</p>
-      <h1>Drain Cleaning Brampton</h1>
-      <p>Slow sink, clogged toilet, backed-up floor drain, or sewer smell? Fateh Plumbing & Electric provides drain cleaning in Brampton for clogged sinks, tubs, toilets, kitchen drains, floor drains, and main drain problems.</p>
+      <h1>Drain Cleaning and Blocked Drains in Brampton</h1>
+      <p>Water standing in the sink, the tub or on the basement floor? Fateh Plumbing & Electric clears blocked drains in Brampton: kitchen and bathroom sinks, showers, laundry drains, floor drains and main lines. Call and tell us which drain it is and what you tried.</p>
       <div class="hero-actions">
         <a class="button" href="tel:+16479809211">Call 647-980-9211</a>
         <a class="button secondary" href="contact.html">Request drain service</a>
@@ -272,8 +282,8 @@ const faqSchema = {
     <div>
       <p class="eyebrow">Local drain service</p>
       <h2>Clear drain help when water will not move properly</h2>
-      <p>A clogged drain can start small and become stressful fast. One slow sink may be a local blockage, but multiple slow drains, sewage smell, basement floor drain overflow, or recurring backups can point to a deeper main drain or sewer line concern.</p>
-      <p>Fateh Plumbing & Electric helps Brampton homeowners, tenants, landlords, restaurants, retail units, and small businesses with clogged drains, blocked toilets, kitchen sink backups, tub and shower drains, laundry drains, floor drains, and main drain issues.</p>
+      <p>A blocked drain rarely comes out of nowhere. The sink has been slow for weeks, the shower holds a little water, and then one evening nothing goes down at all. If it is only that one drain, the clog is close and usually quick to clear. If several drains are slow, the problem is deeper in the pipe that they share.</p>
+      <p>Fateh Plumbing & Electric helps Brampton homeowners, tenants, landlords, restaurants, retail units, and small businesses with drain cleaning, clogged drains, kitchen sink backups, tub and shower drains, laundry drains, floor drains, and main drain issues.</p>
       <p>Tell us where the water is backing up, how long it has been happening, and whether more than one fixture is affected. That helps narrow down whether the next step is drain cleaning, sewer camera inspection, sewer line repair, or emergency plumbing service.</p>
     </div>
     <aside class="quick-card booking-card">
@@ -328,6 +338,8 @@ const faqSchema = {
       </article>
     </div>
   </section>
+
+  <ServiceGuide guide={serviceGuides.drain} />
 
   <section class="photo-feature-section">
     <div class="photo-feature-copy">
@@ -472,6 +484,7 @@ const faqSchema = {
       <p class="eyebrow">Drain cleaning FAQ</p>
       <h2>Common questions before calling for drain cleaning</h2>
     </div>
+    <details><summary>Do you clear blocked drains in Brampton the same day?</summary><p>Often, yes. We are based in Brampton. Call 647-980-9211, tell us which drain is blocked and whether water is coming up anywhere, and we will tell you the next open time. A backup with sewage goes first, day or night.</p></details>
     <details><summary>Do you provide drain cleaning in Brampton?</summary><p>Yes. Fateh Plumbing & Electric provides drain cleaning in Brampton for clogged sinks, toilets, tubs, floor drains, kitchen drains, main drains, and recurring backups.</p></details>
     <details><summary>When is a clogged drain an emergency?</summary><p>A clogged drain can be urgent if sewage is backing up, multiple fixtures are blocked, water is overflowing, or the home has no working toilet. In those cases, call the <a href="emergency-plumber.html">emergency plumber</a> page or phone number right away.</p></details>
     <details><summary>Can you clear a clogged toilet or kitchen sink?</summary><p>Yes. We help with clogged toilets, kitchen sink clogs, bathroom sink clogs, tub and shower drains, floor drains, and slow drains. Fixture-related problems can also connect to <a href="toilet-repair.html">toilet and faucet repair</a>.</p></details>

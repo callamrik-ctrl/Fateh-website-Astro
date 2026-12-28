@@ -4,6 +4,7 @@ import SiteHeader from "./SiteHeader.astro";
 import SiteFooter from "./SiteFooter.astro";
 import LocalDetails from "./LocalDetails.astro";
 import ServiceExtras from "./ServiceExtras.astro";
+import ServiceGuide from "./ServiceGuide.astro";
 
 const {
   title,
@@ -51,6 +52,7 @@ const {
   faqHeading,
   faqs = [],
   local = null,
+  guide = null,
   breadcrumbs = [],
 } = Astro.props;
 
@@ -205,6 +207,8 @@ const introSummaryItems = bookingItems.slice(0, 4);
     </aside>
   </section>
 
+  <ServiceGuide guide={guide} electrical />
+
   <section class="band service-hub-band electrical-hub-band">
     <div class="section-heading">
       <p class="eyebrow">{servicesEyebrow}</p>
@@ -305,7 +309,7 @@ const introSummaryItems = bookingItems.slice(0, 4);
       <p class="eyebrow">Brampton service areas</p>
       <h2>Electrical help across Brampton neighbourhoods</h2>
       <p>{areaText}</p>
-      <p>We help homes, rental units, restaurants, retail spaces, small businesses, and managed properties across Brampton and nearby GTA communities.</p>
+      <p>We work in houses, townhouses, condos, basement apartments and rental homes in Brampton, and in nearby Caledon, Mississauga and Vaughan.</p>
     </div>
     <aside class="quick-card area-card">
       <h2>Areas we serve</h2>

@@ -1,6 +1,8 @@
+import { serviceGuides } from "./serviceGuides.js";
+
 const commonRelated = [
   { title: "Water Heater Repair", href: "water-heater-repair.html", text: "No hot water, leaking tanks, rusty water, noisy tanks, and repair-or-replace planning.", link: "View water heater repair" },
-  { title: "Tankless Water Heater", href: "tankless-water-heater.html", text: "On-demand hot water systems, tankless upgrades, maintenance concerns, and capacity planning.", link: "View tankless water heater" },
+  { title: "Tankless Water Heater", href: "tankless-water-heater.html", text: "Error codes, temperature swings, flushing, and new units for homes that want on-demand hot water.", link: "Tankless water heater repair" },
   { title: "RO System Installation", href: "reverse-osmosis-system.html", text: "Under-sink reverse osmosis drinking water systems for kitchens, offices, and small businesses.", link: "View RO installation" },
   { title: "Sump Pump Repair", href: "sump-pump-repair.html", text: "Failed pumps, float switch issues, battery backup planning, discharge concerns, and basement flood risk.", link: "View sump pump repair" },
   { title: "Water Softener", href: "water-softener.html", text: "Hard water, scale buildup, softener system installation, water conditioning, and fixture protection.", link: "View water softener" },
@@ -41,6 +43,7 @@ function makePage(config) {
     problems: config.problems,
     process: config.process,
     compare: config.compare,
+    guide: config.guide || null,
     serviceArea: config.serviceArea || baseServiceArea,
     related: config.related || commonRelated,
     relatedEyebrow: "Related water system services",
@@ -85,7 +88,7 @@ export const waterSystemPages = {
       items: [
         { title: "No hot water", text: "Loss of hot water can come from ignition, power, thermostat, element, gas, or tank issues.", href: "contact.html", link: "Request service" },
         { title: "Water heater is leaking", text: "Leaks from the tank, valve, pipe connection, or drain pan should be checked quickly.", href: "emergency-plumber.html", link: "Emergency plumbing" },
-        { title: "Hot water runs out fast", text: "An undersized, aging, or sediment-filled tank may struggle to meet household demand.", href: "tankless-water-heater.html", link: "Compare tankless options" },
+        { title: "Hot water runs out fast", text: "An undersized, aging, or sediment-filled tank may struggle to meet household demand.", href: "tankless-water-heater.html", link: "Tankless water heaters" },
         { title: "Rusty or smelly water", text: "Discoloured or odorous hot water can point to tank, anode rod, sediment, or piping concerns.", href: "pipe-repair.html", link: "Pipe repair" },
         { title: "Popping or rumbling noise", text: "Noise can come from sediment, pressure, heating cycles, or an aging tank.", href: "contact.html", link: "Book inspection" },
         { title: "Pilot or ignition trouble", text: "If the heater will not stay lit or keeps shutting down, it needs careful diagnosis.", href: "contact.html", link: "Request service" },
@@ -106,10 +109,10 @@ export const waterSystemPages = {
       title: "Not every water heater problem means a new tank",
       paragraphs: [
         "Repair may be practical when the issue is a valve, connection, control, power, ignition, or smaller part. Replacement may be the better route when the tank itself is leaking, corrosion is visible, or breakdowns keep returning.",
-        "If hot water demand is changing, a tankless water heater may also be worth comparing. The right choice depends on usage, space, budget, venting, and long-term reliability."
+        "This page is about heaters with a tank. If yours is a small box on the wall without a tank, the signs and the parts are different. Go to our page for <a href=\"tankless-water-heater.html\">tankless water heater repair in Brampton</a>."
       ],
       cardTitle: "Helpful details to share",
-      points: ["Tank or tankless system", "Approximate age if known", "Leak location or no-hot-water symptom", "Gas or electric if known"],
+      points: ["Size of the tank, from the label", "Approximate age if known", "Leak location or no-hot-water symptom", "Gas or electric if known"],
     },
     proofBand: {
       eyebrow: "Why call Fateh",
@@ -129,27 +132,27 @@ export const waterSystemPages = {
       { q: "Why do I have no hot water?", a: "No hot water can be caused by ignition, power, thermostat, element, gas supply, breaker, or tank condition problems." },
       { q: "Should I repair or replace my water heater?", a: "Repair may make sense for smaller part or connection issues. Replacement may be better when the tank is leaking, old, corroded, unreliable, or undersized." },
       { q: "Can rusty hot water come from the water heater?", a: "Yes. Rusty or discoloured hot water can come from the tank, sediment, anode rod, or nearby piping." },
-      { q: "Do you also install tankless water heaters?", a: "Tankless water heater work is handled separately because capacity, venting, gas, electrical, and installation requirements are different from standard tank repair." },
+      { q: "How old can a water heater get?", a: "A tank often lasts about 8 to 12 years, sometimes longer with soft water and regular draining. The date is on the label, sometimes hidden in the serial number. From about ten years on, ask what a repair is worth before you pay for it." },
     ],
   }),
 
   tanklessWaterHeater: makePage({
-    title: "Tankless Water Heater Brampton | Fateh Plumbing",
-    description: "Tankless water heater Brampton service for installs, repairs, flow issues, and hot water planning. Licensed and insured support.",
+    title: "Tankless Water Heater Repair Brampton | Fateh Plumbing",
+    description: "Tankless water heater repair in Brampton: error codes, no hot water, hot and cold swings, scale and flushing. We also install new units. Call 647-980-9211.",
     canonical: "https://fatehplumelec.com/tankless-water-heater.html",
-    eyebrow: "Tankless water heater",
-    h1: "Tankless Water Heater Brampton",
-    heroText: "Thinking about a tankless water heater or having trouble with an on-demand hot water system? Fateh Plumbing & Electric helps Brampton customers compare, install, repair, and service tankless water heater systems.",
+    eyebrow: "Tankless repair and installation",
+    h1: "Tankless Water Heater Repair in Brampton",
+    heroText: "Is your tankless water heater showing a code, running hot and cold, or not lighting at all? Fateh Plumbing & Electric repairs, flushes and installs tankless water heaters in Brampton. Read us the code on the display and we can start from there.",
     heroImage: "/assets/service-photos/tankless-water-heater-installation-brampton.webp",
     heroAlt: "Wall-mounted tankless water heater with PVC venting, hot and cold water shut-off valves and gas line",
-    proof: ["Tankless water heater", "On-demand hot water", "Installation and service"],
+    proof: ["Tankless water heater repair", "Flushing and maintenance", "New units installed"],
     intro: {
       eyebrow: "On-demand hot water",
-      title: "Tankless systems are popular because they save space and heat water when needed",
+      title: "Small box on the wall, a lot going on inside",
       paragraphs: [
-        "A tankless water heater, also called an on-demand water heater, heats water as it passes through the unit instead of storing hot water in a tank. That makes it a strong option for homeowners who want space savings, steady hot water, and a modern hot water setup.",
-        "Fateh Plumbing & Electric helps with tankless water heater installation, tankless water heater repair, maintenance concerns, flow problems, error symptoms, temperature swings, and upgrade planning in Brampton.",
-        "Tankless systems need the right capacity, venting, gas or electrical supply, water quality, and maintenance plan. For general energy information, customers can review <a href=\"https://natural-resources.canada.ca/energy-efficiency/products/water-heaters\" target=\"_blank\" rel=\"noopener\">Natural Resources Canada water heater guidance</a>."
+        "A tankless water heater, also called an on-demand water heater, has no store of hot water. It heats what you use while you use it. That saves space, but it also means that a blocked filter, a frozen vent or a bit of scale stops the hot water at once. There is no full tank to get you through the morning.",
+        "The good news is that the unit usually tells you what is wrong. Tankless water heater repair starts with the code, the model number and one question: does it happen at every tap? From there we check the water flow, the filter, the venting, the power and the sensors, in that order, and tell you what the repair would be.",
+        "We also do new tankless water heater installation, when an old tank gives up or an old unit is not worth repairing. For general information about energy use, see <a href=\"https://natural-resources.canada.ca/energy-efficiency/products/water-heaters\" target=\"_blank\" rel=\"noopener\">Natural Resources Canada water heater guidance</a>."
       ],
     },
     quickCard: {
@@ -163,7 +166,7 @@ export const waterSystemPages = {
       title: "Common tankless water heater service needs",
       items: [
         { title: "Tankless installation", text: "Planning an upgrade from a tank requires proper capacity, venting, utility, and plumbing review.", href: "contact.html", link: "Request installation" },
-        { title: "No hot water", text: "No hot water can come from flow, ignition, power, gas, scale, or system error issues.", href: "water-heater-repair.html", link: "Compare water heater repair" },
+        { title: "No hot water at all", text: "Check the power, the code on the display and the vent outside. Then call us with what you see.", href: "contact.html", link: "Book a tankless repair" },
         { title: "Temperature swings", text: "Hot-cold changes may point to flow rate, maintenance, sizing, or control problems.", href: "contact.html", link: "Book service" },
         { title: "Error code showing", text: "An error code should be matched with the unit model before parts or service are planned.", href: "contact.html", link: "Ask about error code" },
         { title: "Mineral scale buildup", text: "Hard water can affect tankless performance and may connect to water softener planning.", href: "water-softener.html", link: "View water softener" },
@@ -180,6 +183,7 @@ export const waterSystemPages = {
         { title: "Service or quote", text: "You get a clear next step for repair, maintenance, replacement, or installation." },
       ],
     },
+    guide: serviceGuides.tankless,
     compare: {
       eyebrow: "Tank vs tankless",
       title: "A tankless water heater is not the right answer for every property",
@@ -203,7 +207,8 @@ export const waterSystemPages = {
     cta: { eyebrow: "Tankless water heater service", title: "Need tankless hot water help in Brampton?", text: "Call Fateh Plumbing & Electric for tankless water heater installation, repair, maintenance, and upgrade planning.", button: "Call 647-980-9211" },
     faqTitle: "Common tankless water heater questions",
     faqs: [
-      { q: "Do you install tankless water heaters in Brampton?", a: "Yes. Fateh Plumbing & Electric helps with tankless water heater installation and upgrade planning in Brampton." },
+      { q: "Do you repair tankless water heaters in Brampton?", a: "Yes. We repair tankless water heaters in Brampton homes: units that show an error code, do not light, run hot and cold or need flushing. Have the brand, the model number and the code ready when you call." },
+      { q: "Do you install tankless water heaters in Brampton?", a: "Yes. We install new tankless units and replace old tanks with tankless. We look at the space, the venting, the gas or electrical supply and how much hot water you use before we quote." },
       { q: "Is tankless water heater repair different from regular water heater repair?", a: "Yes. Tankless systems have different flow, venting, ignition, scale, and control requirements compared with a storage tank." },
       { q: "Why does my tankless water heater go hot and cold?", a: "Temperature swings can come from flow rate, scale buildup, undersizing, maintenance issues, or control problems." },
       { q: "Does hard water affect tankless water heaters?", a: "Yes. Hard water can create scale inside the unit, which is why water softener planning may be useful in some homes." },
