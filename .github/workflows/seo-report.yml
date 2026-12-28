@@ -1,11 +1,13 @@
 name: SEO report
 
 # Every Monday: asks the website to make the weekly SEO report (public/seo/_seo.php), then at 8:00 in Toronto to send the short email.
-# The email only goes out when it is switched on at /seo/. The website itself makes sure that a week is done and mailed only once;
-# the later runs are there in case the first one was skipped (GitHub often starts scheduled jobs late).
+# The email only goes out when it is switched on at /seo/. The website itself makes sure that a week is done and mailed only once.
+# GitHub often starts scheduled jobs many hours late, so tries begin on Sunday afternoon: the first one that starts waits for Monday
+# morning (a job may last 6 hours, that is why there are three waiting jobs in a row), the others then find nothing to do.
 on:
   schedule:
-    - cron: "23 9,10,11,12,13,15 * * 1"
+    - cron: "23 19-23 * * 0"
+    - cron: "23 0-20 * * 1"
   workflow_dispatch:
 
 permissions: {}
@@ -15,7 +17,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  hold1:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Wait for Monday 4 AM Toronto time
+        run: |
+          export TZ=America/Toronto
+          [ "$(date +%u)" = 7 ] && day=tomorrow || day=today
+          wait=$(( $(date -d "$day 04:05" +%s) - $(date +%s) ))
+          [ "$wait" -gt 20000 ] && wait=20000
+          if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
+  hold2:
+    needs: hold1
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Wait for Monday 4 AM Toronto time
+        run: |
+          export TZ=America/Toronto
+          [ "$(date +%u)" = 7 ] && day=tomorrow || day=today
+          wait=$(( $(date -d "$day 04:05" +%s) - $(date +%s) ))
+          [ "$wait" -gt 20000 ] && wait=20000
+          if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
+  hold3:
+    needs: hold2
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - name: Wait for Monday 4 AM Toronto time
+        run: |
+          export TZ=America/Toronto
+          [ "$(date +%u)" = 7 ] && day=tomorrow || day=today
+          wait=$(( $(date -d "$day 04:05" +%s) - $(date +%s) ))
+          [ "$wait" -gt 20000 ] && wait=20000
+          if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
   report:
+    needs: hold3
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:

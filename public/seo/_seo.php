@@ -8,12 +8,13 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) { http_r
 
 require_once dirname(__DIR__) . '/api/_booking.php';
 require_once __DIR__ . '/_keywords.php';
+require_once __DIR__ . '/_points.php';
 
 const SE_COOKIE = 'fpe_seo', SE_DEVICE_DAYS = 90, SE_CODE_MINUTES = 10, SE_CODES_PER_HOUR = 5, SE_MAX_FAILS = 5, SE_FAIL_WINDOW = 900, SE_FAILS_PER_DAY = 15;
 const SE_HOST = 'fatehplumelec.com', SE_PAGE = 'https://fatehplumelec.com/seo/';
 const SE_SITEMAPS = ['/sitemap.xml', '/shop-sitemap.xml'];
 const SE_START_HOUR = 3, SE_MAIL_HOUR = 8;      // Mondays, Toronto time
-const SE_VERSION = 7;                          // raise it when the report holds something new: a fresh one is made at the next call
+const SE_VERSION = 8;                          // raise it when the report holds something new: a fresh one is made at the next call
 const SE_RUN = 20;                              // seconds one call works; the next call goes on from there
 const SE_KEYWORDS = ['plumber brampton', 'emergency plumber brampton', 'drain cleaning brampton', 'toilet repair brampton', 'water softener installation brampton',
                      'electrician brampton', 'plumber mississauga', 'electrician mississauga'];   // first list; he changes it on the page
@@ -291,7 +292,7 @@ function se_step(array &$w): void {
       }
       $w['step'] = 'map'; return;
     case 'map':                                                // 2. every page of the sitemap is opened
-      $w['say'] = 'Opening the pages'; $w['map'] = se_sitemap(); $w['step'] = 'pages'; return;
+      $w['say'] = 'Opening the pages'; $w['listed'] = se_sitemap(); $w['map'] = array_values(array_unique(array_merge($w['listed'], array_keys(se_files())))); $w['step'] = 'pages'; return;   // a page that nobody put in the site map is checked too
     case 'pages':
       $todo = array_slice($w['map'], count($w['facts']), 6);
       if (!$todo) { $w['step'] = 'links'; return; }
@@ -413,8 +414,9 @@ function se_finish(array $w): void {
       else {
         if ($f['noindex']) $bad[] = 'hidden';
         if ($f['canon'] !== '' && $f['canon'] !== $u) $bad[] = 'canon';
-        if ($f['title'] === '') $bad[] = 'notitle'; elseif (count($same['title'][mb_strtolower($f['title'])]) > 1) $bad[] = 'sametitle'; elseif (mb_strlen(preg_replace('/\s*[|–—-]\s*Fateh Plumbing.*$/u', '', $f['title'])) > 65) $bad[] = 'longtitle';
-        if ($f['desc'] === '') $bad[] = 'nodesc'; elseif (count($same['desc'][mb_strtolower($f['desc'])]) > 1) $bad[] = 'samedesc';
+        if ($f['title'] === '') $bad[] = 'notitle'; elseif (count($same['title'][mb_strtolower($f['title'])]) > 1) $bad[] = 'sametitle'; elseif (mb_strlen($f['title']) > SE_TITLE_MAX) $bad[] = 'longtitle';
+        if ($f['desc'] === '') $bad[] = 'nodesc'; elseif (count($same['desc'][mb_strtolower($f['desc'])]) > 1) $bad[] = 'samedesc'; elseif (mb_strlen($f['desc']) > SE_DESC_MAX) $bad[] = 'longdesc';
+        if (isset($w['listed']) && !in_array($u, $w['listed'], true)) $bad[] = 'nomap';
         if ($f['h1'] === 0) $bad[] = 'noh1';
         if (!$shop && $f['words'] < 250 && !preg_match('#/(contact|book-online|privacy-policy|disclaimer|careers|calculators|blog|[a-z-]+-calculator)\.html$#', $u)) $bad[] = 'thin';
         if ($f['noalt'] > 0) $bad[] = 'noalt';

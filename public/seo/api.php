@@ -20,6 +20,7 @@ try {
     else { $k = bk_load_key(); $out['robot'] = $k['client_email'] ?? ''; $out['project'] = $k['project_id'] ?? ''; }
     bk_json($out);
   }
+  if ($a === 'points') bk_json(['ok' => true, 'names' => array_values(SE_POINTS), 'pages' => se_points() ?: (object) []]);
   if ($a === 'week') { $f = (string) ($_GET['from'] ?? ''); if (!preg_match('/^\d{4}-\d\d-\d\d$/', $f)) throw new RuntimeException('Unknown week'); bk_json(['ok' => true, 'week' => se_week($f)]); }
   if ($a === 'run' && $post) bk_json(['ok' => true] + se_run(!empty($in['start'])));
   if ($a === 'set' && $post) { $s = se_change((string) ($in['what'] ?? ''), $in['value'] ?? null); bk_json(['ok' => true, 'keywords' => $s['keywords'], 'mail_on' => $s['mail_on'], 'mail_next' => se_mail_next()]); }

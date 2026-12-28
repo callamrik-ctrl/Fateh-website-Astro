@@ -6,7 +6,7 @@ const num = n => Math.round(n).toLocaleString('en-CA'), many = (n, a, b) => num(
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], day = s => s ? MN[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10) : '';
 const tc = s => s.replace(/(^|\s)(?!(?:in|for|of|and|the|near|to)\s)\p{Ll}/gu, m => m.toUpperCase());
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1), before = () => P === 'w' ? 'the week before' : 'the 4 weeks before';
-const ICON = {list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z', key: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', page: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7', check: 'M4 12l5 5L20 6', bars: 'M5 20V11M12 20V4M19 20v-6', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', heart: 'M12 3a6 6 0 016 6c0 5-6 12-6 12S6 14 6 9a6 6 0 016-6zM12 7a2 2 0 100 4 2 2 0 000-4z', go: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M5 11l7-7 7 7', down: 'M12 4v15M5 13l7 7 7-7', same: 'M4 12h16M14 6l6 6-6 6'};
+const ICON = {score: 'M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h10', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z', key: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', page: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7', check: 'M4 12l5 5L20 6', bars: 'M5 20V11M12 20V4M19 20v-6', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', heart: 'M12 3a6 6 0 016 6c0 5-6 12-6 12S6 14 6 9a6 6 0 016-6zM12 7a2 2 0 100 4 2 2 0 000-4z', go: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M5 11l7-7 7 7', down: 'M12 4v15M5 13l7 7 7-7', same: 'M4 12h16M14 6l6 6-6 6'};
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 
 async function api(a, body) {
@@ -41,10 +41,10 @@ const addr = u => path(u) === '/' ? 'fatehplumelec.com' : path(u);
 const BAD = {
   dead: ['Does not open', 'Visitors see an error.'], moved: ['Moved to another address', 'The site map should list the new address.'], hidden: ['Hidden from Google', 'The page tells Google to stay away.'],
   canon: ['Points to another page', 'It tells Google that another page is the main one.'], notitle: ['No title', 'Google shows the title as the blue line.'], sametitle: ['Same title as another page', 'Each page needs its own title.'],
-  longtitle: ['Title is too long', 'Google cuts the end off.'], nodesc: ['No description', 'The grey text under the title on Google.'], samedesc: ['Same description as another page', 'Each page needs its own description.'],
+  longtitle: ['Title is too long', 'Google cuts the end off.'], nodesc: ['No description', 'The grey text under the title on Google.'], samedesc: ['Same description as another page', 'Each page needs its own description.'], longdesc: ['Description is too long', 'Google cuts the end off.'], nomap: ['Not in the site map', 'Google finds it later that way.'],
   noh1: ['No main heading', 'The page needs one big heading.'], thin: ['Very little text', 'Google likes pages that explain the job well.'], noalt: ['Photo without a description', 'Google can not read what the photo shows.'],
   badld: ['Broken info for Google', 'The hidden details for Google have a mistake.'], slow: ['Opened slowly', 'It took more than 3 seconds.'], alone: ['No other page links to it', 'Link to it from a related page.']};
-const SMALL = ['longtitle', 'noalt', 'samedesc', 'moved'];
+const SMALL = ['longtitle', 'longdesc', 'noalt', 'samedesc', 'moved'];
 /** Google's own words -> plain words. */
 function why(p) {
   const s = p.why.toLowerCase();
@@ -81,6 +81,7 @@ function home() {
   h += door('do', 'list', 'What to do first', R.todo.length ? many(R.todo.length, 'thing', 'things') + ', most important on top' : 'Nothing right now', R.todo.length > 0);
   if (has()) h += door('mine', 'star', 'My keywords', p1 + ' of ' + mine.length + ' on page 1') + door('all', 'key', 'All keywords', many(kw.length, 'search shows', 'searches show') + ' your site');
   h += door('pages', 'page', 'Pages', has() && S.on !== null ? num(S.on) + ' of ' + num(S.pages) + ' on Google' : num(S.pages) + ' pages');
+  h += door('score', 'score', 'Page check', 'Title, description and 12 points for every page');
   const no = S.on === null ? 0 : S.asked - S.on; h += door('check', 'check', 'Problems', [no ? num(no) + ' pages not on Google' : '', big ? many(big, 'other thing', 'other things') : ''].filter(String).join(', ') || 'None found');
   if (has() && R.trend.length > 1) h += door('weeks', 'bars', 'Week by week', 'The last ' + R.trend.length + ' weeks');
   if (R.reviews) h += door('reviews', 'heart', 'Google reviews', R.reviews.stars + ' stars, ' + num(R.reviews.count) + ' reviews');
@@ -121,18 +122,18 @@ const mineList = () => D.keywords.map(q => { const l = ways(q, P), k = l[0]; ret
    A row: {n: name, s: small line, t: tag, v: [clicks, seen, place] now, b: the same before, a: attributes of the button, x: button at the end} */
 const LISTS = {}, HEADS = [['n', 'Name'], ['c', 'Clicks'], ['i', 'Seen'], ['p', 'Place'], ['d', 'Up / down']];
 const step = r => r.v && r.b ? Math.round(r.b[2]) - Math.round(r.v[2]) : null;                       // + = came closer to the top
-const KEY = {n: r => r.w === undefined ? r.n.toLowerCase() : -r.w, c: r => r.v ? r.v[0] : null, i: r => r.v ? r.v[1] : null, p: r => r.v && r.v[1] ? r.v[2] : null, d: step};
-const DIR = {n: 1, c: -1, i: -1, p: 1, d: -1};                                                        // what the first click shows: A to Z, most, most, top place, went up most
+const KEY = {n: r => r.w === undefined ? r.n.toLowerCase() : -r.w, c: r => r.v ? r.v[0] : null, i: r => r.v ? r.v[1] : null, p: r => r.v && r.v[1] ? r.v[2] : null, d: step, sc: r => r.sc, tl: r => r.tl, dl: r => r.dl};
+const DIR = {n: 1, c: -1, i: -1, p: 1, d: -1, sc: 1, tl: -1, dl: -1};                                                        // what the first click shows: A to Z, most, most, top place, went up most, fewest points, longest
 const MOVES = {all: ['All', () => 1], up: ['Going up', r => step(r) > 0], down: ['Going down', r => step(r) < 0]};
 /** rows, extra chips, and options: sort = first order, lim, empty text, moves = false hides the chips, find = search word. */
 function table(id, rows, o = {}) { const was = LISTS[id]; LISTS[id] = {rows, o, sort: was ? was.sort : o.sort || 'i', dir: was ? was.dir : DIR[o.sort || 'i'], chip: was ? was.chip : 'all', lim: was ? was.lim : o.lim || 40}; return `<div data-list="${id}">${tableIn(id)}</div>`; }
 function tableIn(id) {
-  const L = LISTS[id], F = {...MOVES, ...(L.o.chips || {})}, k = KEY[L.sort], q = (L.o.find || '').toLowerCase();
+  const L = LISTS[id], H = L.o.heads || HEADS, F = {...(L.o.heads ? {all: MOVES.all} : MOVES), ...(L.o.chips || {})}, k = KEY[L.sort], q = (L.o.find || '').toLowerCase();
   if (!F[L.chip]) L.chip = 'all';
   const rows = L.rows.filter(r => F[L.chip][1](r) && (!q || (r.n + ' ' + (r.f || '')).toLowerCase().includes(q))).sort((a, b) => { const x = k(a), y = k(b); return x === y ? (KEY.i(b) || 0) - (KEY.i(a) || 0) : x === null ? 1 : y === null ? -1 : (x < y ? -1 : 1) * L.dir; });
   const chips = L.o.moves === false || (!L.o.chips && !L.rows.some(r => step(r))) ? '' : `<div class="chips">${Object.keys(F).map(c => { const n = L.rows.filter(F[c][1]).length; return n || c in MOVES ? `<button class="chip ${c} ${c === L.chip ? 'on' : ''}" data-f="${id}:${c}">${c === 'up' ? '▲ ' : c === 'down' ? '▼ ' : ''}${F[c][0]} <span>${num(n)}</span></button>` : ''; }).join('')}</div>`;
-  const cols = L.o.x ? ' hasx' : '';
-  return chips + (rows.length ? `<div class="box"><div class="heads${cols}" role="group" aria-label="Sort by">${HEADS.map(([h, t]) => `<button class="h-${h} ${h === L.sort ? 'on' : ''}" data-sort="${id}:${h}" aria-pressed="${h === L.sort}">${h === 'n' && L.o.name ? L.o.name : t}<i>${h === L.sort ? (L.dir * (h === 'p' || h === 'n' ? 1 : -1) > 0 ? '↓' : '↑') : '<s>↕</s>'}</i></button>`).join('')}</div>${rows.slice(0, L.lim).map(r => line(r, cols)).join('')}</div>` : '<p class="empty">Nothing here.</p>') +
+  const cols = L.o.heads ? ' flat' : L.o.x ? ' hasx' : '';
+  return chips + (rows.length ? `<div class="box"><div class="heads${cols}" role="group" aria-label="Sort by">${H.map(([h, t]) => `<button class="h-${h} ${h === L.sort ? 'on' : ''}" data-sort="${id}:${h}" aria-pressed="${h === L.sort}">${h === 'n' && L.o.name ? L.o.name : t}<i>${h === L.sort ? (L.dir * (h === 'p' || h === 'n' ? 1 : -1) > 0 ? '↓' : '↑') : '<s>↕</s>'}</i></button>`).join('')}</div>${rows.slice(0, L.lim).map(r => (L.o.row || line)(r, cols)).join('')}</div>` : '<p class="empty">Nothing here.</p>') +
     (rows.length > L.lim ? `<button class="btn more" data-more="${id}">Show more</button>` : '');
 }
 function line(r, cols) {
@@ -182,15 +183,44 @@ async function week() {
 }
 
 // ---------- Pages ----------
-const pageTag = p => p.extra ? '<span class="tag n">Old address</span>' : p.on === 0 ? '<span class="tag a">Not on Google</span>' : p.bad.includes('dead') ? '<span class="tag r">Does not open</span>' : '';
+const pageTag = p => p.fresh ? '<span class="tag">New</span>' : p.extra ? '<span class="tag n">Old address</span>' : p.on === 0 ? '<span class="tag a">Not on Google</span>' : p.bad.includes('dead') ? '<span class="tag r">Does not open</span>' : '';
 const pageLine = n => { const p = R.pages[n]; return {n: p.n, u: p.u, f: path(p.u) + ' ' + p.main[0], v: p[P], b: p['p' + P], s: p[P] ? '' : has() ? 'Not seen in a search' : '', t: pageTag(p), a: `data-page="${n}"`, p}; };
 function pages() {
   app.innerHTML = head('Pages', has() ? 'Tap a page to see its keywords. Tap a heading to sort.' : 'Tap a page to see what was found.') + (has() ? segs() : '') + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
     table('pages', R.pages.map((p, n) => pageLine(n)), {find, name: 'Page', chips: {off: ['Not on Google', r => r.p.on === 0], bad: ['Has a problem', r => r.p.bad.some(b => !SMALL.includes(b))], main: ['Services and blog', r => !r.p.shop && !r.p.extra], shop: ['Shop', r => r.p.shop]}});
   finder('pages');
 }
-function open(html) { $('sheet').innerHTML = `<div class="in" role="dialog" aria-modal="true"><button class="close" data-do="shut" aria-label="Close">×</button>${html}</div>`; $('sheet').hidden = false; document.body.style.overflow = 'hidden'; $('sheet').querySelector('.close').focus({preventScroll: true}); }
-function shut() { $('sheet').hidden = true; document.body.style.overflow = ''; }
+// ---------- The 12 points, title and description of every page (read from the website itself each time, so a new page is here at once) ----------
+let PT = null, NAMES = [], cur = null;
+const COVER = ['notitle', 'sametitle', 'longtitle', 'nodesc', 'samedesc', 'longdesc', 'noh1', 'thin', 'noalt', 'badld', 'slow', 'alone', 'nomap'];   // said by the 12 points already
+async function points() {
+  let j; try { j = await api('points'); } catch (e) { j = {pages: {}, names: []}; }
+  if (!R) return; PT = j.pages; NAMES = j.names; const no = {}; R.pages.forEach((p, n) => no[path(p.u)] = n);
+  for (const u in PT) { const t = PT[u], p = R.pages[no[u]]; if (p) { p.main = t.main; p.n = t.n; p.extra = false; } else R.pages.push({u: 'https://fatehplumelec.com' + u, n: t.n, shop: u.startsWith('/shop/'), extra: false, fresh: true, main: t.main, on: null, why: '', seen: '', bad: t.map ? [] : ['nomap'], w: null, pw: null, m: null, pm: null}); }
+  if (['#score', '#pages'].includes(location.hash)) draw(); if (cur !== null && !$('sheet').hidden) pageSheet(cur);
+}
+const tally = t => { const c = s => t.st.filter(x => x === s).length; return {ok: c('ok'), bad: c('bad'), look: c('look'), of: 12 - c('na')}; };
+const POINT_LINK = {10: u => `<a class="link" href="https://pagespeed.web.dev/analysis?url=${encodeURIComponent(u)}" target="_blank" rel="noopener">Test this page at Google</a>`, 12: () => R.google.site ? `<a class="link" href="https://search.google.com/search-console/links?resource_id=${encodeURIComponent(R.google.site)}" target="_blank" rel="noopener">Open Search Console</a>` : ''};
+const MARK = {ok: ['✓', 'Right'], bad: ['✕', 'Missing'], look: ['?', 'Can not be measured'], na: ['–', 'Not needed']};
+function score(p) {
+  const t = PT && PT[path(p.u)]; if (!PT) return '<p class="mut small" style="margin-top:14px">Checking the 12 points…</p>'; if (!t) return '';
+  const c = tally(t), w = p.on === 0 ? why(p) : null, bar = (k, n) => n ? `<i class="${k}" style="flex:${n}"></i>` : '';
+  return `<div class="score"><p class="big2"><b>${c.ok}</b> of ${c.of} points right</p><div class="bar3">${bar('ok', c.ok)}${bar('bad', c.bad)}${bar('look', c.look)}</div><p class="small mut">${[c.bad ? c.bad + ' missing' : 'Nothing missing', c.look ? c.look + ' can not be measured, so not counted as right' : '', c.of < 12 ? 12 - c.of + ' not needed on this page' : ''].filter(String).join('. ')}.</p>
+    ${t.st.map((s, i) => { const l = t.li[i], out = (s === 'bad' ? l.filter(x => x[0] === 'bad') : s === 'look' ? l.filter(x => x[0] === 'look') : []).map(x => esc(x[1])).join('<br>') + (i === 3 && s === 'bad' ? l.filter(x => x[0] === 'look').map(x => `<span class="mut">${esc(x[1])}</span>`).join('') : ''), extra = (i === 10 && w ? `<li class="tip">${esc(w[0])}. ${esc(w[1])}</li>` : '') + (POINT_LINK[i + 1] && s === 'look' ? `<li class="tip">${POINT_LINK[i + 1](p.u)}</li>` : ''), h = `<i class="m">${MARK[s][0]}</i><span><b>${i + 1}. ${esc(NAMES[i])}</b><small>${s === 'na' ? 'Not needed on this page' : out}</small></span>`; return s === 'na' ? `<div class="pt na">${h}</div>` : `<details class="pt ${s}"><summary aria-label="${esc(NAMES[i])}: ${MARK[s][1]}">${h}</summary><ul>${l.map(x => `<li class="${x[0]}">${MARK[x[0]][0]} ${esc(x[1])}</li>`).join('')}${extra}</ul></details>`; }).join('')}
+    <details class="pt meta"><summary><span><b>Title and description</b></span></summary><p><span class="len ${t.t.length > 60 || !t.t ? 'bad' : 'ok'}">${[...t.t].length}</span> ${esc(t.t || 'No title')}</p><p><span class="len ${[...t.d].length > 155 || !t.d ? 'bad' : 'ok'}">${[...t.d].length}</span> ${esc(t.d || 'No description')}</p></details></div>`;
+}
+function checked() {
+  const top = head('Page check', 'Title, description and 12 points for every page. A new page joins by itself.'); if (!PT) return app.innerHTML = top + '<p class="loading">Reading all pages…</p>';
+  const rows = R.pages.map((p, n) => { const t = PT[path(p.u)]; if (!t) return null; const c = tally(t), tl = [...t.t].length, dl = [...t.d].length; return {n: p.n, u: p.u, f: path(p.u) + ' ' + t.t + ' ' + t.d, sc: c.ok / c.of, c, tl, dl, t, p, k: n, tb: !tl || tl > 60 || t.twt, db: !dl || dl > 155 || t.twd}; }).filter(Boolean);
+  const cut = (txt, l, bad, twin, what) => `<span class="mt ${bad ? 'bad' : ''}"><i class="len ${bad ? 'bad' : 'ok'}">${l}</i><span>${esc(txt || 'No ' + what)}${twin ? '<em>Another page has the same one</em>' : ''}</span></span>`;
+  app.innerHTML = top + `<input class="find" id="find" type="search" placeholder="Search" aria-label="Search" value="${esc(find)}">` +
+    table('score', rows, {find, name: 'Page', sort: 'sc', heads: [['sc', 'Points'], ['n', 'Page'], ['tl', 'Title'], ['dl', 'Description']], chips: {main: ['Services and blog', r => !r.p.shop], shop: ['Shop', r => r.p.shop], tl: ['Title too long', r => r.tl > 60], dl: ['Description too long', r => r.dl > 155], twin: ['Same as another page', r => r.t.twt || r.t.twd], gone: ['Title or description missing', r => !r.tl || !r.dl], fresh: ['New', r => r.p.fresh]},
+      row: r => `<div class="line flat"><button class="cells" data-page="${r.k}"><span class="t"><b>${esc(r.n)}</b><small>${esc(addr(r.u))}</small>${pageTag(r.p)}</span><span class="pts"><b>${r.c.ok}</b> of ${r.c.of}<small>${r.c.bad ? r.c.bad + ' missing' : 'none missing'}</small></span>${cut(r.t.t, r.tl, r.tb, r.t.twt, 'title')}${cut(r.t.d, r.dl, r.db, r.t.twd, 'description')}</button></div>`}) +
+    '<p class="mut small">The number is how many letters and spaces it has. Google has room for about 60 in a title and 155 in a description. Google sometimes shows its own words instead, and does not tell when.</p>';
+  finder('score');
+}
+function open(html) { cur = null; $('sheet').innerHTML = `<div class="in" role="dialog" aria-modal="true"><button class="close" data-do="shut" aria-label="Close">×</button>${html}</div>`; $('sheet').hidden = false; document.body.style.overflow = 'hidden'; $('sheet').querySelector('.close').focus({preventScroll: true}); }
+function shut() { cur = null; $('sheet').hidden = true; document.body.style.overflow = ''; }
 const three = (v, id) => v ? `<div class="facts">${[['p', Math.round(v[2]), 'Place'], ['i', num(v[1]), 'Times seen'], ['c', num(v[0]), 'Clicks']].map(([k, n, t]) => id ? `<button data-sort="${id}:${k}" data-top="1"><b>${n}</b>${t}</button>` : `<div><b>${n}</b>${t}</div>`).join('')}</div>` : '';
 /** The search this page was made for, and where it stands. */
 function made(n) {
@@ -204,9 +234,10 @@ function made(n) {
 }
 function pageSheet(n) {
   const p = R.pages[n], k = has() ? R.on.filter(x => x[0] === n) : [], w = p.on === 0 ? why(p) : null, known = k.reduce((s, x) => s + x[2], 0), all = p.m ? p.m[0] : 0, hid = all - known; delete LISTS.pagekw;
+  const t = PT && PT[path(p.u)], bad = t ? p.bad.filter(b => !COVER.includes(b)) : p.bad, y = $('sheet').hidden || cur !== n ? 0 : $('sheet').firstChild.scrollTop;
   open(`<h2>${esc(p.n)}</h2><p><a class="link" style="padding-left:0" href="${esc(p.u)}" target="_blank" rel="noopener">Open the page</a> <span class="mut small">${esc(addr(p.u))}</span></p>${p.on === 1 ? `<span class="tag g">On Google</span> <span class="mut small">${p.seen ? 'Google last read it on ' + day(p.seen) : ''}</span>` : ''}` + made(n) + three(p.m, k.length ? 'pagekw' : '') + (p.m ? '<p class="mut small" style="margin-top:6px">Last 4 weeks</p>' : '') +
-    (w ? `<div class="why"><b>${esc(w[0])}</b>${esc(w[1])}</div>` : '') + (p.extra ? '<div class="why"><b>This address is not in your site map</b>It is an old address, or a page you do not list. It still shows on Google.</div>' : '') + p.bad.map(b => `<div class="why"><b>${BAD[b][0]}</b>${BAD[b][1]}</div>`).join('') +
-    (has() ? `<h3 id="pk">Keywords this page shows for</h3>${hid > 0 ? `<p class="note">${known ? `${num(known)} of the ${num(all)} clicks are in this list.` : `None of the ${many(all, 'click', 'clicks')} is in this list.`} Google hides the words of rare searches to protect people, so ${many(hid, 'click has', 'clicks have')} no keyword here.</p>` : ''}${k.length ? table('pagekw', k.map(x => ({n: x[1], v: [x[2], x[3], x[4]], b: x[5] || null})), {name: 'Keyword', chips: known ? {click: ['Got clicks', r => r.v[0] > 0]} : {}}) : '<p class="mut">None in the last 4 weeks.</p>'}` : ''));
+    (p.fresh ? '<p class="note" style="margin:12px 0 0">New page. Google is asked about it with the next check.</p>' : '') + (p.extra ? '' : score(p)) + (w && !t ? `<div class="why"><b>${esc(w[0])}</b>${esc(w[1])}</div>` : '') + (p.extra ? '<div class="why"><b>This address is not in your site map</b>It is an old address, or a page you do not list. It still shows on Google.</div>' : '') + bad.map(b => `<div class="why"><b>${BAD[b][0]}</b>${BAD[b][1]}</div>`).join('') +
+    (has() ? `<h3 id="pk">Keywords this page shows for</h3>${hid > 0 ? `<p class="note">${known ? `${num(known)} of the ${num(all)} clicks are in this list.` : `None of the ${many(all, 'click', 'clicks')} is in this list.`} Google hides the words of rare searches to protect people, so ${many(hid, 'click has', 'clicks have')} no keyword here.</p>` : ''}${k.length ? table('pagekw', k.map(x => ({n: x[1], v: [x[2], x[3], x[4]], b: x[5] || null})), {name: 'Keyword', chips: known ? {click: ['Got clicks', r => r.v[0] > 0]} : {}}) : '<p class="mut">None in the last 4 weeks.</p>'}` : ''));  cur = n; $('sheet').firstChild.scrollTop = y;
 }
 function kwSheet(q) {
   const row = p => R.kw[p].find(k => k[0] === q), on = R.on.filter(x => x[1] === q && x[0] >= 0), m = row('m'), also = ways(q, 'm').filter(k => k[0] !== q); delete LISTS.kwpages; delete LISTS.also;
@@ -256,7 +287,7 @@ function mail() {
 }
 
 // ---------- Moving around ----------
-const V = {'': home, clicks: from('clicks'), seen: from('seen'), place: from('place'), week, do: todo, mine, all: keywords, pages, check, weeks, reviews, mail}, NEED = ['mine', 'all', 'weeks', 'clicks', 'seen', 'place', 'week'];
+const V = {'': home, clicks: from('clicks'), seen: from('seen'), place: from('place'), week, do: todo, mine, all: keywords, pages, check, weeks, reviews, mail, score: checked}, NEED = ['mine', 'all', 'weeks', 'clicks', 'seen', 'place', 'week'];
 let at = null;
 function draw() { if (!D) return; let h = location.hash.slice(1), v = h.startsWith('week-') ? 'week' : h; if (!V[v] || !R || (NEED.includes(v) && !has()) || (v === 'reviews' && !R.reviews)) v = ''; if (h !== at) { at = h; find = ''; for (const k in LISTS) delete LISTS[k]; scrollTo(0, 0); } V[v](); }
 addEventListener('hashchange', () => { shut(); draw(); });
@@ -282,5 +313,5 @@ document.addEventListener('click', async e => {
   else if (d.do === 'mail') { b.disabled = true; await setting('mail', !D.mail_on); mail(); }
   else if (d.do === 'broken') open(`<h2>Links that go nowhere</h2><p class="mut" style="margin:6px 0 14px">Each line is a dead address and the pages that link to it.</p><div class="box">${R.broken.map(x => `<div class="row"><span class="t"><b>${esc(path(x.to))}</b><span>On ${x.on.length === 1 ? esc(path(x.on[0])) : many(x.on.length, 'page', 'pages') + ', for example ' + esc(path(x.on[0] || ''))}</span></span></div>`).join('')}</div>`);
 });
-async function load() { D = await api('data'); R = D.report; at = null; draw(); if (D.running && !busy) run(); }
+async function load() { D = await api('data'); R = D.report; at = null; PT = null; draw(); if (R) points(); if (D.running && !busy) run(); }
 load().catch(e => { if (e.message) app.innerHTML = `<p class="empty">${esc(e.message)}</p>`; });
