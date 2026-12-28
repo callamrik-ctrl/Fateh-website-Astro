@@ -1,0 +1,29 @@
+<?php
+// JSON API for /seo/. Everything except the login steps needs a remembered phone / computer.
+require __DIR__ . '/_seo.php';
+
+$a = (string) ($_GET['a'] ?? '');
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+if ($post && (($_SERVER['HTTP_X_SEO'] ?? '') !== '1' || !bk_origin_ok())) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
+$in = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
+
+try {
+  if ($a === 'send_code' && $post) { $e = se_send_code(); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'verify' && $post) { $e = se_verify(trim(is_string($in['code'] ?? null) ? $in['code'] : '')); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+
+  if (!se_logged_in()) bk_json(['ok' => false, 'error' => 'Please log in again.', 'login' => true], 401);
+
+  if ($a === 'data') {
+    $r = se_read('seo-report.json'); $s = se_settings(); $out = ['ok' => true, 'report' => $r ?: null, 'keywords' => $s['keywords'], 'mail_on' => $s['mail_on'], 'running' => (bool) se_read('seo-work.json')];
+    if ($r) $out['mail'] = array_intersect_key(se_mail($r), ['subject' => 1, 'html' => 1]);
+    if ($r && ($r['google']['state'] ?? '') === 'ok') $out['verdict'] = ['w' => se_verdict($r['total']['w'], $r['total']['pw']), 'm' => se_verdict($r['total']['m'], $r['total']['pm'])];
+    else { $k = bk_load_key(); $out['robot'] = $k['client_email'] ?? ''; $out['project'] = $k['project_id'] ?? ''; }
+    bk_json($out);
+  }
+  if ($a === 'run' && $post) bk_json(['ok' => true] + se_run(!empty($in['start'])));
+  if ($a === 'set' && $post) { $s = se_change((string) ($in['what'] ?? ''), $in['value'] ?? null); bk_json(['ok' => true, 'keywords' => $s['keywords'], 'mail_on' => $s['mail_on']]); }
+  bk_json(['ok' => false, 'error' => 'Unknown action'], 404);
+} catch (Throwable $e) {
+  se_log("ERROR $a: " . $e->getMessage());
+  bk_json(['ok' => false, 'error' => $e->getMessage()], 500);
+}
