@@ -37,7 +37,7 @@ jobs:
           if [ "$wait" -gt 0 ]; then echo "Waiting $wait seconds"; sleep "$wait"; fi
           for i in 1 2 3; do
             out=$(ask); echo "$out"
-            case "$out" in *'"mail":"mailed"'*|*'nothing due","google'*'"mail":"nothing due"'*) exit 0;; esac
+            case "$out" in *'"mail":"mailed"'*|*'"mail":"nothing due"'*) exit 0;; esac
             sleep 150
           done
           exit 1
