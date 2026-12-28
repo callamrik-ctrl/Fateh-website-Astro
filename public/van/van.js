@@ -45,6 +45,8 @@
   const label = it => [it.size, (MATERIALS.includes(it.cat) || (S.groups || []).some(g => g.key === it.cat && g.mat)) ? it.cat : '', it.fit].filter(Boolean).join(' ');
   const byId = id => S.items.find(i => i.id === id);
   // iPhone "smart" quotes and inch marks (″ ” “ ’ ‘ ′) become plain " and ' while typing, so 4″ and 4" stay one size
+  // size the way the list writes it: 1/2 -> 1/2", 1 1/2 -> 1-1/2", 2 -> 2"
+  const sizeFix = v => { const t = (v || '').trim().replace(/\s+/g, ' '); let m = t.match(/^(\d+)(?:[ -](\d+\/\d+))?\s*(?:"|in|inch|inches)?$/i); if (m) return m[1] + (m[2] ? '-' + m[2] : '') + '"'; m = t.match(/^(\d+\/\d+)\s*(?:"|in|inch|inches)?$/i); return m ? m[1] + '"' : t; };
   const normQ = v => v.replace(/[″”“„‟]/g, '"').replace(/[′’‘‚‛]/g, "'");
   document.addEventListener('input', e => {
     const t = e.target;
@@ -364,13 +366,14 @@
         c.items.sort((x, y) => effSort(x) - effSort(y));
         const gs = [];
         for (const it of c.items) { const k = subOf(it); let g = gs.find(x => x.name === k); if (!g) gs.push(g = { name: k, items: [], first: gs.length }); g.items.push(it); }
-        gs.sort((x, y) => gIndex(c.name + '|' + x.name) - gIndex(c.name + '|' + y.name) || x.first - y.first);
+        gs.sort((x, y) => (x.name ? 1 : 0) - (y.name ? 1 : 0) || gIndex(c.name + '|' + x.name) - gIndex(c.name + '|' + y.name) || x.first - y.first);
         const rowOf = (it, grpKey) => { const r = itemRow(it, garage); r.dataset.cat = c.name; r.dataset.grp = grpKey; r.dataset.dk = 'row'; r.dataset.key = it.id; if (!garage) holdDrag(r, 'row'); return r; };
         const tools = withAdd => garage ? '' : h('div', { class: 'gtools', 'data-cat': c.name }, withAdd ? addHereRow(c.name, '') : '', h('button', { class: 'addhere', onclick: () => newSub(c.name) }, '+ New sub-group in ' + c.name),
           h('button', { class: 'addhere', onclick: () => dupCategory(c.name) }, '⧉ Duplicate ' + c.name + ' with all its products'));
         if (gs.length === 1 && !gs[0].name) { c.items.forEach(it => main.append(rowOf(it, c.name + '|'))); main.append(tools(true)); continue; }
         for (const g of gs) {
           const key = c.name + '|' + g.name;
+          if (!g.name) { g.items.forEach(it => main.append(rowOf(it, key))); if (!garage) { const a = addHereRow(c.name, '', false); a.dataset.cat = c.name; main.append(a); } continue; }   // no size, no sub-group: straight under the category, no heading
           const sOpen = S.openSizes.has(key);
           const named = g.items.some(it => it.sub);
           const sh = h('div', { class: 'shead' + (sOpen ? ' open' : ''), role: 'button', 'data-dk': 'sub', 'data-key': key, 'data-cat': c.name },
@@ -605,6 +608,7 @@
     await setGroupOf(ids, cat, name, 'Sub-group renamed to ' + name);
   }
   async function renameItem(it, size, fit) {
+    size = sizeFix(size);
     const hadPhoto = it.photo;
     await api('update', { id: it.id, fields: { size, fit } });
     it.size = size; it.fit = fit;
@@ -821,7 +825,7 @@
       const size = h('input', { type: 'text', value: it.size, placeholder: 'Size, e.g. 2" (can be empty)', maxlength: '40' });
       const fit = h('input', { type: 'text', value: it.fit, placeholder: 'Name, e.g. Cleanout tee with plug', maxlength: '80' });
       const save = h('button', { class: 'smallbtn done', onclick: async () => {
-        const f = { size: size.value.trim(), fit: fit.value.trim() };
+        const f = { size: sizeFix(size.value), fit: fit.value.trim() };
         if (!f.fit) return toast('The name cannot be empty', null, true);
         if (f.size === it.size && f.fit === it.fit) return show();
         save.disabled = true;

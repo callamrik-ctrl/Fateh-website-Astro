@@ -177,12 +177,31 @@ function van_sheet_rows(): array {
 /** Writes several ranges at once: [['range' => "'Van Stock'!F5", 'values' => [[3]]], ...] */
 function van_write_ranges(array $data): void {
   if (!$data) return;
+  // Text like 1/2, 3-4 or 1 1/2 would be turned into a date or a number by the sheet: keep it as typed (Dec 28: "1/2" became 46024)
+  foreach ($data as &$d) foreach ($d['values'] as &$row) foreach ($row as &$v) $v = van_keep_text($v);
+  unset($d, $row, $v);
   bk_api('POST', van_url('/values:batchUpdate'), ['valueInputOption' => 'USER_ENTERED', 'data' => $data]);
 }
 
 function van_num($v): ?float {
   if ($v === '' || $v === null) return null;
   return is_numeric($v) ? (float) $v : null;
+}
+
+function van_keep_text($v) {
+  if (!is_string($v)) return $v;
+  $t = trim($v);
+  if ($t === '' || $t[0] === "'") return $v;
+  if (preg_match('/^\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2}(:\d{2})?)?$/', $t)) return $v;   // our own dates stay dates
+  if (preg_match('/^[\d\s.,\/\-:]+$/', $t) && preg_match('/[\/\-:]|\d\s+\d/', $t)) return "'" . $v;
+  return $v;
+}
+/** Size the way the page writes it: 1/2 -> 1/2", 1 1/2 or 1-1/2 -> 1-1/2", 2 -> 2". Anything else stays as typed. */
+function van_size(string $s): string {
+  $t = trim(preg_replace('/\s+/', ' ', $s));
+  if (preg_match('/^(\d+)(?:[ -](\d+\/\d+))?\s*(?:"|in|inch|inches)?$/i', $t, $m)) return $m[1] . (isset($m[2]) && $m[2] !== '' ? '-' . $m[2] : '') . '"';
+  if (preg_match('/^(\d+\/\d+)\s*(?:"|in|inch|inches)?$/i', $t, $m)) return $m[1] . '"';
+  return $t;
 }
 
 /** Photo key: one photo per fitting type (category + fitting), shared by every size. */
@@ -346,6 +365,7 @@ function van_update_items(array $ids, array $f): array {
   foreach ($f as $k => $v) {
     if (!isset($col[$k])) continue;
     if (in_array($k, ['cat', 'sub', 'fit', 'size'], true)) $v = van_norm((string) $v);
+    if ($k === 'size') $v = van_size($v);
     if ($k === 'on') $v = $v ? true : false;
     elseif ($k === 'cat') {   // move a product into another group (category)
       $v = mb_substr(trim((string) $v), 0, 40);
@@ -445,7 +465,7 @@ function van_move_to_van(string $id, $n): array {
 
 /** Adds a product at the bottom of the list. Returns its new ID. */
 function van_add_item(string $cat, string $size, string $fit, $min, $price, string $sub = '', $sort = ''): string {
-  $cat = van_norm($cat); $size = van_norm($size); $fit = van_norm($fit); $sub = van_norm($sub);
+  $cat = van_norm($cat); $size = van_size(van_norm($size)); $fit = van_norm($fit); $sub = van_norm($sub);
   $sub = mb_substr(trim($sub), 0, 40);
   if (preg_match('/^[=+\-@]/', $sub)) throw new RuntimeException('Text cannot start with = + - or @');
   $sort = is_numeric($sort) ? round((float) $sort, 2) : '';
