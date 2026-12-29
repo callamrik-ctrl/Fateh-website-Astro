@@ -594,6 +594,9 @@ function van_add_bill(array $in): array {
   $refs = van_read('van-bill-refs.json');
   $refKey = strtolower(trim((string) ($in['supplier'] ?? ''))) . '|' . strtolower($ref);
   if ($ref !== '' && isset($refs[$refKey])) throw new RuntimeException('Bill #' . $ref . ' was already added on ' . $refs[$refKey] . '. Nothing was added again.');
+  if ($ref !== '' && strlen($ref) >= 4) foreach (van_purchases() as $pb) {
+    if (preg_match('/(^|\D)' . preg_quote($ref, '/') . '(\D|$)/', $pb['bill'] . ' ' . $pb['supplier'])) throw new RuntimeException('Bill #' . $ref . ' is already in Purchases (' . $pb['date'] . ', ' . $pb['bill'] . '). Nothing was added again.');
+  }
 
   $date = (string) ($in['date'] ?? '');
   if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = date('Y-m-d');
@@ -1262,13 +1265,24 @@ function van_vision_lines(array $resp): string {
   }
   if (!$ch) return (string) ($resp['fullTextAnnotation']['text'] ?? '');
   $hs = array_column($ch, 'h'); sort($hs); $mh = $hs[intdiv(count($hs), 2)];
-  usort($ch, fn($a, $b) => $a['y'] <=> $b['y']);
+  // Lines are followed from left to right, each letter joining the line whose last letter sits at its
+  // height. A photo taken at an angle makes a line run a little up or down across the page; following
+  // it letter by letter keeps the price at the right end on its own line, not on the line above.
+  usort($ch, fn($a, $b) => $a['x0'] <=> $b['x0']);
   $rows = [];
   foreach ($ch as $c) {
-    $n = count($rows);
-    if ($n && abs($c['y'] - $rows[$n - 1]['y']) <= $mh * 0.55) { $rows[$n - 1]['c'][] = $c; $k = count($rows[$n - 1]['c']); $rows[$n - 1]['y'] = ($rows[$n - 1]['y'] * ($k - 1) + $c['y']) / $k; }
-    else $rows[] = ['y' => $c['y'], 'c' => [$c]];
+    $best = -1; $bd = $mh * 0.5;
+    foreach ($rows as $i => $r) {
+      $d = abs($c['y'] - $r['ly']);
+      if ($r['lx'] > $c['x0'] + $mh * 0.3) $d = abs($c['y'] - $r['y']);   // letters over each other (a word read twice): compare with the line
+      if ($d < $bd) { $bd = $d; $best = $i; }
+    }
+    if ($best < 0) { $rows[] = ['y' => $c['y'], 'ly' => $c['y'], 'lx' => $c['x1'], 'n' => 1, 'c' => [$c]]; continue; }
+    $r = &$rows[$best];
+    $r['c'][] = $c; $r['n']++; $r['y'] = ($r['y'] * ($r['n'] - 1) + $c['y']) / $r['n']; $r['ly'] = $c['y']; $r['lx'] = max($r['lx'], $c['x1']);
+    unset($r);
   }
+  usort($rows, fn($a, $b) => $a['c'][0]['y'] <=> $b['c'][0]['y']);
   $out = [];
   foreach ($rows as $r) {
     usort($r['c'], fn($a, $b) => $a['x0'] <=> $b['x0']);

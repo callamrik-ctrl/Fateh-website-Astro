@@ -514,3 +514,10 @@ details.more .btn { margin-top: 6px; }
 .cmpline { display: flex; align-items: center; gap: 8px; }
 .cmpline .nobn { flex: 1; min-width: 0; }
 .bnums .lt.bad { color: var(--red); font-weight: 700; }
+.bcount { font-size: 14px; margin: 4px 0 6px; color: var(--blue); }
+.bcount:empty { display: none; }
+.bdup { background: #fde8e8; color: var(--red); border: 1px solid #f3b4b4; border-radius: 10px; padding: 10px; font-weight: 700; margin: 6px 0; }
+.itemno { font-size: 12px; font-weight: 700; color: #5b6475; }
+.taxline { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; font-weight: 600; margin: 4px 0; }
+.cmphead.warnh { color: #b45309; }
+.swapb { margin: 6px 0; }

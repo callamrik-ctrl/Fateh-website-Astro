@@ -899,6 +899,7 @@
     const shade = h('div', { class: 'shade' + (document.querySelector('.jobflow') ? ' top2' : ''), onclick: e => { if (e.target === shade) close(); } },
       h('div', { class: 'sheet compact' },
         h('div', { class: 'dtop' }, thumbEl(it, '', () => showPhoto(it)), nameBox(it)),
+        opt.swap ? h('button', { class: 'btn light swapb', onclick: () => { shade.remove(); if (opt.onClose) opt.onClose(); opt.swap.fn(); } }, opt.swap.label) : '',
         opanel,
         needRow,
         stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
@@ -1912,7 +1913,8 @@
   const round2 = n => Math.round(n * 100) / 100;
   const MONEY = /-?\$?\s?(\d{1,5}[.,]\d{2})(?![\d])/g;
   function parseBill(text) {
-    const res = { lines: [], subtotal: null, tax: 0, total: null, date: '', supplier: '', ref: '' };
+    const res = { lines: [], subtotal: null, tax: 0, total: null, date: '', supplier: '', ref: '', count: null };
+    const taxSeen = [];   // amounts on lines like "RECEIPT + $39.99": the tax when nothing else names it
     const known = [['home depot', 'Home Depot'], ['lowe', "Lowe's"], ['aar', 'AAR Plumbing'], ['rona', 'RONA'], ['emco', 'EMCO'], ['wolseley', 'Wolseley'], ['ferguson', 'Ferguson'], ['noble', 'Noble'], ['canadian tire', 'Canadian Tire'], ['home hardware', 'Home Hardware']];
     const low = text.toLowerCase();
     for (const [k, v] of known) if (low.includes(k)) { res.supplier = v; break; }
@@ -1926,6 +1928,8 @@
         if (rm) res.ref = rm[1];
       }
       if (!res.supplier && /[a-z]{3}/i.test(l) && !/\d{3}/.test(l)) res.supplier = l.slice(0, 40);
+      // the bill's own count of items, when it prints one ("Total items: 25", "Items sold 25")
+      if (res.count === null && !/\$|\d[.,]\d{2}/.test(l)) { const cm = l.match(/\b(?:total\s+|no\.?\s*of\s+|#\s*of\s+)?(?:items?|units?|pieces|pcs)(?:\s+(?:sold|count|purchased))?\s*[:#=]?\s*(\d{1,4})\s*$/i); if (cm) res.count = +cm[1]; }
       if (!res.date) {
         let m = l.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
         if (m) res.date = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
@@ -1941,7 +1945,7 @@
       // AAR prints a second line under each item (more of the name, "PER PC", "11.5%Customer"): add the name part to the item above
       if (!money.length && wasItem && !ended && res.lines.length) {
         const more = l.replace(/\d+(?:[.,]\d+)?\s*%\s*customer/ig, ' ').replace(/\bper\s*pc\b/ig, ' ').replace(/\s+/g, ' ').trim();
-        if (/[a-z]{2}/i.test(more)) res.lines[res.lines.length - 1].text = (res.lines[res.lines.length - 1].text + ' ' + more).slice(0, 80);
+        if (/[a-z]{2}/i.test(more)) res.lines[res.lines.length - 1].text = (res.lines[res.lines.length - 1].text + ' ' + more).trim().slice(0, 80);
         continue;
       }
       if (/sub\s*-?\s*tot/i.test(l)) { ended = true; if (money.length) res.subtotal = money[money.length - 1]; continue; }
@@ -1951,6 +1955,12 @@
       if (/visa|master|debit|interac|change due|\bcash\b|tender|approv|auth|\bcard\b|you saved|savings|points|rewards|account #/i.test(l)) continue;
       const firstMoney = l.search(/-?\$?\s?\d{1,5}[.,]\d{2}(?!\d)/);
       let desc = firstMoney > 0 ? l.slice(0, firstMoney).trim() : '';
+      // a receipt or tax word with an amount ("RECEIPT + $39.99") is never a product
+      if (/receipt|sales\s*ta|\+\s*$/i.test(desc) && money.length) { taxSeen.push(money[money.length - 1]); continue; }
+      // the column heading ("Item Name Qty Price") can run into the first item's line: take its words out
+      let hdr = false;
+      const noHead = desc.replace(/\b(?:item\s*name|item|name|description|qty|quantity|ext\.?\s*price|extprice|price|pri|ext|amount|unit|each)\b/ig, ' ').replace(/\s+/g, ' ').trim();
+      if (noHead !== desc && !/[a-z]{3}/i.test(noHead)) { hdr = true; desc = noHead; }
       // "2 @ 1.24" on its own line belongs to the line above
       const at = l.match(/^(\d{1,4})\s*[@x×]\s*\$?(\d{1,5}[.,]\d{2})/i);
       if (at && (!desc || /^\d{1,4}\s*[@x×]$/i.test(desc)) && res.lines.length) {
@@ -1958,7 +1968,7 @@
         prev.qty = +at[1]; prev.price = +at[2].replace(',', '.');
         continue;
       }
-      if (!money.length || desc.replace(/[^a-z]/gi, '').length < 2) continue;
+      if (!money.length || (!hdr && desc.replace(/[^a-z]/gi, '').length < 2)) continue;
       const lineTotal = money[money.length - 1];
       if (lineTotal <= 0) continue;
       let unit = money.length > 1 ? money[money.length - 2] : null, qty = null;
@@ -1975,8 +1985,17 @@
       const sku = (desc.match(/\b\d{6,}\b/) || [''])[0];
       desc = desc.replace(/\s+\d{1,4}$/, (m) => (+m.trim() === qty ? '' : m));
       prevItem = true;
-      res.lines.push({ text: desc.replace(/\s*<[a-z]>\s*$/i, '').replace(/^s(?=\d)/i, '').slice(0, 80), sku, qty, price: round2(unit), total: lineTotal });
+      res.lines.push({ text: desc.replace(/\s*<[a-z]>\s*$/i, '').replace(/^s(?=\d)/i, '').slice(0, 80).trim(), sku, qty, price: round2(unit), total: lineTotal, hdr });
     }
+    // a heading line with an amount and the item line next to it with the same amount are one item
+    for (let i = res.lines.length - 1; i >= 0; i--) {
+      const l = res.lines[i]; if (!l.hdr) continue;
+      const nb = [res.lines[i - 1], res.lines[i + 1], res.lines[i + 2]].find(x => x && !x.hdr && Math.abs(x.total - l.total) < 0.01);
+      if (nb) { if (!nb.text && l.text) nb.text = l.text; res.lines.splice(i, 1); }
+    }
+    // the tax, when only a "RECEIPT +" line carried it
+    if (!res.tax && res.subtotal) { const t = taxSeen.find(a => [0.13, 0.05, 0.15, 0.14975, 0.12, 0.11].some(r => Math.abs(a - res.subtotal * r) <= 0.05)); if (t) res.tax = t; }
+    if (!res.tax && res.subtotal && res.total && res.total > res.subtotal) res.tax = round2(res.total - res.subtotal);
     return res;
   }
 
@@ -2010,7 +2029,7 @@
   }
   const billKey = l => (l.sku || l.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 60);
   // Short names AAR Plumbing prints on its receipts, matched by hand from bill #729440 (Dec 21).
-  const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['BALL VALVE COP 3/ COP 3/4', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
+  const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['BALL VALVE COP 3/ COP 3/4', 'V154'], ['COP 3/4" WITH DRAIN', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
     ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V259'],
     ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
     ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258']];
@@ -2032,16 +2051,25 @@
     if (remembered && byId(remembered)) return { id: remembered, sure: true };
     const aar = aarMatch(l.text);
     if (aar && byId(aar)) return { id: aar, sure: true };
+    if (aar) return { id: '', sure: false };   // the bill's product is no longer in the list: never a weak guess
     const bf = featsOf(l.text), bs = billSizes(l.text);
-    let best = null, bestScore = 0, second = 0;
+    let best = null, bestScore = 0, second = 0, secondIt = null; const cands = [];
     for (const it of S.items) {
       const f = featsOf(label(it) + ' ' + it.cat), sz = sizeNums(it.size);
       let sc = 0;
       if (sz.length) { if (sz.every(n => bs.has(n))) sc += 4 + (sz.length === bs.size ? 2 : 0); else if (bs.size) continue; }
       for (const k of f) if (bf.has(k)) sc += ['abs', 'pvc', 'pex', 'copper', 'brass', 'xfr'].includes(k) ? 3 : 2; else sc -= 1;
-      if (sc > bestScore) { second = bestScore; bestScore = sc; best = it; } else if (sc > second) second = sc;
+      if (sc > bestScore) { second = bestScore; bestScore = sc; best = it; secondIt = null; } else if (sc > second) { second = sc; secondIt = it; }
+      if (sc >= 5) cands.push({ it, sc });
     }
-    return bestScore >= 5 ? { id: best.id, sure: bestScore - second >= 2 } : { id: '', sure: false };
+    if (bestScore < 5) return { id: '', sure: false };
+    // the price only helps: between products the name fits equally, the one at the bill's price wins
+    const near = it => it.price !== null && l.price > 0 && Math.abs(it.price - l.price) <= Math.max(0.03, l.price * 0.05);
+    const top = cands.filter(c => c.sc >= bestScore - 1);
+    if (top.length > 1) { const byPrice = top.filter(c => near(c.it)); if (byPrice.length === 1) return { id: byPrice[0].it.id, sure: true }; }
+    let sure = bestScore - second >= 2;
+    if (sure && best.price !== null && l.price > 0 && Math.abs(best.price - l.price) > l.price * 0.5) sure = false;   // a very different price: ask
+    return { id: best.id, sure };
   }
 
   function pickOne(title, cb, opt) {
@@ -2094,7 +2122,8 @@
 
   function billReview(bill, photo, rawText, how) {
     const today = new Date(); const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-    let lines = bill.lines.map(l => { const m = matchLine(l); return Object.assign({}, l, { id: m.id, sure: m.sure, use: !!m.id }); });
+    let lines = bill.lines.map((l, i) => { const m = matchLine(l); return Object.assign({}, l, { n: i + 1, id: m.id, sure: m.sure, use: !!m.id }); });
+    const billItems = lines.length;
     // Compared with what is waiting as Ordered (Dec 29): products not ordered, and pieces above the ordered
     // number, come apart and unticked; they are added only when he ticks them.
     const ordered = orderedLines().map(l => ({ id: l.id, qty: l.qty }));
@@ -2115,6 +2144,26 @@
       lines = out;
     }
     const cmp = h('div', { class: 'bcmp' });
+    const countBox = h('div', { class: 'bcount' });
+    const dupBox = h('div', { class: 'bdup', hidden: true });
+    let dupOf = null, pastBills = [];
+    const checkDup = () => {
+      const ref = refIn.value.replace(/[^A-Za-z0-9-]/g, '');
+      dupOf = ref.length >= 4 ? pastBills.find(b => new RegExp('(^|\\D)' + ref.replace(/-/g, '\\-') + '(\\D|$)').test(b.bill + ' ' + b.supplier)) : null;
+      dupBox.hidden = !dupOf;
+      dupBox.textContent = dupOf ? '⛔ Bill #' + ref + ' was already added on ' + dupOf.date + ' (' + (dupOf.supplier || dupOf.bill) + '). Saving is off so nothing is counted twice. If this is a different bill, fix the bill number.' : '';
+      if (typeof drawSum === 'function' && saveBtn.textContent) drawSum();
+    };
+    const drawCount = () => {
+      const real = lines.filter(l => !l.byHand);
+      const nums = new Set(real.map(l => l.n));
+      const matched = new Set(real.filter(l => l.id).map(l => l.n));
+      const parts = [nums.size + ' item' + (nums.size === 1 ? '' : 's') + ' read on this bill', matched.size + ' matched to your products'];
+      if (nums.size - matched.size) parts.push((nums.size - matched.size) + ' to pick');
+      countBox.innerHTML = '';
+      countBox.append(h('b', null, parts.join(' · ')));
+      if (bill.count !== null) countBox.append(h('div', { class: bill.count === billItems ? 'ok' : 'warn' }, bill.count === billItems ? '✓ The bill says ' + bill.count + ' items too' : '⚠ The bill says ' + bill.count + ' items, ' + billItems + ' were read. A line may be missing.'));
+    };
     const refIn = h('input', { type: 'text', value: bill.ref || '', placeholder: 'e.g. 729440', maxlength: '20' });
     const drawCmp = () => {
       cmp.innerHTML = '';
@@ -2123,6 +2172,19 @@
       const full = [], short = [], none = [];
       ordered.forEach(o => { const g = got(o.id); (g >= o.qty ? full : g > 0 ? short : none).push({ o, g }); });
       const extra = lines.filter(l => l.extra && !l.use).length;
+      if (!full.length && !short.length) {
+        cmp.append(h('div', { class: 'cmphead warnh' }, 'None of your ' + ordered.length + ' ordered products are on this bill. Is it an older bill?'),
+          h('div', { class: 'sub' }, 'They keep waiting as Ordered. Nothing changes there unless you pick something below.'));
+        const det = h('details', null, h('summary', { class: 'sub' }, 'Show the ' + ordered.length + ' ordered products'));
+        none.forEach(({ o }) => {
+          const sel = h('select', { class: 'nsel' }, h('option', { value: 'wait' }, 'Keep waiting'), h('option', { value: 'again' }, 'Order again'), h('option', { value: 'remove' }, 'Remove'));
+          sel.value = notOnBill[o.id] || 'wait';
+          sel.addEventListener('change', () => { notOnBill[o.id] = sel.value; });
+          det.append(h('div', { class: 'cmpline nob' }, pickThumb(byId(o.id)), h('span', { class: 'nobn' }, label(byId(o.id)) + ' (' + o.qty + ')'), sel));
+        });
+        cmp.append(det);
+        return;
+      }
       cmp.append(h('div', { class: 'cmphead' }, 'Compared with your order (' + ordered.length + ' products waiting)'),
         h('div', { class: 'ok' }, '✓ ' + full.length + ' came in full'));
       if (short.length) cmp.append(h('div', { class: 'cmpsec' }, h('b', { class: 'short' }, short.length + ' came short (the rest keeps waiting)'),
@@ -2168,15 +2230,17 @@
       if (b === null) sum.append(h('div', { class: 'warn' }, 'The bill total was not read. Type the bill subtotal (before tax) above to check.'));
       else if (Math.abs(allBill - b) <= billTol()) sum.append(h('div', { class: 'ok' }, '✓ All lines add up to the bill: $' + allBill.toFixed(2)));
       else sum.append(h('div', { class: 'warn' }, '⚠ Lines add up to $' + allBill.toFixed(2) + ' but the bill says $' + b.toFixed(2) + '. Check the quantities and prices.'));
+      // HST on its own line, never a product
+      if (bill.tax) sum.append(h('div', { class: 'taxline' }, h('span', null, 'Subtotal $' + (b === null ? '–' : b.toFixed(2))), h('span', null, 'HST $' + bill.tax.toFixed(2)), h('span', null, 'Total $' + (bill.total !== null ? bill.total.toFixed(2) : '–'))));
       // subtotal + tax = the bill total
       if (b !== null && bill.total !== null && bill.tax) {
         const t2 = round2(b + bill.tax);
         sum.append(Math.abs(t2 - bill.total) <= 0.05 ? h('div', { class: 'ok' }, '✓ Subtotal + tax $' + bill.tax.toFixed(2) + ' = $' + t2.toFixed(2) + ', the bill total')
           : h('div', { class: 'warn' }, '⚠ Subtotal + tax $' + bill.tax.toFixed(2) + ' = $' + t2.toFixed(2) + ', but the bill total says $' + bill.total.toFixed(2) + '. Check the subtotal.'));
       }
-      saveBtn.textContent = 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
-      saveBtn.disabled = !used.length;
-      drawCmp();
+      saveBtn.textContent = dupOf ? 'Already added: not saved again' : 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
+      saveBtn.disabled = !used.length || !!dupOf;
+      drawCmp(); drawCount();
     };
     const drawLines = () => {
       box.innerHTML = '';
@@ -2184,7 +2248,10 @@
       lines.forEach((l, i) => {
         const it = l.id ? byId(l.id) : null;
         const use = h('input', { type: 'checkbox', class: 'otick', checked: l.use, onchange: e => { l.use = e.target.checked; drawSum(); } });
-        const prod = h('button', { class: 'bprod' + (it ? (l.sure ? '' : ' guess') : ' none'), onclick: () => pickOne('Which product is this?', id => { l.id = id; l.sure = true; l.use = true; drawLines(); drawSum(); }) },
+        const pick = () => pickOne('Which product is this?', id => { l.id = id; l.sure = true; l.use = true; drawLines(); drawSum(); });
+        const prod = h('button', { class: 'bprod' + (it ? (l.sure ? '' : ' guess') : ' none'), onclick: () => it
+          ? itemSheet(it, { onClose: () => { drawLines(); drawSum(); }, swap: { label: 'Not this product? Pick another', fn: pick } })
+          : pick() },
           it ? label(it) + (l.sure ? '' : '  (check)') : 'Pick product…');
         const qty = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
         const price = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: l.price.toFixed(2) });
@@ -2195,7 +2262,7 @@
         price.addEventListener('input', () => { l.price = Math.max(0, round2(+price.value || 0)); drawLt(); drawSum(); });
         const tag = l.extra === 'new' ? h('div', { class: 'xtag' }, 'Not in your order: tick to add it') : l.extra === 'more' ? h('div', { class: 'xtag' }, 'More than ordered (' + ordQty(l.id) + '): tick to add these too') : '';
         box.append(h('div', { class: 'bline' + (l.extra ? ' bextra' : '') },
-          h('div', { class: 'btop' }, use, it ? pickThumb(it) : '', h('div', { class: 'info' }, tag, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
+          h('div', { class: 'btop' }, use, it ? pickThumb(it) : '', h('div', { class: 'info' }, h('div', { class: 'itemno' }, l.byHand ? 'Added by hand' : 'Item ' + l.n), tag, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
             h('button', { class: 'x', 'aria-label': 'Remove line', onclick: () => { lines.splice(i, 1); drawLines(); drawSum(); } }, '×')),
           h('div', { class: 'bnums' }, h('label', null, 'Qty', qty), h('label', null, 'Price each $', price), lt)));
       });
@@ -2224,17 +2291,20 @@
         h('h2', null, 'Check the bill'),
         h('p', { class: 'note' }, 'Nothing changes until you tap Add. Fix any line that was read wrong. The bill shows what was written; count the box to be sure.'),
         how ? h('p', { class: 'note readhow' }, how) : '',
+        dupBox, countBox,
         cmp,
         h('div', { class: 'field' }, h('span', null, 'Date'), date),
         h('div', { class: 'field' }, h('span', null, 'Bill number'), refIn),
         h('div', { class: 'field' }, h('span', null, 'Supplier'), supplier),
         h('div', { class: 'field' }, h('span', null, 'Bill subtotal (before tax) $'), billIn),
         sum, box,
-        h('button', { class: 'btn light', onclick: () => pickOne('Add a line', id => { const it = byId(id); lines.push({ text: '', sku: '', qty: 1, price: it.price || 0, id, sure: true, use: true }); drawLines(); drawSum(); }) }, '+ Add a line by hand'),
+        h('button', { class: 'btn light', onclick: () => pickOne('Add a line', id => { const it = byId(id); lines.push({ text: '', sku: '', qty: 1, price: it.price || 0, id, sure: true, use: true, byHand: true }); drawLines(); drawSum(); }) }, '+ Add a line by hand'),
         h('details', { class: 'raw' }, h('summary', null, 'Show the text that was read'), h('pre', null, rawText)),
         h('div', { class: 'stick' }, saveBtn, h('button', { class: 'btn light', onclick: () => { if (confirm('Close without adding anything?')) shade.remove(); } }, 'Cancel'))));
     document.body.append(shade);
     drawLines(); drawSum();
+    refIn.addEventListener('input', checkDup);
+    loadPurchases().then(b => { pastBills = b; checkDup(); }).catch(() => {});
   }
 
   function adminBills() {
