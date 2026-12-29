@@ -1215,27 +1215,44 @@ function van_vision_token(): string {
   if (empty($r['access_token'])) throw new RuntimeException('Google did not return a token');
   return $t = $r['access_token'];
 }
-/** Lines of the receipt, left to right, built from where each word sits (Vision gives the columns apart). */
+/** Lines of the receipt, left to right, built from where each letter sits (Vision gives the columns apart,
+ *  and on a receipt it can join or split words wrongly, so spaces come from the real gaps). */
 function van_vision_lines(array $resp): string {
-  $words = [];
+  $ch = [];
   foreach (($resp['fullTextAnnotation']['pages'] ?? []) as $pg) foreach (($pg['blocks'] ?? []) as $bl) foreach (($bl['paragraphs'] ?? []) as $pa) foreach (($pa['words'] ?? []) as $w) {
-    $t = ''; foreach (($w['symbols'] ?? []) as $sy) $t .= $sy['text'] ?? '';
-    $v = $w['boundingBox']['vertices'] ?? [];
-    if ($t === '' || count($v) < 4) continue;
-    $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $v); $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $v);
-    $words[] = ['t' => $t, 'x' => min($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+    $syms = $w['symbols'] ?? []; $wv = $w['boundingBox']['vertices'] ?? [];
+    foreach ($syms as $k => $sy) {
+      $t = (string) ($sy['text'] ?? ''); if ($t === '') continue;
+      $v = $sy['boundingBox']['vertices'] ?? [];
+      if (count($v) < 4) {   // no box for the letter: share out the word's box
+        if (count($wv) < 4) continue;
+        $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $wv); $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $wv);
+        $n = max(1, count($syms)); $wd = (max($xs) - min($xs)) / $n;
+        $v = [['x' => min($xs) + $k * $wd, 'y' => min($ys)], ['x' => min($xs) + ($k + 1) * $wd, 'y' => min($ys)], ['x' => min($xs) + ($k + 1) * $wd, 'y' => max($ys)], ['x' => min($xs) + $k * $wd, 'y' => max($ys)]];
+      }
+      $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $v); $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $v);
+      $ch[] = ['t' => $t, 'x0' => min($xs), 'x1' => max($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+    }
   }
-  if (!$words) return (string) ($resp['fullTextAnnotation']['text'] ?? '');
-  $hs = array_column($words, 'h'); sort($hs); $mh = $hs[intdiv(count($hs), 2)];
-  usort($words, fn($a, $b) => $a['y'] <=> $b['y']);
+  if (!$ch) return (string) ($resp['fullTextAnnotation']['text'] ?? '');
+  $hs = array_column($ch, 'h'); sort($hs); $mh = $hs[intdiv(count($hs), 2)];
+  usort($ch, fn($a, $b) => $a['y'] <=> $b['y']);
   $rows = [];
-  foreach ($words as $w) {
+  foreach ($ch as $c) {
     $n = count($rows);
-    if ($n && abs($w['y'] - $rows[$n - 1]['y']) <= $mh * 0.55) { $rows[$n - 1]['w'][] = $w; $rows[$n - 1]['y'] = ($rows[$n - 1]['y'] * (count($rows[$n - 1]['w']) - 1) + $w['y']) / count($rows[$n - 1]['w']); }
-    else $rows[] = ['y' => $w['y'], 'w' => [$w]];
+    if ($n && abs($c['y'] - $rows[$n - 1]['y']) <= $mh * 0.55) { $rows[$n - 1]['c'][] = $c; $k = count($rows[$n - 1]['c']); $rows[$n - 1]['y'] = ($rows[$n - 1]['y'] * ($k - 1) + $c['y']) / $k; }
+    else $rows[] = ['y' => $c['y'], 'c' => [$c]];
   }
   $out = [];
-  foreach ($rows as $r) { usort($r['w'], fn($a, $b) => $a['x'] <=> $b['x']); $out[] = implode(' ', array_column($r['w'], 't')); }
+  foreach ($rows as $r) {
+    usort($r['c'], fn($a, $b) => $a['x0'] <=> $b['x0']);
+    $line = ''; $prev = null;
+    foreach ($r['c'] as $c) {
+      if ($prev !== null && $c['x0'] - $prev > $mh * 0.33) $line .= ' ';
+      $line .= $c['t']; $prev = max($prev ?? 0, $c['x1']);
+    }
+    $out[] = $line;
+  }
   return implode("\n", $out);
 }
 /** ['ok' => true, 'text' => ...] or ['ok' => false, 'why' => 'off'|'billing'|'cap'|'error', 'msg' => plain words] */
