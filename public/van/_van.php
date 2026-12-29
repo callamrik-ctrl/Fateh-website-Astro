@@ -589,6 +589,11 @@ function van_add_bill(array $in): array {
   if (strlen($nonce) < 8) throw new RuntimeException('Bad request');
   $done = van_read('van-bill-done.json');
   if (isset($done[$nonce])) throw new RuntimeException('This bill was already added.');
+  // the same paper bill scanned again (his receipt number, per supplier) is never added twice
+  $ref = preg_replace('/[^A-Za-z0-9-]/', '', (string) ($in['ref'] ?? ''));
+  $refs = van_read('van-bill-refs.json');
+  $refKey = strtolower(trim((string) ($in['supplier'] ?? ''))) . '|' . strtolower($ref);
+  if ($ref !== '' && isset($refs[$refKey])) throw new RuntimeException('Bill #' . $ref . ' was already added on ' . $refs[$refKey] . '. Nothing was added again.');
 
   $date = (string) ($in['date'] ?? '');
   if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = date('Y-m-d');
@@ -652,6 +657,7 @@ function van_add_bill(array $in): array {
   foreach ($add as $id => $a) foreach ($a['lines'] as $l) if ($l['key'] !== '') $map[$l['key']] = $id;
   if (count($map) > 3000) $map = array_slice($map, -3000, null, true);
   van_write('van-bill-map.json', $map);
+  if ($ref !== '') { $refs[$refKey] = date('Y-m-d'); van_write('van-bill-refs.json', $refs); }
   $done[$nonce] = time();
   $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
   van_write('van-bill-done.json', $done);
@@ -733,6 +739,7 @@ function van_job_done(array $in): array {
     van_ensure_tab(VAN_JOBS_TAB, VAN_JOBS_HEAD);
     bk_api('POST', van_url('/values/' . rawurlencode(van_q(VAN_JOBS_TAB) . '!A1:J1') . ':append', ['valueInputOption' => 'RAW', 'insertDataOption' => 'INSERT_ROWS']), ['values' => $log]);
   }
+  if ($ref !== '') { $refs[$refKey] = date('Y-m-d'); van_write('van-bill-refs.json', $refs); }
   $done[$nonce] = time();
   $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
   van_write('van-job-done.json', $done);
@@ -1138,11 +1145,36 @@ function van_order_ops(array $ops): array {
           $o = $find($id, true);
           if ($o >= 0) array_splice($lines, $o, 1);
           break;
+        case 'unrecv':   // Undo of Received: van stock back down, the pieces wait as Ordered again
+          if ($q < 1) break;
+          $o = $find($id, true);
+          if ($o >= 0) $lines[$o]['qty'] += $q;
+          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => (string) ($op['date'] ?? $today)];
+          $stock[$id] = ($stock[$id] ?? 0) - $q;
+          break;
+        case 'reorder':  // not on the bill: put it back on Order now (same number), off Ordered
+          $o = $find($id, true);
+          if ($o < 0) break;
+          $oq = $lines[$o]['qty'];
+          array_splice($lines, $o, 1);
+          $i = $find($id, false);
+          if ($i >= 0) { $lines[$i]['list'] = 'now'; if ($oq > $lines[$i]['qty']) { $lines[$i]['qty'] = $oq; $lines[$i]['auto'] = false; } }
+          else $lines[] = ['id' => $id, 'list' => 'now', 'qty' => $oq, 'auto' => false, 'sto' => false, 'date' => ''];
+          break;
       }
     }
     $lines = array_values(array_filter($lines, fn($l) => isset($items[$l['id']])));
     van_order_put($lines, $names);
-    foreach ($stock as $id => $q) van_update_items([$id], ['cur' => (int) ($items[$id]['cur'] ?? 0) + $q]);
+    // van stock for Received / Undo, all products in one write
+    $data = [];
+    foreach ($stock as $id => $q) {
+      if (!$q) continue;
+      $it = $items[$id]; $new = max(0, (int) ($it['cur'] ?? 0) + $q);
+      if (bk_mock()) { $d = van_mock_get(); $d['items'][$it['row'] - 2][VC_CUR] = $new; if ($new > 0) $d['items'][$it['row'] - 2][VC_ON] = true; van_mock_put($d); continue; }
+      $data[] = ['range' => van_q(VAN_TAB) . '!F' . $it['row'], 'values' => [[$new]]];
+      if ($new > 0) $data[] = ['range' => van_q(VAN_TAB) . '!L' . $it['row'], 'values' => [[true]]];
+    }
+    if ($data) van_write_ranges($data);
     return $lines;
   } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
 }
@@ -1165,4 +1197,71 @@ function van_order_bill_received(array $qtyById): void {
     foreach (van_load()['items'] as $it) { $mat = in_array($it['cat'], VAN_MATERIALS, true) ? $it['cat'] : ''; $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']]))); }
     van_order_put($lines, $names);
   } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
+}
+
+
+// ---------- Reading a bill photo with Google Cloud Vision (Dec 29) ----------
+// Same robot account as the sheet, its own token for Vision only. Asked only when he scans a bill,
+// at most VAN_VISION_CAP times a month (Google gives 1,000 a month free). When Vision is not on yet,
+// the page reads the bill on the phone as before.
+const VAN_VISION_CAP = 900;
+function van_vision_token(): string {
+  static $t = null; if ($t) return $t;
+  $k = bk_load_key(); if (!$k) throw new RuntimeException('Service account key file not found');
+  $now = time(); $aud = $k['token_uri'] ?? 'https://oauth2.googleapis.com/token';
+  $jwt = bk_b64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])) . '.' . bk_b64url(json_encode(['iss' => $k['client_email'], 'scope' => 'https://www.googleapis.com/auth/cloud-vision', 'aud' => $aud, 'iat' => $now, 'exp' => $now + 3600]));
+  if (!openssl_sign($jwt, $sig, $k['private_key'], 'sha256WithRSAEncryption')) throw new RuntimeException('Could not sign token');
+  $r = bk_http('POST', $aud, http_build_query(['grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion' => $jwt . '.' . bk_b64url($sig)]), ['Content-Type: application/x-www-form-urlencoded']);
+  if (empty($r['access_token'])) throw new RuntimeException('Google did not return a token');
+  return $t = $r['access_token'];
+}
+/** Lines of the receipt, left to right, built from where each word sits (Vision gives the columns apart). */
+function van_vision_lines(array $resp): string {
+  $words = [];
+  foreach (($resp['fullTextAnnotation']['pages'] ?? []) as $pg) foreach (($pg['blocks'] ?? []) as $bl) foreach (($bl['paragraphs'] ?? []) as $pa) foreach (($pa['words'] ?? []) as $w) {
+    $t = ''; foreach (($w['symbols'] ?? []) as $sy) $t .= $sy['text'] ?? '';
+    $v = $w['boundingBox']['vertices'] ?? [];
+    if ($t === '' || count($v) < 4) continue;
+    $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $v); $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $v);
+    $words[] = ['t' => $t, 'x' => min($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+  }
+  if (!$words) return (string) ($resp['fullTextAnnotation']['text'] ?? '');
+  $hs = array_column($words, 'h'); sort($hs); $mh = $hs[intdiv(count($hs), 2)];
+  usort($words, fn($a, $b) => $a['y'] <=> $b['y']);
+  $rows = [];
+  foreach ($words as $w) {
+    $n = count($rows);
+    if ($n && abs($w['y'] - $rows[$n - 1]['y']) <= $mh * 0.55) { $rows[$n - 1]['w'][] = $w; $rows[$n - 1]['y'] = ($rows[$n - 1]['y'] * (count($rows[$n - 1]['w']) - 1) + $w['y']) / count($rows[$n - 1]['w']); }
+    else $rows[] = ['y' => $w['y'], 'w' => [$w]];
+  }
+  $out = [];
+  foreach ($rows as $r) { usort($r['w'], fn($a, $b) => $a['x'] <=> $b['x']); $out[] = implode(' ', array_column($r['w'], 't')); }
+  return implode("\n", $out);
+}
+/** ['ok' => true, 'text' => ...] or ['ok' => false, 'why' => 'off'|'billing'|'cap'|'error', 'msg' => plain words] */
+function van_vision_read(string $dataUrl): array {
+  if (!preg_match('#^data:image/jpeg;base64,#', $dataUrl)) return ['ok' => false, 'why' => 'error', 'msg' => 'Not a photo'];
+  $b64 = substr($dataUrl, 23);
+  if (strlen($b64) > 6 * 1024 * 1024) return ['ok' => false, 'why' => 'error', 'msg' => 'Photo too big'];
+  $cnt = van_read('van-vision-count.json'); $m = date('Y-m');
+  if (($cnt[$m] ?? 0) >= VAN_VISION_CAP) return ['ok' => false, 'why' => 'cap', 'msg' => 'The Google reader was used ' . VAN_VISION_CAP . ' times this month (free limit kept). The phone reads this bill instead.'];
+  if (bk_mock()) {
+    $f = getenv('VAN_MOCK_VISION');
+    if (!$f || !is_readable($f)) return ['ok' => false, 'why' => 'off', 'msg' => 'The Google reader is not switched on yet. The phone reads the bill instead.'];
+    $resp = json_decode((string) file_get_contents($f), true)['responses'][0] ?? [];
+  } else {
+    try {
+      $r = bk_http('POST', 'https://vision.googleapis.com/v1/images:annotate', json_encode(['requests' => [['image' => ['content' => $b64], 'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']], 'imageContext' => ['languageHints' => ['en']]]]]), ['Content-Type: application/json', 'Authorization: Bearer ' . van_vision_token()]);
+    } catch (Throwable $e) {
+      $msg = $e->getMessage(); van_log('vision: ' . $msg);
+      if (preg_match('/has not been used|is disabled|SERVICE_DISABLED|accessNotConfigured/i', $msg)) return ['ok' => false, 'why' => 'off', 'msg' => 'The Google reader is not switched on yet. The phone reads the bill instead.'];
+      if (preg_match('/billing/i', $msg)) return ['ok' => false, 'why' => 'billing', 'msg' => 'The Google reader needs billing turned on in Google Cloud. The phone reads the bill instead.'];
+      return ['ok' => false, 'why' => 'error', 'msg' => 'The Google reader did not answer. The phone reads the bill instead.'];
+    }
+    $resp = $r['responses'][0] ?? [];
+    if (!empty($resp['error']['message'])) { van_log('vision: ' . $resp['error']['message']); return ['ok' => false, 'why' => 'error', 'msg' => 'The Google reader could not read this photo. The phone reads it instead.']; }
+  }
+  $cnt[$m] = ($cnt[$m] ?? 0) + 1;
+  $cnt = array_slice($cnt, -6, null, true); van_write('van-vision-count.json', $cnt);
+  return ['ok' => true, 'text' => van_vision_lines($resp), 'used' => $cnt[$m], 'cap' => VAN_VISION_CAP];
 }

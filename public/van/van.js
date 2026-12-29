@@ -30,6 +30,10 @@
     return j;
   }
   let toastTimer;
+  document.addEventListener('focusin', e => {
+    const t = e.target;
+    if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.classList.contains('oqty'))) setTimeout(() => { try { if (document.activeElement === t) t.select(); } catch (err) {} }, 0);
+  });
   function toast(msg, undo, err) {
     const t = document.getElementById('toast');
     t.innerHTML = '';
@@ -1254,6 +1258,66 @@
     setTimeout(() => { inp.focus(); inp.select(); }, 50);
   }
 
+  // Phone quantity boxes in the order screens: double tap opens them (his wish, Dec 29), same everywhere
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const dblTapEdit = el => {
+    if (coarse) el.readOnly = true;
+    let last = 0, moved = false, x0 = 0, y0 = 0;
+    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = false; if (!el.readOnly) return; }, { passive: true });
+    el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moved = true; }, { passive: true });
+    el.addEventListener('touchend', e => {
+      if (!el.readOnly) return;
+      if (moved) { last = 0; return; }          // a scroll: leave it alone
+      e.preventDefault();                       // no focus, no keyboard on a single tap
+      const now = Date.now();
+      if (now - last < 400) {
+        last = 0; el.readOnly = false; el.focus();
+        try { el.select(); el.setSelectionRange(0, el.value.length); } catch (err) {}
+      } else { last = now; toast('Double-tap the number to change it'); }
+    });
+    el.addEventListener('blur', () => { if (coarse) el.readOnly = true; });
+  };
+  // "Received all" (Dec 29): every ordered product on one screen, filled with what was ordered; lower the
+  // short ones, one Save. Van stock goes up, what is short keeps waiting. Undo after Save.
+  function receiveAll() {
+    const ord = orderedLines().map(l => ({ id: l.id, qty: l.qty, date: l.date, came: l.qty }));
+    if (!ord.length) return toast('Nothing is waiting as Ordered');
+    const list = h('div');
+    const saveBtn = h('button', { class: 'btn' });
+    const count = () => { const n = ord.filter(x => x.came > 0).length, pcs = ord.reduce((a, x) => a + x.came, 0); saveBtn.textContent = 'Save: ' + pcs + ' pieces of ' + n + ' products into van stock'; saveBtn.disabled = !pcs; };
+    ord.forEach(x => {
+      const it = byId(x.id);
+      const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.came, 'aria-label': 'How many came' });
+      dblTapEdit(q);
+      const note = h('div', { class: 'sub' });
+      const draw = () => { note.textContent = x.qty + ' ordered' + (x.came < x.qty ? ' · ' + (x.qty - x.came) + ' keep waiting' : '') + ' · Van ' + stockOf(it); note.className = 'sub' + (x.came < x.qty ? ' short' : ''); };
+      q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; x.came = Math.min(x.qty, Math.round(+d || 0)); if (+d > x.qty) toast('More than ordered? Add the extra in the product itself.'); draw(); count(); });
+      const zero = h('button', { class: 'smallbtn', onclick: () => { x.came = 0; q.value = '0'; draw(); count(); } }, 'None came');
+      draw();
+      list.append(h('div', { class: 'oline orow' }, pickThumb(it), h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), note), q, zero));
+    });
+    saveBtn.addEventListener('click', async () => {
+      const got = ord.filter(x => x.came > 0);
+      if (!got.length) return;
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      shade.remove();
+      await orderOps(got.map(x => ({ op: 'recv', id: x.id, qty: x.came })));
+      const waiting = ord.filter(x => x.came < x.qty).length;
+      render();
+      toast(got.reduce((a, x) => a + x.came, 0) + ' pieces in van stock' + (waiting ? ', ' + waiting + ' product(s) still waiting' : ''), async () => {
+        await orderOps(got.map(x => ({ op: 'unrecv', id: x.id, qty: x.came, date: x.date })));
+        render(); toast('Put back: van stock and Ordered as before');
+      });
+    });
+    count();
+    const shade = h('div', { class: 'shade full' }, h('div', { class: 'sheet' },
+      h('h2', null, 'Received all'),
+      h('p', { class: 'note' }, 'Each is filled with the number ordered. Change the ones that came short, then Save. A bill photo also works: use Scan bill.'),
+      list,
+      h('div', { class: 'stick' }, saveBtn, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
+    document.body.append(shade);
+  }
+
   function orderView() {
     syncAuto();
     const frag = document.createDocumentFragment();
@@ -1328,24 +1392,6 @@
     // Tapping the box selects the whole number, so a new one can be typed straight away
     // Phone: one tap or a scroll never opens the keyboard (his wish, Dec 29); a double tap does, with the whole
     // number selected. The box opens inside the second tap itself, else iPhone shows no keyboard. Mouse: one click.
-    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const dblTapEdit = el => {
-      if (coarse) el.readOnly = true;
-      let last = 0, moved = false, x0 = 0, y0 = 0;
-      el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = false; if (!el.readOnly) return; }, { passive: true });
-      el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moved = true; }, { passive: true });
-      el.addEventListener('touchend', e => {
-        if (!el.readOnly) return;
-        if (moved) { last = 0; return; }          // a scroll: leave it alone
-        e.preventDefault();                       // no focus, no keyboard on a single tap
-        const now = Date.now();
-        if (now - last < 400) {
-          last = 0; el.readOnly = false; el.focus();
-          try { el.select(); el.setSelectionRange(0, el.value.length); } catch (err) {}
-        } else { last = now; toast('Double-tap the number to change it'); }
-      });
-      el.addEventListener('blur', () => { if (coarse) el.readOnly = true; });
-    };
     const selAll = el => { const go = () => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (e) {} }; el.addEventListener('focus', () => setTimeout(go, 0)); el.addEventListener('mouseup', e => { e.preventDefault(); go(); }); el.addEventListener('touchend', () => setTimeout(go, 0)); };
     const qtyBox = l => {
       const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qtyOf(l), 'aria-label': 'Quantity to order' });
@@ -1418,6 +1464,7 @@
           h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')));
       });
       main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
+        h('div', { class: 'recvbar' }, h('button', { class: 'btn recvall', onclick: receiveAll }, '✓ Received all'), h('button', { class: 'btn light recvscan', onclick: scanBill }, '📷 Scan bill')),
         h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock. Not coming? Open the product.'), box);
     }
     filterRows();
@@ -1854,7 +1901,7 @@
   const round2 = n => Math.round(n * 100) / 100;
   const MONEY = /-?\$?\s?(\d{1,5}[.,]\d{2})(?![\d])/g;
   function parseBill(text) {
-    const res = { lines: [], subtotal: null, tax: 0, total: null, date: '', supplier: '' };
+    const res = { lines: [], subtotal: null, tax: 0, total: null, date: '', supplier: '', ref: '' };
     const known = [['home depot', 'Home Depot'], ['lowe', "Lowe's"], ['aar', 'AAR Plumbing'], ['rona', 'RONA'], ['emco', 'EMCO'], ['wolseley', 'Wolseley'], ['ferguson', 'Ferguson'], ['noble', 'Noble'], ['canadian tire', 'Canadian Tire'], ['home hardware', 'Home Hardware']];
     const low = text.toLowerCase();
     for (const [k, v] of known) if (low.includes(k)) { res.supplier = v; break; }
@@ -1863,6 +1910,10 @@
       const l = raw.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
       if (!l) continue;
       const wasItem = prevItem; prevItem = false;
+      if (!res.ref) {   // the bill's own number, so the same paper bill is never added twice
+        const rm = l.match(/(?:invoice|inv|receipt|trans(?:action)?|ticket|bill|slip)\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*#?\s*([A-Z]?\d{4,10})\b/i) || l.match(/^#\s?(\d{5,10})\b/);
+        if (rm) res.ref = rm[1];
+      }
       if (!res.supplier && /[a-z]{3}/i.test(l) && !/\d{3}/.test(l)) res.supplier = l.slice(0, 40);
       if (!res.date) {
         let m = l.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
@@ -2008,18 +2059,65 @@
       document.body.append(wait);
       try {
         const img = await fileToImage(f);
-        const text = await readBillText(img, p => { msg.textContent = 'Reading the bill… ' + p + '%'; });
+        let text = '', how = '';
+        msg.textContent = 'Reading the bill with Google…';
+        try {
+          const r = (await api('ocr', { image: resize(img, 1800, 0.8) })).read;
+          if (r.ok && r.text.trim()) { text = r.text; how = 'Read by Google (' + r.used + ' of ' + r.cap + ' free reads this month).'; }
+          else how = r.msg || 'The Google reader did not answer. The phone read the bill.';
+        } catch (e) { how = 'The Google reader did not answer. The phone read the bill.'; }
+        if (!text) text = await readBillText(img, p => { msg.textContent = 'Reading the bill on the phone… ' + p + '%'; });
         wait.remove();
-        billReview(parseBill(text), resize(img, 1400, 0.6), text);
+        billReview(parseBill(text), resize(img, 1400, 0.6), text, how);
       } catch (e) { wait.remove(); toast(e.message || 'Could not read the bill', null, true); }
     });
     document.body.append(file);
     file.click();
   }
 
-  function billReview(bill, photo, rawText) {
+  function billReview(bill, photo, rawText, how) {
     const today = new Date(); const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-    const lines = bill.lines.map(l => { const m = matchLine(l); return Object.assign({}, l, { id: m.id, sure: m.sure, use: !!m.id }); });
+    let lines = bill.lines.map(l => { const m = matchLine(l); return Object.assign({}, l, { id: m.id, sure: m.sure, use: !!m.id }); });
+    // Compared with what is waiting as Ordered (Dec 29): products not ordered, and pieces above the ordered
+    // number, come apart and unticked; they are added only when he ticks them.
+    const ordered = orderedLines().map(l => ({ id: l.id, qty: l.qty }));
+    const ordQty = id => { const o = ordered.find(x => x.id === id); return o ? o.qty : 0; };
+    const notOnBill = {};   // id -> 'wait' | 'again' | 'remove'
+    if (ordered.length) {
+      const left = {}; ordered.forEach(o => { left[o.id] = o.qty; });
+      const out = [];
+      lines.forEach(l => {
+        if (!l.id) { out.push(l); return; }
+        if (!(l.id in left)) { out.push(Object.assign(l, { use: false, extra: 'new' })); return; }
+        const take = Math.min(l.qty, left[l.id]);
+        left[l.id] -= take;
+        if (take > 0) out.push(Object.assign({}, l, { qty: take }));
+        if (l.qty > take) out.push(Object.assign({}, l, { qty: l.qty - take, use: false, extra: 'more' }));
+      });
+      lines = out;
+    }
+    const cmp = h('div', { class: 'bcmp' });
+    const refIn = h('input', { type: 'text', value: bill.ref || '', placeholder: 'e.g. 729440', maxlength: '20' });
+    const drawCmp = () => {
+      cmp.innerHTML = '';
+      if (!ordered.length) return;
+      const got = id => lines.filter(l => l.use && l.id === id).reduce((a, l) => a + l.qty, 0);
+      const full = [], short = [], none = [];
+      ordered.forEach(o => { const g = got(o.id); (g >= o.qty ? full : g > 0 ? short : none).push({ o, g }); });
+      const extra = lines.filter(l => l.extra && !l.use).length;
+      cmp.append(h('div', { class: 'cmphead' }, 'Compared with your order (' + ordered.length + ' products waiting)'),
+        h('div', { class: 'ok' }, '✓ ' + full.length + ' came in full'));
+      if (short.length) cmp.append(h('div', { class: 'cmpsec' }, h('b', { class: 'short' }, short.length + ' came short (the rest keeps waiting)'),
+        short.map(({ o, g }) => h('div', { class: 'cmpline short' }, pickThumb(byId(o.id)), h('span', null, label(byId(o.id)) + ': ' + o.qty + ' ordered, ' + g + ' on the bill')))));
+      if (none.length) cmp.append(h('div', { class: 'cmpsec' }, h('b', null, 'Not on this bill (' + none.length + ')'),
+        none.map(({ o }) => {
+          const sel = h('select', { class: 'nsel' }, h('option', { value: 'wait' }, 'Keep waiting'), h('option', { value: 'again' }, 'Order again'), h('option', { value: 'remove' }, 'Remove'));
+          sel.value = notOnBill[o.id] || 'wait';
+          sel.addEventListener('change', () => { notOnBill[o.id] = sel.value; });
+          return h('div', { class: 'cmpline nob' }, pickThumb(byId(o.id)), h('span', { class: 'nobn' }, label(byId(o.id)) + ' (' + o.qty + ')'), sel);
+        })));
+      if (extra) cmp.append(h('div', { class: 'cmpsec warn' }, extra + ' line(s) not ordered or more than ordered, shown unticked below. Tick them to add them too.'));
+    };
     const billAmt = bill.subtotal !== null ? bill.subtotal : (bill.total !== null ? round2(bill.total - bill.tax) : null);
     const date = h('input', { type: 'date', value: bill.date || iso });
     const supplier = h('input', { type: 'text', value: bill.supplier, placeholder: 'Supplier, e.g. Home Depot' });
@@ -2047,6 +2145,7 @@
       else sum.append(h('div', { class: 'warn' }, '⚠ Lines add up to $' + allBill.toFixed(2) + ' but the bill says $' + b.toFixed(2) + '. Check the quantities and prices.'));
       saveBtn.textContent = 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
       saveBtn.disabled = !used.length;
+      drawCmp();
     };
     const drawLines = () => {
       box.innerHTML = '';
@@ -2061,8 +2160,9 @@
         const lt = h('span', { class: 'lt' }, '$' + (l.qty * l.price).toFixed(2));
         qty.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+qty.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
         price.addEventListener('input', () => { l.price = Math.max(0, round2(+price.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
-        box.append(h('div', { class: 'bline' },
-          h('div', { class: 'btop' }, use, h('div', { class: 'info' }, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
+        const tag = l.extra === 'new' ? h('div', { class: 'xtag' }, 'Not in your order: tick to add it') : l.extra === 'more' ? h('div', { class: 'xtag' }, 'More than ordered (' + ordQty(l.id) + '): tick to add these too') : '';
+        box.append(h('div', { class: 'bline' + (l.extra ? ' bextra' : '') },
+          h('div', { class: 'btop' }, use, it ? pickThumb(it) : '', h('div', { class: 'info' }, tag, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
             h('button', { class: 'x', 'aria-label': 'Remove line', onclick: () => { lines.splice(i, 1); drawLines(); drawSum(); } }, '×')),
           h('div', { class: 'bnums' }, h('label', null, 'Qty', qty), h('label', null, 'Price each $', price), lt)));
       });
@@ -2074,19 +2174,26 @@
       if ((b === null || Math.abs(allBill - b) > 0.05) && !confirm('The lines do not match the bill total. Add them to stock anyway?')) return;
       saveBtn.disabled = true; saveBtn.textContent = 'Adding…';
       try {
-        const j = await api('bill', { nonce, date: date.value, supplier: supplier.value.trim(), billTotal: b, linesTotal: t, photo,
+        const j = await api('bill', { nonce, ref: refIn.value.trim(), date: date.value, supplier: supplier.value.trim(), billTotal: b, linesTotal: t, photo,
           lines: used.map(l => ({ id: l.id, qty: l.qty, price: l.price, text: l.text, key: billKey(l) })) });
         shade.remove();
-        await load(); render();
-        toast(j.added + ' items added to stock and saved in Purchases');
+        await load();
+        // what he chose for the ordered products that were not on the bill
+        const ops = Object.entries(notOnBill).filter(([id, v]) => v !== 'wait' && onOrder(id)).map(([id, v]) => ({ op: v === 'again' ? 'reorder' : 'unorder', id }));
+        if (ops.length) await orderOps(ops);
+        render();
+        toast(j.added + ' items added to stock and saved in Purchases' + (ops.length ? ' · ' + ops.length + ' not-on-bill product(s) changed' : ''));
       } catch (e) { toast(e.message, null, true); drawSum(); }
     });
     billIn.addEventListener('input', drawSum);
     const shade = h('div', { class: 'shade full' },
       h('div', { class: 'sheet billsheet' },
         h('h2', null, 'Check the bill'),
-        h('p', { class: 'note' }, 'Nothing changes until you tap Add. Fix any line that was read wrong.'),
+        h('p', { class: 'note' }, 'Nothing changes until you tap Add. Fix any line that was read wrong. The bill shows what was written; count the box to be sure.'),
+        how ? h('p', { class: 'note readhow' }, how) : '',
+        cmp,
         h('div', { class: 'field' }, h('span', null, 'Date'), date),
+        h('div', { class: 'field' }, h('span', null, 'Bill number'), refIn),
         h('div', { class: 'field' }, h('span', null, 'Supplier'), supplier),
         h('div', { class: 'field' }, h('span', null, 'Bill subtotal (before tax) $'), billIn),
         sum, box,

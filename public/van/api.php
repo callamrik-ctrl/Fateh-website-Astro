@@ -17,6 +17,11 @@ try {
 
   if ($a === 'logout' && $post) { van_logout(); bk_json(['ok' => true]); }
   if ($a === 'data') bk_json(['ok' => true] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
+  if ($a === 'ocr' && $post) {
+    $r = van_vision_read((string) ($in['image'] ?? ''));
+    van_log('ocr ' . ($r['ok'] ? 'vision ' . ($r['used'] ?? '') : $r['why']));
+    bk_json(['ok' => true] + ['read' => $r]);
+  }
   if ($a === 'order' && $post) {
     $lines = van_order_ops((array) ($in['ops'] ?? []));
     van_log('order ' . json_encode(array_slice((array) ($in['ops'] ?? []), 0, 20)));

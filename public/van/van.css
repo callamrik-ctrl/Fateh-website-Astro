@@ -495,3 +495,21 @@ details.more .btn { margin-top: 6px; }
 @media (max-width: 380px) { .laterb .blw { display: none; } .laterb .bls { display: inline; } .laterb { padding: 0 9px; } }
 .orow .mvbtn, .orow .recvb, .ohit .addb { flex: none; height: 40px; padding: 0 8px; font-size: 13px; }
 .oline.orow input.oqty, .oline.ohit input.oqty { flex: none; width: 50px; padding: 8px 4px; }
+/* ---- Dec 29 (4): Received all, Scan bill compared with the order ---- */
+.recvbar { display: flex; gap: 8px; margin: 4px 0 6px; }
+.recvbar .btn { margin-top: 0; flex: 1; padding: 10px 6px; font-size: 15px; }
+.sub.short { color: var(--red); font-weight: 600; }
+.bcmp { background: #f4f6fa; border-radius: 10px; padding: 8px 10px; margin: 6px 0 8px; font-size: 14px; }
+.bcmp:empty { display: none; }
+.cmphead { font-weight: 700; color: var(--blue); margin-bottom: 2px; }
+.cmpsec { margin-top: 6px; }
+.cmpline { padding: 3px 0 3px 8px; }
+.cmpline.short { color: var(--red); }
+.cmpline.nob { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.cmpline.nob select { font-size: 14px; padding: 4px; border: 1px solid #c9ced8; border-radius: 6px; flex: none; }
+.bextra { background: #fffaf0; }
+.xtag { font-size: 12px; font-weight: 700; color: #b45309; }
+.readhow { color: #1565c0 !important; font-size: 13px !important; }
+.billsheet .btop .pthumb, .cmpline .pthumb { width: 40px; height: 40px; flex: none; }
+.cmpline { display: flex; align-items: center; gap: 8px; }
+.cmpline .nobn { flex: 1; min-width: 0; }
