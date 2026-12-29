@@ -484,3 +484,4 @@ details.more .btn { margin-top: 6px; }
 .clockb { width: auto; height: 36px; padding: 0 12px; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .clocki svg { width: 18px; height: 18px; }
 .orow2 .thumb { margin-top: 2px; }
+.oline input.oqty[readonly] { background: #f7f9fc; caret-color: transparent; -webkit-user-select: none; user-select: none; }

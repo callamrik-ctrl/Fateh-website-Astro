@@ -1287,10 +1287,30 @@
     };
     osearch.addEventListener('input', filterRows);
     // Tapping the box selects the whole number, so a new one can be typed straight away
+    // Phone: one tap or a scroll never opens the keyboard (his wish, Dec 29); a double tap does, with the whole
+    // number selected. The box opens inside the second tap itself, else iPhone shows no keyboard. Mouse: one click.
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const dblTapEdit = el => {
+      if (coarse) el.readOnly = true;
+      let last = 0, moved = false, x0 = 0, y0 = 0;
+      el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = false; if (!el.readOnly) return; }, { passive: true });
+      el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moved = true; }, { passive: true });
+      el.addEventListener('touchend', e => {
+        if (!el.readOnly) return;
+        if (moved) { last = 0; return; }          // a scroll: leave it alone
+        e.preventDefault();                       // no focus, no keyboard on a single tap
+        const now = Date.now();
+        if (now - last < 400) {
+          last = 0; el.readOnly = false; el.focus();
+          try { el.select(); el.setSelectionRange(0, el.value.length); } catch (err) {}
+        } else { last = now; toast('Double-tap the number to change it'); }
+      });
+      el.addEventListener('blur', () => { if (coarse) el.readOnly = true; });
+    };
     const selAll = el => { const go = () => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (e) {} }; el.addEventListener('focus', () => setTimeout(go, 0)); el.addEventListener('mouseup', e => { e.preventDefault(); go(); }); el.addEventListener('touchend', () => setTimeout(go, 0)); };
     const qtyBox = l => {
       const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qtyOf(l), 'aria-label': 'Quantity to order' });
-      selAll(q);
+      selAll(q); dblTapEdit(q);
       let t = null;
       q.addEventListener('input', () => {
         const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d;
