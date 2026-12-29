@@ -796,6 +796,7 @@
     const startCur = it.cur, startMin = it.min;
     const priceBox = h('div', { class: 'pbig' });
     const hist = h('div', { class: 'sub' }, 'Looking for past bills…');
+    const recvBox = h('div', { class: 'lastrecv' }, 'Last received: looking…');
     const cmpOut = h('div', { class: 'cmpout' });
     const store = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0.00' });
     const priceIn = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: it.price === null ? '' : it.price });
@@ -900,6 +901,7 @@
       h('div', { class: 'sheet compact' },
         h('div', { class: 'dtop' }, thumbEl(it, '', () => showPhoto(it)), nameBox(it)),
         opt.swap ? h('button', { class: 'btn light swapb', onclick: () => { shade.remove(); if (opt.onClose) opt.onClose(); opt.swap.fn(); } }, opt.swap.label) : '',
+        recvBox,
         opanel,
         needRow,
         stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
@@ -911,13 +913,19 @@
     document.body.append(shade);
     drawPrice();
     loadPurchases().then(bills => {
+      const got = receivedFor(it.id, bills);
+      recvBox.innerHTML = '';
+      if (!got.length) recvBox.append(h('span', null, 'Last received: no record yet'));
+      else if (got.length === 1) recvBox.append(h('span', null, h('b', null, 'Last received: '), recvText(got[0])));
+      else recvBox.append(h('details', null, h('summary', null, h('b', null, 'Last received: '), recvText(got[0])),
+        ...got.slice(1, 8).map(r => h('div', { class: 'recvold' }, recvText(r)))));
       const rows = [];
       for (const b of bills) for (const x of b.items) if (x.id === it.id) rows.push({ b, x });
       hist.innerHTML = '';
       if (!rows.length) { hist.textContent = 'No bill for this item yet.'; return; }
       hist.append(h('div', { class: 'hhead' }, 'Last bought'));
       rows.slice(0, 3).forEach(r => hist.append(h('div', null, r.b.date + ' · ' + (r.b.supplier || 'Supplier') + ' · ' + (r.x.price !== null ? '$' + r.x.price.toFixed(2) + ' each' : 'no price') + ' · ' + r.x.qty + ' pcs (' + r.b.bill + ')')));
-    }).catch(() => { hist.textContent = "Couldn't load past bills."; });
+    }).catch(() => { hist.textContent = "Couldn't load past bills."; recvBox.textContent = "Last received: couldn't load"; });
   }
   // Name with a pencil: tap it to change the size or the name of the product
   function nameBox(it) {
@@ -989,7 +997,26 @@
   }
 
   let purchasesP = null;
-  function loadPurchases() { if (!purchasesP) purchasesP = api('purchases').then(j => j.bills).catch(e => { purchasesP = null; throw e; }); return purchasesP; }
+  let recvLog = [];   // what came in by Received on the Ordered list (date, how many)
+  function loadPurchases() { if (!purchasesP) purchasesP = api('purchases').then(j => { recvLog = j.recv || []; return j.bills; }).catch(e => { purchasesP = null; throw e; }); return purchasesP; }
+  // When stock last came in for a product: bills (date, supplier, how many) and Received, newest first
+  function receivedFor(id, bills) {
+    const out = [];
+    for (const b of bills) {
+      let q = 0; for (const x of b.items) if (x.id === id) q += x.qty;
+      if (!q) continue;
+      const m = /^B(\d\d)(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(b.bill);
+      out.push({ d: b.date, k: b.date + ' ' + (m ? m[4] + ':' + m[5] : '00:00'), from: b.supplier || 'Supplier bill', q });
+    }
+    for (const r of recvLog) if (r.id === id) out.push({ d: r.d, k: r.t || r.d, from: '', q: r.q, od: r.od });
+    return out.sort((a, b) => a.k < b.k ? 1 : a.k > b.k ? -1 : 0);
+  }
+  function shortDate(d) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); if (!m) return d || '';
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1];
+    return mon + ' ' + (+m[3]) + (m[1] !== String(new Date().getFullYear()) ? ', ' + m[1] : '');
+  }
+  function recvText(r) { return shortDate(r.d) + ' · ' + (r.from || 'marked Received' + (r.od ? ' (ordered ' + shortDate(r.od) + ')' : '')) + ' · ' + r.q + ' pcs'; }
 
   // New product (from Stock search or a group), opened in a sheet
   function addSheet(pre) {
@@ -1148,6 +1175,7 @@
       try {
         const j = await api('order', { ops });
         S.order = j.order || [];
+        if (ops.some(o => o.op === 'recv' || o.op === 'unrecv')) purchasesP = null;
         if (after) after();
         const a = document.activeElement;
         const typing = a && a.classList && (a.classList.contains('oqty') || a.classList.contains('osearch'));
@@ -2034,7 +2062,7 @@
     ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V259'],
     ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
     ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258'],
-    ['PASTE BRUSH', 'V197'], ['MASTERS TINNING', 'V197'], ['R14 PEX VALVE FRIDGE', 'V399'], ['PLASTIC ROUND BO', 'V422'], ['LAV SUPPLY 16"', 'V182'], ['EXTENSION SUPPLY 20"', 'V421']];
+    ['PASTE BRUSH', 'V423'], ['MASTERS TINNING', 'V197'], ['R14 PEX VALVE FRIDGE', 'V399'], ['PLASTIC ROUND BO', 'V422'], ['LAV SUPPLY 16"', 'V182'], ['EXTENSION SUPPLY 20"', 'V421']];
   const AAR_MAP = {}; AAR_NAMES.forEach(([t, id]) => { AAR_MAP[billKey({ text: t, sku: '' })] = id; });
   function aarMatch(text) {
     const k = billKey({ text, sku: '' });
@@ -2298,6 +2326,7 @@
           tax: bill.tax || null, total: bill.total,
           lines: used.map(l => ({ id: l.id, qty: l.qty, price: l.price, text: l.text, key: billKey(l) })),
           skipped: skipped.map(l => ({ n: l.n, text: l.text, qty: l.qty, price: l.price })) });
+        purchasesP = null;
         shade.remove();
         await load();
         // what he chose for the ordered products that were not on the bill

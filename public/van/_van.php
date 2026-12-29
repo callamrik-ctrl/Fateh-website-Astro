@@ -1092,6 +1092,7 @@ function van_order_ops(array $ops): array {
     };
     $stock = [];   // Received: van stock goes up
     $today = date('Y-m-d');
+    $rlog = null;  // dated record of what came in by Received, shown in the product popup (no supplier is known there)
     foreach (array_slice($ops, 0, 300) as $op) {
       $id = (string) ($op['id'] ?? '');
       $q = (int) round((float) ($op['qty'] ?? 0));
@@ -1150,6 +1151,8 @@ function van_order_ops(array $ops): array {
           $o = $find($id, true);
           if ($o < 0 || $q < 1) break;
           $q = min($q, $lines[$o]['qty']);
+          if ($rlog === null) $rlog = van_read('van-recv-log.json');
+          $rlog[] = ['d' => $today, 't' => date('Y-m-d H:i'), 'id' => $id, 'q' => $q, 'od' => (string) ($lines[$o]['date'] ?? '')];
           $lines[$o]['qty'] -= $q;
           if ($lines[$o]['qty'] < 1) array_splice($lines, $o, 1);
           $stock[$id] = ($stock[$id] ?? 0) + $q;
@@ -1160,6 +1163,8 @@ function van_order_ops(array $ops): array {
           break;
         case 'unrecv':   // Undo of Received: van stock back down, the pieces wait as Ordered again
           if ($q < 1) break;
+          if ($rlog === null) $rlog = van_read('van-recv-log.json');
+          for ($r = count($rlog) - 1; $r >= 0; $r--) if (($rlog[$r]['id'] ?? '') === $id && (int) ($rlog[$r]['q'] ?? 0) === $q) { array_splice($rlog, $r, 1); break; }
           $o = $find($id, true);
           if ($o >= 0) $lines[$o]['qty'] += $q;
           else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => (string) ($op['date'] ?? $today)];
@@ -1178,6 +1183,7 @@ function van_order_ops(array $ops): array {
     }
     $lines = array_values(array_filter($lines, fn($l) => isset($items[$l['id']])));
     van_order_put($lines, $names);
+    if ($rlog !== null) van_write('van-recv-log.json', array_slice(array_values($rlog), -3000));
     // van stock for Received / Undo, all products in one write
     $data = [];
     foreach ($stock as $id => $q) {

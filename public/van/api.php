@@ -27,7 +27,7 @@ try {
     van_log('order ' . json_encode(array_slice((array) ($in['ops'] ?? []), 0, 20)));
     bk_json(['ok' => true, 'order' => $lines]);
   }
-  if ($a === 'purchases') bk_json(['ok' => true, 'bills' => van_purchases()]);
+  if ($a === 'purchases') bk_json(['ok' => true, 'bills' => van_purchases(), 'recv' => array_slice(van_read('van-recv-log.json'), -1500)]);
   if ($a === 'bill' && $post) {
     $r = van_add_bill($in);
     van_log('bill ' . $r['bill'] . ' items ' . $r['added']);
