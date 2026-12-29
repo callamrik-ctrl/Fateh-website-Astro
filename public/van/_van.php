@@ -655,6 +655,7 @@ function van_add_bill(array $in): array {
   $done[$nonce] = time();
   $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
   van_write('van-bill-done.json', $done);
+  try { van_order_bill_received(array_map(fn($a) => $a['qty'], $add)); } catch (Throwable $e) { van_log('order after bill: ' . $e->getMessage()); }
   return ['added' => count($add), 'bill' => $bill];
 }
 
@@ -997,4 +998,171 @@ function van_delete_items(array $ids): int {
   bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_CHECK_TAB) . '!A2:C400']]);
   if ($check) van_write_ranges([['range' => van_q(VAN_CHECK_TAB) . '!A2:B' . (count($check) + 1), 'values' => array_map(fn($c) => [$c['section'], $c['id']], $check)]]);
   return count($rows);
+}
+
+// ---------- Order list (Dec 29): kept in the sheet, so the phone and the computer show the same list ----------
+// One row per product per list. List: "Order now", "Buy later" or "Ordered" (ordered, not received yet).
+// Auto = the quantity follows the van shortage (minimum - van stock - already ordered); a number typed by hand stays.
+const VAN_ORDER_TAB  = 'App Order List';   // the old 'Order List' tab (a written list from before) is left as it is
+const VAN_ORDER_HEAD = ['Item ID', 'Item', 'List', 'Qty', 'Auto', 'In storage', 'Ordered on', 'Changed at'];
+const VAN_ORDER_LISTS = ['now' => 'Order now', 'later' => 'Buy later', 'ordered' => 'Ordered'];
+
+function van_order_rows(): array {
+  if (bk_mock()) return van_mock_get()['order'] ?? [];
+  try {
+    $r = bk_api('GET', van_url('/values/' . rawurlencode(van_q(VAN_ORDER_TAB) . '!A2:H')) . '?valueRenderOption=UNFORMATTED_VALUE');
+    return $r['values'] ?? [];
+  } catch (Throwable $e) {
+    if (stripos($e->getMessage(), 'Unable to parse range') !== false || stripos($e->getMessage(), 'not found') !== false) return [];
+    throw $e;
+  }
+}
+function van_order_get(): array {
+  $byList = array_flip(VAN_ORDER_LISTS);
+  $out = []; $seen = [];
+  foreach (van_order_rows() as $r) {
+    $id = trim((string) ($r[0] ?? ''));
+    $list = $byList[trim((string) ($r[2] ?? ''))] ?? '';
+    $q = (int) round((float) ($r[3] ?? 0));
+    if (!preg_match('/^V\d+$/', $id) || $list === '' || $q < 1) continue;
+    $k = ($list === 'ordered' ? 'o' : 'a') . $id;   // one Order now / Buy later line and one Ordered line per product
+    if (isset($seen[$k])) { if ($list === 'ordered') $out[$seen[$k]]['qty'] += $q; continue; }
+    $seen[$k] = count($out);
+    $auto = $r[4] ?? false; $sto = $r[5] ?? false;
+    $out[] = ['id' => $id, 'list' => $list, 'qty' => $q, 'auto' => $auto === true || strtoupper((string) $auto) === 'TRUE',
+      'sto' => $sto === true || strtoupper((string) $sto) === 'TRUE', 'date' => (string) ($r[6] ?? '')];
+  }
+  return $out;
+}
+function van_order_put(array $lines, array $names): void {
+  $now = date('Y-m-d H:i');
+  $rows = [];
+  foreach (array_slice($lines, 0, 600) as $l) $rows[] = [$l['id'], $names[$l['id']] ?? '', VAN_ORDER_LISTS[$l['list']], (int) $l['qty'], (bool) $l['auto'], (bool) $l['sto'], (string) ($l['date'] ?? ''), $now];
+  if (bk_mock()) { $d = van_mock_get(); $d['order'] = $rows; van_mock_put($d); return; }
+  $have = false;
+  $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties.title']));
+  foreach ($r['sheets'] ?? [] as $s) if (($s['properties']['title'] ?? '') === VAN_ORDER_TAB) $have = true;
+  if (!$have) {
+    bk_api('POST', van_url(':batchUpdate'), ['requests' => [['addSheet' => ['properties' => ['title' => VAN_ORDER_TAB, 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
+    van_write_ranges([['range' => van_q(VAN_ORDER_TAB) . '!A1:H1', 'values' => [VAN_ORDER_HEAD]]]);
+  }
+  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_ORDER_TAB) . '!A2:H1000']]);
+  if ($rows) bk_api('POST', van_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => [['range' => van_q(VAN_ORDER_TAB) . '!A2:H' . (count($rows) + 1), 'values' => $rows]]]);
+}
+
+/**
+ * Applies changes one product at a time (not the whole list), under a lock, so a change on the phone
+ * never wipes a change made on the computer at the same time. Returns the whole list after the changes.
+ */
+function van_order_ops(array $ops): array {
+  $lockFile = (van_dir() ?: sys_get_temp_dir()) . '/van-order.lock';
+  $fh = @fopen($lockFile, 'c'); if ($fh) flock($fh, LOCK_EX);
+  try {
+    $load = van_load();
+    $items = []; $names = [];
+    foreach ($load['items'] as $it) {
+      $items[$it['id']] = $it;
+      $mat = in_array($it['cat'], VAN_MATERIALS, true) ? $it['cat'] : '';
+      $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']])));
+    }
+    $lines = van_order_get();
+    $find = function (string $id, bool $ordered) use (&$lines): int {
+      foreach ($lines as $i => $l) if ($l['id'] === $id && (($l['list'] === 'ordered') === $ordered)) return $i;
+      return -1;
+    };
+    $stock = [];   // Received: van stock goes up
+    $today = date('Y-m-d');
+    foreach (array_slice($ops, 0, 300) as $op) {
+      $id = (string) ($op['id'] ?? '');
+      $q = (int) round((float) ($op['qty'] ?? 0));
+      $k = (string) ($op['op'] ?? '');
+      if ($id !== '' && (!preg_match('/^V\d+$/', $id) || ($k !== 'del' && $k !== 'unorder' && !isset($items[$id])))) continue;
+      if ($q < 0 || $q > 100000) continue;
+      $i = $id !== '' ? $find($id, false) : -1;
+      switch ($k) {
+        case 'add':      // from "below required", a job setup, Van check or Add to order
+          if ($q < 1) break;
+          $auto = !empty($op['auto']);
+          if ($i >= 0) {
+            if ($auto && $lines[$i]['auto']) $lines[$i]['qty'] = $q;
+            elseif ($q > $lines[$i]['qty']) { $lines[$i]['qty'] = $q; $lines[$i]['auto'] = $auto && $lines[$i]['auto']; }
+          } else {
+            $sto = !empty($op['sto']);
+            $lines[] = ['id' => $id, 'list' => $sto ? 'later' : 'now', 'qty' => $q, 'auto' => $auto, 'sto' => $sto, 'date' => ''];
+          }
+          break;
+        case 'merge':    // the list that was kept on one phone before: only what isn't there yet
+          if ($q < 1 || $i >= 0) break;
+          $later = ($op['list'] ?? '') === 'later';
+          $lines[] = ['id' => $id, 'list' => $later ? 'later' : 'now', 'qty' => $q, 'auto' => false, 'sto' => !empty($op['sto']), 'date' => ''];
+          break;
+        case 'set':      // typed by hand
+          if ($i < 0) break;
+          if ($q < 1) { array_splice($lines, $i, 1); break; }
+          $lines[$i]['qty'] = $q; $lines[$i]['auto'] = false;
+          break;
+        case 'sync':     // an Auto line follows the shortage; 0 = back at minimum, the line goes
+          if ($i < 0 || !$lines[$i]['auto']) break;
+          if ($q < 1) array_splice($lines, $i, 1); else $lines[$i]['qty'] = $q;
+          break;
+        case 'move':     // clock = Buy later, Move to order = back
+          if ($i < 0) break;
+          $lines[$i]['list'] = ($op['to'] ?? '') === 'later' ? 'later' : 'now';
+          break;
+        case 'moveall':
+          foreach ($lines as &$l) if ($l['list'] === 'later') $l['list'] = 'now';
+          unset($l);
+          break;
+        case 'del':
+          if ($i >= 0) array_splice($lines, $i, 1);
+          break;
+        case 'clear':    // Clear list: only Order now; Buy later and Ordered stay
+          $lines = array_values(array_filter($lines, fn($l) => $l['list'] !== 'now'));
+          break;
+        case 'ordered':  // Mark as ordered: the Order now lines (with the numbers that were in the message) wait for the goods
+          if ($i < 0 || $lines[$i]['list'] !== 'now' || $q < 1) break;
+          array_splice($lines, $i, 1);
+          $o = $find($id, true);
+          if ($o >= 0) { $lines[$o]['qty'] += $q; $lines[$o]['date'] = $today; }
+          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => $today];
+          break;
+        case 'recv':     // Received (all or part): van stock goes up, the rest keeps waiting
+          $o = $find($id, true);
+          if ($o < 0 || $q < 1) break;
+          $q = min($q, $lines[$o]['qty']);
+          $lines[$o]['qty'] -= $q;
+          if ($lines[$o]['qty'] < 1) array_splice($lines, $o, 1);
+          $stock[$id] = ($stock[$id] ?? 0) + $q;
+          break;
+        case 'unorder':  // not coming after all
+          $o = $find($id, true);
+          if ($o >= 0) array_splice($lines, $o, 1);
+          break;
+      }
+    }
+    $lines = array_values(array_filter($lines, fn($l) => isset($items[$l['id']])));
+    van_order_put($lines, $names);
+    foreach ($stock as $id => $q) van_update_items([$id], ['cur' => (int) ($items[$id]['cur'] ?? 0) + $q]);
+    return $lines;
+  } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
+}
+
+/** A bill added to the van: what was waiting as "Ordered" for those products is now here (no stock added twice). */
+function van_order_bill_received(array $qtyById): void {
+  $lockFile = (van_dir() ?: sys_get_temp_dir()) . '/van-order.lock';
+  $fh = @fopen($lockFile, 'c'); if ($fh) flock($fh, LOCK_EX);
+  try {
+    $lines = van_order_get(); $changed = false;
+    foreach ($lines as $i => &$l) {
+      if ($l['list'] !== 'ordered' || empty($qtyById[$l['id']])) continue;
+      $take = min($l['qty'], $qtyById[$l['id']]);
+      $l['qty'] -= $take; $changed = true;
+    }
+    unset($l);
+    if (!$changed) return;
+    $lines = array_values(array_filter($lines, fn($l) => $l['qty'] > 0));
+    $names = [];
+    foreach (van_load()['items'] as $it) { $mat = in_array($it['cat'], VAN_MATERIALS, true) ? $it['cat'] : ''; $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']]))); }
+    van_order_put($lines, $names);
+  } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
 }

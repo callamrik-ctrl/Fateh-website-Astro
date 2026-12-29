@@ -16,7 +16,12 @@ try {
   if (!van_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
 
   if ($a === 'logout' && $post) { van_logout(); bk_json(['ok' => true]); }
-  if ($a === 'data') bk_json(['ok' => true] + van_load() + ['billMap' => (object) van_read('van-bill-map.json')]);
+  if ($a === 'data') bk_json(['ok' => true] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
+  if ($a === 'order' && $post) {
+    $lines = van_order_ops((array) ($in['ops'] ?? []));
+    van_log('order ' . json_encode(array_slice((array) ($in['ops'] ?? []), 0, 20)));
+    bk_json(['ok' => true, 'order' => $lines]);
+  }
   if ($a === 'purchases') bk_json(['ok' => true, 'bills' => van_purchases()]);
   if ($a === 'bill' && $post) {
     $r = van_add_bill($in);

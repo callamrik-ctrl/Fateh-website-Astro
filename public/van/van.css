@@ -443,3 +443,13 @@ label.pickrow input[type=checkbox] { flex: none; }
 .orow[hidden] { display: none !important; }
 .oline input.oqty { width: 64px; padding: 8px; text-align: center; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; }
 main.pad.flush > .btn.setadd { margin-left: 12px; margin-right: 12px; width: auto; }
+/* ---- Dec 29: Buy later, Ordered not received ---- */
+.obtns { display: flex; align-items: center; gap: 2px; flex: none; }
+.clockb { flex: none; width: 40px; height: 40px; border: 1px solid #c9d6f2; border-radius: 10px; background: #fff; color: var(--blue); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.clocki { display: inline-flex; }
+.ohead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 4px; font-weight: 700; color: var(--blue); font-size: 16px; }
+.laterbox { background: #fbfbf4; }
+.orow.later .name { color: #5b4a00; }
+.orow.ordered .name { color: #1b5e20; }
+.mvbtn, .recvb { white-space: nowrap; font-weight: 600; }
+@media (max-width: 420px) { .orow .thumb { width: 40px; height: 40px; } .oline input.oqty { width: 52px; } .mvbtn { padding: 6px 6px; font-size: 12px; } .orow .x { width: 28px; } }

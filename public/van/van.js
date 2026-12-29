@@ -76,9 +76,13 @@
   }
 
   // ---------- data ----------
+  let moved = false;
   async function load() {
     const j = await api('data');
     S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {}; S.check = j.check || []; S.groups = j.groups || [];
+    S.orderBroken = !Array.isArray(j.order);   // the sheet could not be read just now: show it, change nothing
+    S.order = j.order || [];
+    if (!moved && !S.orderBroken) { moved = true; moveOldOrder(); }
   }
   const pending = {};
   const lastEdit = {};
@@ -286,7 +290,7 @@
       S.items = S.items.filter(i => !gone.has(i.id));
       S.check = S.check.filter(c => !gone.has(c.id));
       S.setups.forEach(st => { st.items = st.items.filter(x => !gone.has(x.id)); });
-      S.order = S.order.filter(l => !gone.has(l.id)); saveOrder();
+      orderOps(ids.map(id => ({ op: 'del', id })).concat(ids.map(id => ({ op: 'unorder', id }))));
       await load();
       toast(names.length === 1 ? names[0] + ' deleted' : names.length + ' products deleted');
       if (after) after(); render();
@@ -487,7 +491,7 @@
         h('button', { onclick: () => run({ on: true }, n + ' turned On') }, 'Turn On'),
         h('button', { onclick: () => run({ on: false }, n + ' turned Off') }, 'Turn Off'),
         h('button', { onclick: () => numAsk('Required (minimum)', v => run({ min: v }, 'Minimum ' + v + ' set for ' + n)) }, 'Minimum'),
-        h('button', { onclick: () => { if (!n) return; const c = addToOrder(ids().map(id => { const it = byId(id); return { id, qty: Math.max(1, (it.min || 0) - stockOf(it)) }; })); toast(c + ' added to the order list'); S.sel = null; render(); } }, 'Add to order'),
+        h('button', { onclick: () => { if (!n) return; const c = addToOrder(ids().map(id => { const it = byId(id); const q = minShort(it); return q > 0 ? { id, qty: q, auto: true } : { id, qty: 1 }; })); toast(c + ' added to the order list'); S.sel = null; render(); } }, 'Add to order'),
         h('button', { onclick: catAsk }, 'Move group'),
         h('button', { class: 'bdel', onclick: () => { if (!n) return toast('Tick some products first', null, true); deleteItems(ids(), () => { S.sel = null; }); } }, 'Delete')));
   }
@@ -1047,34 +1051,100 @@
 
   // ---------- order ----------
   function groupName(it) { return [it.size, it.cat].filter(Boolean).join(' '); }
+  // ---------- order list (Dec 29): kept in the sheet, same list on the phone and the computer ----------
+  // S.order lines: { id, list: 'now' | 'later' | 'ordered', qty, auto, sto, date }
+  // auto = the number follows the van shortage (minimum − van stock − already ordered); a number typed by hand stays.
+  const ORDER_KEY = 'fpe-van-order';           // the old list kept on one phone, moved into the sheet once
+  const onOrder = id => { const l = S.order.find(x => x.id === id && x.list === 'ordered'); return l ? l.qty : 0; };
+  const minShort = it => (it.min === null ? 0 : Math.max(0, it.min - stockOf(it) - onOrder(it.id)));
+  const lineOf = id => S.order.find(x => x.id === id && x.list !== 'ordered');
+  const qtyOf = l => { if (!l.auto) return l.qty; const it = byId(l.id); return it ? minShort(it) : 0; };
+  const nowLines = () => S.order.filter(l => l.list === 'now' && byId(l.id) && qtyOf(l) > 0);
+  const laterLines = () => S.order.filter(l => l.list === 'later' && byId(l.id) && qtyOf(l) > 0);
+  const orderedLines = () => S.order.filter(l => l.list === 'ordered' && byId(l.id));
+  const inOrder = id => !!lineOf(id);
   function lowStockLines() {
-    return S.items.filter(isLow).map(it => ({ id: it.id, qty: it.min - stockOf(it) }));
+    return S.items.filter(isLow).map(it => ({ id: it.id, qty: minShort(it), auto: true })).filter(l => l.qty > 0);
   }
-  // The order list is kept on this phone until it is cleared by hand (Back or adding more never clears it).
-  const ORDER_KEY = 'fpe-van-order';
-  function saveOrder() { try { localStorage.setItem(ORDER_KEY, JSON.stringify(S.order)); } catch (e) {} }
-  function loadOrder() {
-    try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); S.order = Array.isArray(o) ? o.filter(l => l && l.id) : []; }
-    catch (e) { S.order = []; }
+  // the same change on this screen right away, then the server's list (which also has the other device's changes)
+  function applyOps(ops) {
+    for (const op of ops) {
+      const i = S.order.findIndex(x => x.id === op.id && x.list !== 'ordered');
+      const o = S.order.findIndex(x => x.id === op.id && x.list === 'ordered');
+      const L = i >= 0 ? S.order[i] : null;
+      if (op.op === 'add') {
+        if (L) { if (op.auto && L.auto) L.qty = op.qty; else if (op.qty > L.qty) { L.qty = op.qty; L.auto = !!(op.auto && L.auto); } }
+        else S.order.push({ id: op.id, list: op.sto ? 'later' : 'now', qty: op.qty, auto: !!op.auto, sto: !!op.sto, date: '' });
+      } else if (op.op === 'merge') { if (!L) S.order.push({ id: op.id, list: op.list === 'later' ? 'later' : 'now', qty: op.qty, auto: false, sto: !!op.sto, date: '' }); }
+      else if (op.op === 'set') { if (L) { if (op.qty < 1) S.order.splice(i, 1); else { L.qty = op.qty; L.auto = false; } } }
+      else if (op.op === 'sync') { if (L && L.auto) { if (op.qty < 1) S.order.splice(i, 1); else L.qty = op.qty; } }
+      else if (op.op === 'move') { if (L) L.list = op.to === 'later' ? 'later' : 'now'; }
+      else if (op.op === 'moveall') S.order.forEach(x => { if (x.list === 'later') x.list = 'now'; });
+      else if (op.op === 'del') { if (L) S.order.splice(i, 1); }
+      else if (op.op === 'clear') S.order = S.order.filter(x => x.list !== 'now');
+      else if (op.op === 'ordered') {
+        if (L && L.list === 'now') { S.order.splice(i, 1); const oo = S.order.find(x => x.id === op.id && x.list === 'ordered'); if (oo) oo.qty += op.qty; else S.order.push({ id: op.id, list: 'ordered', qty: op.qty, auto: false, sto: false, date: new Date().toISOString().slice(0, 10) }); }
+      } else if (op.op === 'recv') {
+        if (o >= 0) { const q = Math.min(op.qty, S.order[o].qty); S.order[o].qty -= q; if (S.order[o].qty < 1) S.order.splice(o, 1); const it = byId(op.id); if (it) it.cur = stockOf(it) + q; }
+      } else if (op.op === 'unorder') { if (o >= 0) S.order.splice(o, 1); }
+    }
   }
-  const inOrder = id => S.order.some(l => l.id === id);
+  let orderChain = Promise.resolve();
+  function orderOps(ops, after) {
+    ops = ops.filter(Boolean); if (!ops.length) return Promise.resolve();
+    if (S.orderBroken) { toast('The order list could not be read. Refresh the page and try again.', null, true); return Promise.resolve(); }
+    applyOps(ops);
+    orderChain = orderChain.then(async () => {
+      try {
+        const j = await api('order', { ops });
+        S.order = j.order || [];
+        if (after) after();
+        const a = document.activeElement;
+        if (!(a && a.classList && a.classList.contains('oqty')) && !document.querySelector('.shade, .bigphoto, .jobflow') && (S.view === 'order')) render();
+        refreshNavCount();
+      } catch (e) { toast('Order list not saved: ' + e.message, null, true); }
+    });
+    return orderChain;
+  }
+  function refreshNavCount() {
+    const b = [...document.querySelectorAll('nav.bar button')].find(x => /^Order list/.test(x.textContent));
+    if (b) { const n = nowLines().length; b.textContent = 'Order list' + (n ? ' (' + n + ')' : ''); }
+  }
+  // Adds lines; a product already on the list is not added twice (its number goes up if the new one is bigger)
   function addToOrder(lines) {
-    let n = 0;
+    let n = 0; const ops = [];
     for (const l of lines) {
       if (!(l.qty > 0)) continue;
-      const have = S.order.find(x => x.id === l.id);
-      if (have) { if (l.qty > have.qty) have.qty = l.qty; }
-      else { const it = byId(l.id); S.order.push({ id: l.id, qty: l.qty, skip: !!(it && stoOf(it) > 0) }); n++; }
+      if (!inOrder(l.id)) n++;
+      const it = byId(l.id);
+      ops.push({ op: 'add', id: l.id, qty: l.qty, auto: !!l.auto, sto: !!(it && stoOf(it) > 0) });
     }
-    saveOrder();
+    orderOps(ops);
     return n;
   }
   function removeFromOrder(id) {
-    const idx = S.order.findIndex(l => l.id === id);
-    if (idx < 0) return null;
-    const [l] = S.order.splice(idx, 1);
-    saveOrder();
-    return { l, idx };
+    const l = lineOf(id); if (!l) return null;
+    const keep = Object.assign({}, l);
+    orderOps([{ op: 'del', id }]);
+    return keep;
+  }
+  function putBack(l) { orderOps([{ op: l.auto ? 'add' : 'merge', id: l.id, qty: l.qty, auto: l.auto, sto: l.sto, list: l.list }].concat(l.list === 'later' && l.auto ? [{ op: 'move', id: l.id, to: 'later' }] : [])); }
+  // Auto lines follow the van: when van stock or the minimum changes, their number changes in the sheet too
+  function syncAuto() {
+    if (S.orderBroken) return;
+    const ops = [];
+    S.order.forEach(l => { if (!l.auto || l.list === 'ordered') return; const it = byId(l.id); if (!it) return; const q = minShort(it); if (q !== l.qty) ops.push({ op: 'sync', id: l.id, qty: q }); });
+    if (ops.length) orderOps(ops);
+  }
+  // The list that was saved on this phone before Dec 29 goes into the sheet once (nothing doubled: only what isn't there)
+  function moveOldOrder() {
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); } catch (e) { old = []; }
+    if (!Array.isArray(old) || !old.length) return;
+    const ops = old.filter(l => l && l.id && l.qty > 0 && byId(l.id)).map(l => ({ op: 'merge', id: l.id, qty: Math.round(l.qty), list: l.skip ? 'later' : 'now', sto: !!l.skip }));
+    orderOps(ops, () => {
+      try { localStorage.setItem(ORDER_KEY + '-old', JSON.stringify(old)); localStorage.removeItem(ORDER_KEY); } catch (e) {}
+    });
   }
   // "1-1/2"" -> 1.5, "3" × 2"" -> [3, 2]
   // the bigger size of a reducer/bushing (4" × 3" → 4"), so it shows under the 4" chip only
@@ -1124,16 +1194,39 @@
     return out.join('\n');
   }
 
+  const clockSvg = () => { const s = document.createElement('span'); s.className = 'clocki'; s.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'; return s; };
+  function receiveAsk(l) {
+    const it = byId(l.id);
+    const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: l.qty, style: 'width:90px;font-size:22px' });
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, 'Received: ' + label(it)),
+      h('p', { class: 'note' }, l.qty + ' ordered. How many came? They go into van stock. Any not received keep waiting.'),
+      h('div', { style: 'display:flex;justify-content:center;margin:8px 0' }, inp),
+      h('button', { class: 'btn', onclick: () => {
+        const q = Math.round(+inp.value.replace(/\D/g, '') || 0);
+        if (q < 1) return toast('Type how many came', null, true);
+        shade.remove();
+        orderOps([{ op: 'recv', id: l.id, qty: Math.min(q, l.qty) }], () => toast(Math.min(q, l.qty) + ' added to van stock: ' + label(it)));
+        render();
+      } }, 'Add to van stock'),
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  }
+
   function orderView() {
+    syncAuto();
     const frag = document.createDocumentFragment();
-    const ticked = () => S.order.filter(l => !l.skip);
-    frag.append(top('Order list', h('small', null, ticked().length ? ticked().length + ' item' + (ticked().length === 1 ? '' : 's') : '')));
+    const now = nowLines(), later = laterLines(), ordered = orderedLines();
+    frag.append(top('Order list', h('small', null, now.length ? now.length + ' item' + (now.length === 1 ? '' : 's') : '')));
     const main = h('main', { class: 'pad' });
+    if (S.orderBroken) { main.append(h('div', { class: 'empty' }, 'The order list could not be read from the sheet just now. Refresh the page in a minute.')); frag.append(main); return frag; }
     const ta = h('textarea');
     const sum = h('div', { class: 'osum' });
+    const textLines = () => nowLines().map(l => ({ id: l.id, qty: qtyOf(l) }));
     const refresh = () => {
-      ta.value = orderText(ticked());
-      const t = ticked().map(l => ({ l, it: byId(l.id) })).filter(x => x.it && x.l.qty > 0);
+      ta.value = orderText(textLines());
+      const t = textLines().map(l => ({ l, it: byId(l.id) })).filter(x => x.it && x.l.qty > 0);
       const pcs = t.reduce((a, x) => a + x.l.qty, 0);
       const priced = t.filter(x => x.it.price !== null);
       const cost = priced.reduce((a, x) => a + x.l.qty * x.it.price, 0);
@@ -1141,10 +1234,9 @@
       sum.innerHTML = '';
       sum.append(h('div', null, h('b', null, t.length + ' product' + (t.length === 1 ? '' : 's')), ' · ' + pcs + ' pieces · about ', h('b', null, '$' + cost.toFixed(2))));
       if (noPrice.length) sum.append(h('div', { class: 'nop' }, 'Price not available for ' + noPrice.length + ': ' + noPrice.slice(0, 4).map(x => label(x.it)).join(', ') + (noPrice.length > 4 ? '…' : '')));
+      if (later.length) sum.append(h('div', { class: 'nop' }, 'Buy later is not counted here.'));
     };
     const low = lowStockLines().filter(l => !inOrder(l.id));
-    if (!S.order.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
-    const box = h('div', { class: 'card' });
     // Search the order list by name, size or category (only hides rows, the order itself stays whole)
     const osearch = h('input', { class: 'search', type: 'search', placeholder: 'Search the order list', value: S.orderQ || '', style: 'border:1px solid #c9ced8' });
     const ox = h('button', { class: 'sx', type: 'button', 'aria-label': 'Clear search', hidden: !S.orderQ, onclick: () => { osearch.value = ''; filterRows(); osearch.focus(); } }, '×');
@@ -1152,43 +1244,95 @@
     const filterRows = () => {
       S.orderQ = osearch.value; ox.hidden = !osearch.value;
       let shown = 0;
-      box.querySelectorAll('.orow').forEach(r => { const it = byId(r.dataset.id); const ok = !!it && matches(it, osearch.value); r.hidden = !ok; if (ok) shown++; });
-      nohit.hidden = shown > 0;
+      main.querySelectorAll('.orow').forEach(r => { const it = byId(r.dataset.id); const ok = !!it && matches(it, osearch.value); r.hidden = !ok; if (ok) shown++; });
+      nohit.hidden = shown > 0 || !main.querySelector('.orow');
     };
     osearch.addEventListener('input', filterRows);
     // Tapping the box selects the whole number, so a new one can be typed straight away
     const selAll = el => { const go = () => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (e) {} }; el.addEventListener('focus', () => setTimeout(go, 0)); el.addEventListener('mouseup', e => { e.preventDefault(); go(); }); el.addEventListener('touchend', () => setTimeout(go, 0)); };
-    S.order.forEach(l => {
-      const it = byId(l.id); if (!it) return;
-      const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: l.qty, 'aria-label': 'Quantity to order' });
+    const qtyBox = l => {
+      const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qtyOf(l), 'aria-label': 'Quantity to order' });
       selAll(q);
-      q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; l.qty = Math.max(0, Math.round(+d || 0)); saveOrder(); refresh(); });
-      const inStore = stoOf(it) > 0;
-      const tick = h('input', { type: 'checkbox', class: 'otick', checked: !l.skip, 'aria-label': 'In the order', onchange: () => {
-        if (tick.checked) { l.skip = false; saveOrder(); render(); return; }
-        if (inStore) { l.skip = true; saveOrder(); render(); return; }   // stays on the list, unticked (blue)
-        const r = removeFromOrder(l.id); render();
-        if (r) toast('Removed from the order', () => { S.order.splice(r.idx, 0, r.l); saveOrder(); render(); });
-      } });
-      const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (inStore ? ' · Storage ' + stoOf(it) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
-      box.append(h('div', { class: 'oline orow' + (inStore ? ' instore' : '') + (l.skip ? ' skip' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub), inStore && l.skip ? h('div', { class: 'stonote' }, 'In storage. Tick it to order anyway.') : ''),
-        q, tick,
-        l.skip ? h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => { removeFromOrder(l.id); render(); } }, '×') : ''));
-    });
-    if (S.order.length) { box.prepend(nohit); main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), h('p', { class: 'note' }, 'Untick an item to take it off the order. Blue = some are in storage, so it is not ordered unless you tick it. Tap a product or its photo to open it. The list stays on this phone until you tap Clear list.'), box); filterRows(); }
+      let t = null;
+      q.addEventListener('input', () => {
+        const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d;
+        const v = Math.round(+d || 0); if (v < 1) return;   // empty while typing: nothing saved yet
+        l.qty = v; l.auto = false; refresh();
+        clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: l.id, qty: v }]), 600);
+      });
+      q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) { q.value = qtyOf(l); } });
+      return q;
+    };
+    const subOf = (it, l) => 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
+    const rowOf = (l, btns) => {
+      const it = byId(l.id);
+      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
+          l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
+        qtyBox(l), btns);
+    };
+    const xBtn = l => h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => {
+      const r = removeFromOrder(l.id); render();
+      if (r) toast('Taken off the list', () => { putBack(r); render(); });
+    } }, '×');
+    if (!now.length && !later.length && !ordered.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
+    if (now.length || later.length || ordered.length) main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit);
+    // Order now
+    if (now.length) {
+      const box = h('div', { class: 'card' });
+      now.forEach(l => box.append(rowOf(l, h('span', { class: 'obtns' },
+        h('button', { class: 'clockb', title: 'Buy later', 'aria-label': 'Buy later', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later'); } }, clockSvg()),
+        xBtn(l)))));
+      main.append(h('p', { class: 'note' }, 'Tap the clock to keep a product for later. Tap a product or its photo to open it. The same list shows on your phone and computer.'), box);
+    } else if (later.length || ordered.length) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
-    if (S.order.length) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
+    if (now.length) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
       h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
       h('button', { class: 'btn light', onclick: async () => {
         try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (e) { ta.select(); document.execCommand('copy'); toast('Copied'); }
       } }, 'Copy text'),
+      h('button', { class: 'btn', onclick: () => {
+        const lines = textLines();
+        if (!confirm('Mark these ' + lines.length + ' products as ordered?\n\nThey move to "Ordered, not received". When they come, tap Received (or scan the bill) and van stock goes up. Buy later stays as it is.')) return;
+        orderOps(lines.map(l => ({ op: 'ordered', id: l.id, qty: l.qty })), () => toast(lines.length + ' marked as ordered'));
+        render();
+      } }, 'Mark as ordered'),
       h('button', { class: 'btn red', onclick: () => {
-        if (!confirm('Clear the whole order list?')) return;
-        const old = S.order.slice(); S.order = []; saveOrder(); render();
-        toast('Order list cleared', () => { S.order = old; saveOrder(); render(); });
+        if (!confirm('Clear the Order now list?\n\nBuy later and Ordered, not received stay.')) return;
+        const old = nowLines().map(l => Object.assign({}, l));
+        orderOps([{ op: 'clear' }]); render();
+        toast('Order now list cleared', () => { old.forEach(putBack); render(); });
       } }, 'Clear list'));
+    // Buy later
+    if (later.length) {
+      const box = h('div', { class: 'card laterbox' });
+      later.forEach(l => box.append(rowOf(l, h('span', { class: 'obtns' },
+        h('button', { class: 'smallbtn mvbtn', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); toast(label(byId(l.id)) + ' moved to the order'); } }, 'Move to order'),
+        xBtn(l)))));
+      main.append(h('div', { class: 'ohead' }, h('span', null, '🕒 Buy later (' + later.length + ')'),
+        h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'moveall' }]); render(); toast(later.length + ' moved to the order'); } }, 'Move all to order')),
+        h('p', { class: 'note' }, 'Not in the totals or the message. Kept until you move it back.'), box);
+    }
+    // Ordered, not received
+    if (ordered.length) {
+      const box = h('div', { class: 'card' });
+      ordered.forEach(l => {
+        const it = byId(l.id);
+        box.append(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
+            h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
+          h('span', { class: 'obtns' },
+            h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received'),
+            h('button', { class: 'x', 'aria-label': 'Not coming', onclick: () => {
+              if (!confirm('Take "' + label(it) + '" off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
+              orderOps([{ op: 'unorder', id: l.id }]); render();
+            } }, '×'))));
+      });
+      main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
+        h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock.'), box);
+    }
+    filterRows();
     frag.append(main);
     return frag;
   }
@@ -1251,6 +1395,7 @@
     const banner = h('div', { class: 'ready' });
     const addAll = h('button', { class: 'btn' });
     const shortLines = () => entries.map(x => ({ id: x.id, qty: Math.max(0, x.qty - stockOf(byId(x.id))) })).filter(l => l.qty > 0);
+    const toOrder = () => shortLines().map(l => ({ id: l.id, qty: Math.max(0, l.qty - onOrder(l.id)) })).filter(l => l.qty > 0);
     const drawSummary = () => {
       const sl = shortLines();
       const ready = entries.length - sl.length;
@@ -1261,12 +1406,12 @@
       if (!sl.length) banner.append(h('b', null, '✓ Ready to go'), h('div', null, 'Everything for this job is in the van.'));
       else banner.append(h('b', null, '✗ ' + sl.length + ' item' + (sl.length === 1 ? '' : 's') + ' short for this job'),
         h('ol', { class: 'shortlist' }, sl.map(l => h('li', null, label(byId(l.id)) + ': need ' + l.qty + ' more'))));
-      const notAdded = sl.filter(l => !inOrder(l.id));
+      const notAdded = toOrder().filter(l => !inOrder(l.id));
       addAll.hidden = !notAdded.length;
       addAll.textContent = 'Add all short items to the order (' + notAdded.length + ')';
     };
     addAll.addEventListener('click', () => {
-      const n = addToOrder(shortLines().filter(l => !inOrder(l.id)));
+      const n = addToOrder(toOrder().filter(l => !inOrder(l.id)));
       toast(n + ' added to the order list'); render();
     });
     if (entries.length) main.append(banner, summary, h('p', { class: 'note' }, 'Tap a name to change stock or need, double-tap it to rename. Red Order box = add to the order list.'));
@@ -1275,7 +1420,7 @@
     main.append(list);
     if (entries.length) main.append(addBtn());
     main.append(addAll);
-    if (S.order.length) main.append(h('button', { class: 'btn light', onclick: () => go('order') }, 'Open the order list (' + S.order.length + ')'));
+    if (nowLines().length) main.append(h('button', { class: 'btn light', onclick: () => go('order') }, 'Open the order list (' + nowLines().length + ')'));
     drawSummary();
     frag.append(main);
     return frag;
@@ -1303,7 +1448,7 @@
     };
     ordBox.addEventListener('click', () => {
       if (inOrder(it.id)) { removeFromOrder(it.id); toast('Taken off the order'); }
-      else { const short = Math.max(0, x.qty - stockOf(it)); if (!short) return; addToOrder([{ id: it.id, qty: short }]); toast('Added to the order list'); }
+      else { const short = Math.max(0, x.qty - stockOf(it) - onOrder(it.id)); if (!short) return toast(onOrder(it.id) ? 'Already ordered: ' + onOrder(it.id) + ' coming' : 'Nothing short'); addToOrder([{ id: it.id, qty: short }]); toast('Added to the order list'); }
       draw();
     });
     const nameBtn = h('div', { class: 'sname', role: 'button' }, h('span', { class: 'pname' }, label(it)));
@@ -1347,15 +1492,16 @@
     const ta = h('textarea');
     const addBtn = h('button', { class: 'btn' });
     const below = () => entries.filter(e => e.it.min !== null && stockOf(e.it) < e.it.min).map(e => ({ id: e.it.id, qty: e.it.min - stockOf(e.it) }));
+    const toOrder = () => entries.map(e => ({ id: e.it.id, qty: minShort(e.it), auto: true })).filter(l => l.qty > 0);
     const drawSum = () => {
       const b = below(), done = entries.filter(e => ticks.has(e.it.id)).length;
       sum.textContent = done + ' of ' + entries.length + ' checked · ' + b.length + ' below minimum';
       ta.value = b.length ? orderText(b).replace('Plumbing Material List', 'Van stock: below minimum') : 'Everything is at minimum or more.';
-      const notIn = b.filter(l => !inOrder(l.id));
+      const notIn = toOrder().filter(l => !inOrder(l.id));
       addBtn.hidden = !notIn.length;
       addBtn.textContent = 'Add the ' + notIn.length + ' short item' + (notIn.length === 1 ? '' : 's') + ' to the order list';
     };
-    addBtn.addEventListener('click', () => { const n = addToOrder(below().filter(l => !inOrder(l.id))); toast(n + ' added to the order list'); drawSum(); });
+    addBtn.addEventListener('click', () => { const n = addToOrder(toOrder().filter(l => !inOrder(l.id))); toast(n + ' added to the order list'); drawSum(); });
     main.append(h('p', { class: 'note' }, entries.length + ' items · minimum ' + pieces + ' pieces. Count each one in the van, fix the number with − +, then tick it.'), sum);
     let lastSec = null, box = null;
     for (const e of entries) {
@@ -2073,13 +2219,12 @@
     vs.addEventListener('contextmenu', e => e.preventDefault());
     vs.innerHTML = '<svg class="homei" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>';
     vs.append(S.view === 'garage' ? 'Storage' : 'Stock list');
-    const n = S.order.filter(l => !l.skip).length;
+    const n = nowLines().length;
     return h('nav', { class: 'bar' }, vs, b('order', 'Order list' + (n ? ' (' + n + ')' : '')), b('setups', 'Job setups'));
   }
 
   // ---------- start ----------
   async function start() {
-    loadOrder();
     try {
       const st = await api('status');
       if (!st.in) { S.view = 'login'; return render(); }
