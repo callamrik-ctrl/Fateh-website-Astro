@@ -1124,6 +1124,7 @@
     }
   }
   let orderChain = Promise.resolve();
+  let orderRenderWaiting = false;
   function orderOps(ops, after) {
     ops = ops.filter(Boolean); if (!ops.length) return Promise.resolve();
     if (S.orderBroken) { toast('The order list could not be read. Refresh the page and try again.', null, true); return Promise.resolve(); }
@@ -1134,7 +1135,8 @@
         S.order = j.order || [];
         if (after) after();
         const a = document.activeElement;
-        if (!(a && a.classList && a.classList.contains('oqty')) && !document.querySelector('.shade, .bigphoto, .jobflow') && (S.view === 'order')) render();
+        const typing = a && a.classList && (a.classList.contains('oqty') || a.classList.contains('osearch'));
+        if (S.view === 'order') { if (typing || document.querySelector('.shade, .bigphoto, .jobflow')) orderRenderWaiting = true; else { const y = window.scrollY; render(); window.scrollTo(0, y); } }
         refreshNavCount();
       } catch (e) { toast('Order list not saved: ' + e.message, null, true); }
     });
@@ -1276,16 +1278,54 @@
     };
     const low = lowStockLines().filter(l => !inOrder(l.id));
     // Search the order list by name, size or category (only hides rows, the order itself stays whole)
-    const osearch = h('input', { class: 'search', type: 'search', placeholder: 'Search the order list', value: S.orderQ || '', style: 'border:1px solid #c9ced8' });
+    const osearch = h('input', { class: 'search osearch', type: 'search', placeholder: 'Search all products: 2 90, pex tee…', value: S.orderQ || '', style: 'border:1px solid #c9ced8' });
+    // Search finds ALL products (his ask, Dec 29): the ones on the list stay below (others hidden),
+    // the rest show here with their numbers, a quantity and Add, so a forgotten product goes on at once.
+    const hits = h('div', { class: 'ohits' });
+    const drawHits = q => {
+      hits.innerHTML = '';
+      if (!q.trim()) return;
+      const onList = S.items.filter(it => matches(it, q) && (lineOf(it.id) || onOrder(it.id))).length;
+      const others = S.items.filter(it => matches(it, q) && !lineOf(it.id)).sort((a, b) => (b.on - a.on) || (minShort(b) - minShort(a)));
+      if (onList) hits.append(h('div', { class: 'sub ohitnote' }, onList + ' already on the list, shown below.'));
+      if (!others.length) { if (!onList) hits.append(h('div', { class: 'sub ohitnote' }, 'No product matches.')); return; }
+      hits.append(h('div', { class: 'ohead' }, h('span', null, 'Other products (' + others.length + ')')));
+      const box = h('div', { class: 'card' });
+      others.slice(0, 25).forEach(it => {
+        const short = minShort(it);
+        const q2 = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: short > 0 ? short : 1, 'aria-label': 'Quantity to add' });
+        selAll(q2); dblTapEdit(q2);
+        const add = h('button', { class: 'smallbtn addb', onclick: () => {
+          const v = Math.round(+q2.value.replace(/\D/g, '') || 0);
+          if (v < 1) return toast('Type how many', null, true);
+          if (!it.on) saveField(it, 'on', true);   // what he adds stays On
+          addToOrder([{ id: it.id, qty: v, auto: short > 0 && v === short }]);
+          add.textContent = '✓ Added'; add.disabled = true; q2.disabled = true;
+          toast(label(it) + ' added to the order' + (stoOf(it) > 0 ? ' (Buy later: some are in storage)' : ''));
+        } }, '+ Add');
+        const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Min ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.on ? '' : ' · Off');
+        box.append(h('div', { class: 'oline orow2 ohit' }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'ocol' },
+            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub)),
+            h('div', { class: 'octl' }, h('span', { class: 'olab' }, 'Qty'), q2, add))));
+      });
+      if (others.length > 25) box.append(h('div', { class: 'sub', style: 'padding:8px 0' }, 'Type more to see the rest (' + (others.length - 25) + ' more).'));
+      hits.append(box);
+    };
     const ox = h('button', { class: 'sx', type: 'button', 'aria-label': 'Clear search', hidden: !S.orderQ, onclick: () => { osearch.value = ''; filterRows(); osearch.focus(); } }, '×');
     const nohit = h('div', { class: 'sub', style: 'padding:10px 0', hidden: true }, 'Nothing in the order list matches.');
     const filterRows = () => {
       S.orderQ = osearch.value; ox.hidden = !osearch.value;
       let shown = 0;
       main.querySelectorAll('.orow').forEach(r => { const it = byId(r.dataset.id); const ok = !!it && matches(it, osearch.value); r.hidden = !ok; if (ok) shown++; });
-      nohit.hidden = shown > 0 || !main.querySelector('.orow');
+      nohit.hidden = true;
+      if (!osearch.value.trim() && orderRenderWaiting) { orderRenderWaiting = false; setTimeout(() => { const y = window.scrollY; render(); window.scrollTo(0, y); const n = document.querySelector('main input.osearch'); if (n && document.activeElement !== n && wasFocused) n.focus(); }, 0); return; }
+      drawHits(osearch.value);
     };
+    let wasFocused = false;
+    osearch.addEventListener('focus', () => { wasFocused = true; });
     osearch.addEventListener('input', filterRows);
+    osearch.addEventListener('blur', () => setTimeout(() => { if (orderRenderWaiting && !osearch.value.trim() && S.view === 'order' && !document.querySelector('.shade') && !(document.activeElement && document.activeElement.classList.contains('oqty'))) { orderRenderWaiting = false; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 300));
     // Tapping the box selects the whole number, so a new one can be typed straight away
     // Phone: one tap or a scroll never opens the keyboard (his wish, Dec 29); a double tap does, with the whole
     // number selected. The box opens inside the second tap itself, else iPhone shows no keyboard. Mouse: one click.
@@ -1333,7 +1373,7 @@
           h('div', { class: 'octl' }, h('span', { class: 'olab' }, 'Qty'), qtyBox(l), btn)));
     };
     if (!now.length && !later.length && !ordered.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
-    if (now.length || later.length || ordered.length) main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit);
+    main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit, hits);
     // Order now
     if (now.length) {
       const box = h('div', { class: 'card' });

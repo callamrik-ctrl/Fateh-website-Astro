@@ -485,3 +485,7 @@ details.more .btn { margin-top: 6px; }
 .clocki svg { width: 18px; height: 18px; }
 .orow2 .thumb { margin-top: 2px; }
 .oline input.oqty[readonly] { background: #f7f9fc; caret-color: transparent; -webkit-user-select: none; user-select: none; }
+.ohits .ohitnote { padding: 2px 2px 8px; }
+.ohits .ohead { margin-top: 4px; }
+.ohit .addb { font-weight: 700; white-space: nowrap; }
+.ohit .addb[disabled] { color: var(--green); border-color: #a5d6a7; background: #e7f5e9; }
