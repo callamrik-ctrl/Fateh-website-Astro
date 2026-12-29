@@ -1925,7 +1925,8 @@
           if (a >= 1 && a <= 12 && b >= 1 && b <= 31) res.date = y + '-' + String(a).padStart(2, '0') + '-' + String(b).padStart(2, '0');
         }
       }
-      const money = [...l.matchAll(MONEY)].map(m => +m[1].replace(',', '.'));
+      // a percent (AAR's "11.47%Customer" discount note) is never a price
+      const money = [...l.replace(/\d+(?:[.,]\d+)?\s*%/g, ' ').matchAll(MONEY)].map(m => +m[1].replace(',', '.'));
       // AAR prints a second line under each item (more of the name, "PER PC", "11.5%Customer"): add the name part to the item above
       if (!money.length && wasItem && !ended && res.lines.length) {
         const more = l.replace(/\d+(?:[.,]\d+)?\s*%\s*customer/ig, ' ').replace(/\bper\s*pc\b/ig, ' ').replace(/\s+/g, ' ').trim();
@@ -1998,7 +1999,7 @@
   }
   const billKey = l => (l.sku || l.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).slice(0, 60);
   // Short names AAR Plumbing prints on its receipts, matched by hand from bill #729440 (Dec 21).
-  const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
+  const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['BALL VALVE COP 3/ COP 3/4', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
     ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V259'],
     ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
     ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258']];
@@ -2008,6 +2009,11 @@
     if (AAR_MAP[k]) return AAR_MAP[k];
     if (/^pex pipe 1 2/.test(k)) return /red/.test(k) ? 'V098' : (/white|blue/.test(k) ? 'V099' : '');
     for (const key in AAR_MAP) if (k.startsWith(key + ' ') && key.length >= 6) return AAR_MAP[key];
+    // the Google reader can run AAR's words together ("BALLVALVECOP 3/"): compare without spaces too
+    const ks = k.replace(/ /g, '');
+    let best = '';
+    for (const key in AAR_MAP) { const kk = key.replace(/ /g, ''); if (kk.length >= 5 && ks.startsWith(kk) && kk.length > best.length) best = kk; }
+    if (best) for (const key in AAR_MAP) if (key.replace(/ /g, '') === best) return AAR_MAP[key];
     return '';
   }
   function matchLine(l) {
@@ -2126,6 +2132,8 @@
     const box = h('div');
     const saveBtn = h('button', { class: 'btn' });
     const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    // each piece price is the line total split by the quantity, so a cent of rounding per line is normal
+    const billTol = () => Math.max(0.05, 0.01 * lines.length);
     const totals = () => {
       const used = lines.filter(l => l.use && l.id && l.qty > 0);
       const t = round2(used.reduce((a, l) => a + l.qty * l.price, 0));
@@ -2141,7 +2149,7 @@
       sum.append(h('div', null, 'Adding ', h('b', null, used.length + ' items'), ' (' + pcs + ' pieces) worth ', h('b', null, '$' + t.toFixed(2))));
       if (skipped) sum.append(h('div', { class: 'sub' }, skipped + ' line(s) not added (no product picked or unticked): $' + round2(allBill - t).toFixed(2)));
       if (b === null) sum.append(h('div', { class: 'warn' }, 'The bill total was not read. Type the bill subtotal (before tax) above to check.'));
-      else if (Math.abs(allBill - b) <= 0.05) sum.append(h('div', { class: 'ok' }, '✓ All lines add up to the bill: $' + allBill.toFixed(2)));
+      else if (Math.abs(allBill - b) <= billTol()) sum.append(h('div', { class: 'ok' }, '✓ All lines add up to the bill: $' + allBill.toFixed(2)));
       else sum.append(h('div', { class: 'warn' }, '⚠ Lines add up to $' + allBill.toFixed(2) + ' but the bill says $' + b.toFixed(2) + '. Check the quantities and prices.'));
       saveBtn.textContent = 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
       saveBtn.disabled = !used.length;
@@ -2171,7 +2179,7 @@
       const { used, t } = totals();
       const b = billIn.value === '' ? null : +billIn.value;
       const allBill = round2(lines.reduce((a, l) => a + l.qty * l.price, 0));
-      if ((b === null || Math.abs(allBill - b) > 0.05) && !confirm('The lines do not match the bill total. Add them to stock anyway?')) return;
+      if ((b === null || Math.abs(allBill - b) > billTol()) && !confirm('The lines do not match the bill total. Add them to stock anyway?')) return;
       saveBtn.disabled = true; saveBtn.textContent = 'Adding…';
       try {
         const j = await api('bill', { nonce, ref: refIn.value.trim(), date: date.value, supplier: supplier.value.trim(), billTotal: b, linesTotal: t, photo,

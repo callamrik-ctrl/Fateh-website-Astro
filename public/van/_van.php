@@ -1231,9 +1231,20 @@ function van_vision_lines(array $resp): string {
   $l = sqrt($sx * $sx + $sy * $sy);
   [$cx, $cy] = $l > 0 ? [$sx / $l, $sy / $l] : [1.0, 0.0];   // reading direction
   $turn = fn(array $p) => [((float) ($p['x'] ?? 0)) * $cx + ((float) ($p['y'] ?? 0)) * $cy, -((float) ($p['x'] ?? 0)) * $cy + ((float) ($p['y'] ?? 0)) * $cx];
-  $ch = [];
+  $ch = []; $seen = []; $wn = 0;
   foreach (($resp['fullTextAnnotation']['pages'] ?? []) as $pg) foreach (($pg['blocks'] ?? []) as $bl) foreach (($bl['paragraphs'] ?? []) as $pa) foreach (($pa['words'] ?? []) as $w) {
     $syms = $w['symbols'] ?? []; $wv = $w['boundingBox']['vertices'] ?? [];
+    $wt = implode('', array_map(fn($sy) => (string) ($sy['text'] ?? ''), $syms));
+    if (count($wv) >= 4) {
+      $tp = array_map($turn, $wv); $bx = [min(array_column($tp, 0)), max(array_column($tp, 0)), min(array_column($tp, 1)), max(array_column($tp, 1))];
+      foreach ($seen as $o) {
+        if ($o[0] !== $wt) continue;
+        $ix = min($bx[1], $o[1][1]) - max($bx[0], $o[1][0]); $iy = min($bx[3], $o[1][3]) - max($bx[2], $o[1][2]);
+        if ($ix > 0 && $iy > 0 && $ix * $iy > 0.5 * min(($bx[1] - $bx[0]) * ($bx[3] - $bx[2]), ($o[1][1] - $o[1][0]) * ($o[1][3] - $o[1][2]))) continue 2;   // the same word read twice
+      }
+      $seen[] = [$wt, $bx];
+    }
+    $wn++;
     foreach ($syms as $k => $sy) {
       $t = (string) ($sy['text'] ?? ''); if ($t === '') continue;
       $v = $sy['boundingBox']['vertices'] ?? [];
@@ -1241,12 +1252,12 @@ function van_vision_lines(array $resp): string {
         if (count($wv) < 4) continue;
         $tp = array_map($turn, $wv); $xs = array_column($tp, 0); $ys = array_column($tp, 1);
         $n = max(1, count($syms)); $wd = (max($xs) - min($xs)) / $n;
-        $ch[] = ['t' => $t, 'x0' => min($xs) + $k * $wd, 'x1' => min($xs) + ($k + 1) * $wd, 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+        $ch[] = ['w' => $wn, 'end' => $k === count($syms) - 1, 't' => $t, 'x0' => min($xs) + $k * $wd, 'x1' => min($xs) + ($k + 1) * $wd, 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
         continue;
       }
       $tp = array_map($turn, $v);
       $xs = array_column($tp, 0); $ys = array_column($tp, 1);
-      $ch[] = ['t' => $t, 'x0' => min($xs), 'x1' => max($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+      $ch[] = ['w' => $wn, 'end' => $k === count($syms) - 1, 't' => $t, 'x0' => min($xs), 'x1' => max($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
     }
   }
   if (!$ch) return (string) ($resp['fullTextAnnotation']['text'] ?? '');
@@ -1261,10 +1272,11 @@ function van_vision_lines(array $resp): string {
   $out = [];
   foreach ($rows as $r) {
     usort($r['c'], fn($a, $b) => $a['x0'] <=> $b['x0']);
-    $line = ''; $prev = null;
+    $line = ''; $prev = null; $pw = null;
     foreach ($r['c'] as $c) {
-      if ($prev !== null && $c['x0'] - $prev > $mh * 0.33) $line .= ' ';
-      $line .= $c['t']; $prev = $prev === null ? $c['x1'] : max($prev, $c['x1']);
+      // a space where Vision ends a word and there is a gap, or anywhere there is a wide gap
+      if ($prev !== null && ($c['x0'] - $prev > $mh * 0.33 || ($pw !== $c['w'] && $c['x0'] - $prev > $mh * 0.1))) $line .= ' ';
+      $line .= $c['t']; $prev = $prev === null ? $c['x1'] : max($prev, $c['x1']); $pw = $c['w'];
     }
     $out[] = $line;
   }
