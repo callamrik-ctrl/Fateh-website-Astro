@@ -19,7 +19,7 @@ const { active = "" } = Astro.props;
     <div class="sh-in sh-main-in">
       <a class="sh-brand" href={shopLink()} aria-label="Shop home">
         <img src={`${SITE}/assets/fateh-logo-clean.webp`} alt="Fateh Plumbing &amp; Electric" width="242" height="120" />
-        <span class="sh-brand-word">SHOP</span>
+        <span class="sh-brand-word">SHOP<small>Online store<i> · </i><span>We bring it and install it</span></small></span>
       </a>
       <form class="sh-search" action={shopLink()} method="get" role="search">
         <label class="sr-only" for="shop-q">Search products</label>

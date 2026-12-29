@@ -6,7 +6,8 @@ const query = encodeURIComponent("Fateh Plumbing & Electric, 5 Loomis Rd, Brampt
 <div class="business-map">
   {showAddress && <p class="business-map-address">
     <strong>Fateh Plumbing &amp; Electric</strong><br>
-    <a href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener">5 Loomis Rd, Brampton, ON L7A 4X9</a>
+    <a href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noopener">5 Loomis Rd, Brampton, ON L7A 4X9</a><br>
+    <small>Office visits by appointment only</small>
   </p>}
   <iframe
     src={`https://www.google.com/maps?q=${query}&output=embed`}
