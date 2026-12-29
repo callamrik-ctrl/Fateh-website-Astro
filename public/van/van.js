@@ -501,7 +501,7 @@
   }
 
   function thumbEl(it, size, tap) {
-    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', 'data-pid': it.id, onclick: () => (tap ? tap() : showPhoto(it)) });
+    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', 'data-pid': it.id, onclick: () => (tap ? tap() : itemSheet(it)) });
     if (it.photo) t.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")';
     else t.append(h('span', { class: 'cam' }, '📷'), 'Add photo');
     dropPhoto(t, it);
@@ -791,7 +791,8 @@
   }
 
   // Tap an item: details, prices (to compare at a store), stock and minimum
-  function itemSheet(it) {
+  function itemSheet(it, opt) {
+    opt = opt || {};
     const startCur = it.cur, startMin = it.min;
     const priceBox = h('div', { class: 'pbig' });
     const hist = h('div', { class: 'sub' }, 'Looking for past bills…');
@@ -842,7 +843,15 @@
     });
     drawMove();
     const startSto = it.sto;
-    const close = () => { const nb = shade.querySelector('.namebox'); if (nb && nb.editing && nb.commit) nb.commit(); shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
+    const close = () => { const nb = shade.querySelector('.namebox'); if (nb && nb.editing && nb.commit) nb.commit(); shade.remove(); if (opt.onClose) opt.onClose(); else render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
+    // opened from a job setup: the need for this job is in the popup too
+    let needRow = '';
+    if (opt.need) {
+      const needIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', value: opt.need.qty });
+      const setNeed = v => { v = Math.max(1, Math.round(v)); needIn.value = v; opt.need.set(v); };
+      needIn.addEventListener('input', () => { if (+needIn.value >= 1) opt.need.set(Math.round(+needIn.value)); });
+      needRow = h('div', { class: 'cstep needstep' }, h('span', null, 'Need for ' + (opt.need.name || 'this job')), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => setNeed((+needIn.value || 0) - 1) }, '−'), needIn, h('button', { class: 'stp', onclick: () => setNeed((+needIn.value || 0) + 1) }, '+')));
+    }
     // Dec 29: a smaller popup (the list stays visible behind it). Order first, then van / storage / minimum,
     // and everything else folded under "More".
     const opanel = h('div', { class: 'opanel' });
@@ -887,10 +896,11 @@
       h('div', { style: 'display:flex;gap:8px' },
         h('button', { class: 'btn light', onclick: () => { shade.remove(); duplicateItem(it); } }, '⧉ Duplicate'),
         h('button', { class: 'btn red', onclick: () => deleteItems([it.id], () => shade.remove()) }, 'Delete')));
-    const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
+    const shade = h('div', { class: 'shade' + (document.querySelector('.jobflow') ? ' top2' : ''), onclick: e => { if (e.target === shade) close(); } },
       h('div', { class: 'sheet compact' },
-        h('div', { class: 'dtop' }, thumbEl(it), nameBox(it)),
+        h('div', { class: 'dtop' }, thumbEl(it, '', () => showPhoto(it)), nameBox(it)),
         opanel,
+        needRow,
         stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
         stepRow('Storage', stoIn, () => setSto((+stoIn.value || 0) - 1), () => setSto((+stoIn.value || 0) + 1)),
         moveBox,
@@ -1588,7 +1598,8 @@
     });
     const nameBtn = h('div', { class: 'sname', role: 'button' }, h('span', { class: 'pname' }, label(it)));
     const nameEl = nameBtn.querySelector('.pname');
-    tapOrRename(nameBtn, nameEl, () => { S.openEdit = S.openEdit === it.id ? null : it.id; editor.hidden = S.openEdit !== it.id; },
+    const openSheet = () => itemSheet(it, { need: { qty: x.qty, name: (s && s.name) || 'this setup', set: v => { x.qty = v; needSaved(); draw(); } }, onClose: draw });
+    tapOrRename(nameBtn, nameEl, openSheet,
       () => inlineRename(nameEl, [{ v: it.size, ph: 'Size', small: true }, { v: it.fit, ph: 'Name' }], v => renameItem(it, v[0], v[1])));
     // Small edit box that opens right inside the row
     const stockIn = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: it.cur === null ? '' : it.cur });
@@ -1603,8 +1614,8 @@
       h('div', { class: 'erow' }, h('span', null, 'In the van now'), h('div', { class: 'estep' }, step(stockIn, setStock, -1), stockIn, step(stockIn, setStock, 1))),
       h('div', { class: 'erow' }, h('span', null, 'Need for this setup'), h('div', { class: 'estep' }, step(needIn, setNeed, -1), needIn, step(needIn, setNeed, 1))),
       h('button', { class: 'smallbtn done', onclick: () => { S.openEdit = null; editor.hidden = true; } }, 'Done'));
-    row.append(h('div', { class: 'stop' }, thumbEl(it, 'big'), h('div', { class: 'info' }, nameBtn, needSmall), nums,
-      opt.onRemove ? h('button', { class: 'x', 'aria-label': 'Take out of the setup', onclick: opt.onRemove }, '×') : ''), editor);
+    row.append(h('div', { class: 'stop' }, thumbEl(it, 'big', openSheet), h('div', { class: 'info' }, nameBtn, needSmall), nums,
+      opt.onRemove ? h('button', { class: 'x', 'aria-label': 'Take out of the setup', onclick: opt.onRemove }, '×') : ''));
     draw();
     return row;
   }
