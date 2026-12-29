@@ -4,8 +4,9 @@
 // Opened from the new-booking email or the WhatsApp alert. The link carries a signed code,
 // so only someone with the link can use it. Opening the link changes nothing: every action
 // needs a button press (email scanners that "open" links can't confirm a booking by mistake).
-// Return visit and Book again have the ticks on their own form too, and can also just save the new entry in yellow.
-// Change time, Return visit and Book again share one day and time picker (booking-form.js / booking-form.css).
+// Return visit (same work again), New job (same customer, different work) and Book again (a cancelled one) have the ticks on their
+// own form too, and can also just save the new entry in yellow.
+// Change time and these three share one day and time picker (booking-form.js / booking-form.css).
 require __DIR__ . '/_booking.php';
 require __DIR__ . '/_zoho-draft.php';
 
@@ -15,11 +16,14 @@ header('Referrer-Policy: no-referrer');
 
 const BA_QUIET = '<p class="small">Nothing is sent to the customer from this page.</p>';
 const BA_DAYS_AHEAD = 90; // as on the owner booking page
+// Same list as on the owner booking page (src/pages/owner-booking.astro)
+const BA_SERVICES = ['Faucet / tap install or repair', 'Clogged drain or toilet', 'Toilet repair or install', 'Water heater', 'Leak diagnosis', 'Sump pump / backwater valve',
+  'Water softener / RO system', 'Bidet install', 'Shut-off valve replace', 'Electrical'];
 
 function ba_h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 
-/** $form: the friendly page with the day and time picker (its own styles), otherwise the plain card. */
-function ba_page(string $title, string $body, string $tone = '', bool $form = false): void {
+/** $form: the friendly page with the day and time picker (its own styles), otherwise the plain card. $sub: HTML under its heading. */
+function ba_page(string $title, string $body, string $tone = '', bool $form = false, string $sub = ''): void {
   $colors = ['ok' => '#ecfdf3;border-color:#a7f3d0;color:#065f46', 'warn' => '#fffbeb;border-color:#fde68a;color:#92400e', 'bad' => '#fef2f2;border-color:#fecaca;color:#991b1b'];
   $box = $tone ? '<div class="msg" style="background:' . $colors[$tone] . '">' . ba_h($title) . '</div>' : '<h1>' . ba_h($title) . '</h1>';
   $tick = '.tick{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #d1d5db;border-radius:10px;font-weight:600;cursor:pointer}.tick input{width:24px;height:24px;margin:0;accent-color:#16a34a;flex:none}'
@@ -27,8 +31,8 @@ function ba_page(string $title, string $body, string $tone = '', bool $form = fa
      . '.small{color:#6b7280;font-size:.9rem;margin-top:12px}';
   if ($form) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'
-       . ba_h($title) . ' – ' . BK_BUSINESS . '</title><style>' . $tick . '.tick{background:#fff}</style><link rel="stylesheet" href="/booking-form.css?v=1"></head><body><main class="ob"><header class="ob-head"><h1>'
-       . ba_h($title) . '</h1></header>' . $body . '</main><script src="/booking-form.js?v=1"></script></body></html>';
+       . ba_h($title) . ' – ' . BK_BUSINESS . '</title><style>' . $tick . '.tick{background:#fff}</style><link rel="stylesheet" href="/booking-form.css?v=2"></head><body><main class="ob"><header class="ob-head"><h1>'
+       . ba_h($title) . '</h1>' . ($sub !== '' ? '<p>' . $sub . '</p>' : '') . '</header>' . $body . '</main><script src="/booking-form.js?v=2"></script></body></html>';
     exit;
   }
   echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -38,7 +42,7 @@ function ba_page(string $title, string $body, string $tone = '', bool $form = fa
      . 'h1{font-size:1.25rem;margin:0 0 12px}.msg{border:1px solid;border-radius:10px;padding:12px 14px;font-weight:600;margin-bottom:14px}'
      . 'dl{margin:0 0 16px;display:grid;grid-template-columns:90px 1fr;gap:6px 10px}dt{color:#6b7280}dd{margin:0;font-weight:600}'
      . 'button,select{width:100%;font-size:1.05rem;padding:14px;border-radius:10px;border:0;margin-top:10px;cursor:pointer}'
-     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#dcfce7;color:#166534;border:1px solid #86efac}.b{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}.r{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.o{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}'
+     . 'select{border:1px solid #d1d5db;background:#fff}.g{background:#dcfce7;color:#166534;border:1px solid #86efac}.b{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}.r{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.o{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}.n{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}button small{font-size:.85rem}'
      . 'a{color:#2563eb}'
      . '.dist{background:#eff6ff;border-radius:10px;padding:12px 14px;margin-bottom:10px}.dist span{color:#6b7280;font-size:.85rem}'
      . $tick . '.map{width:100%;height:220px;border:0;border-radius:10px}.w{background:#ccfbf1;color:#115e59;border:1px solid #5eead4}'
@@ -77,14 +81,9 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
   $oldService = preg_replace('/^Return visit – /u', '', $get0('Service'));
   $oldDetails = preg_match('/^Details:\s*\n(.*?)(?:\n\s*\nPhotos:|\z)/ms', $desc0, $m) ? trim($m[1]) : '';
   $loc = (string) ($ev['location'] ?? '');
-  [$fn, $ln] = array_pad(preg_split('/\s+/', $get0('Customer'), 2), 2, '');
   [, $ph] = bk_event_customer($ev);
-  $build = fn(array $more, DateTimeImmutable $s, DateTimeImmutable $e) => bk_build_event($more + [
-    'firstName' => $fn, 'lastName' => $ln, 'phone' => $ph, 'email' => $get0('Email'),
-    'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => preg_match('/,\s*([^,]+),\s*ON\b/u', $loc, $m) ? trim($m[1]) : 'Brampton', 'postal' => '',
-    'service' => $oldService ?: 'Service call', 'details' => '(none given)',
-    'lat' => '', 'lng' => '', 'photoCount' => 0, 'source' => 'Owner (book again)', 'price' => $ev['extendedProperties']['private']['bkPrice'] ?? '',
-  ], $s, $e);
+  $build = fn(array $more, DateTimeImmutable $s, DateTimeImmutable $e) => ba_same_customer($ev, $more + [
+    'service' => $oldService ?: 'Service call', 'source' => 'Owner (book again)', 'price' => $ev['extendedProperties']['private']['bkPrice'] ?? ''], $s, $e);
   if ($act === 'again' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
       [$ns, $ne] = ba_pick('again');
@@ -169,7 +168,7 @@ function ba_inv_box(array $r): string {
   $what = ba_h($invWhat);
   [$ok, $t] = match ($r['state'] ?? 'off') {
     'made' => [true, $old ? "🧾 Invoice $n" : "🧾 Draft invoice $n was made in Zoho: $what, " . BZ_DEFAULT_TAX . '% tax. It was not emailed.'],
-    'linked' => [true, $old ? "🧾 Invoice $n" : "🧾 This job already has an open draft, $n. No new one was made and $n was not changed, so this booking's price and service ($what) are not on it."],
+    'linked' => [true, $old ? "🧾 Invoice $n" : "🧾 This customer already has an open draft for this address, $n. No new one was made and $n was not changed, so this booking's price and service ($what) are not on it."],
     'none' => [false, '⚠️ This job has no bill. ' . ($old ? 'It was confirmed with the invoice tick off.' : 'The invoice tick was off, so none was made.')
                       . ($err !== '' ? ' Zoho could not be checked for an open draft (' . ba_h($err) . ').' : '')],
     'pending' => [false, '⚠️ The Zoho invoice for this job is not made yet.'],
@@ -186,7 +185,7 @@ function ba_inv_box(array $r): string {
       ? '<form method="post" action="' . ba_h($r['url'] ?? $self) . '" onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.textContent=\'Working…\'"><input type="hidden" name="a" value="invoice"><button class="g" type="submit" style="margin:0 0 14px">🧾 Create invoice (no message to the customer)</button></form>' : '');
 }
 
-// ---------------- Day and time picker (Change time, Return visit, Book again) ----------------
+// ---------------- Day and time picker (Change time, Return visit, New job, Book again) ----------------
 /** JSON for the picker: the day's standard times and the jobs already on it. Only reachable with a booking's signed link. */
 function ba_day(string $id): void {
   $date = (string) ($_GET['date'] ?? '');
@@ -270,8 +269,22 @@ function ba_insert(array $newEv): void {
   }
 }
 
+/** A new yellow entry for the customer of $ev: name, phone, email, address and map point. Service, details and price come from $more. */
+function ba_same_customer(array $ev, array $more, DateTimeImmutable $s, DateTimeImmutable $e): array {
+  $d = (string) ($ev['description'] ?? ''); $loc = (string) ($ev['location'] ?? ''); $p = $ev['extendedProperties']['private'] ?? [];
+  [$first, $phone] = bk_event_customer($ev);
+  [$fn, $ln] = array_pad(preg_split('/\s+/', bz_desc_get($d, 'Customer') ?: $first, 2), 2, '');
+  $city = preg_match('/,\s*([^,]+),\s*ON\b/u', $loc, $m) || preg_match('/\(([^()]+)\)\s*$/u', (string) ($ev['summary'] ?? ''), $m) ? trim($m[1]) : 'Brampton';
+  return bk_build_event($more + [
+    'firstName' => $fn, 'lastName' => $ln, 'phone' => $phone, 'email' => bz_desc_get($d, 'Email'),
+    'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => $city, 'postal' => '',
+    'service' => 'Service call', 'details' => '(none given)', 'photoCount' => 0, 'price' => '',
+    'lat' => (string) ($p['bkLat'] ?? ''), 'lng' => (string) ($p['bkLng'] ?? ''),
+  ], $s, $e);
+}
+
 /**
- * Saves the new entry of Return visit ($kind = return) and Book again (again).
+ * Saves the new entry of Return visit ($kind = return), New job (new) and Book again (again).
  * Main button (go = confirm): it is confirmed in the same step, and the two ticks decide about the message and the invoice.
  * Anything else, also an older open page: it is only saved in yellow; nothing is sent and no invoice is made.
  */
@@ -282,7 +295,9 @@ function ba_new(array $newEv, string $kind): void {
   $makeInv = $ok && ($_POST['invoice'] ?? '') === '1';
   $isRet = $kind === 'return';
   $nid = $newEv['id'];
-  $open = '<p><a href="' . ba_h(bk_action_url($nid)) . '"><button class="g" type="button">Open the ' . ($isRet ? 'return visit' : 'new booking') . '</button></a></p>';
+  [$saved, $done, $what] = ['return' => ['Return visit saved', 'Return visit confirmed', 'return visit'], 'new' => ['New job saved', 'New job confirmed', 'new job'],
+    'again' => ['Booked again', 'Booked again and confirmed', 'new booking']][$kind];
+  $open = '<p><a href="' . ba_h(bk_action_url($nid)) . '"><button class="g" type="button">Open the ' . $what . '</button></a></p>';
   [$first, $phone] = bk_event_customer($newEv);
   [$nd, $nt] = bk_when_parts(new DateTimeImmutable($newEv['start']['dateTime'], bk_tz()), new DateTimeImmutable($newEv['end']['dateTime'], bk_tz()));
   $invWhat = bz_money(bz_price($newEv)) . ' for "' . bz_item($newEv) . '"';
@@ -294,13 +309,13 @@ function ba_new(array $newEv, string $kind): void {
   }
   ba_insert($newEv);
   bk_sheet_log($newEv, ($isRet ? 'Return visit – ' : '') . ($ok ? 'Confirmed' : 'New'));
-  if (!$ok) ba_page(($isRet ? '🟡 Return visit saved for ' : '🟡 Booked again for ') . $nd . ', ' . $nt . ' (yellow). No message was sent to the customer and no invoice was made.',
+  if (!$ok) ba_page('🟡 ' . $saved . ' for ' . $nd . ', ' . $nt . ' (yellow). No message was sent to the customer and no invoice was made.',
     '<p>When you are ready, open it and press <b>Confirm</b>. There you see the message and choose if it goes out.</p>' . $open, 'ok');
   $sent = $notify ? ba_send($phone, 'confirmed', [$first, $nd, $nt, (string) $newEv['location']], $nid, ['bkNoMsg' => 'failed']) : '';
   $inv = ba_inv_box(bz_run($nid, $makeInv) + ['url' => '?b=' . rawurlencode(bk_link_code($nid))]); // last, so Zoho can never hold up the calendar or the WhatsApp
-  ba_page(($isRet ? '✅ Return visit confirmed for ' : '✅ Booked again and confirmed for ') . $nd . ', ' . $nt . '.'
+  ba_page('✅ ' . $done . ' for ' . $nd . ', ' . $nt . '.'
     . (!$notify ? ' No message was sent to the customer.' : ($sent ? '' : ' The customer got the WhatsApp confirmation.')),
-    $sent . $inv . ($isRet ? '<p>The first visit stays on the calendar as it is.</p>' : '') . $open, 'ok');
+    $sent . $inv . (['return' => '<p>The first visit stays on the calendar as it is.</p>', 'new' => '<p>The earlier job stays on the calendar as it is.</p>'][$kind] ?? '') . $open, 'ok');
 }
 
 // ---- Parts of the form ----
@@ -343,7 +358,7 @@ function ba_btns(string $do): array {
 
 /**
  * The ticks (all on by default), a preview of the customer's message and the form's button.
- * Used wherever a customer can get a message: Confirm, Change time, Return visit, Book again and Decline.
+ * Used wherever a customer can get a message: Confirm, Change time, Return visit, New job, Book again and Decline.
  * "Create invoice" and "Send WhatsApp to customer" work on their own, so all four combinations are possible.
  * $invoice: what the invoice will say; '' = no invoice is made at this step, so there is no invoice tick.
  * $btn: button texts, see ba_btns() (without the invoice tick only "01" and "00" are used).
@@ -351,8 +366,8 @@ function ba_btns(string $do): array {
  */
 function ba_tick(string $phone, string $template, array $vars, string $invoice, string $cls, array $btn): string {
   $m = bk_wa_preview($template, $vars);
-  $invOn = 'Invoice draft in Zoho: ' . $invoice . ', ' . BZ_DEFAULT_TAX . '% tax, not emailed. If this job already has an open draft, that one is used.';
-  $invOff = 'No new invoice will be made. If this job already has an open draft, its number still goes on the calendar.';
+  $invOn = 'Invoice draft in Zoho: ' . $invoice . ', ' . BZ_DEFAULT_TAX . '% tax, not emailed. If this customer already has an open draft for this address, no new one is made and that one stays as it is.';
+  $invOff = 'No new invoice will be made. If this customer already has an open draft for this address, its number still goes on the calendar.';
   $js = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
   $tick = fn(string $name, string $label) => '<input type="hidden" name="' . $name . '" value="0">'
     . '<label class="tick" style="margin-top:14px"><input type="checkbox" name="' . $name . '" value="1" id="' . $name . '" checked autocomplete="off"> ' . $label . '</label>';
@@ -366,7 +381,7 @@ function ba_tick(string $phone, string $template, array $vars, string $invoice, 
     // Price and service are read the same way as on the server (bk_price_in, bz_money, bz_item)
     . 'function P(){var x=E.price;if(!x)return"";var r=(x.value.trim()||x.dataset.def).replace(/[$\s]/g,"").replace(/,(\d{1,2})$/,".$1").replace(/,(?=\d{3})/g,""),ok=/^\d{1,5}(\.\d{1,2})?$/.test(r)&&Number(r)>0;F.dataset.badprice=ok?"":"1";'
     . 'if(!ok)return"(check the price)";var k=Number(r),z=(k%1?k.toFixed(2):String(k)).split(".");z[0]=z[0].replace(/\B(?=(\d{3})+$)/g,",");return"$"+z.join(".")}'
-    . 'function S(){var x=E.service;if(!x)return"";var r=(x.value.trim().slice(0,80)||x.dataset.def).replace(/[<>]/g,"").replace(/\s+/g," ").trim();return/^Other…?$/.test(r)||!r?' . $js(BZ_ITEM) . ':r}'
+    . 'function S(){var x=E.service;if(!x)return"";if(x.value==="other")x=E.service_other;if(!x.value.trim()&&!x.dataset.def)return"(choose a service)";var r=(x.value.trim().slice(0,80)||x.dataset.def).replace(/[<>]/g,"").replace(/\s+/g," ").trim();return/^Other…?$/.test(r)||!r?' . $js(BZ_ITEM) . ':r}'
     . 'function f(){b.textContent=t[(v&&v.checked?"1":"0")+(n.checked?"1":"0")];p.className=n.checked?"pre":"pre off";h.textContent=n.checked?on:"🔕 No message. The customer will NOT get this:";'
     . 'if(v)i.textContent=v.checked?inv.split("{P}").join(P()).split("{S}").join(S()):' . $js($invOff) . ';else P();'
     . 'y.textContent=body.split("{D}").join(F.dataset.d||"(pick a day)").split("{T}").join(F.dataset.t||"(pick a time)")}'
@@ -476,6 +491,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         'extendedProperties' => ['private' => ['bkStatus' => 'new', 'bkReturnOf' => $id] + $priv],
       ], 'return');
     }
+    if ($action === 'new') {
+      // This job stays as it is; a normal new booking is made with only the customer copied
+      if ($status !== 'confirmed') ba_page('New job is for confirmed bookings. Nothing was saved or sent.', '<p><a href="' . ba_h($self) . '">Go back</a></p>', 'bad');
+      $service = (string) ($_POST['service'] ?? '');
+      $service = mb_substr(trim($service === 'other' ? (string) ($_POST['service_other'] ?? '') : $service), 0, 80);
+      if ($service === '') ba_page('Please choose a service. Nothing was saved or sent.', '<p><a href="' . ba_h($self) . '&a=new">Go back</a></p>', 'bad');
+      [$ns, $ne] = ba_pick('new');
+      ba_new(ba_same_customer($ev, ['id' => ba_new_id($id), 'service' => $service, 'source' => 'Owner (new job, same customer)',
+        'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 4000) ?: '(none given)'] + ba_price_in('new'), $ns, $ne), 'new');
+    }
     if ($action === 'reschedule') {
       [$ns, $ne] = ba_pick('reschedule');
       // Overlapping another job is allowed here: the owner picked it on purpose (busy times are marked in the picker)
@@ -527,6 +552,20 @@ if ($action === 'decline') {
     . ba_tick($phone, 'cancelled', [$first, $date, $time], '', 'r', ['01' => '❌ Yes, cancel and send WhatsApp', '00' => '❌ Yes, cancel without message']) . '</form>', 'warn');
 }
 
+// ---- New job: same customer, different work (only the customer is filled in, nothing of this job) ----
+if ($action === 'new') {
+  if ($status !== 'confirmed') { header('Location: ' . $self, true, 303); exit; }
+  $lines = [($email !== '' ? '✉️ ' . ba_h($email) : ''), '🗓 Earlier job: ' . ba_h($name . ', ' . $date . ', ' . $time), ($invState['number'] !== '' ? '🧾 Earlier invoice: ' . ba_h($invState['number']) : '')];
+  ba_page('New job: same customer', ba_form('new', ba_who(bz_desc_get($descText, 'Customer') ?: $first, $phone, $addr, array_values(array_filter($lines)))
+    . ba_when() . '</div><div class="ob-col"><section class="ob-card ob-c-job"><h2>🔧 New job <em class="ob-muted">(not shown to customer)</em></h2>'
+    . '<label class="ob-field"><span>Service</span><select name="service" id="ob-service"><option value="">Choose a service…</option>'
+    . implode('', array_map(fn($o) => '<option>' . ba_h($o) . '</option>', BA_SERVICES)) . '<option value="other">Other…</option></select></label>'
+    . '<label class="ob-field" id="ob-service-other" hidden><span>Type the service</span><input name="service_other" maxlength="80" placeholder="e.g. Toilet seat replace"></label>'
+    . ba_price_box([]) . '<label class="ob-field"><span>Details</span><textarea name="details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label></section>',
+    ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "{S}"' : '', 'ob-act', ba_btns('🆕 Confirm new job'))), '', true,
+    'Different work for this customer. Going back for the same work? Use <a href="' . ba_h($self) . '&a=return">Return visit</a>.');
+}
+
 // ---- Pick a new time ----
 if ($action === 'reschedule' || $action === 'return') {
   $isRet = $action === 'return';
@@ -538,9 +577,10 @@ if ($action === 'reschedule' || $action === 'return') {
   if ($isRet) {
     // Service line exactly as the new entry will have it
     $item = bz_item(['description' => ba_ret_service($descText)]);
-    ba_page('Return visit', ba_form('return', $who . ba_when() . '</div><div class="ob-col"><section class="ob-card ob-c-job"><h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>'
+    ba_page('Return visit: same work', ba_form('return', $who . ba_when() . '</div><div class="ob-col"><section class="ob-card ob-c-job"><h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>'
       . ba_price_box($ev) . '<label class="ob-field"><span>Note</span><textarea name="note" rows="3" placeholder="What is left to do / parts to bring (optional)"></textarea></label></section>',
-      ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "' . $item . '"' : '', 'ob-act', ba_btns('↩️ Confirm return visit'))), '', true);
+      ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "' . $item . '"' : '', 'ob-act', ba_btns('↩️ Confirm return visit'))), '', true,
+      'Going back to finish or fix the same work. Different work? Use <a href="' . ba_h($self) . '&a=new">New job</a>.');
   }
   // Moving a yellow booking also confirms it, so there it has the invoice tick too, as on Confirm
   $new = BZ_ON && $status === 'new';
@@ -562,7 +602,8 @@ $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . b
 ba_page('Online booking', $invBox . $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
   . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat) : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
-  // Return visit only on confirmed bookings (a new/yellow one hasn't been visited yet)
-  . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit (went, need to come back)</button></a>')
+  // Return visit and New job only on confirmed bookings (a new/yellow one hasn't been visited yet)
+  . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit<br><small>Same work, going back</small></button></a>'
+    . '<a href="' . ba_h($self) . '&a=new"><button class="n" type="button">🆕 New job<br><small>Same customer, different work</small></button></a>')
   . '<a href="' . ba_h($self) . '&a=decline"><button class="r" type="button">❌ Decline / cancel</button></a>'
   . '<p class="small">' . ($status === 'new' ? 'The other buttons' : 'These buttons') . ' only open the next page, nothing is sent by pressing them. There you see the exact message and a tick to turn it off. Messages go out from ' . ba_h(BK_TWILIO_FROM) . '.</p>');
