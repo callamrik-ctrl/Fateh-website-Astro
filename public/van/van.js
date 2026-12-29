@@ -1171,7 +1171,8 @@
       const pipe = /pipe/i.test(it.fit);
       const g = (pipe ? 'Pipe|' : '') + groupName(it);
       let grp = groups.find(x => x.key === g);
-      if (!grp) { grp = { key: g, name: groupName(it), it, pipe, parts: [] }; groups.push(grp); }
+      if (!grp) { grp = { key: g, name: groupName(it), it, pipe, parts: [], pcs: 0 }; groups.push(grp); }
+      grp.pcs += l.qty;
       grp.parts.push(it.fit.replace(/ (\S+)$/, '\u00a0$1') + '\u00a0×\u00a0' + l.qty);
     }
     const rank = x => {
@@ -1180,13 +1181,16 @@
       return [x.pipe ? 1 : 0, n.length ? 0 : 1, n[0] || 0, n.length > 1 ? 1 : 0, n[1] || 0, mat < 0 ? 99 : mat];
     };
     groups.sort((a, b) => { const ra = rank(a), rb = rank(b); for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i]; return 0; });
-    const out = [lines.some(l => { const it = byId(l.id); return it && isElec(it); }) ? 'Material List' : 'Plumbing Material List', ''];
+    const nP = groups.reduce((a, x) => a + x.parts.length, 0), nPcs = groups.reduce((a, x) => a + x.pcs, 0);
+    const pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    // his pick (Dec 29, C): totals under the title, and each size with its own count
+    const out = [lines.some(l => { const it = byId(l.id); return it && isElec(it); }) ? 'Material List' : 'Plumbing Material List', pl(nP, 'product', 'products') + ', ' + pl(nPcs, 'piece', 'pieces'), ''];
     // Each group on its own numbered line, each fitting under it on an indented line, a blank line between
     // groups. The quantity is glued to its name (no-break spaces), so a wrapped line never starts with a bare number.
     let n = 0, pipeHead = false;
     for (const x of groups) {
       if (x.pipe && !pipeHead) { out.push('Pipe', ''); pipeHead = true; }
-      out.push((++n) + '. ' + x.name);
+      out.push((++n) + '. ' + x.name + ' (' + pl(x.parts.length, 'product', 'products') + ', ' + pl(x.pcs, 'pc', 'pcs') + ')');
       x.parts.forEach(p => out.push('     - ' + p));
       out.push('');
     }
