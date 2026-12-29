@@ -3,6 +3,7 @@
 //
 // Fateh's rules (Dec 27, 2026): every confirmed job gets a draft, so no job goes unbilled.
 //  - Its one line is the booking's service (or what he typed under "Other…") at the price from the booking form.
+//    The wording is the line's description, without an item name (Dec 29): a name can't be changed in Zoho afterwards, a description can.
 //    The Details text never goes on it: his own notes and the customer's messages.
 //  - A job that already has a DRAFT for the same customer and the same work address gets no new one; that draft's number is used.
 //    Exception (Dec 29): a "New job" for the same customer always gets its own draft, next to an older open one.
@@ -20,7 +21,7 @@ const BZ_ON          = true;      // false = bookings work as before, no Zoho in
 const BZ_DEFAULT_TAX = '0';       // tax on the new draft: '0' or '13'
 const BZ_TAX_IDS     = ['0' => '2864030000000257695', '13' => '2864030000000074156']; // "Tax" 0%, "HST" 13%
 const BZ_CUSTOMER_TAX = BZ_DEFAULT_TAX; // default tax saved on a NEW customer made here (his word, Dec 27: 0%; he changes a bill to 13% himself)
-const BZ_ITEM        = 'Plumbing'; // line name when a booking has no service
+const BZ_ITEM        = 'Plumbing'; // line wording when a booking has no service
 const BZ_AMOUNT      = 120;        // price when a booking has none (website and older ones); the owner form starts with the same number
 const BZ_TEMPLATE_ID = '2864030000000017001';       // "Main "
 const BZ_FIELD_WORK_ADDRESS = '2864030000000381134'; // custom field "Work Address"
@@ -425,13 +426,20 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $body = [
     'customer_id' => $cid, 'date' => $j['date'], 'payment_terms' => 0, 'payment_terms_label' => 'Due on Receipt',
     'template_id' => BZ_TEMPLATE_ID, 'notes' => BZ_NOTES,
-    'line_items' => [['name' => $j['item'], 'rate' => $j['price'], 'quantity' => 1, 'tax_id' => BZ_TAX_IDS[BZ_DEFAULT_TAX]]],
+    'line_items' => [['description' => $j['item'], 'rate' => $j['price'], 'quantity' => 1, 'tax_id' => BZ_TAX_IDS[BZ_DEFAULT_TAX]]],
     // No 'shipping_address' here, not even an empty one: with it Zoho leaves the Bill To address blank (seen Dec 27).
     // The work address is only in its own field; a customer's saved shipping address gets a note on the page.
   ];
   // Hard spaces inside "City, ON L6X 1A1" keep the field on 2 lines
   if ($addr !== '') $body['custom_fields'] = [['customfield_id' => BZ_FIELD_WORK_ADDRESS, 'value' => $split ? $split[0] . ', ' . str_replace(' ', "\u{00A0}", $split[1]) : $addr]];
-  $inv = bz_new('/invoices', $body, ['send' => 'false'])['invoice'] ?? [];
+  try { $r = bz_new('/invoices', $body, ['send' => 'false']); }
+  catch (BzRefused $e) {
+    // Zoho said no, so nothing was made. In case it wants an item name on the line: once more with the wording as the name (no answer in time is not a no)
+    error_log('[booking] zoho line without a name: ' . $e->getMessage());
+    $line = ['name' => $j['item']] + $body['line_items'][0]; unset($line['description']);
+    $r = bz_new('/invoices', ['line_items' => [$line]] + $body, ['send' => 'false']);
+  }
+  $inv = $r['invoice'] ?? [];
   $num = (string) ($inv['invoice_number'] ?? ''); $iid = (string) ($inv['invoice_id'] ?? '');
   if ($num === '') throw new RuntimeException('Zoho did not give an invoice number');
 
@@ -439,6 +447,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $warn = [];
   $want = bz_total($j['price']);
   if (abs((float) ($inv['total'] ?? $want) - $want) > 0.005) $warn[] = 'The draft total is $' . number_format((float) $inv['total'], 2) . ', not $' . number_format($want, 2) . '. Check the tax.';
+  if (($l = $inv['line_items'][0] ?? null) && trim(($l['description'] ?? '') . ($l['name'] ?? '')) === '') $warn[] = 'The line on the draft has no wording. Add "' . $j['item'] . '" before you send the bill.';
   if (trim((string) ($inv['shipping_address']['address'] ?? '')) !== '') $warn[] = 'The customer\'s saved shipping address is on the draft too. Clear it before you send the bill.';
   if (isset($inv['billing_address']) && trim((string) ($inv['billing_address']['address'] ?? '')) === '') $warn[] = 'The draft has no Bill To address. Add it before you send the bill.';
   if (($inv['status'] ?? 'draft') !== 'draft') $warn[] = 'Zoho did not keep this invoice as a draft. Check it.';
