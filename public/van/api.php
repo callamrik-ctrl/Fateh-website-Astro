@@ -17,7 +17,9 @@ try {
 
   if ($a === 'logout' && $post) { van_logout(); bk_json(['ok' => true]); }
   if ($a === 'data') { try { van_one_time_renames(); } catch (Throwable $e) { van_log('one-time rename: ' . $e->getMessage()); } }
-  if ($a === 'data') bk_json(['ok' => true] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
+  $pageV = preg_match("/\\\$v = '([^']+)'/", (string) @file_get_contents(__DIR__ . '/index.php'), $vm) ? $vm[1] : '';   // the page's version, so an open page can reload itself
+  if ($a === 'ver') bk_json(['ok' => true, 'v' => $pageV]);
+  if ($a === 'data') bk_json(['ok' => true, 'v' => $pageV] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
   if ($a === 'ocr' && $post) {
     $r = van_vision_read((string) ($in['image'] ?? ''));
     van_log('ocr ' . ($r['ok'] ? 'vision ' . ($r['used'] ?? '') : $r['why']));

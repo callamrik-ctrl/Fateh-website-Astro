@@ -527,3 +527,6 @@ details.more .btn { margin-top: 6px; }
 .lastrecv { font-size: 13px; color: #1b5e20; background: #f1f8f2; border-radius: 8px; padding: 5px 9px; margin: 2px 0 6px; }
 .lastrecv summary { cursor: pointer; }
 .lastrecv .recvold { color: #444; padding: 2px 0 0 14px; }
+
+/* ---- Dec 29 (6): Scan bill in the Order list top bar, reader line ---- */
+.readhow.notgoogle { color: var(--red) !important; font-weight: 600; background: #fdecea; border-radius: 8px; padding: 6px 8px; }

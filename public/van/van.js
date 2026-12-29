@@ -34,12 +34,12 @@
     const t = e.target;
     if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.classList.contains('oqty'))) setTimeout(() => { try { if (document.activeElement === t) t.select(); } catch (err) {} }, 0);
   });
-  function toast(msg, undo, err) {
+  function toast(msg, undo, err, btnLabel) {
     const t = document.getElementById('toast');
     t.innerHTML = '';
     t.className = err ? 'err' : '';
     t.append(h('span', null, msg));
-    if (undo) t.append(h('button', { onclick: () => { t.hidden = true; undo(); } }, 'Undo'));
+    if (undo) t.append(h('button', { onclick: () => { t.hidden = true; undo(); } }, btnLabel || 'Undo'));
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 3000);
@@ -81,8 +81,17 @@
 
   // ---------- data ----------
   let moved = false;
+  // A page left open on the phone keeps the old code; when the site has a newer one, reload by itself
+  const MY_V = ((document.querySelector('script[src*="van.js"]') || {}).src || '').replace(/.*[?&]v=/, '');
+  function checkVersion(v) {
+    if (!v || !MY_V || v === MY_V) return;
+    if (document.querySelector('.shade, .bigphoto, .jobflow') || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { toast('A newer version of this page is ready', () => location.reload(), false, 'Refresh'); return; }
+    location.reload();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') api('ver').then(j => checkVersion(j.v)).catch(() => {}); });
   async function load() {
     const j = await api('data');
+    checkVersion(j.v);
     S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {}; S.check = j.check || []; S.groups = j.groups || [];
     S.orderBroken = !Array.isArray(j.order);   // the sheet could not be read just now: show it, change nothing
     S.order = j.order || [];
@@ -155,8 +164,8 @@
   }
 
   function gearBtn() { return h('button', { class: 'gear', 'aria-label': 'Settings (Admin)', title: 'Settings', onclick: () => { S.q = ''; S.editSetup = null; go('admin'); } }, '⚙'); }
-  function top(title, extra) {
-    return h('div', { class: 'top' }, h('h1', null, title, h('span', { class: 'hright' }, extra || '', S.view === 'admin' ? '' : gearBtn())));
+  function top(title, extra, below) {
+    return h('div', { class: 'top' }, h('h1', null, title, h('span', { class: 'hright' }, extra || '', S.view === 'admin' ? '' : gearBtn())), below || '');
   }
   // Search box with an X that clears it
   function searchBox(placeholder, onInput, style) {
@@ -1361,7 +1370,8 @@
     syncAuto();
     const frag = document.createDocumentFragment();
     const now = nowLines(), later = laterLines(), ordered = orderedLines();
-    frag.append(top('Order list', h('small', null, now.length ? now.length + ' item' + (now.length === 1 ? '' : 's') : '')));
+    frag.append(top('Order list', h('small', null, now.length ? now.length + ' item' + (now.length === 1 ? '' : 's') : ''),
+      h('div', { class: 'opts' }, h('span', null, ordered.length ? ordered.length + ' ordered, not received' : 'Nothing waiting as Ordered'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill'))));
     const main = h('main', { class: 'pad' });
     if (S.orderBroken) { main.append(h('div', { class: 'empty' }, 'The order list could not be read from the sheet just now. Refresh the page in a minute.')); frag.append(main); return frag; }
     const ta = h('textarea');
@@ -2139,8 +2149,8 @@
         try {
           const r = (await api('ocr', { image: resize(img, 1800, 0.8) })).read;
           if (r.ok && r.text.trim()) { text = r.text; how = 'Read by Google (' + r.used + ' of ' + r.cap + ' free reads this month).'; }
-          else how = r.msg || 'The Google reader did not answer. The phone read the bill.';
-        } catch (e) { how = 'The Google reader did not answer. The phone read the bill.'; }
+          else how = r.ok ? 'Google found no writing on this photo. The phone read the bill.' : (r.msg || 'The Google reader did not answer. The phone read the bill.');
+        } catch (e) { how = 'The Google reader did not answer (' + (e.message || 'no answer') + '). The phone read the bill.'; }
         if (!text) text = await readBillText(img, p => { msg.textContent = 'Reading the bill on the phone… ' + p + '%'; });
         wait.remove();
         billReview(parseBill(text), resize(img, 1400, 0.6), text, how);
@@ -2341,7 +2351,7 @@
       h('div', { class: 'sheet billsheet' },
         h('h2', null, 'Check the bill'),
         h('p', { class: 'note' }, 'Nothing changes until you tap Add. Fix any line that was read wrong. The bill shows what was written; count the box to be sure.'),
-        how ? h('p', { class: 'note readhow' }, how) : '',
+        how ? h('p', { class: 'note readhow' + (/^Read by Google/.test(how) ? '' : ' notgoogle') }, (/^Read by Google/.test(how) ? '✓ ' : '⚠ ') + how + (/^Read by Google/.test(how) ? '' : ' Lines may be read wrong, check each one.')) : '',
         dupBox, countBox,
         cmp,
         h('div', { class: 'field' }, h('span', null, 'Date'), date),
