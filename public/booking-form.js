@@ -1,4 +1,4 @@
-// Change time, Return visit and Book again (api/booking-action.php): day, time and price.
+// Change time, Return visit, New job and Book again (api/booking-action.php): day, time and price.
 // The day and time picker works like the one on the owner booking page (src/pages/owner-booking.astro).
 // It also shows the jobs already on the picked day, and tells the message preview which day and time was picked (form data-d / data-t).
 (function () {
@@ -174,14 +174,20 @@
     priceIn.addEventListener("blur", function () { fresh = false; if (!priceIn.value.trim()) { priceIn.value = priceIn.dataset.def; form.dispatchEvent(new Event("when")); } });
   }
 
+  // ---------- New job: "Other…" opens a box to type the service ----------
+  var svc = $("ob-service");
+  function other(focus) { var on = svc.value === "other"; $("ob-service-other").hidden = !on; if (on && focus) F.service_other.focus(); }
+  function noService() { return !svc ? "" : !svc.value ? "Choose a service first." : svc.value === "other" && !F.service_other.value.trim() ? "Type the service first." : ""; }
+  if (svc) svc.addEventListener("change", function () { other(true); if (!noService()) err.textContent = ""; });
+
   // ---------- Sending the form ----------
   // "Return" on the keyboard must not send anything: only a button press does
   form.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); e.target.blur(); } });
   form.addEventListener("submit", function (e) {
-    var bad = !picked.date ? "Pick a date first." : !picked.start ? "Pick a time first." : form.dataset.badprice ? "Check the price. It must be a number, like 120." : "";
+    var bad = !picked.date ? "Pick a date first." : !picked.start ? "Pick a time first." : noService() ? noService() : form.dataset.badprice ? "Check the price. It must be a number, like 120." : "";
     err.textContent = bad;
     if (bad) { e.preventDefault(); return; }
     form.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
   });
-  window.addEventListener("pageshow", function () { form.querySelectorAll("button:not([data-day])").forEach(function (b) { b.disabled = false; }); if (F.go) F.go.value = ""; tell(); });
+  window.addEventListener("pageshow", function () { form.querySelectorAll("button:not([data-day])").forEach(function (b) { b.disabled = false; }); if (F.go) F.go.value = ""; if (svc) other(false); tell(); });
 })();

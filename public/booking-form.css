@@ -1,4 +1,4 @@
-/* Change time, Return visit and Book again (api/booking-action.php). Same look as the owner booking page (src/pages/owner-booking.astro), light only. */
+/* Change time, Return visit, New job and Book again (api/booking-action.php). Same look as the owner booking page (src/pages/owner-booking.astro), light only. */
 :root {
   --bg: #f4f6fb; --card: #fff; --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --brand: #2563eb; --busy: #f3f4f6; --busy-ink: #6b7280; --err: #dc2626;
   --t-when: #e8f0ff; --h-when: #2563eb; --t-cust: #e6f7ee; --h-cust: #15803d; --t-job: #f1ebff; --h-job: #7c3aed; --t-msg: #fff0e6; --h-msg: #c2410c;
@@ -36,7 +36,8 @@ a { color: var(--brand); }
   background: var(--card); color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
 .ob-field textarea { height: auto; min-height: 84px; resize: vertical; }
 .ob-field input::-webkit-date-and-time-value { text-align: left; }
-.ob-field input:focus, .ob-field textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+.ob-field select { display: block; width: 100%; height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.ob-field input:focus, .ob-field select:focus, .ob-field textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
 .ob-field > .ob-price { position: relative; margin: 0; color: var(--ink); font-size: 1rem; }
 .ob-price b { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
 .ob-field .ob-price input { padding-left: 28px; font-weight: 700; }
