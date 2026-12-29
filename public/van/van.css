@@ -489,3 +489,9 @@ details.more .btn { margin-top: 6px; }
 .ohits .ohead { margin-top: 4px; }
 .ohit .addb { font-weight: 700; white-space: nowrap; }
 .ohit .addb[disabled] { color: var(--green); border-color: #a5d6a7; background: #e7f5e9; }
+/* ---- Dec 29 (3): back to one line per order row; "Buy later" in words where the clock and × were ---- */
+.laterb { flex: none; height: 40px; border: 1px solid #c9d6f2; border-radius: 10px; background: #fff; color: var(--blue); font-size: 13px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
+.laterb .bls { display: none; }
+@media (max-width: 380px) { .laterb .blw { display: none; } .laterb .bls { display: inline; } .laterb { padding: 0 9px; } }
+.orow .mvbtn, .orow .recvb, .ohit .addb { flex: none; height: 40px; padding: 0 8px; font-size: 13px; }
+.oline.orow input.oqty, .oline.ohit input.oqty { flex: none; width: 50px; padding: 8px 4px; }

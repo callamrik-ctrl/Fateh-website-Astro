@@ -1302,12 +1302,11 @@
           addToOrder([{ id: it.id, qty: v, auto: short > 0 && v === short }]);
           add.textContent = '✓ Added'; add.disabled = true; q2.disabled = true;
           toast(label(it) + ' added to the order' + (stoOf(it) > 0 ? ' (Buy later: some are in storage)' : ''));
-        } }, '+ Add');
+        } }, 'Add');
         const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Min ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.on ? '' : ' · Off');
-        box.append(h('div', { class: 'oline orow2 ohit' }, thumbEl(it, '', () => itemSheet(it)),
-          h('div', { class: 'ocol' },
-            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub)),
-            h('div', { class: 'octl' }, h('span', { class: 'olab' }, 'Qty'), q2, add))));
+        box.append(h('div', { class: 'oline ohit' }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub)),
+          q2, add));
       });
       if (others.length > 25) box.append(h('div', { class: 'sub', style: 'padding:8px 0' }, 'Type more to see the rest (' + (others.length - 25) + ' more).'));
       hits.append(box);
@@ -1362,15 +1361,14 @@
       return q;
     };
     const subOf = (it, l) => 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
-    // name on top (full width), then the quantity and the button on one line under it; no red ×
-    // (Remove from order is in the product popup, with Undo)
+    // one line, as he liked it (7:18 screenshot): photo, name with Van/Need, quantity, button. No red ×
+    // (Remove from order is in the product popup, with Undo).
     const rowOf = (l, btn) => {
       const it = byId(l.id);
-      return h('div', { class: 'oline orow orow2' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-        h('div', { class: 'ocol' },
-          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
-            l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
-          h('div', { class: 'octl' }, h('span', { class: 'olab' }, 'Qty'), qtyBox(l), btn)));
+      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
+          l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
+        qtyBox(l), btn);
     };
     if (!now.length && !later.length && !ordered.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
     main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit, hits);
@@ -1378,8 +1376,8 @@
     if (now.length) {
       const box = h('div', { class: 'card' });
       now.forEach(l => box.append(rowOf(l,
-        h('button', { class: 'clockb', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, clockSvg(), 'Buy later'))));
-      main.append(h('p', { class: 'note' }, 'Buy later keeps a product for another day. Tap a product or its photo to open it (Remove from order is there). The same list shows on your phone and computer.'), box);
+        h('button', { class: 'laterb', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, h('span', { class: 'blw' }, 'Buy later'), h('span', { class: 'bls' }, 'Later')))));
+      main.append(h('p', { class: 'note' }, 'Tap a product to open it or remove it. Same list on phone and computer.'), box);
     } else if (later.length || ordered.length) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
@@ -1414,11 +1412,10 @@
       const box = h('div', { class: 'card' });
       ordered.forEach(l => {
         const it = byId(l.id);
-        box.append(h('div', { class: 'oline orow orow2 ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-          h('div', { class: 'ocol' },
-            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
-              h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
-            h('div', { class: 'octl' }, h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')))));
+        box.append(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
+            h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
+          h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')));
       });
       main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
         h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock. Not coming? Open the product.'), box);
