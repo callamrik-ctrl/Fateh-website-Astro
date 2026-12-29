@@ -377,6 +377,21 @@ function van_row_of(string $id): int {
 }
 
 /** Changes allowed fields of one item: cur, min, on, price, cat, sto. Returns Van check rows it added. */
+/**
+ * Renames he asked for in chat, done once through the page's own rename so the photo follows the product.
+ * Only while the product still has the old name (if he renamed it himself, nothing happens).
+ */
+const VAN_ONE_TIME_RENAMES = ['2026-12-29-flux' => ['id' => 'V197', 'from' => 'Flux & Brush', 'to' => 'Flux']];
+function van_one_time_renames(): void {
+  $done = van_read('van-renames-done.json'); $todo = array_diff_key(VAN_ONE_TIME_RENAMES, $done);
+  if (!$todo) return;
+  $items = []; foreach (van_load()['items'] as $it) $items[$it['id']] = $it;
+  foreach ($todo as $k => $r) {
+    if (isset($items[$r['id']]) && $items[$r['id']]['fit'] === $r['from']) van_update_item($r['id'], ['fit' => $r['to']]);
+    $done[$k] = date('Y-m-d H:i');
+  }
+  van_write('van-renames-done.json', $done);
+}
 function van_update_item(string $id, array $f): array { return van_update_items([$id], $f); }
 
 /** Same change for many items at once (bulk select). */

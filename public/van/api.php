@@ -16,6 +16,7 @@ try {
   if (!van_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
 
   if ($a === 'logout' && $post) { van_logout(); bk_json(['ok' => true]); }
+  if ($a === 'data') { try { van_one_time_renames(); } catch (Throwable $e) { van_log('one-time rename: ' . $e->getMessage()); } }
   if ($a === 'data') bk_json(['ok' => true] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
   if ($a === 'ocr' && $post) {
     $r = van_vision_read((string) ($in['image'] ?? ''));
