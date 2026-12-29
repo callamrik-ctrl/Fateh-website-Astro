@@ -5,6 +5,7 @@
 //  - Its one line is the booking's service (or what he typed under "Other…") at the price from the booking form.
 //    The Details text never goes on it: his own notes and the customer's messages.
 //  - A job that already has a DRAFT for the same customer and the same work address gets no new one; that draft's number is used.
+//    Exception (Dec 29): a "New job" for the same customer always gets its own draft, next to an older open one.
 //  - Nothing that exists in Zoho is ever changed or deleted. This file only reads, makes a NEW customer, makes a NEW draft
 //    and adds an internal comment to the draft it just made. Nothing is emailed.
 //  - In doubt it does not guess: the draft gets a "Check customer" note (calendar + internal Zoho comment).
@@ -246,7 +247,14 @@ function bz_desc_get(string $d, string $label): string {
 }
 
 // Kept on the calendar event: bkInv (number), bkInvId, bkInvState (pending | made | linked | none | failed), bkInvCheck (1 = check note)
-const BZ_PROPS = ['bkInv', 'bkInvId', 'bkInvState', 'bkInvCheck'];
+// bkNewJob = 1: a "New job", billed apart from the customer's other jobs. bkInvOf: invoice id of the same work's earlier entry.
+// bkInvOld: day and open drafts of a New job's first try ("2027-01-04|id,id").
+const BZ_PROPS = ['bkInv', 'bkInvId', 'bkInvState', 'bkInvCheck', 'bkInvOld', 'bkInvOf'];
+/** What an entry for the same work (return visit, booked again) takes along about its bill. */
+function bz_same_work(array $priv): array {
+  $of = ($priv['bkInvId'] ?? '') ?: ($priv['bkInvOf'] ?? '');
+  return (!empty($priv['bkNewJob']) ? ['bkNewJob' => '1'] : []) + ($of !== '' ? ['bkInvOf' => $of] : []);
+}
 function bz_state(array $ev): array {
   $p = $ev['extendedProperties']['private'] ?? []; $d = (string) ($ev['description'] ?? '');
   return ['state' => (string) ($p['bkInvState'] ?? ''), 'number' => (string) ($p['bkInv'] ?? ''), 'id' => (string) ($p['bkInvId'] ?? ''),
@@ -314,12 +322,26 @@ function bz_draft_addr(array $inv): string {
   if ($v === '') foreach ($inv['custom_fields'] ?? [] as $f) if ((string) ($f['customfield_id'] ?? '') === BZ_FIELD_WORK_ADDRESS) $v = (string) ($f['value'] ?? '');
   return $v;
 }
+function bz_total(float $price): float { return round($price * (1 + ((float) BZ_DEFAULT_TAX) / 100), 2); }
 function bz_label(array $c): string { return mb_substr(bz_plain((string) ($c['contact_name'] ?? $c['customer_name'] ?? '')), 0, 60); }
 
 // ---------------- The job ----------------
+/** One invoice while it is still a draft; null when it was sent, paid or deleted. */
+function bz_draft(string $id): ?array {
+  try { $i = bz_get('/invoices/' . rawurlencode($id))['invoice'] ?? []; }
+  catch (BzRefused $e) {
+    if (in_array($e->getCode(), [5, 1002, 404], true) || stripos($e->getMessage(), 'not exist') !== false) return null;
+    throw $e; // e.g. too many requests: that says nothing about the draft
+  }
+  return ($i['status'] ?? '') === 'draft' && ($i['invoice_number'] ?? '') !== '' ? $i : null;
+}
+
 /**
  * Finds the job's open draft, or makes one.
- * $j: name, phone, email, address, date (Y-m-d), item, price; $create = false (tick off) only looks; $again = an earlier try did not finish.
+ * $j: name, phone, email, address, date (Y-m-d), item, price;
+ *     own = invoice id of this same work's bill (return visit, booked again), used first while it is a draft;
+ *     newJob = a "New job": other drafts of the customer are not its bill; before = what an earlier try noted; note = keeps that note.
+ * $create = false (tick off) only looks; $again = an earlier try did not finish.
  * Returns ['state' => made|linked|none, 'number', 'id', 'check' => [notes], 'warn' => [notes for the page only]].
  */
 function bz_job(array $j, bool $create, bool $again = false): array {
@@ -327,6 +349,9 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $phone = bz_digits($j['phone']);
   $addr = trim($j['address']);
   $check = [];
+  $newJob = !empty($j['newJob']);
+  if (($j['own'] ?? '') !== '' && ($d = bz_draft($j['own']))) return ['state' => 'linked', 'number' => (string) $d['invoice_number'], 'id' => (string) $d['invoice_id'], 'check' => [], 'warn' => []];
+  if ($newJob && !$create) return ['state' => 'none', 'number' => '', 'id' => '', 'check' => [], 'warn' => []];
   // His own numbers say nothing about who the customer is
   $own = [bz_digits(BK_PHONE), bz_digits(BK_OWNER_SMS), bz_digits(BK_TWILIO_FROM)];
   $usable = strlen($phone) === 10 && !in_array($phone, $own, true);
@@ -349,7 +374,18 @@ function bz_job(array $j, bool $create, bool $again = false): array {
       else $others[] = $d;
     }
   }
-  if ($same) {
+  $older = [];
+  if ($newJob) {
+    // An earlier try may have made the draft without us hearing the answer: look for one that was not there before that try
+    if (($j['before'] ?? '') !== '') {
+      [$day, $ids] = array_pad(explode('|', $j['before'], 2), 2, '');
+      foreach (array_diff_key($same, array_flip(explode(',', $ids))) as $id => $d) {
+        if (in_array($d['date'] ?? '', [$day, $j['date']], true) && abs((float) ($d['total'] ?? 0) - bz_total($j['price'])) < 0.005) return ['state' => 'made', 'number' => (string) $d['invoice_number'], 'id' => (string) $id, 'check' => [], 'warn' => []];
+        $check[] = 'open draft ' . $d['invoice_number'] . ' for this address was made after the first try, it may be for this same job';
+      }
+    } else $j['note']($j['date'] . '|' . implode(',', array_slice(array_keys($same), 0, 40)));
+    $older = array_values(array_column($same, 'invoice_number'));
+  } elseif ($same) {
     $d = reset($same); $n = (string) $d['invoice_number'];
     if (count($same) > 1) $check[] = 'more than one open draft for this address (' . implode(', ', array_column(array_slice($same, 0, 4), 'invoice_number')) . ')';
     if (strtotime((string) ($d['date'] ?? 'now')) < time() - BZ_OLD_DRAFT_DAYS * 86400) $check[] = "$n is an old draft from " . $d['date'] . ', this job may need its own bill';
@@ -364,11 +400,16 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $cid = '';
   if (count($active) === 1) $cid = (string) $active[0]['contact_id'];
   elseif (count($active) > 1 && count($exact) === 1) $cid = (string) $exact[0]['contact_id'];
+  if ($cid === '' && $same) {
+    // New job: stay with the customer his older draft for this address is on
+    $c0 = (string) (reset($same)['customer_id'] ?? '');
+    if (!in_array($c0, array_map(fn($c) => (string) $c['contact_id'], array_udiff($found, $active, fn($a, $b) => strcmp((string) $a['contact_id'], (string) $b['contact_id']))), true)) $cid = $c0;
+  }
   if (count($found) > 1) $check[] = 'this phone is on ' . count($found) . ' customers in Zoho (' . implode(', ', array_map('bz_label', array_slice($found, 0, 3))) . ')';
   elseif ($found && !$active) $check[] = 'the customer with this phone (' . bz_label($found[0]) . ') is inactive in Zoho';
-  elseif ($cid !== '' && !bz_share_word($name, (string) $active[0]['contact_name'])) $check[] = 'the booking says ' . $name . ', this phone in Zoho is ' . bz_label($active[0]);
+  elseif ($cid !== '' && $active && !bz_share_word($name, (string) $active[0]['contact_name'])) $check[] = 'the booking says ' . $name . ', this phone in Zoho is ' . bz_label($active[0]);
   if (!$found || $again) {
-    $sim = bz_by_name($name, array_map(fn($c) => (string) $c['contact_id'], $found));
+    $sim = bz_by_name($name, [...array_map(fn($c) => (string) $c['contact_id'], $found), $cid]);
     if ($sim) $check[] = 'similar name already in Zoho with another or no phone: ' . implode(', ', array_map('bz_label', array_slice($sim, 0, 3)));
   }
   foreach (array_slice($others, 0, 2) as $d) $check[] = 'open draft ' . $d['invoice_number'] . ' (' . bz_label($d) . ') is for the same house';
@@ -396,7 +437,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
 
   // 4. Look at what Zoho made (it is never changed from here)
   $warn = [];
-  $want = round($j['price'] * (1 + ((float) BZ_DEFAULT_TAX) / 100), 2);
+  $want = bz_total($j['price']);
   if (abs((float) ($inv['total'] ?? $want) - $want) > 0.005) $warn[] = 'The draft total is $' . number_format((float) $inv['total'], 2) . ', not $' . number_format($want, 2) . '. Check the tax.';
   if (trim((string) ($inv['shipping_address']['address'] ?? '')) !== '') $warn[] = 'The customer\'s saved shipping address is on the draft too. Clear it before you send the bill.';
   if (isset($inv['billing_address']) && trim((string) ($inv['billing_address']['address'] ?? '')) === '') $warn[] = 'The draft has no Bill To address. Add it before you send the bill.';
@@ -406,7 +447,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
     try { bz_new("/invoices/$iid/comments", ['description' => mb_substr(BZ_CHECK . ': ' . implode('; ', $check), 0, 450), 'show_comment_to_clients' => false]); }
     catch (Throwable $e) { error_log('[booking] zoho comment: ' . $e->getMessage()); $warn[] = 'The check note is on the calendar, but could not be added in Zoho.'; }
   }
-  return ['state' => 'made', 'number' => $num, 'id' => $iid, 'check' => $check, 'warn' => $warn];
+  return ['state' => 'made', 'number' => $num, 'id' => $iid, 'check' => $check, 'warn' => $warn, 'older' => $older];
 }
 
 function bz_new_customer(string $name, string $phone, string $email, string $billing, array &$check): string {
@@ -456,11 +497,13 @@ function bz_run(string $eventId, bool $create, bool $again = false): array {
     if (in_array($s['state'], ['made', 'linked'], true) && $s['number'] !== '') return ['state' => $s['state'], 'number' => $s['number'], 'id' => $s['id'], 'check' => $s['check'] !== '' ? [$s['check']] : [], 'warn' => []];
     bz_left(true);
     [$first, $phone] = bk_event_customer($ev);
-    $desc = (string) ($ev['description'] ?? '');
+    $desc = (string) ($ev['description'] ?? ''); $p = $ev['extendedProperties']['private'] ?? [];
     $start = (new DateTimeImmutable($ev['start']['dateTime'] ?? ($ev['start']['date'] ?? 'now'), bk_tz()))->setTimezone(bk_tz());
     $r = bz_job(['name' => bz_desc_get($desc, 'Customer') ?: ($first === 'there' ? '' : $first), 'phone' => $phone, 'email' => preg_match('/\S+@\S+/', bz_desc_get($desc, 'Email'), $m) ? $m[0] : '',
                  'address' => (string) ($ev['location'] ?? '') ?: bz_desc_get($desc, 'Address'), 'date' => $start->format('Y-m-d'),
-                 'item' => bz_item($ev), 'price' => bz_price($ev)], $create, $again) + ['error' => ''];
+                 'item' => bz_item($ev), 'price' => bz_price($ev), 'own' => (string) ($p['bkInvOf'] ?? ''), 'newJob' => !empty($p['bkNewJob']), 'before' => (string) ($p['bkInvOld'] ?? ''),
+                 // Saved before anything is made. If it can't be saved, nothing is made and "Create invoice" can try again
+                 'note' => fn(string $v) => bk_patch_event($eventId, ['extendedProperties' => ['private' => ['bkInvOld' => $v]]])], $create, $again) + ['error' => ''];
   } catch (Throwable $e) {
     error_log('[booking] zoho draft: ' . $e->getMessage());
     $r['error'] = $e->getMessage();

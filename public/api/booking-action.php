@@ -83,7 +83,7 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
   $loc = (string) ($ev['location'] ?? '');
   [, $ph] = bk_event_customer($ev);
   $build = fn(array $more, DateTimeImmutable $s, DateTimeImmutable $e) => ba_same_customer($ev, $more + [
-    'service' => $oldService ?: 'Service call', 'source' => 'Owner (book again)', 'price' => $ev['extendedProperties']['private']['bkPrice'] ?? ''], $s, $e);
+    'service' => $oldService ?: 'Service call', 'source' => 'Owner (book again)', 'props' => bz_same_work($ev['extendedProperties']['private'] ?? []), 'price' => $ev['extendedProperties']['private']['bkPrice'] ?? ''], $s, $e);
   if ($act === 'again' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
       [$ns, $ne] = ba_pick('again');
@@ -104,7 +104,7 @@ if (($ev['extendedProperties']['private']['bkStatus'] ?? '') === 'declined') {
       . ba_when() . '</div><div class="ob-col"><section class="ob-card ob-c-job"><h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>'
       . '<label class="ob-field"><span>Service</span><input name="service" value="' . ba_h($oldService) . '" data-def="' . ba_h($oldService ?: 'Service call') . '" maxlength="80"></label>'
       . ba_price_box($pv) . '<label class="ob-field"><span>Details</span><textarea name="details" rows="3">' . ba_h($oldDetails) . '</textarea></label></section>',
-      ba_tick($ph, 'confirmed', [$first, '{D}', '{T}', $loc], BZ_ON ? '{P} for "{S}"' : '', 'ob-act', ba_btns('📅 Confirm new booking'))), '', true);
+      ba_tick($ph, 'confirmed', [$first, '{D}', '{T}', $loc], BZ_ON ? '{P} for "{S}"' : '', 'ob-act', ba_btns('📅 Confirm new booking'), bz_same_work($ev['extendedProperties']['private'] ?? []))), '', true);
   }
   ba_page('This booking was cancelled. It stays on the calendar in grey for the record.',
     (['1' => '<p>✅ The WhatsApp cancellation was sent to the customer.</p>', '0' => '<p>🔕 No cancellation message was sent to the customer.</p>',
@@ -167,7 +167,7 @@ function ba_inv_box(array $r): string {
   $n = ba_h($r['number'] ?? ''); $old = !empty($r['old']); $err = (string) ($r['error'] ?? '');
   $what = ba_h($invWhat);
   [$ok, $t] = match ($r['state'] ?? 'off') {
-    'made' => [true, $old ? "🧾 Invoice $n" : "🧾 Draft invoice $n was made in Zoho: $what, " . BZ_DEFAULT_TAX . '% tax. It was not emailed.'],
+    'made' => [true, $old ? "🧾 Invoice $n" : "🧾 Draft invoice $n was made in Zoho: $what, " . BZ_DEFAULT_TAX . '% tax. It was not emailed.' . (!empty($r['older']) ? ' The older draft for this address (' . ba_h(implode(', ', array_slice($r['older'], 0, 4))) . ') was not changed.' : '')],
     'linked' => [true, $old ? "🧾 Invoice $n" : "🧾 This customer already has an open draft for this address, $n. No new one was made and $n was not changed, so this booking's price and service ($what) are not on it."],
     'none' => [false, '⚠️ This job has no bill. ' . ($old ? 'It was confirmed with the invoice tick off.' : 'The invoice tick was off, so none was made.')
                       . ($err !== '' ? ' Zoho could not be checked for an open draft (' . ba_h($err) . ').' : '')],
@@ -275,12 +275,14 @@ function ba_same_customer(array $ev, array $more, DateTimeImmutable $s, DateTime
   [$first, $phone] = bk_event_customer($ev);
   [$fn, $ln] = array_pad(preg_split('/\s+/', bz_desc_get($d, 'Customer') ?: $first, 2), 2, '');
   $city = preg_match('/,\s*([^,]+),\s*ON\b/u', $loc, $m) || preg_match('/\(([^()]+)\)\s*$/u', (string) ($ev['summary'] ?? ''), $m) ? trim($m[1]) : 'Brampton';
-  return bk_build_event($more + [
+  $new = bk_build_event($more + [
     'firstName' => $fn, 'lastName' => $ln, 'phone' => $phone, 'email' => bz_desc_get($d, 'Email'),
     'fullAddress' => $loc, 'address' => $loc, 'unit' => '', 'city' => $city, 'postal' => '',
     'service' => 'Service call', 'details' => '(none given)', 'photoCount' => 0, 'price' => '',
     'lat' => (string) ($p['bkLat'] ?? ''), 'lng' => (string) ($p['bkLng'] ?? ''),
   ], $s, $e);
+  $new['extendedProperties']['private'] += $more['props'] ?? []; // which bill it belongs to, see BZ_PROPS
+  return $new;
 }
 
 /**
@@ -362,12 +364,17 @@ function ba_btns(string $do): array {
  * "Create invoice" and "Send WhatsApp to customer" work on their own, so all four combinations are possible.
  * $invoice: what the invoice will say; '' = no invoice is made at this step, so there is no invoice tick.
  * $btn: button texts, see ba_btns() (without the invoice tick only "01" and "00" are used).
+ * $bill: the booking's bz_same_work() (a New job is billed on its own, so the words under the invoice tick differ).
  * {D} and {T} in $vars follow the day and time picked in the form; {P} and {S} in $invoice its price and service boxes.
  */
-function ba_tick(string $phone, string $template, array $vars, string $invoice, string $cls, array $btn): string {
+function ba_tick(string $phone, string $template, array $vars, string $invoice, string $cls, array $btn, array $bill = []): string {
   $m = bk_wa_preview($template, $vars);
-  $invOn = 'Invoice draft in Zoho: ' . $invoice . ', ' . BZ_DEFAULT_TAX . '% tax, not emailed. If this customer already has an open draft for this address, no new one is made and that one stays as it is.';
-  $invOff = 'No new invoice will be made. If this customer already has an open draft for this address, its number still goes on the calendar.';
+  $newJob = !empty($bill['bkNewJob']); $own = isset($bill['bkInvOf']);
+  $invOn = 'Invoice draft in Zoho: ' . $invoice . ', ' . BZ_DEFAULT_TAX . '% tax, not emailed. ' . (!$newJob
+    ? 'If this customer already has an open draft for this address, no new one is made and that one stays as it is.'
+    : ($own ? "If this job's own draft is still open, no new one is made and that one stays as it is." : 'This job gets its own draft. An older open draft for this customer stays as it is.'));
+  $invOff = !$newJob ? 'No new invoice will be made. If this customer already has an open draft for this address, its number still goes on the calendar.'
+    : ($own ? "No new invoice will be made. If this job's own draft is still open, its number still goes on the calendar." : 'No invoice will be made for this job.');
   $js = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
   $tick = fn(string $name, string $label) => '<input type="hidden" name="' . $name . '" value="0">'
     . '<label class="tick" style="margin-top:14px"><input type="checkbox" name="' . $name . '" value="1" id="' . $name . '" checked autocomplete="off"> ' . $label . '</label>';
@@ -481,7 +488,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($pos !== false) $desc = substr_replace($desc, "Details:\nReturn visit: " . $note . "\n\nFirst visit notes:\n", $pos, strlen("Details:\n"));
       }
       $priv = $ev['extendedProperties']['private'] ?? [];
+      $bill = bz_same_work($priv); // this visit follows the first visit's own bill while that is still a draft
       foreach (['bkNoMsg', 'bkMsg', ...BZ_PROPS] as $k) unset($priv[$k]); // they belong to the first visit; the bill is worked out again for this one
+      $priv = $bill + $priv;
       if ($price) $priv['bkPrice'] = $price['price'];
       ba_new([
         'id' => $newId, 'summary' => 'RETURN VISIT – NEW: ' . ba_base((string) ($ev['summary'] ?? '')), 'location' => $addr, 'description' => bz_desc($desc, []),
@@ -499,7 +508,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       if ($service === '') ba_page('Please choose a service. Nothing was saved or sent.', '<p><a href="' . ba_h($self) . '&a=new">Go back</a></p>', 'bad');
       [$ns, $ne] = ba_pick('new');
       ba_new(ba_same_customer($ev, ['id' => ba_new_id($id), 'service' => $service, 'source' => 'Owner (new job, same customer)',
-        'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 4000) ?: '(none given)'] + ba_price_in('new'), $ns, $ne), 'new');
+        'details' => mb_substr(trim((string) ($_POST['details'] ?? '')), 0, 4000) ?: '(none given)', 'props' => ['bkNewJob' => '1']] + ba_price_in('new'), $ns, $ne), 'new');
     }
     if ($action === 'reschedule') {
       [$ns, $ne] = ba_pick('reschedule');
@@ -562,7 +571,7 @@ if ($action === 'new') {
     . implode('', array_map(fn($o) => '<option>' . ba_h($o) . '</option>', BA_SERVICES)) . '<option value="other">Other…</option></select></label>'
     . '<label class="ob-field" id="ob-service-other" hidden><span>Type the service</span><input name="service_other" maxlength="80" placeholder="e.g. Toilet seat replace"></label>'
     . ba_price_box([]) . '<label class="ob-field"><span>Details</span><textarea name="details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label></section>',
-    ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "{S}"' : '', 'ob-act', ba_btns('🆕 Confirm new job'))), '', true,
+    ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "{S}"' : '', 'ob-act', ba_btns('🆕 Confirm new job'), ['bkNewJob' => '1'])), '', true,
     'Different work for this customer. Going back for the same work? Use <a href="' . ba_h($self) . '&a=return">Return visit</a>.');
 }
 
@@ -579,28 +588,28 @@ if ($action === 'reschedule' || $action === 'return') {
     $item = bz_item(['description' => ba_ret_service($descText)]);
     ba_page('Return visit: same work', ba_form('return', $who . ba_when() . '</div><div class="ob-col"><section class="ob-card ob-c-job"><h2>🔧 Job <em class="ob-muted">(not shown to customer)</em></h2>'
       . ba_price_box($ev) . '<label class="ob-field"><span>Note</span><textarea name="note" rows="3" placeholder="What is left to do / parts to bring (optional)"></textarea></label></section>',
-      ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "' . $item . '"' : '', 'ob-act', ba_btns('↩️ Confirm return visit'))), '', true,
+      ba_tick($phone, 'confirmed', [$first, '{D}', '{T}', $addr], BZ_ON ? '{P} for "' . $item . '"' : '', 'ob-act', ba_btns('↩️ Confirm return visit'), bz_same_work($ev['extendedProperties']['private'] ?? []))), '', true,
       'Going back to finish or fix the same work. Different work? Use <a href="' . ba_h($self) . '&a=new">New job</a>.');
   }
   // Moving a yellow booking also confirms it, so there it has the invoice tick too, as on Confirm
   $new = BZ_ON && $status === 'new';
   ba_page('Change time', ba_form('reschedule', $who . ba_when() . '</div><div class="ob-col">',
     ba_tick($phone, 'rescheduled', [$first, '{D}', '{T}', $addr], $new ? $invWhat : '', 'ob-act',
-      $new ? ba_btns('🔁 Move') : ['01' => '🔁 Move booking and send WhatsApp', '00' => '🔁 Move booking without message'])), '', true);
+      $new ? ba_btns('🔁 Move') : ['01' => '🔁 Move booking and send WhatsApp', '00' => '🔁 Move booking without message'], bz_same_work($ev['extendedProperties']['private'] ?? []))), '', true);
 }
 
 // ---- Main page ----
 /** Confirm button with the two ticks (on by default) and a preview of the message. */
-function ba_confirm_form(string $self, string $phone, array $vars, string $invWhat): string {
+function ba_confirm_form(string $self, string $phone, array $vars, string $invWhat, array $bill): string {
   return '<form method="post" action="' . ba_h($self) . '" autocomplete="off" onsubmit="this.querySelector(\'button\').disabled=true">'
     . '<input type="hidden" name="a" value="confirm">'
     . ba_tick($phone, 'confirmed', $vars, BZ_ON ? $invWhat : '', 'g',
-        ba_btns('✅ Confirm')) . '</form>';
+        ba_btns('✅ Confirm'), $bill) . '</form>';
 }
 $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . ba_h($self) . '"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '')
   . '><input type="hidden" name="a" value="' . $a . '"><button class="' . $cls . '" type="submit">' . $label . '</button></form>';
 ba_page('Online booking', $invBox . $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
-  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat) : '')
+  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat, bz_same_work($ev['extendedProperties']['private'] ?? [])) : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
   // Return visit and New job only on confirmed bookings (a new/yellow one hasn't been visited yet)
   . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit<br><small>Same work, going back</small></button></a>'
