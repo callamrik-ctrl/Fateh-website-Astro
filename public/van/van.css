@@ -513,3 +513,4 @@ details.more .btn { margin-top: 6px; }
 .billsheet .btop .pthumb, .cmpline .pthumb { width: 40px; height: 40px; flex: none; }
 .cmpline { display: flex; align-items: center; gap: 8px; }
 .cmpline .nobn { flex: 1; min-width: 0; }
+.bnums .lt.bad { color: var(--red); font-weight: 700; }

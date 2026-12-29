@@ -2097,8 +2097,9 @@
         if (!(l.id in left)) { out.push(Object.assign(l, { use: false, extra: 'new' })); return; }
         const take = Math.min(l.qty, left[l.id]);
         left[l.id] -= take;
-        if (take > 0) out.push(Object.assign({}, l, { qty: take }));
-        if (l.qty > take) out.push(Object.assign({}, l, { qty: l.qty - take, use: false, extra: 'more' }));
+        const split = l.qty > take && take > 0;
+        if (take > 0) out.push(Object.assign({}, l, { qty: take }, split ? { total: null } : {}));
+        if (l.qty > take) out.push(Object.assign({}, l, { qty: l.qty - take, use: false, extra: 'more' }, take > 0 ? { total: null } : {}));
       });
       lines = out;
     }
@@ -2134,6 +2135,8 @@
     const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
     // each piece price is the line total split by the quantity, so a cent of rounding per line is normal
     const billTol = () => Math.max(0.05, 0.01 * lines.length);
+    // each line: quantity x price must give the amount printed on that bill line
+    const lineOff = l => typeof l.total === 'number' && l.total > 0 && Math.abs(l.qty * l.price - l.total) > Math.max(0.05, l.total * 0.02);
     const totals = () => {
       const used = lines.filter(l => l.use && l.id && l.qty > 0);
       const t = round2(used.reduce((a, l) => a + l.qty * l.price, 0));
@@ -2148,9 +2151,18 @@
       sum.innerHTML = '';
       sum.append(h('div', null, 'Adding ', h('b', null, used.length + ' items'), ' (' + pcs + ' pieces) worth ', h('b', null, '$' + t.toFixed(2))));
       if (skipped) sum.append(h('div', { class: 'sub' }, skipped + ' line(s) not added (no product picked or unticked): $' + round2(allBill - t).toFixed(2)));
+      const off = lines.filter(lineOff).length;
+      if (off) sum.append(h('div', { class: 'warn' }, '⚠ ' + off + ' line' + (off === 1 ? '' : 's') + ': quantity × price is not the amount on the bill line (marked red below). Check the quantity.'));
+      else if (lines.some(l => typeof l.total === 'number')) sum.append(h('div', { class: 'ok' }, '✓ Every line: quantity × price matches the bill line'));
       if (b === null) sum.append(h('div', { class: 'warn' }, 'The bill total was not read. Type the bill subtotal (before tax) above to check.'));
       else if (Math.abs(allBill - b) <= billTol()) sum.append(h('div', { class: 'ok' }, '✓ All lines add up to the bill: $' + allBill.toFixed(2)));
       else sum.append(h('div', { class: 'warn' }, '⚠ Lines add up to $' + allBill.toFixed(2) + ' but the bill says $' + b.toFixed(2) + '. Check the quantities and prices.'));
+      // subtotal + tax = the bill total
+      if (b !== null && bill.total !== null && bill.tax) {
+        const t2 = round2(b + bill.tax);
+        sum.append(Math.abs(t2 - bill.total) <= 0.05 ? h('div', { class: 'ok' }, '✓ Subtotal + tax $' + bill.tax.toFixed(2) + ' = $' + t2.toFixed(2) + ', the bill total')
+          : h('div', { class: 'warn' }, '⚠ Subtotal + tax $' + bill.tax.toFixed(2) + ' = $' + t2.toFixed(2) + ', but the bill total says $' + bill.total.toFixed(2) + '. Check the subtotal.'));
+      }
       saveBtn.textContent = 'Add ' + used.length + ' item' + (used.length === 1 ? '' : 's') + ' to stock';
       saveBtn.disabled = !used.length;
       drawCmp();
@@ -2165,9 +2177,11 @@
           it ? label(it) + (l.sure ? '' : '  (check)') : 'Pick product…');
         const qty = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
         const price = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: l.price.toFixed(2) });
-        const lt = h('span', { class: 'lt' }, '$' + (l.qty * l.price).toFixed(2));
-        qty.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+qty.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
-        price.addEventListener('input', () => { l.price = Math.max(0, round2(+price.value || 0)); lt.textContent = '$' + (l.qty * l.price).toFixed(2); drawSum(); });
+        const lt = h('span', { class: 'lt' });
+        const drawLt = () => { lt.textContent = '$' + (l.qty * l.price).toFixed(2) + (lineOff(l) ? ' (bill line $' + l.total.toFixed(2) + ')' : ''); lt.classList.toggle('bad', lineOff(l)); };
+        drawLt();
+        qty.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+qty.value || 0)); drawLt(); drawSum(); });
+        price.addEventListener('input', () => { l.price = Math.max(0, round2(+price.value || 0)); drawLt(); drawSum(); });
         const tag = l.extra === 'new' ? h('div', { class: 'xtag' }, 'Not in your order: tick to add it') : l.extra === 'more' ? h('div', { class: 'xtag' }, 'More than ordered (' + ordQty(l.id) + '): tick to add these too') : '';
         box.append(h('div', { class: 'bline' + (l.extra ? ' bextra' : '') },
           h('div', { class: 'btop' }, use, it ? pickThumb(it) : '', h('div', { class: 'info' }, tag, l.text ? h('div', { class: 'sub' }, 'Bill: ' + l.text) : '', prod),
