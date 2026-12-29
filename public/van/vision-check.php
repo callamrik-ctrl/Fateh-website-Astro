@@ -11,5 +11,6 @@ $b64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRy
 if ($up && is_uploaded_file($up)) $b64 = base64_encode((string) file_get_contents($up));
 $r = bk_http('POST', 'https://vision.googleapis.com/v1/images:annotate', json_encode(['requests' => [['image' => ['content' => $b64], 'features' => [['type' => 'DOCUMENT_TEXT_DETECTION']], 'imageContext' => ['languageHints' => ['en']]]]]), ['Content-Type: application/json', 'Authorization: Bearer ' . van_vision_token()]);
 $resp = $r['responses'][0] ?? [];
-$r = ['text' => van_vision_lines($resp), 'raw' => $resp];
+$r = ['text' => van_vision_lines($resp)];
+header('Content-Type: text/plain'); echo $r['text']; exit;
 echo json_encode($r, JSON_PRETTY_PRINT);

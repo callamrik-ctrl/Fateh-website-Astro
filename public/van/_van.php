@@ -1218,6 +1218,19 @@ function van_vision_token(): string {
 /** Lines of the receipt, left to right, built from where each letter sits (Vision gives the columns apart,
  *  and on a receipt it can join or split words wrongly, so spaces come from the real gaps). */
 function van_vision_lines(array $resp): string {
+  // A photo taken sideways or upside down: turn every point so the text reads left to right.
+  // The way each word reads (its first to second corner) gives the turn.
+  $sx = 0.0; $sy = 0.0;
+  foreach (($resp['fullTextAnnotation']['pages'] ?? []) as $pg) foreach (($pg['blocks'] ?? []) as $bl) foreach (($bl['paragraphs'] ?? []) as $pa) foreach (($pa['words'] ?? []) as $w) {
+    $v = $w['boundingBox']['vertices'] ?? [];
+    if (count($v) < 2) continue;
+    $dx = (float) ($v[1]['x'] ?? 0) - (float) ($v[0]['x'] ?? 0); $dy = (float) ($v[1]['y'] ?? 0) - (float) ($v[0]['y'] ?? 0);
+    $l = sqrt($dx * $dx + $dy * $dy); if ($l < 1) continue;
+    $sx += $dx / $l; $sy += $dy / $l;
+  }
+  $l = sqrt($sx * $sx + $sy * $sy);
+  [$cx, $cy] = $l > 0 ? [$sx / $l, $sy / $l] : [1.0, 0.0];   // reading direction
+  $turn = fn(array $p) => [((float) ($p['x'] ?? 0)) * $cx + ((float) ($p['y'] ?? 0)) * $cy, -((float) ($p['x'] ?? 0)) * $cy + ((float) ($p['y'] ?? 0)) * $cx];
   $ch = [];
   foreach (($resp['fullTextAnnotation']['pages'] ?? []) as $pg) foreach (($pg['blocks'] ?? []) as $bl) foreach (($bl['paragraphs'] ?? []) as $pa) foreach (($pa['words'] ?? []) as $w) {
     $syms = $w['symbols'] ?? []; $wv = $w['boundingBox']['vertices'] ?? [];
@@ -1226,11 +1239,13 @@ function van_vision_lines(array $resp): string {
       $v = $sy['boundingBox']['vertices'] ?? [];
       if (count($v) < 4) {   // no box for the letter: share out the word's box
         if (count($wv) < 4) continue;
-        $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $wv); $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $wv);
+        $tp = array_map($turn, $wv); $xs = array_column($tp, 0); $ys = array_column($tp, 1);
         $n = max(1, count($syms)); $wd = (max($xs) - min($xs)) / $n;
-        $v = [['x' => min($xs) + $k * $wd, 'y' => min($ys)], ['x' => min($xs) + ($k + 1) * $wd, 'y' => min($ys)], ['x' => min($xs) + ($k + 1) * $wd, 'y' => max($ys)], ['x' => min($xs) + $k * $wd, 'y' => max($ys)]];
+        $ch[] = ['t' => $t, 'x0' => min($xs) + $k * $wd, 'x1' => min($xs) + ($k + 1) * $wd, 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
+        continue;
       }
-      $xs = array_map(fn($p) => (float) ($p['x'] ?? 0), $v); $ys = array_map(fn($p) => (float) ($p['y'] ?? 0), $v);
+      $tp = array_map($turn, $v);
+      $xs = array_column($tp, 0); $ys = array_column($tp, 1);
       $ch[] = ['t' => $t, 'x0' => min($xs), 'x1' => max($xs), 'y' => (min($ys) + max($ys)) / 2, 'h' => max(1, max($ys) - min($ys))];
     }
   }
@@ -1249,7 +1264,7 @@ function van_vision_lines(array $resp): string {
     $line = ''; $prev = null;
     foreach ($r['c'] as $c) {
       if ($prev !== null && $c['x0'] - $prev > $mh * 0.33) $line .= ' ';
-      $line .= $c['t']; $prev = max($prev ?? 0, $c['x1']);
+      $line .= $c['t']; $prev = $prev === null ? $c['x1'] : max($prev, $c['x1']);
     }
     $out[] = $line;
   }
@@ -1265,6 +1280,7 @@ function van_vision_read(string $dataUrl): array {
   if (bk_mock()) {
     $f = getenv('VAN_MOCK_VISION');
     if (!$f || !is_readable($f)) return ['ok' => false, 'why' => 'off', 'msg' => 'The Google reader is not switched on yet. The phone reads the bill instead.'];
+    if (str_ends_with($f, '.txt')) { $txt = (string) file_get_contents($f); $cnt[$m] = ($cnt[$m] ?? 0) + 1; return ['ok' => true, 'text' => $txt, 'used' => $cnt[$m], 'cap' => VAN_VISION_CAP]; }
     $resp = json_decode((string) file_get_contents($f), true)['responses'][0] ?? [];
   } else {
     try {
