@@ -492,8 +492,8 @@
         h('button', { class: 'bdel', onclick: () => { if (!n) return toast('Tick some products first', null, true); deleteItems(ids(), () => { S.sel = null; }); } }, 'Delete')));
   }
 
-  function thumbEl(it, size) {
-    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', 'data-pid': it.id, onclick: () => showPhoto(it) });
+  function thumbEl(it, size, tap) {
+    const t = h('button', { class: 'thumb' + (size ? ' ' + size : ''), 'aria-label': 'Photo', 'data-pid': it.id, onclick: () => (tap ? tap() : showPhoto(it)) });
     if (it.photo) t.style.backgroundImage = 'url("' + photoUrl(it.photo, 't') + '")';
     else t.append(h('span', { class: 'cam' }, '📷'), 'Add photo');
     dropPhoto(t, it);
@@ -1102,7 +1102,7 @@
       const g = (pipe ? 'Pipe|' : '') + groupName(it);
       let grp = groups.find(x => x.key === g);
       if (!grp) { grp = { key: g, name: groupName(it), it, pipe, parts: [] }; groups.push(grp); }
-      grp.parts.push(it.fit + ' × ' + l.qty);
+      grp.parts.push(it.fit.replace(/ (\S+)$/, '\u00a0$1') + '\u00a0×\u00a0' + l.qty);
     }
     const rank = x => {
       const n = sizeNums(x.it.size);
@@ -1111,11 +1111,16 @@
     };
     groups.sort((a, b) => { const ra = rank(a), rb = rank(b); for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i]; return 0; });
     const out = [lines.some(l => { const it = byId(l.id); return it && isElec(it); }) ? 'Material List' : 'Plumbing Material List', ''];
+    // Each group on its own numbered line, each fitting under it on an indented line, a blank line between
+    // groups. The quantity is glued to its name (no-break spaces), so a wrapped line never starts with a bare number.
     let n = 0, pipeHead = false;
     for (const x of groups) {
-      if (x.pipe && !pipeHead) { out.push('', 'Pipe'); pipeHead = true; }
-      out.push((++n) + '. ' + x.name + ': ' + x.parts.join(', '));
+      if (x.pipe && !pipeHead) { out.push('Pipe', ''); pipeHead = true; }
+      out.push((++n) + '. ' + x.name);
+      x.parts.forEach(p => out.push('     - ' + p));
+      out.push('');
     }
+    while (out.length && out[out.length - 1] === '') out.pop();
     return out.join('\n');
   }
 
@@ -1140,10 +1145,24 @@
     const low = lowStockLines().filter(l => !inOrder(l.id));
     if (!S.order.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
     const box = h('div', { class: 'card' });
+    // Search the order list by name, size or category (only hides rows, the order itself stays whole)
+    const osearch = h('input', { class: 'search', type: 'search', placeholder: 'Search the order list', value: S.orderQ || '', style: 'border:1px solid #c9ced8' });
+    const ox = h('button', { class: 'sx', type: 'button', 'aria-label': 'Clear search', hidden: !S.orderQ, onclick: () => { osearch.value = ''; filterRows(); osearch.focus(); } }, '×');
+    const nohit = h('div', { class: 'sub', style: 'padding:10px 0', hidden: true }, 'Nothing in the order list matches.');
+    const filterRows = () => {
+      S.orderQ = osearch.value; ox.hidden = !osearch.value;
+      let shown = 0;
+      box.querySelectorAll('.orow').forEach(r => { const it = byId(r.dataset.id); const ok = !!it && matches(it, osearch.value); r.hidden = !ok; if (ok) shown++; });
+      nohit.hidden = shown > 0;
+    };
+    osearch.addEventListener('input', filterRows);
+    // Tapping the box selects the whole number, so a new one can be typed straight away
+    const selAll = el => { const go = () => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (e) {} }; el.addEventListener('focus', () => setTimeout(go, 0)); el.addEventListener('mouseup', e => { e.preventDefault(); go(); }); el.addEventListener('touchend', () => setTimeout(go, 0)); };
     S.order.forEach(l => {
       const it = byId(l.id); if (!it) return;
-      const q = h('input', { type: 'number', inputmode: 'numeric', min: '0', value: l.qty });
-      q.addEventListener('input', () => { l.qty = Math.max(0, Math.round(+q.value || 0)); saveOrder(); refresh(); });
+      const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: l.qty, 'aria-label': 'Quantity to order' });
+      selAll(q);
+      q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; l.qty = Math.max(0, Math.round(+d || 0)); saveOrder(); refresh(); });
       const inStore = stoOf(it) > 0;
       const tick = h('input', { type: 'checkbox', class: 'otick', checked: !l.skip, 'aria-label': 'In the order', onchange: () => {
         if (tick.checked) { l.skip = false; saveOrder(); render(); return; }
@@ -1152,12 +1171,12 @@
         if (r) toast('Removed from the order', () => { S.order.splice(r.idx, 0, r.l); saveOrder(); render(); });
       } });
       const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (inStore ? ' · Storage ' + stoOf(it) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
-      box.append(h('div', { class: 'oline orow' + (inStore ? ' instore' : '') + (l.skip ? ' skip' : '') }, thumbEl(it),
+      box.append(h('div', { class: 'oline orow' + (inStore ? ' instore' : '') + (l.skip ? ' skip' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
         h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, sub), inStore && l.skip ? h('div', { class: 'stonote' }, 'In storage. Tick it to order anyway.') : ''),
         q, tick,
         l.skip ? h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => { removeFromOrder(l.id); render(); } }, '×') : ''));
     });
-    if (S.order.length) main.append(h('p', { class: 'note' }, 'Untick an item to take it off the order. Blue = some are in storage, so it is not ordered unless you tick it. The list stays on this phone until you tap Clear list.'), box);
+    if (S.order.length) { box.prepend(nohit); main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), h('p', { class: 'note' }, 'Untick an item to take it off the order. Blue = some are in storage, so it is not ordered unless you tick it. Tap a product or its photo to open it. The list stays on this phone until you tap Clear list.'), box); filterRows(); }
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
     if (S.order.length) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
@@ -1214,7 +1233,20 @@
     const main = h('main', { class: 'pad flush' });
     if (s.note) main.append(h('p', { class: 'note' }, s.note));
     const entries = s.items.filter(x => byId(x.id));
-    if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet. Add them in ⚙ Settings → Setups.'));
+    // + Add products right here on the job page (search with photos, tick many); each comes in with need 1
+    const addProd = () => pickProducts(s.items.map(x => x.id), async ids => {
+      if (!ids.length) return;
+      const before = S.setups.map(z => ({ name: z.name, note: z.note, items: z.items.map(y => ({ id: y.id, qty: y.qty })) }));
+      ids.forEach(id => { if (!s.items.some(x => x.id === id)) s.items.push({ id, qty: 1 }); });
+      render();
+      try {
+        await api('setups', { setups: S.setups }); markSetupItemsOn([s]);
+        toast(ids.length + ' added to ' + s.name + ' (need 1 each, tap a name to change it)');
+        render();
+      } catch (e) { S.setups = before; render(); toast(e.message, null, true); }
+    });
+    const addBtn = () => h('button', { class: 'btn light setadd', onclick: addProd }, '+ Add products to this job');
+    if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet.'), addBtn());
     const summary = h('div', { class: 'ssum' });
     const banner = h('div', { class: 'ready' });
     const addAll = h('button', { class: 'btn' });
@@ -1240,7 +1272,9 @@
     if (entries.length) main.append(banner, summary, h('p', { class: 'note' }, 'Tap a name to change stock or need, double-tap it to rename. Red Order box = add to the order list.'));
     const list = h('div', { class: 'slist' });
     for (const x of entries) list.append(setupRow(s, x, drawSummary));
-    main.append(list, addAll);
+    main.append(list);
+    if (entries.length) main.append(addBtn());
+    main.append(addAll);
     if (S.order.length) main.append(h('button', { class: 'btn light', onclick: () => go('order') }, 'Open the order list (' + S.order.length + ')'));
     drawSummary();
     frag.append(main);
@@ -2019,7 +2053,7 @@
     const now = Date.now();
     const again = lastTap.v === view && now - lastTap.t < 450;   // double tap
     lastTap = { v: view, t: now };
-    S.q = ''; S.editSetup = null; S.openEdit = null; S.sel = null;
+    S.q = ''; S.orderQ = ''; S.editSetup = null; S.openEdit = null; S.sel = null;
     if (again || S.view === view) { S.openCats.clear(); S.openSizes.clear(); S.cat = 'All'; S.size = ''; S.setup = null; }   // start the list over, groups closed
     if (view === 'setups' && S.view !== 'setups') S.setup = null;
     go(view);

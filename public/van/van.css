@@ -439,3 +439,7 @@ label.pickrow input[type=checkbox] { flex: none; }
 .simlist { margin-top: 6px; }
 .simlist .simhead { font-size: 13px; font-weight: 700; color: #b45309; margin: 4px 0 0; }
 .simlist .pickrow { border-bottom: 1px solid var(--line); }
+/* ---- Dec 29: order list search, quantity box, job page add ---- */
+.orow[hidden] { display: none !important; }
+.oline input.oqty { width: 64px; padding: 8px; text-align: center; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; }
+main.pad.flush > .btn.setadd { margin-left: 12px; margin-right: 12px; width: auto; }
