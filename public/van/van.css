@@ -453,3 +453,34 @@ main.pad.flush > .btn.setadd { margin-left: 12px; margin-right: 12px; width: aut
 .orow.ordered .name { color: #1b5e20; }
 .mvbtn, .recvb { white-space: nowrap; font-weight: 600; }
 @media (max-width: 420px) { .orow .thumb { width: 40px; height: 40px; } .oline input.oqty { width: 52px; } .mvbtn { padding: 6px 6px; font-size: 12px; } .orow .x { width: 28px; } }
+/* ---- Dec 29 (2): smaller product popup, order rows without × ---- */
+.sheet.compact.hasbar { max-height: 78vh; max-height: 78dvh; }
+.sheet.compact .dtop { gap: 10px; margin-bottom: 4px; }
+.sheet.compact .dtop .thumb { width: 52px; height: 52px; }
+.sheet.compact .namebox h2 { font-size: 17px; margin: 0; }
+.sheet.compact .namebox .sub { font-size: 12px; }
+.opanel { background: #eef3fd; border-radius: 12px; padding: 6px 10px; margin: 6px 0 4px; }
+.orowp { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--blue); }
+.orowp > span { flex: 1; min-width: 0; }
+.orowp input.oqty { width: 56px; padding: 6px; text-align: center; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; }
+.linkbtn { border: 0; background: none; padding: 2px 0 4px; font-size: 13px; font-weight: 600; text-decoration: underline; }
+.linkbtn.redl { color: var(--red); }
+.cstep { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.cstep .estep input { width: 58px; height: 38px; font-size: 18px; }
+.cstep .stp { width: 38px; height: 38px; font-size: 20px; }
+.sheet.compact .field { padding: 5px 0; }
+.sheet.compact .moveline { margin: 2px 0 4px; }
+details.more { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+details.more > summary { cursor: pointer; padding: 8px 0; font-size: 14px; font-weight: 600; color: var(--blue2); }
+details.more .btn { margin-top: 6px; }
+.sheet.compact > .sbody > .btn:last-child, .sheet.compact .btn:last-child { margin-top: 8px; }
+/* order rows: name full width, quantity + button on the line under it */
+.orow2 { align-items: flex-start; }
+.orow2 .ocol { flex: 1; min-width: 0; }
+.orow2 .info { min-width: 0; }
+.octl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.octl .olab { font-size: 12px; color: var(--muted); }
+.oline .octl input.oqty { width: 58px; padding: 6px; }
+.clockb { width: auto; height: 36px; padding: 0 12px; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.clocki svg { width: 18px; height: 18px; }
+.orow2 .thumb { margin-top: 2px; }

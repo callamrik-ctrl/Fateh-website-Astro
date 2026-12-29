@@ -839,25 +839,59 @@
     drawMove();
     const startSto = it.sto;
     const close = () => { const nb = shade.querySelector('.namebox'); if (nb && nb.editing && nb.commit) nb.commit(); shade.remove(); render(); if (it.cur !== startCur || it.min !== startMin || it.sto !== startSto) toast('Saved'); };
+    // Dec 29: a smaller popup (the list stays visible behind it). Order first, then van / storage / minimum,
+    // and everything else folded under "More".
+    const opanel = h('div', { class: 'opanel' });
+    const drawOrder = () => {
+      opanel.innerHTML = '';
+      const l = lineOf(it.id), o = S.order.find(x => x.id === it.id && x.list === 'ordered');
+      if (l) {
+        const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qtyOf(l), 'aria-label': 'Quantity to order' });
+        q.addEventListener('focus', () => setTimeout(() => { try { q.select(); } catch (e) {} }, 0));
+        let t = null;
+        q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; const v = Math.round(+d || 0); if (v < 1) return; l.qty = v; l.auto = false; clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: it.id, qty: v }]), 500); });
+        const later = l.list === 'later';
+        opanel.append(h('div', { class: 'orowp' }, h('span', null, later ? 'Buy later' : 'On the order'), q,
+          h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'move', id: it.id, to: later ? 'now' : 'later' }]); drawOrder(); } }, later ? 'Move to order' : '🕒 Buy later')),
+          h('button', { class: 'linkbtn redl', onclick: () => {
+            const r = removeFromOrder(it.id); drawOrder();
+            if (r) toast(label(it) + ' taken off the order list', () => { putBack(r); drawOrder(); render(); });
+          } }, 'Remove from order'));
+      } else {
+        const short = minShort(it);
+        opanel.append(h('div', { class: 'orowp' }, h('span', null, 'Not on the order list'),
+          h('button', { class: 'smallbtn', onclick: () => { addToOrder([short > 0 ? { id: it.id, qty: short, auto: true } : { id: it.id, qty: 1 }]); drawOrder(); toast('Added to the order list'); } }, '+ Add to order' + (short > 0 ? ' (' + short + ')' : ''))));
+      }
+      if (o) opanel.append(h('div', { class: 'orowp' }, h('span', null, o.qty + ' ordered' + (o.date ? ' on ' + o.date : '') + ', not received'),
+        h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(o); } }, 'Received')),
+        h('button', { class: 'linkbtn redl', onclick: () => {
+          if (!confirm('Take "' + label(it) + '" off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
+          orderOps([{ op: 'unorder', id: it.id }]); setTimeout(drawOrder, 0);
+        } }, 'Not coming, take it off Ordered'));
+    };
+    drawOrder();
+    const stepRow = (lab, input, minus, plus) => h('div', { class: 'cstep' }, h('span', null, lab), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: minus }, '−'), input, h('button', { class: 'stp', onclick: plus }, '+')));
+    const more = h('details', { class: 'more' }, h('summary', null, 'More: price, last bought, group, setups, photo'),
+      priceBox, hist,
+      h('div', { class: 'field' }, h('span', null, 'Price at this store $'), store), cmpOut,
+      h('div', { class: 'field' }, h('span', null, 'Change our supplier price $'), priceIn),
+      h('div', { class: 'field' }, h('span', null, 'Group: ', h('b', { class: 'gname' }, it.cat + (subOf(it) ? ' › ' + subOf(it) : ''))), h('button', { class: 'smallbtn', onclick: () => groupSheet(it, () => { const b = document.querySelector('.sheet .gname'); if (b) b.textContent = it.cat + (subOf(it) ? ' › ' + subOf(it) : ''); }) }, 'Change')),
+      h('div', { style: 'display:flex;gap:8px' },
+        h('button', { class: 'btn light', onclick: () => { shade.remove(); setupsFor(it); } }, 'Setups'),
+        h('button', { class: 'btn light', onclick: () => { shade.remove(); showPhoto(it); } }, 'Photo'),
+        it.on ? '' : h('button', { class: 'btn light', onclick: () => { saveField(it, 'on', true, false); close(); } }, 'Turn On')),
+      h('div', { style: 'display:flex;gap:8px' },
+        h('button', { class: 'btn light', onclick: () => { shade.remove(); duplicateItem(it); } }, '⧉ Duplicate'),
+        h('button', { class: 'btn red', onclick: () => deleteItems([it.id], () => shade.remove()) }, 'Delete')));
     const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } },
-      h('div', { class: 'sheet' },
-        h('div', { class: 'dtop' }, thumbEl(it, 'big'), nameBox(it)),
-        priceBox, hist,
-        h('div', { class: 'field' }, h('span', null, 'Price at this store $'), store), cmpOut,
-        h('p', { class: 'note', style: 'margin-top:12px' }, 'How many are in the van now?'),
-        h('div', { class: 'stepper' }, h('button', { onclick: () => set((+inp.value || 0) - 1) }, '−'), inp, h('button', { onclick: () => set((+inp.value || 0) + 1) }, '+')),
-        h('div', { class: 'stoline' }, h('span', null, 'Storage'), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: () => setSto((+stoIn.value || 0) - 1) }, '−'), stoIn, h('button', { class: 'stp', onclick: () => setSto((+stoIn.value || 0) + 1) }, '+'))),
+      h('div', { class: 'sheet compact' },
+        h('div', { class: 'dtop' }, thumbEl(it), nameBox(it)),
+        opanel,
+        stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
+        stepRow('Storage', stoIn, () => setSto((+stoIn.value || 0) - 1), () => setSto((+stoIn.value || 0) + 1)),
         moveBox,
         h('div', { class: 'field' }, h('span', null, 'Required (minimum)'), minInp),
-        h('div', { class: 'field' }, h('span', null, 'Change our supplier price $'), priceIn),
-        h('div', { class: 'field' }, h('span', null, 'Group: ', h('b', { class: 'gname' }, it.cat + (subOf(it) ? ' › ' + subOf(it) : ''))), h('button', { class: 'smallbtn', onclick: () => groupSheet(it, () => { const b = document.querySelector('.sheet .gname'); if (b) b.textContent = it.cat + (subOf(it) ? ' › ' + subOf(it) : ''); }) }, 'Change')),
-        h('div', { style: 'display:flex;gap:8px' },
-          h('button', { class: 'btn light', onclick: () => { shade.remove(); setupsFor(it); } }, 'Setups'),
-          h('button', { class: 'btn light', onclick: () => { shade.remove(); showPhoto(it); } }, 'Photo'),
-          it.on ? '' : h('button', { class: 'btn light', onclick: () => { saveField(it, 'on', true, false); close(); } }, 'Turn On')),
-        h('div', { style: 'display:flex;gap:8px' },
-          h('button', { class: 'btn light', onclick: () => { shade.remove(); duplicateItem(it); } }, '⧉ Duplicate'),
-          h('button', { class: 'btn red', onclick: () => deleteItems([it.id], () => shade.remove()) }, 'Delete')),
+        more,
         h('button', { class: 'btn', onclick: close }, 'Done')));
     document.body.append(shade);
     drawPrice();
@@ -1268,26 +1302,24 @@
       return q;
     };
     const subOf = (it, l) => 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
-    const rowOf = (l, btns) => {
+    // name on top (full width), then the quantity and the button on one line under it; no red ×
+    // (Remove from order is in the product popup, with Undo)
+    const rowOf = (l, btn) => {
       const it = byId(l.id);
-      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-        h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
-          l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
-        qtyBox(l), btns);
+      return h('div', { class: 'oline orow orow2' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+        h('div', { class: 'ocol' },
+          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
+            l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
+          h('div', { class: 'octl' }, h('span', { class: 'olab' }, 'Qty'), qtyBox(l), btn)));
     };
-    const xBtn = l => h('button', { class: 'x', 'aria-label': 'Take off the list', onclick: () => {
-      const r = removeFromOrder(l.id); render();
-      if (r) toast('Taken off the list', () => { putBack(r); render(); });
-    } }, '×');
     if (!now.length && !later.length && !ordered.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
     if (now.length || later.length || ordered.length) main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit);
     // Order now
     if (now.length) {
       const box = h('div', { class: 'card' });
-      now.forEach(l => box.append(rowOf(l, h('span', { class: 'obtns' },
-        h('button', { class: 'clockb', title: 'Buy later', 'aria-label': 'Buy later', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later'); } }, clockSvg()),
-        xBtn(l)))));
-      main.append(h('p', { class: 'note' }, 'Tap the clock to keep a product for later. Tap a product or its photo to open it. The same list shows on your phone and computer.'), box);
+      now.forEach(l => box.append(rowOf(l,
+        h('button', { class: 'clockb', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, clockSvg(), 'Buy later'))));
+      main.append(h('p', { class: 'note' }, 'Buy later keeps a product for another day. Tap a product or its photo to open it (Remove from order is there). The same list shows on your phone and computer.'), box);
     } else if (later.length || ordered.length) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
@@ -1311,9 +1343,8 @@
     // Buy later
     if (later.length) {
       const box = h('div', { class: 'card laterbox' });
-      later.forEach(l => box.append(rowOf(l, h('span', { class: 'obtns' },
-        h('button', { class: 'smallbtn mvbtn', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); toast(label(byId(l.id)) + ' moved to the order'); } }, 'Move to order'),
-        xBtn(l)))));
+      later.forEach(l => box.append(rowOf(l,
+        h('button', { class: 'smallbtn mvbtn', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); toast(label(byId(l.id)) + ' moved to the order'); } }, 'Move to order'))));
       main.append(h('div', { class: 'ohead' }, h('span', null, '🕒 Buy later (' + later.length + ')'),
         h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'moveall' }]); render(); toast(later.length + ' moved to the order'); } }, 'Move all to order')),
         h('p', { class: 'note' }, 'Not in the totals or the message. Kept until you move it back.'), box);
@@ -1323,18 +1354,14 @@
       const box = h('div', { class: 'card' });
       ordered.forEach(l => {
         const it = byId(l.id);
-        box.append(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-          h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
-            h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
-          h('span', { class: 'obtns' },
-            h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received'),
-            h('button', { class: 'x', 'aria-label': 'Not coming', onclick: () => {
-              if (!confirm('Take "' + label(it) + '" off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
-              orderOps([{ op: 'unorder', id: l.id }]); render();
-            } }, '×'))));
+        box.append(h('div', { class: 'oline orow orow2 ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'ocol' },
+            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
+              h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
+            h('div', { class: 'octl' }, h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')))));
       });
       main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
-        h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock.'), box);
+        h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock. Not coming? Open the product.'), box);
     }
     filterRows();
     frag.append(main);
