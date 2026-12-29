@@ -620,6 +620,7 @@ function van_add_bill(array $in): array {
   if (!$add) throw new RuntimeException('No items to add');
 
   $bill = 'B' . date('ymd-His');
+  $billName = $bill . ($ref !== '' ? ' #' . $ref : '');   // the bill's own number stays with it in Purchases
   $photo = '';
   $raw = (string) ($in['photo'] ?? '');
   if (preg_match('#^data:image/jpeg;base64,#', $raw) && ($dir = van_bill_dir())) {
@@ -644,10 +645,19 @@ function van_add_bill(array $in): array {
     }
     $mat = in_array($it['cat'], ['ABS', 'PVC', 'PEX', 'Copper', 'XFR', 'Push-fit', 'Brass'], true) ? $it['cat'] : '';
     $name = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']])));
-    foreach ($a['lines'] as $l) $log[] = [$date, $supplier, $bill, $name, $id, $l['qty'], $l['price'] ?? '', $l['price'] === null ? '' : round($l['qty'] * $l['price'], 2), $l['text'], $now, $photo, '', '', ''];
+    foreach ($a['lines'] as $l) $log[] = [$date, $supplier, $billName, $name, $id, $l['qty'], $l['price'] ?? '', $l['price'] === null ? '' : round($l['qty'] * $l['price'], 2), $l['text'], $now, $photo, '', '', ''];
   }
-  $sub = $in['billTotal'] ?? null;
-  if ($log && is_numeric($sub)) $log[0][11] = round((float) $sub, 2);   // the bill's subtotal goes on the bill's first line
+  // bill lines he did not add stay on the record too, so they can be found later (no stock change)
+  foreach (array_slice((array) ($in['skipped'] ?? []), 0, 100) as $l) {
+    $q = (int) round((float) ($l['qty'] ?? 0)); $p = $l['price'] ?? null;
+    $p = ($p === null || $p === '' || !is_numeric($p) || $p < 0 || $p > 100000) ? '' : round((float) $p, 2);
+    $txt = van_text((string) ($l['text'] ?? ''), 100);
+    $log[] = [$date, $supplier, $billName, 'NOT ADDED: item ' . (int) ($l['n'] ?? 0) . ($txt !== '' ? ' ' . $txt : ''), '', $q, $p, '', $txt, $now, $photo, '', '', ''];
+  }
+  $sub = $in['billTotal'] ?? null; $tax = $in['tax'] ?? null; $tot = $in['total'] ?? null;
+  if ($log && is_numeric($sub)) $log[0][11] = round((float) $sub, 2);   // the bill's subtotal, tax and total go on the bill's first line
+  if ($log && is_numeric($tax) && $tax > 0) $log[0][12] = round((float) $tax, 2);
+  if ($log && is_numeric($tot) && $tot > 0) $log[0][13] = round((float) $tot, 2);
   if (bk_mock()) { $d = van_mock_get(); $d['purchases'] = array_merge($d['purchases'] ?? [], $log); van_mock_put($d); }
   else {
     van_write_ranges($data);

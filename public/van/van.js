@@ -1952,7 +1952,8 @@
       if (/\b(hst|gst|pst|qst|tax)\b/i.test(l)) { ended = true; if (money.length) res.tax = round2(res.tax + money[money.length - 1]); continue; }
       if (/discount/i.test(l)) continue;
       if ((/\btotal\b/i.test(l) && money.length === 1) || /amount due|balance due/i.test(l)) { ended = true; if (money.length && res.total === null) res.total = money[money.length - 1]; continue; }
-      if (/visa|master|debit|interac|change due|\bcash\b|tender|approv|auth|\bcard\b|you saved|savings|points|rewards|account #/i.test(l)) continue;
+      if (/change\s*(?:due|given)|amount\s*tendered|tendered|sales\s*discount|past\s*due/i.test(l)) continue;
+      if (/\bvisa\b|master\s*card|\bdebit\b|interac|change due|\bcash\b|tender|approv|auth|\bcard\b|you saved|savings|points|rewards|account #/i.test(l)) continue;
       const firstMoney = l.search(/-?\$?\s?\d{1,5}[.,]\d{2}(?!\d)/);
       let desc = firstMoney > 0 ? l.slice(0, firstMoney).trim() : '';
       // a receipt or tax word with an amount ("RECEIPT + $39.99") is never a product
@@ -2032,7 +2033,8 @@
   const AAR_NAMES = [['BALL VALVE COP 3/4', 'V154'], ['BALL VALVE COP 3/ COP 3/4', 'V154'], ['COP 3/4" WITH DRAIN', 'V154'], ['COP CPLG 3/4', 'V149'], ['SPOUT BATH TUB', 'V187'], ['PVC Y 4"', 'V089'], ['PVC BUSH 4X3', 'V095'],
     ['PVC GLUE 473ML', 'V193'], ['ABS GLUE 946ML', 'V192'], ['ABS 45 1.5"', 'V002'], ['ABS 90 1.5"', 'V001'], ['ABS Y 3X2', 'V063'], ['ABS FLANGE ADJ', 'V259'],
     ['ABS 45 2"', 'V018'], ['ABS 90 2"', 'V017'], ['ABS BUSH 2X1.5', 'V058'], ['ABS DBL Y 2"', 'V025'], ['SPRINKLER HEAD', 'V191'], ['PEX FIP 3/4"X1/2"', 'V256'],
-    ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258']];
+    ['ABS 45 3"', 'V035'], ['ABS 90 3"', 'V034'], ['J CLAMP 3/4"', 'V257'], ['BALL VALVE PEX 3/4', 'V121'], ['TOTAL ZIP TIES', 'V202'], ['GLOVES ORANGE', 'V258'],
+    ['PASTE BRUSH', 'V197'], ['MASTERS TINNING', 'V197'], ['R14 PEX VALVE FRIDGE', 'V399'], ['PLASTIC ROUND BO', 'V422'], ['LAV SUPPLY 16"', 'V182'], ['EXTENSION SUPPLY 20"', 'V421']];
   const AAR_MAP = {}; AAR_NAMES.forEach(([t, id]) => { AAR_MAP[billKey({ text: t, sku: '' })] = id; });
   function aarMatch(text) {
     const k = billKey({ text, sku: '' });
@@ -2127,6 +2129,19 @@
     // Compared with what is waiting as Ordered (Dec 29): products not ordered, and pieces above the ordered
     // number, come apart and unticked; they are added only when he ticks them.
     const ordered = orderedLines().map(l => ({ id: l.id, qty: l.qty }));
+    const words = t => new Set(t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 1 || /\d/.test(w)));
+    lines.forEach(l => {
+      if (l.id || !ordered.length) return;
+      const bw = words(l.text), bs = billSizes(l.text);
+      let best = null, bsc = 0, second = 0;
+      ordered.forEach(o => { const it = byId(o.id); if (!it) return;
+        const sz = sizeNums(it.size); if (sz.length && bs.size && !sz.every(n => bs.has(n))) return;
+        const iw = words(label(it)); let hit = 0; iw.forEach(w => { if (bw.has(w)) hit++; });
+        let sc = iw.size ? hit / iw.size : 0;
+        if (it.price !== null && l.price > 0 && Math.abs(it.price - l.price) <= Math.max(0.05, l.price * 0.05)) sc += 0.3;
+        if (sc > bsc) { second = bsc; bsc = sc; best = it; } else if (sc > second) second = sc; });
+      if (best && bsc >= 0.5 && bsc - second >= 0.2) { l.id = best.id; l.sure = false; l.use = true; }
+    });
     const ordQty = id => { const o = ordered.find(x => x.id === id); return o ? o.qty : 0; };
     const notOnBill = {};   // id -> 'wait' | 'again' | 'remove'
     if (ordered.length) {
@@ -2224,6 +2239,8 @@
       sum.innerHTML = '';
       sum.append(h('div', null, 'Adding ', h('b', null, used.length + ' items'), ' (' + pcs + ' pieces) worth ', h('b', null, '$' + t.toFixed(2))));
       if (skipped) sum.append(h('div', { class: 'sub' }, skipped + ' line(s) not added (no product picked or unticked): $' + round2(allBill - t).toFixed(2)));
+      const left = lines.filter(l => !(l.use && l.id && l.qty > 0));
+      if (left.length) sum.append(h('div', { class: 'warn notadded' }, '⚠ Not added: ' + left.map(l => (l.byHand ? 'line' : 'Item ' + l.n) + (l.text ? ' ' + l.text.slice(0, 28) : '')).join(' · ') + '. Pick a product and tick them to add them.'));
       const off = lines.filter(lineOff).length;
       if (off) sum.append(h('div', { class: 'warn' }, '⚠ ' + off + ' line' + (off === 1 ? '' : 's') + ': quantity × price is not the amount on the bill line (marked red below). Check the quantity.'));
       else if (lines.some(l => typeof l.total === 'number')) sum.append(h('div', { class: 'ok' }, '✓ Every line: quantity × price matches the bill line'));
@@ -2272,17 +2289,22 @@
       const b = billIn.value === '' ? null : +billIn.value;
       const allBill = round2(lines.reduce((a, l) => a + l.qty * l.price, 0));
       if ((b === null || Math.abs(allBill - b) > billTol()) && !confirm('The lines do not match the bill total. Add them to stock anyway?')) return;
+      const left = lines.filter(l => !(l.use && l.id && l.qty > 0));
+      if (left.length && !confirm(left.length + ' bill item' + (left.length === 1 ? ' is' : 's are') + ' NOT being added:\n\n' + left.map(l => (l.byHand ? 'Line' : 'Item ' + l.n) + ': ' + (l.text || '(no name)') + ' × ' + l.qty).join('\n') + '\n\nThey stay on the bill record as "not added". Save without them?')) return;
       saveBtn.disabled = true; saveBtn.textContent = 'Adding…';
       try {
+        const skipped = lines.filter(l => !(l.use && l.id && l.qty > 0) && !l.byHand);
         const j = await api('bill', { nonce, ref: refIn.value.trim(), date: date.value, supplier: supplier.value.trim(), billTotal: b, linesTotal: t, photo,
-          lines: used.map(l => ({ id: l.id, qty: l.qty, price: l.price, text: l.text, key: billKey(l) })) });
+          tax: bill.tax || null, total: bill.total,
+          lines: used.map(l => ({ id: l.id, qty: l.qty, price: l.price, text: l.text, key: billKey(l) })),
+          skipped: skipped.map(l => ({ n: l.n, text: l.text, qty: l.qty, price: l.price })) });
         shade.remove();
         await load();
         // what he chose for the ordered products that were not on the bill
         const ops = Object.entries(notOnBill).filter(([id, v]) => v !== 'wait' && onOrder(id)).map(([id, v]) => ({ op: v === 'again' ? 'reorder' : 'unorder', id }));
         if (ops.length) await orderOps(ops);
         render();
-        toast(j.added + ' items added to stock and saved in Purchases' + (ops.length ? ' · ' + ops.length + ' not-on-bill product(s) changed' : ''));
+        toast(j.added + ' items added to stock and saved in Purchases' + (skipped.length ? ' · ' + skipped.length + ' not added (listed with the bill in Settings › Bills)' : '') + (ops.length ? ' · ' + ops.length + ' not-on-bill product(s) changed' : ''));
       } catch (e) { toast(e.message, null, true); drawSum(); }
     });
     billIn.addEventListener('input', drawSum);
@@ -2317,9 +2339,13 @@
       list.innerHTML = '';
       if (!j.bills.length) { list.append(h('div', { class: 'empty' }, 'No bills added yet.')); return; }
       for (const b of j.bills) {
-        list.append(h('div', { class: 'card' }, h('h3', null, b.date + ' · ' + (b.supplier || 'Supplier')),
-          h('div', { class: 'sub' }, b.items.length + ' items · $' + b.total.toFixed(2)),
-          h('details', null, h('summary', { class: 'sub' }, 'Show items'), h('div', { class: 'sub' }, b.items.map(x => h('div', null, x.name + ' × ' + x.qty + (x.price !== null ? ' @ $' + x.price.toFixed(2) : ''))))),
+        const miss = b.items.filter(x => !x.id && /^not added/i.test(x.name));
+        const got = b.items.length - miss.length;
+        const no = (b.bill.match(/#\s*([A-Za-z0-9-]+)/) || [])[1];
+        list.append(h('div', { class: 'card' }, h('h3', null, b.date + ' · ' + (b.supplier || 'Supplier') + (no ? ' · Bill #' + no : '')),
+          h('div', { class: 'sub' }, got + ' item' + (got === 1 ? '' : 's') + ' added · $' + b.total.toFixed(2)),
+          miss.length ? h('div', { class: 'short' }, miss.length + ' bill item' + (miss.length === 1 ? '' : 's') + ' not added: ' + miss.map(x => x.name.replace(/^not added:\s*/i, '')).join(' · ')) : '',
+          h('details', null, h('summary', { class: 'sub' }, 'Show items'), h('div', { class: 'sub' }, b.items.map(x => h('div', !x.id && /^not added/i.test(x.name) ? { class: 'short' } : null, x.name + ' × ' + x.qty + (x.price !== null ? ' @ $' + x.price.toFixed(2) : ''))))),
           b.photo ? h('a', { class: 'smallbtn', href: '/van/photo.php?b=' + encodeURIComponent(b.photo), target: '_blank', style: 'display:inline-block;margin-top:6px;text-decoration:none' }, 'View bill photo') : ''));
       }
     }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'err' }, e.message)); });
