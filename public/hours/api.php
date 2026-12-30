@@ -10,8 +10,8 @@ $in = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: [
 
 try {
   if ($a === 'status') bk_json(['ok' => true, 'in' => wh_logged_in()]);
-  if ($a === 'send_code' && $post) { $e = wh_send_code(); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
-  if ($a === 'verify' && $post) { $e = wh_verify(trim((string) ($in['code'] ?? ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'send_code' && $post) { $e = bk_one_by_one('wh-login', fn() => wh_send_code()); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'verify' && $post) { $e = bk_one_by_one('wh-login', fn() => wh_verify(trim(is_string($in['code'] ?? null) ? $in['code'] : ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
 
   if (!wh_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
 

@@ -12,7 +12,7 @@ const GR_MAX = 12;
 
 header('Cache-Control: public, max-age=1800');
 $cache = sys_get_temp_dir() . '/fpe-google-reviews.json';
-if (is_file($cache) && time() - filemtime($cache) < GR_CACHE_SECONDS && !isset($_GET['fresh'])) {
+if (is_file($cache) && time() - filemtime($cache) < GR_CACHE_SECONDS && (!isset($_GET['fresh']) || time() - filemtime($cache) < 300)) {
   header('Content-Type: application/json; charset=utf-8'); readfile($cache); exit;
 }
 

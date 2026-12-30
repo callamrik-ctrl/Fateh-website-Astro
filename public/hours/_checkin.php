@@ -9,7 +9,7 @@ function ci_fail(string $msg, string $next = ''): array { return ['ok' => false,
 
 /** Wrong PINs per connection; $add counts one more. */
 function ci_wrong(bool $add = false): bool {
-  $all = wh_read('checkin-wrong.json'); $now = time(); $k = md5(bk_client_ip());
+  $all = wh_read('checkin-wrong.json'); $now = time(); $k = md5(bk_ip_key());
   foreach ($all as $i => $l) { $all[$i] = array_values(array_filter($l, fn($t) => $t > $now - CI_WINDOW)); if (!$all[$i]) unset($all[$i]); }
   if ($add) { $all[$k][] = $now; wh_write('checkin-wrong.json', $all); }
   return count($all[$k] ?? []) >= CI_MAX_WRONG;

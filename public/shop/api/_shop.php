@@ -156,6 +156,15 @@ function shop_drive_minutes(string $address, ?float $lat = null, ?float $lng = n
   return ['min' => (int) round($r['routes'][0]['duration'] / 60), 'km' => round($r['routes'][0]['distance'] / 1000, 1), 'lat' => $to[0], 'lng' => $to[1]];
 }
 
+/** The travel fee follows the map point picked in the browser. Is that point far from the typed address? A line for the owner's email, or ''. */
+function shop_address_doubt(string $address, ?float $lat, ?float $lng): string {
+  if (!$lat || !$lng) return '';   // no point came along: the server looked the address up itself
+  try { $p = bk_geocode($address); } catch (Throwable $e) { return ''; }
+  if (!$p) return '';
+  $km = 111 * sqrt(($p[0] - $lat) ** 2 + (($p[1] - $lng) * cos(deg2rad($lat))) ** 2);
+  return $km > 5 ? 'CHECK THE ADDRESS: the map point used for the travel fee is about ' . round($km) . ' km away from the typed address. Look at it before you confirm.' : '';
+}
+
 /** Price breakdown for one product at one address. All amounts in cents. */
 function shop_quote(string $slug, string $address, ?float $lat = null, ?float $lng = null, string $variant = ''): array {
   $cat = shop_catalog();
@@ -490,7 +499,7 @@ function shop_start_order(array $q, array $c): array {
   bk_mail(BK_NOTIFY_TO, "{$test}Shop order started – {$c['name']}", implode("\n", array_filter([
     'A customer opened the payment page. You get another email when the payment is confirmed.', '',
     "Order: $orderId" . ($test ? ' (Square sandbox test, no real money)' : ''), "Items:\n$itemsText", "Install time requested: {$c['when']}",
-    "Customer: {$c['name']}, {$c['phone']}, {$c['email']}", "Address: {$c['address']}" . ($c['unit'] ? ", {$c['unit']}" : ''), $c['notes'] ? "Notes: {$c['notes']}" : '', '',
+    "Customer: {$c['name']}, {$c['phone']}, {$c['email']}", "Address: {$c['address']}" . ($c['unit'] ? ", {$c['unit']}" : ''), $c['notes'] ? "Notes: {$c['notes']}" : '', ($c['check'] ?? '') !== '' ? $c['check'] : null, '',
     'Products ' . $m($q['product'] + ($q['addons'] ?? 0)) . ' + Installation ' . $m($q['install']) . ($q['discount'] ? ' − Discount ' . $m($q['discount']) : '')
       . (($q['promo']['amount'] ?? 0) ? ' − Promo ' . $m($q['promo']['amount']) : '')
       . ($q['travel'] ? ' + Travel ' . $m($q['travel']) : '') . ' + HST ' . $m($q['hst']) . ' = ' . $m($q['total']),

@@ -16,6 +16,7 @@ const CE_CALCS = [
 ];
 const CE_PER_IP_HOUR = 8;      // emails per connection per hour
 const CE_PER_EMAIL_DAY = 5;    // emails to one address per day
+const CE_ALL_DAY = 150;        // emails a day in total, so nobody can use the form to send bulk mail in the company's name
 const CE_DISCLAIMER_ELEC = 'Estimate only. This calculator helps you plan. It does not replace a calculation or design by a licensed electrical contractor. Final sizing is decided by your electrical contractor, the permit and the ESA inspection. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
 const CE_DISCLAIMER_PLUMB = 'Estimate only. This calculator helps you plan. It does not replace a design by a licensed plumber. Final sizing is decided by your plumber, the building permit and the inspector. Fateh Plumbing & Electric gives no guarantee and accepts no liability for how these results are used.';
 const CE_OPTIN_TEXT = 'Yes, send me occasional plumbing and electrical tips and offers from Fateh Plumbing & Electric. I can unsubscribe at any time.';
@@ -71,7 +72,7 @@ $limit = function (string $key, int $max, int $window): bool {
   @file_put_contents($file, json_encode(array_values($hits)));
   return false;
 };
-if ($limit('ip:' . bk_client_ip(), CE_PER_IP_HOUR, 3600) || $limit('to:' . $email, CE_PER_EMAIL_DAY, 86400)) {
+if ($limit('ip:' . bk_ip_key(), CE_PER_IP_HOUR, 3600) || $limit('to:' . $email, CE_PER_EMAIL_DAY, 86400) || $limit('all', CE_ALL_DAY, 86400)) {
   bk_json(['ok' => false, 'error' => 'Too many emails sent. Please try again later.'], 429);
 }
 

@@ -1,3 +1,15 @@
+# Shared code files (_name.php) and hidden files are never served directly
+<FilesMatch "^(_.*\.php|\..*)$">
+  Require all denied
+</FilesMatch>
+
+# Browser protection: only https from now on, no page of ours inside someone else's page, files are what they say they are
+<IfModule mod_headers.c>
+  Header set Strict-Transport-Security "max-age=15552000"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
 RewriteEngine On
 
 RewriteCond %{HTTP_HOST} ^www\.fatehplumelec\.com$ [NC]

@@ -125,6 +125,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     var $ = function (id) { return document.getElementById(id); };
     var form = $("ob-form"), err = $("ob-error"), done = $("ob-done");
     var picked = { date: "", start: "", busy: false };
+    function safe(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 
     // ---------- Owner key (remembered on this phone; can also come from a link #k=...) ----------
     var keyIn = $("ob-key");
@@ -604,7 +605,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           saveKey(key()); showKey();
           if (rDay) loadRoute(!!rData);
           done.hidden = false;
-          done.innerHTML = "<strong>✅ Booked (yellow). No message was sent to the customer.</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a><br>There you see the message and choose if it goes out.</p>";
+          done.innerHTML = "<strong>✅ Booked (yellow). No message was sent to the customer.</strong><p>" + safe(j.when) + "<br>" + safe(j.customer) + "</p><p><a href=\"" + safe(j.link) + "\">Open booking to Confirm</a><br>There you see the message and choose if it goes out.</p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
           if (/owner key/i.test(j.error || "")) { err.textContent = "❌ " + badKey(j.error); return; }

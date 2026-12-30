@@ -31,7 +31,7 @@ function ob_key(): string {
 }
 
 function ob_bad_key_count(bool $add): int {
-  $file = sys_get_temp_dir() . '/bk_ownerbad_' . md5(bk_client_ip()) . '.json';
+  $file = sys_get_temp_dir() . '/bk_ownerbad_' . md5(bk_ip_key()) . '.json';
   $now = time();
   $hits = array_values(array_filter((array) json_decode((string) @file_get_contents($file), true), fn($t) => $t > $now - 3600));
   if ($add) { $hits[] = $now; @file_put_contents($file, json_encode($hits)); }
@@ -157,6 +157,7 @@ a{color:#2563eb;word-break:break-all}
 const f=document.getElementById('f'),k=document.getElementById('key'),msg=document.getElementById('msg'),slots=document.getElementById('slots');
 try{k.value=localStorage.getItem('ownerBookKey')||''}catch(e){}
 const show=(t,ok)=>{msg.className=ok?'ok':'bad';msg.style.display='block';msg.innerHTML=t};
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function post(fd){fd.set('key',k.value);try{localStorage.setItem('ownerBookKey',k.value)}catch(e){}
   const r=await fetch(location.pathname,{method:'POST',body:fd});return r.json();}
 document.getElementById('date').addEventListener('change',async e=>{
@@ -165,8 +166,8 @@ document.getElementById('date').addEventListener('change',async e=>{
   slots.innerHTML=j.windows.length?j.windows.map(w=>'<span class="'+(w.free?'f':'t')+'">'+w.label+'</span>').join(''):'Closed that day.';});
 f.addEventListener('submit',async e=>{e.preventDefault();const b=document.getElementById('go');b.disabled=true;b.textContent='Booking…';
   try{const j=await post(new FormData(f));
-    if(j.ok)show('✅ Booked (yellow, waiting for you). No message was sent to the customer.\n'+j.when+'\n'+j.customer+'\n<a href="'+j.link+'">Open booking: Confirm / Change time / Decline</a>',true);
-    else show('❌ '+j.error+(j.fields?'\n'+Object.values(j.fields).join('\n'):''),false);
+    if(j.ok)show('✅ Booked (yellow, waiting for you). No message was sent to the customer.\n'+esc(j.when)+'\n'+esc(j.customer)+'\n<a href="'+esc(j.link)+'">Open booking: Confirm / Change time / Decline</a>',true);
+    else show('❌ '+esc(j.error)+(j.fields?'\n'+esc(Object.values(j.fields).join('\n')):''),false);
   }catch(err){show('❌ Network error',false)}b.disabled=false;b.textContent='Book it (yellow, not confirmed)';});
 </script></body></html><?php
   exit;

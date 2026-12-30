@@ -429,17 +429,35 @@ function bk_photos(): array {
 }
 
 // ---------------- Abuse protection ----------------
-function bk_client_ip(): string { return $_SERVER['HTTP_CF_CONNECTING_IP'] ?? ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'); }
+/** The visitor's address. Hostinger puts the real one in REMOTE_ADDR, also behind its CDN; other headers can be made up by anyone. */
+function bk_client_ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'); }
 
-function bk_rate_limited(): bool {
-  $file = sys_get_temp_dir() . '/bk_rate_' . md5(bk_client_ip()) . '.json';
-  $now = time();
-  $hits = array_filter((array) json_decode((string) @file_get_contents($file), true), fn($t) => $t > $now - 3600);
-  if (count($hits) >= BK_RATE_LIMIT) return true;
-  $hits[] = $now;
-  @file_put_contents($file, json_encode(array_values($hits)));
-  return false;
+/** One connection, for counting tries: a home internet line has a whole IPv6 block (/64), so only that part counts. */
+function bk_ip_key(): string {
+  $ip = bk_client_ip(); $b = strpos($ip, ':') !== false ? @inet_pton($ip) : false;
+  return $b !== false && strlen($b) === 16 && !str_starts_with($b, str_repeat("\0", 10)) ? bin2hex(substr($b, 0, 8)) : $ip;
 }
+
+/** True when $what already happened $max times in the last $seconds. $add counts this one too. */
+function bk_throttle(string $what, int $max, int $seconds, bool $add = true): bool {
+  $f = @fopen(sys_get_temp_dir() . '/bk_thr_' . md5($what) . '.json', 'c+');
+  if (!$f || !flock($f, LOCK_EX)) return false;
+  $now = time();
+  $hits = array_values(array_filter((array) json_decode((string) stream_get_contents($f), true), fn($t) => $t > $now - $seconds));
+  $over = count($hits) >= $max;
+  if ($add && !$over) { $hits[] = $now; ftruncate($f, 0); rewind($f); fwrite($f, json_encode($hits)); fflush($f); }
+  flock($f, LOCK_UN); fclose($f);
+  return $over;
+}
+
+/** Runs $fn alone: a second request waits, so many login tries sent at the same moment are still counted one by one. */
+function bk_one_by_one(string $name, callable $fn) {
+  $f = @fopen(sys_get_temp_dir() . '/bk_one_' . md5(__DIR__ . $name) . '.lock', 'c');
+  if (!$f || !flock($f, LOCK_EX)) return $fn();
+  try { return $fn(); } finally { flock($f, LOCK_UN); fclose($f); }
+}
+
+function bk_rate_limited(): bool { return bk_throttle('book|' . bk_ip_key(), BK_RATE_LIMIT, 3600); }
 
 function bk_origin_ok(): bool {
   $o = $_SERVER['HTTP_ORIGIN'] ?? '';

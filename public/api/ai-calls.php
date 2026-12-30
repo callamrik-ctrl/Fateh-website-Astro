@@ -22,12 +22,19 @@ if (isset($_GET['manifest'])) {
 $loginError = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['pw'])) {
   usleep(400000); // slow down guessing
-  if (password_verify((string) $_POST['pw'], AC_LOGIN_HASH)) {
+  // Wrong passwords: 5 from one connection in 15 minutes, 60 from everywhere in a day. A phone that is already signed in is not affected.
+  $loginError = bk_one_by_one('ai-login', function () {
+    $mine = 'ai-login|' . bk_ip_key();
+    if (bk_throttle($mine, 5, 900, false) || bk_throttle('ai-login-all', 60, 86400, false)) return 'Too many wrong passwords. Try again in 15 minutes.';
+    if (is_string($_POST['pw']) && password_verify($_POST['pw'], AC_LOGIN_HASH)) return '';
+    bk_throttle($mine, 5, 900); bk_throttle('ai-login-all', 60, 86400);
+    return 'Wrong password';
+  });
+  if ($loginError === '') {
     ac_login_cookie();
     header('Location: ' . AC_PAGE);
     exit;
   }
-  $loginError = 'Wrong password';
 }
 
 if (!ac_logged_in()) { ac_page_login($loginError); exit; }

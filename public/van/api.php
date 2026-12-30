@@ -10,8 +10,8 @@ $in = $post ? (json_decode((string) file_get_contents('php://input'), true) ?: [
 
 try {
   if ($a === 'status') bk_json(['ok' => true, 'in' => van_logged_in()]);
-  if ($a === 'send_code' && $post) { $e = van_send_code(); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
-  if ($a === 'verify' && $post) { $e = van_verify(trim((string) ($in['code'] ?? ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'send_code' && $post) { $e = bk_one_by_one('van-login', fn() => van_send_code()); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
+  if ($a === 'verify' && $post) { $e = bk_one_by_one('van-login', fn() => van_verify(trim(is_string($in['code'] ?? null) ? $in['code'] : ''))); bk_json($e ? ['ok' => false, 'error' => $e] : ['ok' => true]); }
 
   if (!van_logged_in()) bk_json(['ok' => false, 'error' => 'login', 'login' => true], 401);
 

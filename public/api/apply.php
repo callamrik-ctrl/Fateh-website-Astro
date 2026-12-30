@@ -30,7 +30,7 @@ $a['supPhone'] = $p('supPhone', 20);
 
 $e = [];
 if (!in_array($a['role'], JA_ROLES, true)) $e['role'] = 'Choose what you are applying for.';
-if (mb_strlen($a['name']) < 3) $e['name'] = 'Enter your full name.';
+if (mb_strlen($a['name']) < 3 || preg_match('~://|www\.|[<>@]~i', $a['name'])) $e['name'] = 'Enter your full name.';
 $digits = preg_replace('/\D/', '', $a['phone']);
 if (strlen($digits) === 11 && $digits[0] === '1') $digits = substr($digits, 1);
 if (strlen($digits) !== 10) $e['phone'] = 'Enter a 10-digit phone number.';

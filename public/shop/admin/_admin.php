@@ -54,7 +54,7 @@ function adm_logged_in(): bool {
 }
 
 // ---- Lockout (per IP) ----
-function adm_fail_file(): string { return sys_get_temp_dir() . '/shop_admin_fail_' . md5(bk_client_ip()) . '.json'; }
+function adm_fail_file(): string { return sys_get_temp_dir() . '/shop_admin_fail_' . md5(bk_ip_key()) . '.json'; }
 function adm_fails(): array {
   $now = time();
   return array_values(array_filter((array) json_decode((string) @file_get_contents(adm_fail_file()), true), fn($t) => $t > $now - ADM_FAIL_WINDOW));

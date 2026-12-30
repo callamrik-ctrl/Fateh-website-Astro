@@ -43,7 +43,8 @@ if ($promoIn !== '' && !empty($q['promo']['error'])) bk_json(['ok' => false, 'er
 
 $when = (new DateTimeImmutable($date, bk_tz()))->format('D M j') . ', ' . $label;
 try {
-  $r = shop_start_order($q, ['name' => $name, 'phone' => $phone, 'email' => $email, 'address' => $address, 'unit' => $unit, 'notes' => $notes, 'when' => $when]);
+  $r = shop_start_order($q, ['name' => $name, 'phone' => $phone, 'email' => $email, 'address' => $address, 'unit' => $unit, 'notes' => $notes, 'when' => $when,
+    'check' => shop_address_doubt($address, isset($in['lat']) ? (float) $in['lat'] : null, isset($in['lng']) ? (float) $in['lng'] : null)]);
 } catch (Throwable $e) {
   error_log('[shop] checkout: ' . $e->getMessage());
   bk_json(['ok' => false, 'error' => "We couldn't open the payment page. Please call " . BK_PHONE . '.'], 502);

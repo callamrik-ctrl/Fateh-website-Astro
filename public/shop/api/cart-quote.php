@@ -3,6 +3,7 @@
 require __DIR__ . '/_shop.php';
 shop_cors();
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') bk_json(['ok' => false, 'error' => 'POST only'], 405);
+if (bk_throttle('quote|' . bk_ip_key(), 150, 600)) bk_json(['ok' => false, 'error' => 'Too many tries. Please wait a few minutes or call ' . BK_PHONE . '.'], 429);
 $in = json_decode((string) file_get_contents('php://input'), true) ?: [];
 $address = trim(mb_substr((string) ($in['address'] ?? ''), 0, 200));
 if (mb_strlen($address) < 6) bk_json(['ok' => false, 'error' => 'Please enter your street address and city.'], 400);
