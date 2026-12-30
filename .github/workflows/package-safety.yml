@@ -1,10 +1,10 @@
 name: Package safety check
 
-# Every morning: asks npm whether any package that builds the site has a known security problem.
-# Nothing found: it ends in a few seconds. Something found: it takes the fixed versions (only ones that are at
-# least 3 days old), builds the site with the old and the new packages, and saves the update only when every
-# page comes out exactly the same. If that can't be done for a high or critical one, it opens one GitHub issue.
-# Uses no Claude and no secrets. Covers the packages only, not the PHP pages or logins.
+# Every morning: asks npm, and Astro's own list of security notices, whether any package that builds the site has a
+# known problem, and keeps Astro on its newest 7.x. New versions must be at least 3 days old, unless one of Astro's
+# notices names that version as the fix. It builds the site with the old and the new packages and saves the update only
+# when every page comes out exactly the same. If that can't be done for a high or critical one, it opens one GitHub issue.
+# Uses no Claude and no secrets. Covers the packages only, not the PHP pages or logins. The work: scripts/package-safety.sh
 on:
   schedule:
     - cron: "23 9 * * *"
@@ -32,47 +32,12 @@ jobs:
         with:
           node-version: 24
       - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          count() { node -e 'const v=JSON.parse(require("fs").readFileSync(process.argv[1])).metadata.vulnerabilities; console.log(process.argv[2]==="high"?v.high+v.critical:v.total)' "$1" "$2"; }
-          npm audit --package-lock-only --json > before.json || true
-          total=$(count before.json all)
-          echo "Known problems now: $total" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$total" = 0 ]; then echo "result=clean" >> "$GITHUB_OUTPUT"; exit 0; fi
-
-          stuck() {
-            echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ "$(count before.json high)" = 0 ]; then echo "result=minor" >> "$GITHUB_OUTPUT"; else echo "result=stuck" >> "$GITHUB_OUTPUT"; fi
-            exit 0
-          }
-
-          before=$(date -u -d '3 days ago' +%Y-%m-%d)
-          mkdir -p /tmp/old /tmp/new
-          cp package.json package-lock.json /tmp/old/
-          # 1. the ordinary way, 2. if something is left, the first fixed version of that package itself
-          npm audit fix --package-lock-only --ignore-scripts --before="$before" || true
-          cp /tmp/old/package.json package.json
-          npm audit --package-lock-only --json > after.json || true
-          if [ "$(count after.json all)" -ge "$total" ]; then cp /tmp/old/package-lock.json package-lock.json; fi
-          if [ "$(count after.json all)" != 0 ]; then
-            node scripts/package-overrides.mjs after.json
-            npm install --package-lock-only --ignore-scripts --before="$before" || cp /tmp/old/package.json /tmp/old/package-lock.json .
-            npm audit --package-lock-only --json > after.json || true
-          fi
-          left=$(count after.json all)
-          echo "After the update: $left" | tee -a "$GITHUB_STEP_SUMMARY"
-          entries() { node -e 'console.log(Object.keys(JSON.parse(require("fs").readFileSync(process.argv[1])).packages).length)' "$1"; }
-          if [ "$left" -ge "$total" ]; then stuck "No safe update is out yet."; fi
-          if [ "$(entries package-lock.json)" -lt "$(( $(entries /tmp/old/package-lock.json) - 40 ))" ]; then stuck "The update would drop packages, so it was not saved."; fi
-
-          cp package.json package-lock.json /tmp/new/
-          cp /tmp/old/* .
-          npm ci --ignore-scripts && npm run build && mv dist /tmp/old-dist
-          cp /tmp/new/* .
-          { npm ci --ignore-scripts && npm run build; } || stuck "The site does not build with the update."
-          node scripts/compare-builds.mjs /tmp/old-dist dist | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "${PIPESTATUS[0]}" = 0 ] || stuck "The update would change pages, so it was not saved."
-          if [ "$(count after.json high)" = 0 ]; then echo "result=update" >> "$GITHUB_OUTPUT"; else echo "result=update-stuck" >> "$GITHUB_OUTPUT"; fi
-          mkdir -p out && cp /tmp/new/* out/
+          gh api "repos/withastro/astro/security-advisories?state=published&per_page=100" > /tmp/notices.json || { echo "::warning::Astro's own notices could not be read"; echo "[]" > /tmp/notices.json; }
+          unset GH_TOKEN
+          bash scripts/package-safety.sh /tmp/notices.json
       - if: startsWith(steps.check.outputs.result, 'update')
         uses: actions/upload-artifact@v4
         with:
