@@ -17,12 +17,16 @@ if (!Array.isArray(list)) list = [];
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
 const versions = (name) => Object.entries(lock).filter(([k]) => k.endsWith(`node_modules/${name}`)).map(([, p]) => p.version);
 
+// Some old notices have a range without an end. The fixed version they name then decides.
+const fixedIn = (v, x) => { const p = (v.patched_versions ?? '').match(/\d+\.\d+\.\d+/g); return !!p && semver.gte(x, p.sort(semver.compare).pop()); };
+
 const hits = [], fixes = [];
 for (const n of list) {
   if (n.state && n.state !== 'published') continue;
   const parts = (n.vulnerabilities ?? []).filter((v) => v.package?.ecosystem === 'npm' && v.vulnerable_version_range &&
-    versions(v.package.name).some((x) => semver.satisfies(x, v.vulnerable_version_range.replace(/,/g, ' '))));
+    versions(v.package.name).some((x) => semver.satisfies(x, v.vulnerable_version_range.replace(/,/g, ' ')) && !fixedIn(v, x)));
   if (!parts.length) continue;
+  for (const v of parts) console.error(`${n.ghsa_id} (${n.severity}) ${v.package.name} ${versions(v.package.name)}: range "${v.vulnerable_version_range}", fixed in "${v.patched_versions}"`);
   hits.push(n);
   for (const v of parts) for (const x of (v.patched_versions ?? '').match(/\d+\.\d+\.\d+/g) ?? []) fixes.push([v.package.name, x]);
 }
@@ -31,6 +35,7 @@ if (what === 'count') console.log(hits.length);
 if (what === 'high') console.log(hits.filter((n) => ['high', 'critical'].includes(n.severity)).length);
 if (what === 'before') {
   let at = Date.now() - 3 * 86400000;
+  for (const name of ['astro', '@astrojs/runtime', '@astrojs/vite-plugin-astro']) for (const x of versions(name)) fixes.push([name, x]);   // never older than what we have
   for (const [name, x] of fixes) {
     const major = versions(name).some((h) => semver.satisfies(x, `^${h}`));
     if (!major) continue;   // a fix for another line of versions

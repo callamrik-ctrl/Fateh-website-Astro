@@ -73,7 +73,7 @@ jobs:
 
   tell:
     needs: check
-    if: endsWith(needs.check.outputs.result, 'stuck')
+    if: github.event_name == 'schedule' && endsWith(needs.check.outputs.result, 'stuck')
     runs-on: ubuntu-latest
     permissions:
       issues: write
