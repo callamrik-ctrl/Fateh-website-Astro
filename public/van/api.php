@@ -19,7 +19,17 @@ try {
   if ($a === 'data') { try { van_one_time_renames(); } catch (Throwable $e) { van_log('one-time rename: ' . $e->getMessage()); } }
   $pageV = preg_match("/\\\$v = '([^']+)'/", (string) @file_get_contents(__DIR__ . '/index.php'), $vm) ? $vm[1] : '';   // the page's version, so an open page can reload itself
   if ($a === 'ver') bk_json(['ok' => true, 'v' => $pageV]);
-  if ($a === 'data') bk_json(['ok' => true, 'v' => $pageV] + van_load() + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => (function () { try { return van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); return null; } })()]);
+  if ($a === 'data') {
+    $load = van_load();
+    try { $order = van_order_get(); } catch (Throwable $e) { van_log('order read: ' . $e->getMessage()); $order = null; }
+    $cust = van_cust_get();
+    // customers' jobs are followed in the calendar only when there is customer material or a customer line
+    if ($cust['mat'] || ($order && array_filter($order, fn($l) => $l['ck'] !== ''))) {
+      try { $cust = van_cust_tick(); $order = van_order_get(); } catch (Throwable $e) { van_log('customer material: ' . $e->getMessage()); }
+    }
+    bk_json(['ok' => true, 'v' => $pageV] + $load + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => $order, 'cust' => $cust]);
+  }
+  if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs()]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }
   if ($a === 'ocr' && $post) {
     $r = van_vision_read((string) ($in['image'] ?? ''));
     van_log('ocr ' . ($r['ok'] ? 'vision ' . ($r['used'] ?? '') : $r['why']));
@@ -28,7 +38,7 @@ try {
   if ($a === 'order' && $post) {
     $lines = van_order_ops((array) ($in['ops'] ?? []));
     van_log('order ' . json_encode(array_slice((array) ($in['ops'] ?? []), 0, 20)));
-    bk_json(['ok' => true, 'order' => $lines]);
+    bk_json(['ok' => true, 'order' => $lines, 'cust' => van_cust_get()]);
   }
   if ($a === 'purchases') bk_json(['ok' => true, 'bills' => van_purchases(), 'recv' => array_slice(van_read('van-recv-log.json'), -1500)]);
   if ($a === 'bill' && $post) {

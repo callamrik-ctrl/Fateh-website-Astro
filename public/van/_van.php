@@ -644,11 +644,14 @@ function van_add_bill(array $in): array {
     if ($info && $info[2] === IMAGETYPE_JPEG) { file_put_contents("$dir/$bill.jpg", $bytes, LOCK_EX); @chmod("$dir/$bill.jpg", 0600); $photo = $bill; }
   }
 
+  // what waits as Ordered for a customer is kept under their name, the rest goes into van stock
+  $forCust = [];
+  try { $forCust = van_order_bill_received(array_map(fn($a) => $a['qty'], $add)); } catch (Throwable $e) { van_log('order after bill: ' . $e->getMessage()); }
   $data = []; $log = []; $now = date('Y-m-d H:i');
   foreach ($add as $id => $a) {
     $it = $items[$id];
     $row = $it['row'];
-    $newCur = (int) ($it['cur'] ?? 0) + $a['qty'];
+    $newCur = (int) ($it['cur'] ?? 0) + $a['qty'] - ($forCust[$id] ?? 0);
     if (bk_mock()) {
       $d = van_mock_get(); $d['items'][$row - 2][VC_CUR] = $newCur; $d['items'][$row - 2][VC_ON] = true;
       if ($a['price'] !== null) $d['items'][$row - 2][VC_PRICE] = $a['price'];
@@ -689,8 +692,7 @@ function van_add_bill(array $in): array {
   $done[$nonce] = time();
   $done = array_filter($done, fn($t) => $t > time() - 30 * 86400);
   van_write('van-bill-done.json', $done);
-  try { van_order_bill_received(array_map(fn($a) => $a['qty'], $add)); } catch (Throwable $e) { van_log('order after bill: ' . $e->getMessage()); }
-  return ['added' => count($add), 'bill' => $bill];
+  return ['added' => count($add), 'bill' => $bill, 'forCust' => array_sum($forCust)];
 }
 
 /** Past bills from the "Purchases" tab, newest first. */
@@ -1039,13 +1041,13 @@ function van_delete_items(array $ids): int {
 // One row per product per list. List: "Order now", "Buy later" or "Ordered" (ordered, not received yet).
 // Auto = the quantity follows the van shortage (minimum - van stock - already ordered); a number typed by hand stays.
 const VAN_ORDER_TAB  = 'App Order List';   // the old 'Order List' tab (a written list from before) is left as it is
-const VAN_ORDER_HEAD = ['Item ID', 'Item', 'List', 'Qty', 'Auto', 'In storage', 'Ordered on', 'Changed at'];
+const VAN_ORDER_HEAD = ['Item ID', 'Item', 'List', 'Qty', 'Auto', 'In storage', 'Ordered on', 'Changed at', 'For customer', 'Job day', 'Calendar entry'];
 const VAN_ORDER_LISTS = ['now' => 'Order now', 'later' => 'Buy later', 'ordered' => 'Ordered'];
 
 function van_order_rows(): array {
   if (bk_mock()) return van_mock_get()['order'] ?? [];
   try {
-    $r = bk_api('GET', van_url('/values/' . rawurlencode(van_q(VAN_ORDER_TAB) . '!A2:H')) . '?valueRenderOption=UNFORMATTED_VALUE');
+    $r = bk_api('GET', van_url('/values/' . rawurlencode(van_q(VAN_ORDER_TAB) . '!A2:K')) . '?valueRenderOption=UNFORMATTED_VALUE');
     return $r['values'] ?? [];
   } catch (Throwable $e) {
     if (stripos($e->getMessage(), 'Unable to parse range') !== false || stripos($e->getMessage(), 'not found') !== false) return [];
@@ -1060,29 +1062,147 @@ function van_order_get(): array {
     $list = $byList[trim((string) ($r[2] ?? ''))] ?? '';
     $q = (int) round((float) ($r[3] ?? 0));
     if (!preg_match('/^V\d+$/', $id) || $list === '' || $q < 1) continue;
-    $k = ($list === 'ordered' ? 'o' : 'a') . $id;   // one Order now / Buy later line and one Ordered line per product
+    $cust = van_cust_of(['name' => (string) ($r[8] ?? ''), 'day' => (string) ($r[9] ?? ''), 'ev' => (string) ($r[10] ?? '')]);
+    $ck = $cust ? $cust['ck'] : '';
+    $k = ($list === 'ordered' ? 'o' : 'a') . $id . '|' . $ck;   // one Order now / Buy later line and one Ordered line per product (and per customer)
     if (isset($seen[$k])) { if ($list === 'ordered') $out[$seen[$k]]['qty'] += $q; continue; }
     $seen[$k] = count($out);
     $auto = $r[4] ?? false; $sto = $r[5] ?? false;
     $out[] = ['id' => $id, 'list' => $list, 'qty' => $q, 'auto' => $auto === true || strtoupper((string) $auto) === 'TRUE',
-      'sto' => $sto === true || strtoupper((string) $sto) === 'TRUE', 'date' => (string) ($r[6] ?? '')];
+      'sto' => $sto === true || strtoupper((string) $sto) === 'TRUE', 'date' => (string) ($r[6] ?? ''), 'ck' => $ck, 'cust' => $cust];
   }
+  return $out;
+}
+
+// ---------- Material for a customer (Dec 30) ----------
+// An order line can be for a customer's job (picked from the calendar, or a name typed by hand). That
+// material is never van stock: when it comes it is kept under the customer's name, and once the job's day
+// has passed it counts as used by itself (with Undo). Leftovers go to van stock with one tap.
+/** Cleans a customer tag {name, day, ev}; ck = its key (calendar entry id, else the name). null = for the van. */
+function van_cust_of($c): ?array {
+  if (!is_array($c)) return null;
+  $name = van_text((string) ($c['name'] ?? ''), 60); $ev = preg_replace('/[^A-Za-z0-9_@.-]/', '', (string) ($c['ev'] ?? ''));
+  $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($c['day'] ?? '')) ? (string) $c['day'] : '';
+  if ($name === '' && $ev === '') return null;
+  return ['name' => $name !== '' ? $name : 'Customer', 'day' => $ev !== '' ? $day : '', 'ev' => substr($ev, 0, 120), 'ck' => $ev !== '' ? 'e:' . substr($ev, 0, 120) : 'n:' . mb_strtolower($name)];
+}
+/** Kept material and its used record: {mat: [{id,q,cust,got}], used: [{uid,id,q,cust,at,how}]} */
+function van_cust_get(): array { $d = van_read('van-cust.json'); return ['mat' => array_values((array) ($d['mat'] ?? [])), 'used' => array_values((array) ($d['used'] ?? []))]; }
+function van_cust_put(array $d): void {
+  $d['mat'] = array_values(array_filter($d['mat'], fn($m) => ($m['q'] ?? 0) > 0));
+  $cut = date('Y-m-d', strtotime('-60 days'));
+  $d['used'] = array_slice(array_values(array_filter($d['used'], fn($u) => ($u['q'] ?? 0) > 0 && substr((string) ($u['at'] ?? ''), 0, 10) >= $cut)), -400);
+  van_write('van-cust.json', $d);
+}
+function van_cust_add(array &$cd, string $id, int $q, array $cust): void {
+  foreach ($cd['mat'] as &$m) if ($m['id'] === $id && $m['cust']['ck'] === $cust['ck']) { $m['q'] += $q; $m['got'] = date('Y-m-d'); return; }
+  unset($m);
+  $cd['mat'][] = ['id' => $id, 'q' => $q, 'cust' => $cust, 'got' => date('Y-m-d')];
+}
+/** Takes up to $q of a customer's kept material off (for Undo of Received); returns how many came off. */
+function van_cust_take(array &$cd, string $id, int $q, string $ck): int {
+  foreach ($cd['mat'] as &$m) if ($m['id'] === $id && $m['cust']['ck'] === $ck) { $t = min($q, (int) $m['q']); $m['q'] -= $t; return $t; }
+  return 0;
+}
+/** A calendar entry as the job: its day now, or gone when deleted, cancelled or moved away. Cached 10 minutes. */
+function van_cust_event(string $ev): array {
+  static $cache = null;
+  if ($cache === null) { $cache = van_read('van-cust-ev.json'); }
+  if (isset($cache[$ev]) && ($cache[$ev]['t'] ?? 0) > time() - 600) return $cache[$ev];
+  if (bk_mock()) { $mk = van_read('van-mock-events.json'); $e = null; foreach ((array) ($mk['events'] ?? []) as $x) if (($x['id'] ?? '') === $ev) $e = $x; $r = $e ? ['day' => $e['day'], 'gone' => !empty($e['gone'])] : ['day' => '', 'gone' => true]; }
+  else {
+    try {
+      $e = bk_api('GET', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events/' . rawurlencode($ev) . '?timeZone=' . rawurlencode(BK_TZ));
+      $p = $e['extendedProperties']['private'] ?? []; $sum = (string) ($e['summary'] ?? '');
+      $gone = ($e['status'] ?? '') === 'cancelled' || in_array($p['bkStatus'] ?? '', ['moved', 'declined'], true) || preg_match('/^(CANCELL?ED\b|MOVED\s*(→|:))/iu', $sum);
+      $st = $e['start']['dateTime'] ?? $e['start']['date'] ?? '';
+      $r = ['day' => $st !== '' ? (new DateTimeImmutable($st, bk_tz()))->setTimezone(bk_tz())->format('Y-m-d') : '', 'gone' => (bool) $gone];
+    } catch (Throwable $x) {
+      if (preg_match('/\b(404|410)\b|not ?found|deleted/i', $x->getMessage())) $r = ['day' => '', 'gone' => true];
+      else return ['day' => '', 'gone' => false, 'err' => true];   // calendar not reachable now: change nothing
+    }
+  }
+  $r['t'] = time(); $cache[$ev] = $r;
+  if (count($cache) > 300) $cache = array_slice($cache, -300, null, true);
+  van_write('van-cust-ev.json', $cache);
+  return $r;
+}
+/**
+ * Follows each customer's job in the calendar: a moved job takes its new day, a cancelled one is marked
+ * (its material stays, never counted as used), and material whose job day has passed counts as used.
+ */
+function van_cust_tick(): array {
+  $lockFile = (van_dir() ?: sys_get_temp_dir()) . '/van-order.lock';
+  $fh = @fopen($lockFile, 'c'); if ($fh) flock($fh, LOCK_EX);
+  try {
+    $cd = van_cust_get(); $lines = van_order_get(); $today = date('Y-m-d');
+    $evs = [];
+    foreach ($cd['mat'] as $m) if ($m['cust']['ev'] !== '') $evs[$m['cust']['ev']] = 1;
+    foreach ($lines as $l) if ($l['cust'] && $l['cust']['ev'] !== '') $evs[$l['cust']['ev']] = 1;
+    $info = [];
+    foreach (array_slice(array_keys($evs), 0, 40) as $ev) $info[$ev] = van_cust_event((string) $ev);
+    $fix = function (array $c) use ($info): array {
+      $e = $info[$c['ev']] ?? null;
+      if (!$e || !empty($e['err'])) return $c;
+      if (!empty($e['gone'])) { $c['gone'] = true; return $c; }
+      unset($c['gone']); if ($e['day'] !== '') $c['day'] = $e['day'];
+      return $c;
+    };
+    $cdChanged = false; $linesChanged = false;
+    foreach ($cd['mat'] as &$m) if ($m['cust']['ev'] !== '') { $n = $fix($m['cust']); if ($n !== $m['cust']) { $m['cust'] = $n; $cdChanged = true; } }
+    unset($m);
+    foreach ($lines as &$l) if ($l['cust'] && $l['cust']['ev'] !== '') { $n = $fix($l['cust']); if (($n['day'] ?? '') !== ($l['cust']['day'] ?? '')) $linesChanged = true; $l['cust'] = $n; }
+    unset($l);
+    // the job's day is over: its material counts as used (Undo in the list)
+    foreach ($cd['mat'] as $i => $m) {
+      $c = $m['cust'];
+      if ($c['ev'] === '' || !empty($c['gone']) || !empty($c['keep']) || $c['day'] === '' || $c['day'] >= $today) continue;
+      $cd['used'][] = ['uid' => bin2hex(random_bytes(4)), 'id' => $m['id'], 'q' => (int) $m['q'], 'cust' => $c, 'at' => date('Y-m-d H:i'), 'how' => 'auto'];
+      $cd['mat'][$i]['q'] = 0; $cdChanged = true;
+    }
+    if ($cdChanged) van_cust_put($cd);
+    if ($linesChanged) { $names = []; foreach (van_load()['items'] as $it) { $mat = in_array($it['cat'], VAN_MATERIALS, true) ? $it['cat'] : ''; $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']]))); } van_order_put($lines, $names); }
+    return van_cust_get();
+  } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
+}
+/** Coming jobs from the business calendar, today and the next 7 days, for "Order for a customer". */
+function van_cust_jobs(): array {
+  $tz = bk_tz(); $day = new DateTimeImmutable('today', $tz); $end = $day->modify('+8 days'); $out = [];
+  if (bk_mock()) $items = array_filter((array) (van_read('van-mock-events.json')['events'] ?? []), fn($x) => ($x['day'] ?? '') >= $day->format('Y-m-d') && ($x['day'] ?? '') < $end->format('Y-m-d'));
+  else {
+    $r = bk_api('GET', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events?' . http_build_query([
+      'timeMin' => $day->format(DATE_RFC3339), 'timeMax' => $end->format(DATE_RFC3339), 'singleEvents' => 'true', 'orderBy' => 'startTime', 'maxResults' => 150, 'timeZone' => BK_TZ]));
+    $items = [];
+    foreach ($r['items'] ?? [] as $e) {
+      if (($e['status'] ?? '') === 'cancelled' || in_array($e['eventType'] ?? 'default', ['birthday', 'workingLocation', 'outOfOffice', 'focusTime'], true)) continue;
+      $p = $e['extendedProperties']['private'] ?? []; $sum = trim((string) ($e['summary'] ?? ''));
+      if (in_array($p['bkStatus'] ?? '', ['moved', 'declined'], true) || preg_match('/^(CANCELL?ED\b|MOVED\s*(→|:))/iu', $sum)) continue;
+      $desc = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|</(p|div|li)>#i', "\n", (string) ($e['description'] ?? ''))), ENT_QUOTES, 'UTF-8');
+      $get = fn($label) => preg_match('/^\s*' . $label . ':[ \t]*(.*)$/mu', $desc, $m) ? trim($m[1]) : '';
+      $title = $sum;
+      do { $was = $title; $title = preg_replace('/^(NEW:|(RETURN VISIT\s*–\s*)?(NEW|CONFIRMED):|CONFIRMED\b|RESCHEDULED:|RETURN VISIT\s*–)[\s:–-]*/iu', '', $title); } while ($title !== $was);
+      $s = new DateTimeImmutable($e['start']['dateTime'] ?? $e['start']['date'], $tz); $s = $s->setTimezone($tz);
+      $items[] = ['id' => (string) ($e['id'] ?? ''), 'name' => $get('Customer') ?: ($title ?: 'No title'), 'job' => $get('Customer') !== '' ? $get('Service') : '',
+        'day' => $s->format('Y-m-d'), 'time' => isset($e['start']['date']) ? 'All day' : $s->format('g:i A')];
+    }
+  }
+  foreach ($items as $x) if (!empty($x['id']) && empty($x['gone'])) $out[] = ['ev' => $x['id'], 'name' => van_text((string) ($x['name'] ?? ''), 60), 'job' => van_text((string) ($x['job'] ?? ''), 60), 'day' => (string) $x['day'], 'time' => (string) ($x['time'] ?? '')];
   return $out;
 }
 function van_order_put(array $lines, array $names): void {
   $now = date('Y-m-d H:i');
   $rows = [];
-  foreach (array_slice($lines, 0, 600) as $l) $rows[] = [$l['id'], $names[$l['id']] ?? '', VAN_ORDER_LISTS[$l['list']], (int) $l['qty'], (bool) $l['auto'], (bool) $l['sto'], (string) ($l['date'] ?? ''), $now];
+  foreach (array_slice($lines, 0, 600) as $l) { $c = $l['cust'] ?? null; $rows[] = [$l['id'], $names[$l['id']] ?? '', VAN_ORDER_LISTS[$l['list']], (int) $l['qty'], (bool) $l['auto'], (bool) $l['sto'], (string) ($l['date'] ?? ''), $now, $c ? $c['name'] : '', $c ? $c['day'] : '', $c ? $c['ev'] : '']; }
   if (bk_mock()) { $d = van_mock_get(); $d['order'] = $rows; van_mock_put($d); return; }
   $have = false;
   $r = bk_api('GET', van_url('', ['fields' => 'sheets.properties.title']));
   foreach ($r['sheets'] ?? [] as $s) if (($s['properties']['title'] ?? '') === VAN_ORDER_TAB) $have = true;
   if (!$have) {
     bk_api('POST', van_url(':batchUpdate'), ['requests' => [['addSheet' => ['properties' => ['title' => VAN_ORDER_TAB, 'gridProperties' => ['frozenRowCount' => 1]]]]]]);
-    van_write_ranges([['range' => van_q(VAN_ORDER_TAB) . '!A1:H1', 'values' => [VAN_ORDER_HEAD]]]);
   }
-  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_ORDER_TAB) . '!A2:H1000']]);
-  if ($rows) bk_api('POST', van_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => [['range' => van_q(VAN_ORDER_TAB) . '!A2:H' . (count($rows) + 1), 'values' => $rows]]]);
+  if (!$have || !van_read('van-order-head.json')) { van_write_ranges([['range' => van_q(VAN_ORDER_TAB) . '!A1:K1', 'values' => [VAN_ORDER_HEAD]]]); van_write('van-order-head.json', ['v' => 2]); }   // the heading, with the customer columns
+  bk_api('POST', van_url('/values:batchClear'), ['ranges' => [van_q(VAN_ORDER_TAB) . '!A2:K1000']]);
+  if ($rows) bk_api('POST', van_url('/values:batchUpdate'), ['valueInputOption' => 'RAW', 'data' => [['range' => van_q(VAN_ORDER_TAB) . '!A2:K' . (count($rows) + 1), 'values' => $rows]]]);
 }
 
 /**
@@ -1101,10 +1221,12 @@ function van_order_ops(array $ops): array {
       $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']])));
     }
     $lines = van_order_get();
-    $find = function (string $id, bool $ordered) use (&$lines): int {
-      foreach ($lines as $i => $l) if ($l['id'] === $id && (($l['list'] === 'ordered') === $ordered)) return $i;
+    $find = function (string $id, bool $ordered, string $ck = '') use (&$lines): int {
+      foreach ($lines as $i => $l) if ($l['id'] === $id && (($l['list'] === 'ordered') === $ordered) && ($l['ck'] ?? '') === $ck) return $i;
       return -1;
     };
+    $cd = null; $cdChanged = false;   // material kept for customers (loaded when an op needs it)
+    $cdGet = function () use (&$cd) { if ($cd === null) $cd = van_cust_get(); };
     $stock = [];   // Received: van stock goes up
     $today = date('Y-m-d');
     $rlog = null;  // dated record of what came in by Received, shown in the product popup (no supplier is known there)
@@ -1114,7 +1236,13 @@ function van_order_ops(array $ops): array {
       $k = (string) ($op['op'] ?? '');
       if ($id !== '' && (!preg_match('/^V\d+$/', $id) || ($k !== 'del' && $k !== 'unorder' && !isset($items[$id])))) continue;
       if ($q < 0 || $q > 100000) continue;
-      $i = $id !== '' ? $find($id, false) : -1;
+      // for whom: '' = the van; else a customer (picked from the calendar or typed)
+      $cust = van_cust_of($op['cust'] ?? null);
+      $ck = $cust ? $cust['ck'] : (preg_match('/^[en]:/', (string) ($op['ck'] ?? '')) ? mb_substr((string) $op['ck'], 0, 130) : '');
+      if ($ck !== '' && !$cust) foreach ($lines as $l) if (($l['ck'] ?? '') === $ck && $l['cust']) { $cust = $l['cust']; break; }
+      if ($ck !== '' && !$cust) { $cdGet(); foreach (array_merge($cd['mat'], $cd['used']) as $m) if ($m['cust']['ck'] === $ck) { $cust = $m['cust']; break; } }
+      if ($ck !== '' && !$cust && !in_array($k, ['del', 'unorder', 'set', 'custused'], true)) continue;
+      $i = $id !== '' ? $find($id, false, $ck) : -1;
       switch ($k) {
         case 'add':      // from "below required", a job setup, Van check or Add to order
           if ($q < 1) break;
@@ -1123,14 +1251,14 @@ function van_order_ops(array $ops): array {
             if ($auto && $lines[$i]['auto']) $lines[$i]['qty'] = $q;
             elseif ($q > $lines[$i]['qty']) { $lines[$i]['qty'] = $q; $lines[$i]['auto'] = $auto && $lines[$i]['auto']; }
           } else {
-            $sto = !empty($op['sto']);
-            $lines[] = ['id' => $id, 'list' => $sto ? 'later' : 'now', 'qty' => $q, 'auto' => $auto, 'sto' => $sto, 'date' => ''];
+            $sto = !empty($op['sto']) && $ck === '';
+            $lines[] = ['id' => $id, 'list' => $sto ? 'later' : 'now', 'qty' => $q, 'auto' => $auto && $ck === '', 'sto' => $sto, 'date' => '', 'ck' => $ck, 'cust' => $cust];
           }
           break;
         case 'merge':    // the list that was kept on one phone before: only what isn't there yet
           if ($q < 1 || $i >= 0) break;
           $later = ($op['list'] ?? '') === 'later';
-          $lines[] = ['id' => $id, 'list' => $later ? 'later' : 'now', 'qty' => $q, 'auto' => false, 'sto' => !empty($op['sto']), 'date' => ''];
+          $lines[] = ['id' => $id, 'list' => $later && $ck === '' ? 'later' : 'now', 'qty' => $q, 'auto' => false, 'sto' => !empty($op['sto']) && $ck === '', 'date' => '', 'ck' => $ck, 'cust' => $cust];
           break;
         case 'set':      // typed by hand
           if ($i < 0) break;
@@ -1158,47 +1286,78 @@ function van_order_ops(array $ops): array {
         case 'ordered':  // Mark as ordered: the Order now lines (with the numbers that were in the message) wait for the goods
           if ($i < 0 || $lines[$i]['list'] !== 'now' || $q < 1) break;
           array_splice($lines, $i, 1);
-          $o = $find($id, true);
+          $o = $find($id, true, $ck);
           if ($o >= 0) { $lines[$o]['qty'] += $q; $lines[$o]['date'] = $today; }
-          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => $today];
+          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => $today, 'ck' => $ck, 'cust' => $cust];
           break;
-        case 'recv':     // Received (all or part): van stock goes up, the rest keeps waiting
-          $o = $find($id, true);
+        case 'recv':     // Received (all or part): van stock goes up (a customer's: kept under their name), the rest keeps waiting
+          $o = $find($id, true, $ck);
           if ($o < 0 || $q < 1) break;
           $q = min($q, $lines[$o]['qty']);
           if ($rlog === null) $rlog = van_read('van-recv-log.json');
-          $rlog[] = ['d' => $today, 't' => date('Y-m-d H:i'), 'id' => $id, 'q' => $q, 'od' => (string) ($lines[$o]['date'] ?? '')];
+          $rlog[] = ['d' => $today, 't' => date('Y-m-d H:i'), 'id' => $id, 'q' => $q, 'od' => (string) ($lines[$o]['date'] ?? '')] + ($ck !== '' ? ['c' => $cust['name']] : []);
           $lines[$o]['qty'] -= $q;
           if ($lines[$o]['qty'] < 1) array_splice($lines, $o, 1);
-          $stock[$id] = ($stock[$id] ?? 0) + $q;
+          if ($ck !== '') { $cdGet(); van_cust_add($cd, $id, $q, $cust); $cdChanged = true; }
+          else $stock[$id] = ($stock[$id] ?? 0) + $q;
           break;
         case 'unorder':  // not coming after all
-          $o = $find($id, true);
+          $o = $find($id, true, $ck);
           if ($o >= 0) array_splice($lines, $o, 1);
           break;
         case 'unrecv':   // Undo of Received: van stock back down, the pieces wait as Ordered again
           if ($q < 1) break;
           if ($rlog === null) $rlog = van_read('van-recv-log.json');
           for ($r = count($rlog) - 1; $r >= 0; $r--) if (($rlog[$r]['id'] ?? '') === $id && (int) ($rlog[$r]['q'] ?? 0) === $q) { array_splice($rlog, $r, 1); break; }
-          $o = $find($id, true);
+          if ($ck !== '') { $cdGet(); $q = van_cust_take($cd, $id, $q, $ck); $cdChanged = true; if ($q < 1) break; }
+          $o = $find($id, true, $ck);
           if ($o >= 0) $lines[$o]['qty'] += $q;
-          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => (string) ($op['date'] ?? $today)];
-          $stock[$id] = ($stock[$id] ?? 0) - $q;
+          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $q, 'auto' => false, 'sto' => false, 'date' => (string) ($op['date'] ?? $today), 'ck' => $ck, 'cust' => $cust];
+          if ($ck === '') $stock[$id] = ($stock[$id] ?? 0) - $q;
           break;
         case 'reorder':  // not on the bill: put it back on Order now (same number), off Ordered
-          $o = $find($id, true);
+          $o = $find($id, true, $ck);
           if ($o < 0) break;
           $oq = $lines[$o]['qty'];
           array_splice($lines, $o, 1);
-          $i = $find($id, false);
+          $i = $find($id, false, $ck);
           if ($i >= 0) { $lines[$i]['list'] = 'now'; if ($oq > $lines[$i]['qty']) { $lines[$i]['qty'] = $oq; $lines[$i]['auto'] = false; } }
-          else $lines[] = ['id' => $id, 'list' => 'now', 'qty' => $oq, 'auto' => false, 'sto' => false, 'date' => ''];
+          else $lines[] = ['id' => $id, 'list' => 'now', 'qty' => $oq, 'auto' => false, 'sto' => false, 'date' => '', 'ck' => $ck, 'cust' => $cust];
+          break;
+        case 'custback': // a customer's leftover goes into van stock
+          if ($ck === '' || $q < 1) break;
+          $cdGet(); $t = van_cust_take($cd, $id, $q, $ck);
+          if ($t > 0) { $stock[$id] = ($stock[$id] ?? 0) + $t; $cdChanged = true; }
+          break;
+        case 'custused': // marked used by hand (a job with no booking, or done early)
+          if ($ck === '') break;
+          $cdGet();
+          foreach ($cd['mat'] as &$m) if ($m['cust']['ck'] === $ck && ($id === '' || $m['id'] === $id) && $m['q'] > 0) {
+            $cd['used'][] = ['uid' => bin2hex(random_bytes(4)), 'id' => $m['id'], 'q' => (int) $m['q'], 'cust' => $m['cust'], 'at' => date('Y-m-d H:i'), 'how' => 'hand'];
+            $m['q'] = 0; $cdChanged = true;
+          }
+          unset($m);
+          break;
+        case 'custundo': // Undo of "used": back to the customer's kept material
+        case 'custleft': // some was left after the job: that many go into van stock
+          $uid = preg_replace('/[^a-f0-9]/', '', (string) ($op['uid'] ?? ''));
+          if ($uid === '') break;
+          $cdGet();
+          foreach ($cd['used'] as &$u) if ($u['uid'] === $uid && $u['q'] > 0) {
+            $t = $k === 'custundo' ? (int) $u['q'] : min($q, (int) $u['q']);
+            if ($t < 1) break;
+            $u['q'] -= $t; $cdChanged = true;
+            if ($k === 'custundo') { $c = $u['cust']; if ($c['ev'] !== '' && $c['day'] !== '' && $c['day'] < $today) $c['keep'] = 1; van_cust_add($cd, $u['id'], $t, $c); }
+            else $stock[$u['id']] = ($stock[$u['id']] ?? 0) + $t;
+          }
+          unset($u);
           break;
       }
     }
     $lines = array_values(array_filter($lines, fn($l) => isset($items[$l['id']])));
     van_order_put($lines, $names);
     if ($rlog !== null) van_write('van-recv-log.json', array_slice(array_values($rlog), -3000));
+    if ($cdChanged) van_cust_put($cd);
     // van stock for Received / Undo, all products in one write
     $data = [];
     foreach ($stock as $id => $q) {
@@ -1214,22 +1373,40 @@ function van_order_ops(array $ops): array {
 }
 
 /** A bill added to the van: what was waiting as "Ordered" for those products is now here (no stock added twice). */
-function van_order_bill_received(array $qtyById): void {
+/**
+ * A bill's pieces against what waits as Ordered: a customer's ordered pieces come first (earliest job first) and
+ * are kept under that customer's name, never van stock; then the van's own. Returns id => pieces kept for customers.
+ */
+function van_order_bill_received(array $qtyById): array {
   $lockFile = (van_dir() ?: sys_get_temp_dir()) . '/van-order.lock';
   $fh = @fopen($lockFile, 'c'); if ($fh) flock($fh, LOCK_EX);
   try {
-    $lines = van_order_get(); $changed = false;
-    foreach ($lines as $i => &$l) {
-      if ($l['list'] !== 'ordered' || empty($qtyById[$l['id']])) continue;
-      $take = min($l['qty'], $qtyById[$l['id']]);
-      $l['qty'] -= $take; $changed = true;
+    $lines = van_order_get(); $changed = false; $left = $qtyById; $forCust = []; $cd = null;
+    $idx = array_keys($lines);
+    usort($idx, function ($a, $b) use ($lines) {   // customers first, the earliest job first
+      $ca = $lines[$a]['ck'] !== '' ? 0 : 1; $cb = $lines[$b]['ck'] !== '' ? 0 : 1;
+      if ($ca !== $cb) return $ca - $cb;
+      return strcmp(($lines[$a]['cust']['day'] ?? '') ?: '9999', ($lines[$b]['cust']['day'] ?? '') ?: '9999');
+    });
+    foreach ($idx as $i) {
+      $l = &$lines[$i];
+      if ($l['list'] !== 'ordered' || empty($left[$l['id']])) { unset($l); continue; }
+      $take = min($l['qty'], $left[$l['id']]);
+      $l['qty'] -= $take; $left[$l['id']] -= $take; $changed = true;
+      if ($l['ck'] !== '') {
+        if ($cd === null) $cd = van_cust_get();
+        van_cust_add($cd, $l['id'], $take, $l['cust']);
+        $forCust[$l['id']] = ($forCust[$l['id']] ?? 0) + $take;
+      }
+      unset($l);
     }
-    unset($l);
-    if (!$changed) return;
+    if ($cd !== null) van_cust_put($cd);
+    if (!$changed) return [];
     $lines = array_values(array_filter($lines, fn($l) => $l['qty'] > 0));
     $names = [];
     foreach (van_load()['items'] as $it) { $mat = in_array($it['cat'], VAN_MATERIALS, true) ? $it['cat'] : ''; $names[$it['id']] = trim(implode(' ', array_filter([$it['size'], $mat, $it['fit']]))); }
     van_order_put($lines, $names);
+    return $forCust;
   } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
 }
 

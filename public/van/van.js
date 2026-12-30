@@ -95,6 +95,7 @@
     S.items = j.items; S.setups = j.setups; S.billMap = j.billMap || {}; S.check = j.check || []; S.groups = j.groups || [];
     S.orderBroken = !Array.isArray(j.order);   // the sheet could not be read just now: show it, change nothing
     S.order = j.order || [];
+    S.cust = j.cust || { mat: [], used: [] };
     if (!moved && !S.orderBroken) { moved = true; moveOldOrder(); }
   }
   const pending = {};
@@ -867,7 +868,7 @@
     const opanel = h('div', { class: 'opanel' });
     const drawOrder = () => {
       opanel.innerHTML = '';
-      const l = lineOf(it.id), o = S.order.find(x => x.id === it.id && x.list === 'ordered');
+      const l = lineOf(it.id), o = S.order.find(x => x.id === it.id && x.list === 'ordered' && !x.ck);
       if (l) {
         const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qtyOf(l), 'aria-label': 'Quantity to order' });
         q.addEventListener('focus', () => setTimeout(() => { try { q.select(); } catch (e) {} }, 0));
@@ -891,6 +892,22 @@
           if (!confirm('Take "' + label(it) + '" off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
           orderOps([{ op: 'unorder', id: it.id }]); setTimeout(drawOrder, 0);
         } }, 'Not coming, take it off Ordered'));
+      // the same product for customers (Dec 30): on the order, ordered, kept
+      S.order.filter(x => x.id === it.id && x.ck && x.list === 'now').forEach(x => {
+        const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.qty, 'aria-label': 'Quantity for ' + x.cust.name });
+        let t = null;
+        q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; const v = Math.round(+d || 0); if (v < 1) return; x.qty = v; clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: it.id, qty: v, ck: x.ck }]), 500); });
+        opanel.append(h('div', { class: 'orowp' }, h('span', null, '👤 For ' + custTag(x.cust)), q),
+          h('button', { class: 'linkbtn redl', onclick: () => { const keep = Object.assign({}, x); orderOps([{ op: 'del', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0); toast('Taken off for ' + keep.cust.name, () => { putBack(keep); setTimeout(drawOrder, 0); }); } }, 'Remove for ' + x.cust.name));
+      });
+      S.order.filter(x => x.id === it.id && x.ck && x.list === 'ordered').forEach(x => opanel.append(h('div', { class: 'orowp' }, h('span', null, x.qty + ' ordered for ' + custTag(x.cust) + ', not received'),
+        h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(x); } }, 'Received'))));
+      custMat().filter(m => m.id === it.id).forEach(m => opanel.append(h('div', { class: 'orowp' }, h('span', null, m.q + ' kept for ' + custTag(m.cust) + ' (not van stock)'),
+        h('button', { class: 'smallbtn', onclick: () => backToVan(it, m.q, m.cust.name, q => { orderOps([{ op: 'custback', id: it.id, ck: m.cust.ck, qty: q }]); setTimeout(() => { drawOrder(); inp.value = stockOf(it); }, 0); }) }, 'Back to van'))));
+      const fc = S.forCust;
+      opanel.append(fc
+        ? h('button', { class: 'linkbtn', onclick: () => { addToOrder([{ id: it.id, qty: 1, cust: fc }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + fc.name); } }, '+ Add 1 for ' + fc.name)
+        : h('button', { class: 'linkbtn', onclick: () => pickCustomer(c => { addToOrder([{ id: it.id, qty: 1, cust: c }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + c.name); }) }, '👤 Order for a customer…'));
     };
     drawOrder();
     const stepRow = (lab, input, minus, plus) => h('div', { class: 'cstep' }, h('span', null, lab), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: minus }, '−'), input, h('button', { class: 'stp', onclick: plus }, '+')));
@@ -1017,7 +1034,7 @@
       const m = /^B(\d\d)(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(b.bill);
       out.push({ d: b.date, k: b.date + ' ' + (m ? m[4] + ':' + m[5] : '00:00'), from: b.supplier || 'Supplier bill', q });
     }
-    for (const r of recvLog) if (r.id === id) out.push({ d: r.d, k: r.t || r.d, from: '', q: r.q, od: r.od });
+    for (const r of recvLog) if (r.id === id) out.push({ d: r.d, k: r.t || r.d, from: '', q: r.q, od: r.od, c: r.c || '' });
     return out.sort((a, b) => a.k < b.k ? 1 : a.k > b.k ? -1 : 0);
   }
   function shortDate(d) {
@@ -1025,7 +1042,7 @@
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1];
     return mon + ' ' + (+m[3]) + (m[1] !== String(new Date().getFullYear()) ? ', ' + m[1] : '');
   }
-  function recvText(r) { return shortDate(r.d) + ' · ' + (r.from || 'marked Received' + (r.od ? ' (ordered ' + shortDate(r.od) + ')' : '')) + ' · ' + r.q + ' pcs'; }
+  function recvText(r) { return shortDate(r.d) + ' · ' + (r.from || 'marked Received' + (r.od ? ' (ordered ' + shortDate(r.od) + ')' : '')) + ' · ' + r.q + ' pcs' + (r.c ? ' for ' + r.c : ''); }
 
   // New product (from Stock search or a group), opened in a sheet
   function addSheet(pre) {
@@ -1140,12 +1157,27 @@
   // S.order lines: { id, list: 'now' | 'later' | 'ordered', qty, auto, sto, date }
   // auto = the number follows the van shortage (minimum − van stock − already ordered); a number typed by hand stays.
   const ORDER_KEY = 'fpe-van-order';           // the old list kept on one phone, moved into the sheet once
-  const onOrder = id => { const l = S.order.find(x => x.id === id && x.list === 'ordered'); return l ? l.qty : 0; };
+  // Dec 30: a line can be for a customer's job (ck = its key, cust = {name, day, ev}); those never count for the van
+  const onOrder = id => { const l = S.order.find(x => x.id === id && x.list === 'ordered' && !x.ck); return l ? l.qty : 0; };
   const minShort = it => (it.min === null ? 0 : Math.max(0, it.min - stockOf(it) - onOrder(it.id)));
-  const lineOf = id => S.order.find(x => x.id === id && x.list !== 'ordered');
+  const lineOf = id => S.order.find(x => x.id === id && x.list !== 'ordered' && !x.ck);
   const qtyOf = l => { if (!l.auto) return l.qty; const it = byId(l.id); return it ? minShort(it) : 0; };
-  const nowLines = () => S.order.filter(l => l.list === 'now' && byId(l.id) && qtyOf(l) > 0);
-  const laterLines = () => S.order.filter(l => l.list === 'later' && byId(l.id) && qtyOf(l) > 0);
+  const nowLines = () => S.order.filter(l => l.list === 'now' && !l.ck && byId(l.id) && qtyOf(l) > 0);
+  const custNow = () => S.order.filter(l => l.list === 'now' && l.ck && byId(l.id) && l.qty > 0);
+  const laterLines = () => S.order.filter(l => l.list === 'later' && !l.ck && byId(l.id) && qtyOf(l) > 0);
+  const custKey = c => c.ev ? 'e:' + c.ev : 'n:' + c.name.toLowerCase();
+  const custOp = c => c ? { ck: custKey(c), cust: { name: c.name, day: c.day || '', ev: c.ev || '' } } : {};
+  const custMat = () => ((S.cust && S.cust.mat) || []).filter(m => m.q > 0 && byId(m.id));
+  function dayLabel(d) {
+    if (!d) return '';
+    const t = new Date(); const iso = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    const tm = new Date(t); tm.setDate(t.getDate() + 1); const ys = new Date(t); ys.setDate(t.getDate() - 1);
+    if (d === iso(t)) return 'Today'; if (d === iso(tm)) return 'Tomorrow'; if (d === iso(ys)) return 'Yesterday';
+    const [y, m, dd] = d.split('-').map(Number); const w = new Date(y, m - 1, dd);
+    const near = Math.abs(w - t) < 120 * 864e5;
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][w.getDay()] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + dd + (near ? '' : ', ' + y);
+  }
+  const custTag = c => c.name + (c.day ? ' · ' + dayLabel(c.day) : '');
   const orderedLines = () => S.order.filter(l => l.list === 'ordered' && byId(l.id));
   const inOrder = id => !!lineOf(id);
   function lowStockLines() {
@@ -1154,13 +1186,15 @@
   // the same change on this screen right away, then the server's list (which also has the other device's changes)
   function applyOps(ops) {
     for (const op of ops) {
-      const i = S.order.findIndex(x => x.id === op.id && x.list !== 'ordered');
-      const o = S.order.findIndex(x => x.id === op.id && x.list === 'ordered');
+      const ck = op.ck || '';
+      const i = S.order.findIndex(x => x.id === op.id && x.list !== 'ordered' && (x.ck || '') === ck);
+      const o = S.order.findIndex(x => x.id === op.id && x.list === 'ordered' && (x.ck || '') === ck);
       const L = i >= 0 ? S.order[i] : null;
+      const ccust = op.cust || (S.order.find(x => x.ck === ck && x.cust) || {}).cust || null;
       if (op.op === 'add') {
         if (L) { if (op.auto && L.auto) L.qty = op.qty; else if (op.qty > L.qty) { L.qty = op.qty; L.auto = !!(op.auto && L.auto); } }
-        else S.order.push({ id: op.id, list: op.sto ? 'later' : 'now', qty: op.qty, auto: !!op.auto, sto: !!op.sto, date: '' });
-      } else if (op.op === 'merge') { if (!L) S.order.push({ id: op.id, list: op.list === 'later' ? 'later' : 'now', qty: op.qty, auto: false, sto: !!op.sto, date: '' }); }
+        else S.order.push({ id: op.id, list: op.sto && !ck ? 'later' : 'now', qty: op.qty, auto: !!op.auto && !ck, sto: !!op.sto && !ck, date: '', ck, cust: ccust });
+      } else if (op.op === 'merge') { if (!L) S.order.push({ id: op.id, list: op.list === 'later' && !ck ? 'later' : 'now', qty: op.qty, auto: false, sto: !!op.sto && !ck, date: '', ck, cust: ccust }); }
       else if (op.op === 'set') { if (L) { if (op.qty < 1) S.order.splice(i, 1); else { L.qty = op.qty; L.auto = false; } } }
       else if (op.op === 'sync') { if (L && L.auto) { if (op.qty < 1) S.order.splice(i, 1); else L.qty = op.qty; } }
       else if (op.op === 'move') { if (L) L.list = op.to === 'later' ? 'later' : 'now'; }
@@ -1168,10 +1202,11 @@
       else if (op.op === 'del') { if (L) S.order.splice(i, 1); }
       else if (op.op === 'clear') S.order = S.order.filter(x => x.list !== 'now');
       else if (op.op === 'ordered') {
-        if (L && L.list === 'now') { S.order.splice(i, 1); const oo = S.order.find(x => x.id === op.id && x.list === 'ordered'); if (oo) oo.qty += op.qty; else S.order.push({ id: op.id, list: 'ordered', qty: op.qty, auto: false, sto: false, date: new Date().toISOString().slice(0, 10) }); }
+        if (L && L.list === 'now') { S.order.splice(i, 1); const oo = S.order.find(x => x.id === op.id && x.list === 'ordered' && (x.ck || '') === ck); if (oo) oo.qty += op.qty; else S.order.push({ id: op.id, list: 'ordered', qty: op.qty, auto: false, sto: false, date: new Date().toISOString().slice(0, 10), ck, cust: ccust }); }
       } else if (op.op === 'recv') {
-        if (o >= 0) { const q = Math.min(op.qty, S.order[o].qty); S.order[o].qty -= q; if (S.order[o].qty < 1) S.order.splice(o, 1); const it = byId(op.id); if (it) it.cur = stockOf(it) + q; }
+        if (o >= 0) { const q = Math.min(op.qty, S.order[o].qty); S.order[o].qty -= q; if (S.order[o].qty < 1) S.order.splice(o, 1); const it = byId(op.id); if (it && !ck) it.cur = stockOf(it) + q; }
       } else if (op.op === 'unorder') { if (o >= 0) S.order.splice(o, 1); }
+      else if (op.op === 'custback' || op.op === 'custleft') { const it = byId(op.id); if (it) it.cur = stockOf(it) + op.qty; }
     }
   }
   let orderChain = Promise.resolve();
@@ -1184,6 +1219,7 @@
       try {
         const j = await api('order', { ops });
         S.order = j.order || [];
+        if (j.cust) S.cust = j.cust;
         if (ops.some(o => o.op === 'recv' || o.op === 'unrecv')) purchasesP = null;
         if (after) after();
         const a = document.activeElement;
@@ -1196,15 +1232,16 @@
   }
   function refreshNavCount() {
     const b = [...document.querySelectorAll('nav.bar button')].find(x => /^Order list/.test(x.textContent));
-    if (b) { const n = nowLines().length; b.textContent = 'Order list' + (n ? ' (' + n + ')' : ''); }
+    if (b) { const n = nowLines().length + custNow().length; b.textContent = 'Order list' + (n ? ' (' + n + ')' : ''); }
   }
   // Adds lines; a product already on the list is not added twice (its number goes up if the new one is bigger)
   function addToOrder(lines) {
     let n = 0; const ops = [];
     for (const l of lines) {
       if (!(l.qty > 0)) continue;
-      if (!inOrder(l.id)) n++;
       const it = byId(l.id);
+      if (l.cust) { if (!S.order.some(x => x.id === l.id && x.list === 'now' && x.ck === custKey(l.cust))) n++; ops.push(Object.assign({ op: 'add', id: l.id, qty: l.qty }, custOp(l.cust))); continue; }
+      if (!inOrder(l.id)) n++;
       ops.push({ op: 'add', id: l.id, qty: l.qty, auto: !!l.auto, sto: !!(it && stoOf(it) > 0) });
     }
     orderOps(ops);
@@ -1216,7 +1253,7 @@
     orderOps([{ op: 'del', id }]);
     return keep;
   }
-  function putBack(l) { orderOps([{ op: l.auto ? 'add' : 'merge', id: l.id, qty: l.qty, auto: l.auto, sto: l.sto, list: l.list }].concat(l.list === 'later' && l.auto ? [{ op: 'move', id: l.id, to: 'later' }] : [])); }
+  function putBack(l) { orderOps([Object.assign({ op: l.auto ? 'add' : 'merge', id: l.id, qty: l.qty, auto: l.auto, sto: l.sto, list: l.list }, custOp(l.cust))].concat(l.list === 'later' && l.auto ? [{ op: 'move', id: l.id, to: 'later' }] : [])); }
   // Auto lines follow the van: when van stock or the minimum changes, their number changes in the sheet too
   function syncAuto() {
     if (S.orderBroken) return;
@@ -1292,18 +1329,70 @@
     const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: l.qty, style: 'width:90px;font-size:22px' });
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
       h('h2', null, 'Received: ' + label(it)),
-      h('p', { class: 'note' }, l.qty + ' ordered. How many came? They go into van stock. Any not received keep waiting.'),
+      h('p', { class: 'note' }, l.qty + ' ordered' + (l.ck ? ' for ' + custTag(l.cust) : '') + '. How many came? ' + (l.ck ? 'They are kept for ' + l.cust.name + ', not van stock.' : 'They go into van stock.') + ' Any not received keep waiting.'),
       h('div', { style: 'display:flex;justify-content:center;margin:8px 0' }, inp),
       h('button', { class: 'btn', onclick: () => {
         const q = Math.round(+inp.value.replace(/\D/g, '') || 0);
         if (q < 1) return toast('Type how many came', null, true);
         shade.remove();
-        orderOps([{ op: 'recv', id: l.id, qty: Math.min(q, l.qty) }], () => toast(Math.min(q, l.qty) + ' added to van stock: ' + label(it)));
+        orderOps([Object.assign({ op: 'recv', id: l.id, qty: Math.min(q, l.qty) }, l.ck ? custOp(l.cust) : {})], () => toast(Math.min(q, l.qty) + (l.ck ? ' kept for ' + l.cust.name + ': ' : ' added to van stock: ') + label(it)));
         render();
-      } }, 'Add to van stock'),
+      } }, l.ck ? 'Keep for ' + l.cust.name : 'Add to van stock'),
       h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade);
     setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  }
+
+  // ---------- for a customer (Dec 30) ----------
+  // "For whom?": his coming jobs from the business calendar (today, tomorrow, this week), or a name typed by hand
+  function pickCustomer(cb) {
+    const list = h('div', null, h('div', { class: 'sub' }, 'Reading your calendar…'));
+    const name = h('input', { type: 'text', maxlength: '60', placeholder: 'Customer name (no booking yet)', style: 'width:100%;padding:10px;font-size:16px;border:1px solid #c9ced8;border-radius:8px' });
+    const pick = c => { shade.remove(); cb(c); };
+    const known = [];
+    S.order.concat(custMat().map(m => ({ ck: m.cust.ck, cust: m.cust }))).forEach(l => { if (l.ck && l.cust && !known.some(k => k.ck === l.ck)) known.push(Object.assign({ ck: l.ck }, l.cust)); });
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, 'Order for which customer?'),
+      h('p', { class: 'note' }, 'Kept for that job, not counted as van stock. After the job day it counts as used by itself.'),
+      known.length ? h('div', null, h('div', { class: 'hhead' }, 'Already ordering for'), known.map(c => h('button', { class: 'pickrow jobrow', onclick: () => pick({ name: c.name, day: c.day || '', ev: c.ev || '' }) }, h('span', { class: 'jday' }, c.day ? dayLabel(c.day) : 'No booking'), h('span', { class: 'info' }, h('span', { class: 'pname2' }, c.name))))) : '',
+      h('div', { class: 'hhead' }, 'Coming jobs'), list,
+      h('div', { class: 'hhead', style: 'margin-top:10px' }, 'No booking yet?'), name,
+      h('button', { class: 'btn', onclick: () => { const v = name.value.trim(); if (!v) return toast('Type the customer name', null, true); pick({ name: v, day: '', ev: '' }); } }, 'Use this name'),
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+    api('jobs').then(j => {
+      list.innerHTML = '';
+      if (j.err) list.append(h('div', { class: 'sub short' }, j.err));
+      if (!j.jobs.length) { if (!j.err) list.append(h('div', { class: 'sub' }, 'No jobs in the calendar for today and the next 7 days.')); return; }
+      let last = '';
+      j.jobs.forEach(x => {
+        if (x.day !== last) { list.append(h('div', { class: 'jdayhead' }, dayLabel(x.day))); last = x.day; }
+        list.append(h('button', { class: 'pickrow jobrow', onclick: () => pick({ name: x.name, day: x.day, ev: x.ev }) },
+          h('span', { class: 'jday' }, x.time), h('span', { class: 'info' }, h('span', { class: 'pname2' }, x.name), x.job ? h('span', { class: 'sub' }, ' ' + x.job) : '')));
+      });
+    }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'sub short' }, e.message + ' You can type the name instead.')); });
+  }
+  // How many of a customer's pieces go (back) into van stock
+  function backToVan(it, max, who, cb, afterJob) {
+    const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: max, style: 'width:90px;font-size:22px' });
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, (afterJob ? 'Left after the job: ' : 'Back to van: ') + label(it)),
+      h('p', { class: 'note' }, max + (afterJob ? ' were used for ' : ' are kept for ') + who + '. How many go into van stock?'),
+      h('div', { style: 'display:flex;justify-content:center;margin:8px 0' }, inp),
+      h('button', { class: 'btn', onclick: () => {
+        const q = Math.min(max, Math.round(+inp.value.replace(/\D/g, '') || 0));
+        if (q < 1) return toast('Type how many', null, true);
+        shade.remove(); cb(q); toast(q + ' back in van stock: ' + label(it));
+      } }, 'Put in van stock'),
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  }
+  const usedRecent = () => { const cut = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10); return ((S.cust && S.cust.used) || []).filter(u => u.q > 0 && byId(u.id) && u.at.slice(0, 10) >= cut).slice().reverse(); };
+  function undoUsedFor(ck) {
+    const u = ((S.cust && S.cust.used) || []).filter(x => x.cust.ck === ck && x.how === 'hand' && x.q > 0);
+    if (!u.length) return; const at = u[u.length - 1].at;
+    orderOps(u.filter(x => x.at === at).map(x => ({ op: 'custundo', uid: x.uid })), () => toast('Back with ' + u[0].cust.name));
   }
 
   // Phone quantity boxes in the order screens: double tap opens them (his wish, Dec 29), same everywhere
@@ -1328,17 +1417,17 @@
   // "Received all" (Dec 29): every ordered product on one screen, filled with what was ordered; lower the
   // short ones, one Save. Van stock goes up, what is short keeps waiting. Undo after Save.
   function receiveAll() {
-    const ord = orderedLines().map(l => ({ id: l.id, qty: l.qty, date: l.date, came: l.qty }));
+    const ord = orderedLines().map(l => ({ id: l.id, qty: l.qty, date: l.date, came: l.qty, ck: l.ck || '', cust: l.cust }));
     if (!ord.length) return toast('Nothing is waiting as Ordered');
     const list = h('div');
     const saveBtn = h('button', { class: 'btn' });
-    const count = () => { const n = ord.filter(x => x.came > 0).length, pcs = ord.reduce((a, x) => a + x.came, 0); saveBtn.textContent = 'Save: ' + pcs + ' pieces of ' + n + ' products into van stock'; saveBtn.disabled = !pcs; };
+    const count = () => { const n = ord.filter(x => x.came > 0).length, pcs = ord.reduce((a, x) => a + x.came, 0), forC = ord.filter(x => x.ck).reduce((a, x) => a + x.came, 0); saveBtn.textContent = 'Save: ' + pcs + ' pieces of ' + n + ' products' + (forC === pcs && pcs ? ', all kept for customers' : forC ? ' (' + forC + ' kept for customers, ' + (pcs - forC) + ' into van stock)' : ' into van stock'); saveBtn.disabled = !pcs; };
     ord.forEach(x => {
       const it = byId(x.id);
       const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.came, 'aria-label': 'How many came' });
       dblTapEdit(q);
       const note = h('div', { class: 'sub' });
-      const draw = () => { note.textContent = x.qty + ' ordered' + (x.came < x.qty ? ' · ' + (x.qty - x.came) + ' keep waiting' : '') + ' · Van ' + stockOf(it); note.className = 'sub' + (x.came < x.qty ? ' short' : ''); };
+      const draw = () => { note.textContent = x.qty + ' ordered' + (x.ck ? ' for ' + custTag(x.cust) : '') + (x.came < x.qty ? ' · ' + (x.qty - x.came) + ' keep waiting' : '') + (x.ck ? '' : ' · Van ' + stockOf(it)); note.className = 'sub' + (x.came < x.qty ? ' short' : ''); };
       q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; x.came = Math.min(x.qty, Math.round(+d || 0)); if (+d > x.qty) toast('More than ordered? Add the extra in the product itself.'); draw(); count(); });
       const zero = h('button', { class: 'smallbtn', onclick: () => { x.came = 0; q.value = '0'; draw(); count(); } }, 'None came');
       draw();
@@ -1349,11 +1438,12 @@
       if (!got.length) return;
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
       shade.remove();
-      await orderOps(got.map(x => ({ op: 'recv', id: x.id, qty: x.came })));
+      await orderOps(got.map(x => Object.assign({ op: 'recv', id: x.id, qty: x.came }, x.ck ? custOp(x.cust) : {})));
       const waiting = ord.filter(x => x.came < x.qty).length;
+      const forC = got.filter(x => x.ck).reduce((a, x) => a + x.came, 0);
       render();
-      toast(got.reduce((a, x) => a + x.came, 0) + ' pieces in van stock' + (waiting ? ', ' + waiting + ' product(s) still waiting' : ''), async () => {
-        await orderOps(got.map(x => ({ op: 'unrecv', id: x.id, qty: x.came, date: x.date })));
+      toast((got.reduce((a, x) => a + x.came, 0) - forC) + ' pieces in van stock' + (forC ? ', ' + forC + ' kept for customers' : '') + (waiting ? ', ' + waiting + ' product(s) still waiting' : ''), async () => {
+        await orderOps(got.map(x => Object.assign({ op: 'unrecv', id: x.id, qty: x.came, date: x.date }, x.ck ? custOp(x.cust) : {})));
         render(); toast('Put back: van stock and Ordered as before');
       });
     });
@@ -1369,14 +1459,16 @@
   function orderView() {
     syncAuto();
     const frag = document.createDocumentFragment();
-    const now = nowLines(), later = laterLines(), ordered = orderedLines();
-    frag.append(top('Order list', h('small', null, now.length ? now.length + ' item' + (now.length === 1 ? '' : 's') : ''),
+    const now = nowLines(), later = laterLines(), ordered = orderedLines(), cnow = custNow(), cmat = custMat();
+    const nNow = now.length + cnow.length;
+    frag.append(top('Order list', h('small', null, nNow ? nNow + ' item' + (nNow === 1 ? '' : 's') : ''),
       h('div', { class: 'opts' }, h('span', null, ordered.length ? ordered.length + ' ordered, not received' : 'Nothing waiting as Ordered'), h('button', { class: 'scanbtn', onclick: scanBill }, '📷 Scan bill'))));
     const main = h('main', { class: 'pad' });
     if (S.orderBroken) { main.append(h('div', { class: 'empty' }, 'The order list could not be read from the sheet just now. Refresh the page in a minute.')); frag.append(main); return frag; }
     const ta = h('textarea');
     const sum = h('div', { class: 'osum' });
-    const textLines = () => nowLines().map(l => ({ id: l.id, qty: qtyOf(l) }));
+    // the supplier gets one count per product (van and customers together), never a customer's name
+    const textLines = () => { const m = new Map(); nowLines().map(l => ({ id: l.id, qty: qtyOf(l) })).concat(custNow().map(l => ({ id: l.id, qty: l.qty }))).forEach(x => m.set(x.id, (m.get(x.id) || 0) + x.qty)); return [...m].map(([id, qty]) => ({ id, qty })); };
     const refresh = () => {
       ta.value = orderText(textLines());
       const t = textLines().map(l => ({ l, it: byId(l.id) })).filter(x => x.it && x.l.qty > 0);
@@ -1412,9 +1504,10 @@
           const v = Math.round(+q2.value.replace(/\D/g, '') || 0);
           if (v < 1) return toast('Type how many', null, true);
           if (!it.on) saveField(it, 'on', true);   // what he adds stays On
-          addToOrder([{ id: it.id, qty: v, auto: short > 0 && v === short }]);
+          const fc = S.forCust;
+          addToOrder([fc ? { id: it.id, qty: v, cust: fc } : { id: it.id, qty: v, auto: short > 0 && v === short }]);
           add.textContent = '✓ Added'; add.disabled = true; q2.disabled = true;
-          toast(label(it) + ' added to the order' + (stoOf(it) > 0 ? ' (Buy later: some are in storage)' : ''));
+          toast(label(it) + (fc ? ' added for ' + fc.name : ' added to the order' + (stoOf(it) > 0 ? ' (Buy later: some are in storage)' : '')));
         } }, 'Add');
         const sub = 'Van ' + stockOf(it) + (it.min !== null ? ' · Min ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.on ? '' : ' · Off');
         box.append(h('div', { class: 'oline ohit' }, thumbEl(it, '', () => itemSheet(it)),
@@ -1450,46 +1543,63 @@
         const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d;
         const v = Math.round(+d || 0); if (v < 1) return;   // empty while typing: nothing saved yet
         l.qty = v; l.auto = false; refresh();
-        clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: l.id, qty: v }]), 600);
+        clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: l.id, qty: v, ck: l.ck || undefined }]), 600);
       });
       q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) { q.value = qtyOf(l); } });
       return q;
     };
-    const subOf = (it, l) => 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
+    const subOf = (it, l) => (l && l.ck ? 'For ' + l.cust.name + ' · ' : '') + 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
     // one line, as he liked it (7:18 screenshot): photo, name with Van/Need, quantity, button. No red ×
     // (Remove from order is in the product popup, with Undo).
     const rowOf = (l, btn) => {
       const it = byId(l.id);
-      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : '') + (l.ck ? ' forcust' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
         h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
           l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
         qtyBox(l), btn);
     };
-    if (!now.length && !later.length && !ordered.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
-    main.append(h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit, hits);
+    if (!nNow && !later.length && !ordered.length && !cmat.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
+    // Order for a customer (Dec 30): pick the job once, then everything added goes to that customer, not van stock
+    const custBar = S.forCust
+      ? h('div', { class: 'custbar' }, h('div', null, 'Adding for ', h('b', null, custTag(S.forCust)), h('div', { class: 'sub' }, 'Search and add below. It is kept for this job, not counted as van stock.')),
+          h('button', { class: 'smallbtn', onclick: () => { S.forCust = null; render(); } }, 'Done'))
+      : h('button', { class: 'btn light custbtn', onclick: () => pickCustomer(c => { S.forCust = c; render(); setTimeout(() => { const n = document.querySelector('main input.osearch'); if (n) n.focus(); }, 50); }) }, '👤 Order for a customer');
+    main.append(custBar, h('div', { class: 'sbox', style: 'margin-bottom:10px' }, osearch, ox), nohit, hits);
     // Order now
     if (now.length) {
       const box = h('div', { class: 'card' });
       now.forEach(l => box.append(rowOf(l,
         h('button', { class: 'laterb', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, h('span', { class: 'blw' }, 'Buy later'), h('span', { class: 'bls' }, 'Later')))));
       main.append(h('p', { class: 'note' }, 'Tap a product to open it or remove it. Same list on phone and computer.'), box);
-    } else if (later.length || ordered.length) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
+    }
+    // Order now for customers: one group per customer, the same rows
+    const byCust = (arr, keyOf) => { const g = []; arr.forEach(x => { const k = keyOf(x); let e = g.find(y => y.k === k); if (!e) g.push(e = { k, list: [] }); e.list.push(x); }); return g; };
+    if (cnow.length) {
+      byCust(cnow, l => l.ck).forEach(g => {
+        const c = g.list[0].cust;
+        const box = h('div', { class: 'card custcard' }, h('div', { class: 'custhead' }, '👤 For ' + custTag(c)));
+        g.list.forEach(l => box.append(rowOf(l, '')));
+        main.append(box);
+      });
+      if (!now.length) main.append(h('p', { class: 'note' }, 'Tap a product to open it or remove it.'));
+    }
+    if (!nNow && (later.length || ordered.length || cmat.length)) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
     refresh();
     if (low.length) main.append(h('button', { class: 'btn light', onclick: () => { const n = addToOrder(low); toast(n + ' added to the order'); render(); } }, 'Add everything below required (' + low.length + ')'));
-    if (now.length) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.'), ta,
+    if (nNow) main.append(sum, h('p', { class: 'note' }, 'You can also change the text below before sending.' + (cnow.length ? ' Customer names are not in it.' : '')), ta,
       h('button', { class: 'btn green', onclick: () => { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(ta.value); } }, 'Send on WhatsApp'),
       h('button', { class: 'btn light', onclick: async () => {
         try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch (e) { ta.select(); document.execCommand('copy'); toast('Copied'); }
       } }, 'Copy text'),
       h('button', { class: 'btn', onclick: () => {
         const lines = textLines();
-        if (!confirm('Mark these ' + lines.length + ' products as ordered?\n\nThey move to "Ordered, not received". When they come, tap Received (or scan the bill) and van stock goes up. Buy later stays as it is.')) return;
-        orderOps(lines.map(l => ({ op: 'ordered', id: l.id, qty: l.qty })), () => toast(lines.length + ' marked as ordered'));
+        if (!confirm('Mark these ' + lines.length + ' products as ordered?\n\nThey move to "Ordered, not received". When they come, tap Received (or scan the bill) and van stock goes up' + (custNow().length ? ' (what is for a customer is kept for them)' : '') + '. Buy later stays as it is.')) return;
+        orderOps(nowLines().map(l => ({ op: 'ordered', id: l.id, qty: qtyOf(l) })).concat(custNow().map(l => ({ op: 'ordered', id: l.id, qty: l.qty, ck: l.ck }))), () => toast(lines.length + ' marked as ordered'));
         render();
       } }, 'Mark as ordered'),
       h('button', { class: 'btn red', onclick: () => {
         if (!confirm('Clear the Order now list?\n\nBuy later and Ordered, not received stay.')) return;
-        const old = nowLines().map(l => Object.assign({}, l));
+        const old = nowLines().concat(custNow()).map(l => Object.assign({}, l));
         orderOps([{ op: 'clear' }]); render();
         toast('Order now list cleared', () => { old.forEach(putBack); render(); });
       } }, 'Clear list'));
@@ -1509,12 +1619,40 @@
         const it = byId(l.id);
         box.append(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
           h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
-            h('div', { class: 'sub' }, l.qty + ' ordered' + (l.date ? ' on ' + l.date : '') + ' · Van ' + stockOf(it))),
+            h('div', { class: 'sub' }, l.qty + ' ordered' + (l.ck ? ' for ' + custTag(l.cust) : '') + (l.date ? ' on ' + l.date : '') + (l.ck ? '' : ' · Van ' + stockOf(it)))),
           h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')));
       });
       main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
         h('div', { class: 'recvbar' }, h('button', { class: 'btn recvall', onclick: receiveAll }, '✓ Received all'), h('button', { class: 'btn light recvscan', onclick: scanBill }, '📷 Scan bill')),
-        h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock. Not coming? Open the product.'), box);
+        h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock' + (ordered.some(l => l.ck) ? ' (a customer\'s are kept for them)' : '') + '. Not coming? Open the product.'), box);
+    }
+    // Kept for customers (Dec 30): not in van stock; counted as used by itself once the job's day is over
+    if (cmat.length) {
+      main.append(h('div', { class: 'ohead' }, h('span', null, '👤 Kept for customers (' + byCust(cmat, m => m.cust.ck).length + ')')),
+        h('p', { class: 'note' }, 'Not counted in van stock. After the job day it counts as used by itself (Undo below). Leftover? Back to van.'));
+      byCust(cmat, m => m.cust.ck).forEach(g => {
+        const c = g.list[0].cust;
+        const when = c.gone ? h('div', { class: 'sub short' }, '⚠ This job is not in the calendar any more (cancelled or moved?). The material stays here.')
+          : !c.ev ? h('div', { class: 'sub' }, 'No booking: tap Used when the job is done.')
+          : h('div', { class: 'sub' }, 'Job ' + dayLabel(c.day) + (c.keep ? ' · kept after Undo, tap Used when done' : ' · counts as used after that day'));
+        const box = h('div', { class: 'card custcard' }, h('div', { class: 'custhead2' }, h('div', null, h('b', null, '👤 ' + c.name), when),
+          h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'custused', ck: c.ck }], () => toast('Marked used for ' + c.name, () => undoUsedFor(c.ck))); } }, 'Used')));
+        g.list.forEach(m => { const it = byId(m.id);
+          box.append(h('div', { class: 'oline orow forcust', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, m.q + ' kept · came ' + shortDate(m.got))),
+            h('button', { class: 'smallbtn mvbtn', onclick: () => backToVan(it, m.q, c.name, q => orderOps([{ op: 'custback', id: it.id, ck: c.ck, qty: q }])) }, 'Back to van'))); });
+        main.append(box);
+      });
+    }
+    const usedNow = usedRecent();
+    if (usedNow.length) {
+      const det = h('details', { class: 'more usedbox' }, h('summary', null, 'Used for customers (' + usedNow.length + ')'));
+      usedNow.forEach(u => { const it = byId(u.id); if (!it) return;
+        det.append(h('div', { class: 'oline' }, pickThumb(it), h('div', { class: 'info' }, h('div', { class: 'name' }, u.q + ' × ' + label(it)),
+          h('div', { class: 'sub' }, u.cust.name + ' · ' + shortDate(u.at.slice(0, 10)) + (u.how === 'auto' ? ' · by itself after the job day' : ' · marked by you'))),
+          h('button', { class: 'smallbtn', onclick: () => orderOps([{ op: 'custundo', uid: u.uid }], () => toast('Back with ' + u.cust.name)) }, 'Undo'),
+          h('button', { class: 'smallbtn', onclick: () => backToVan(it, u.q, u.cust.name, q => orderOps([{ op: 'custleft', uid: u.uid, id: u.id, qty: q }]), true) }, 'Some left'))); });
+      main.append(det);
     }
     filterRows();
     frag.append(main);
@@ -2166,7 +2304,8 @@
     const billItems = lines.length;
     // Compared with what is waiting as Ordered (Dec 29): products not ordered, and pieces above the ordered
     // number, come apart and unticked; they are added only when he ticks them.
-    const ordered = orderedLines().map(l => ({ id: l.id, qty: l.qty }));
+    // one entry per product (van and customers together); custs = what is for whom (kept for them on Save)
+    const ordered = []; orderedLines().forEach(l => { let o = ordered.find(x => x.id === l.id); if (!o) ordered.push(o = { id: l.id, qty: 0, custs: [] }); o.qty += l.qty; if (l.ck) o.custs.push({ cust: l.cust, qty: l.qty }); });
     const words = t => new Set(t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 1 || /\d/.test(w)));
     lines.forEach(l => {
       if (l.id || !ordered.length) return;
@@ -2250,6 +2389,9 @@
           return h('div', { class: 'cmpline nob' }, pickThumb(byId(o.id)), h('span', { class: 'nobn' }, label(byId(o.id)) + ' (' + o.qty + ')'), sel);
         })));
       if (extra) cmp.append(h('div', { class: 'cmpsec warn' }, extra + ' line(s) not ordered or more than ordered, shown unticked below. Tick them to add them too.'));
+      const forC = ordered.filter(o => o.custs.length && got(o.id) > 0);
+      if (forC.length) cmp.append(h('div', { class: 'cmpsec' }, h('b', null, '👤 Kept for customers on Save (not van stock)'),
+        forC.flatMap(o => { let g = got(o.id); return o.custs.map(c => { const t = Math.min(g, c.qty); g -= t; return t > 0 ? h('div', { class: 'cmpline' }, pickThumb(byId(o.id)), h('span', null, label(byId(o.id)) + ': ' + t + ' for ' + custTag(c.cust))) : ''; }); })));
     };
     const billAmt = bill.subtotal !== null ? bill.subtotal : (bill.total !== null ? round2(bill.total - bill.tax) : null);
     const date = h('input', { type: 'date', value: bill.date || iso });
@@ -2340,10 +2482,10 @@
         shade.remove();
         await load();
         // what he chose for the ordered products that were not on the bill
-        const ops = Object.entries(notOnBill).filter(([id, v]) => v !== 'wait' && onOrder(id)).map(([id, v]) => ({ op: v === 'again' ? 'reorder' : 'unorder', id }));
+        const ops = []; Object.entries(notOnBill).filter(([id, v]) => v !== 'wait').forEach(([id, v]) => orderedLines().filter(l => l.id === id).forEach(l => ops.push({ op: v === 'again' ? 'reorder' : 'unorder', id, ck: l.ck || undefined })));
         if (ops.length) await orderOps(ops);
         render();
-        toast(j.added + ' items added to stock and saved in Purchases' + (skipped.length ? ' · ' + skipped.length + ' not added (listed with the bill in Settings › Bills)' : '') + (ops.length ? ' · ' + ops.length + ' not-on-bill product(s) changed' : ''));
+        toast(j.added + ' items added to stock and saved in Purchases' + (j.forCust ? ' · ' + j.forCust + ' pieces kept for customers' : '') + (skipped.length ? ' · ' + skipped.length + ' not added (listed with the bill in Settings › Bills)' : '') + (ops.length ? ' · ' + ops.length + ' not-on-bill product(s) changed' : ''));
       } catch (e) { toast(e.message, null, true); drawSum(); }
     });
     billIn.addEventListener('input', drawSum);
