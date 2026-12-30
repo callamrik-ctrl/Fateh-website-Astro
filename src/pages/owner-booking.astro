@@ -16,6 +16,14 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 </head>
 <body>
   <main class="ob">
+    <nav class="ob-route" aria-label="Route">
+      <div class="ob-route-btns">
+        <button type="button" data-day="today" aria-expanded="false" aria-controls="ob-route-list">Today</button>
+        <button type="button" data-day="tomorrow" aria-expanded="false" aria-controls="ob-route-list">Tomorrow</button>
+      </div>
+      <section class="ob-card ob-route-list" id="ob-route-list" aria-live="polite" hidden></section>
+    </nav>
+
     <header class="ob-head">
       <h1>New booking</h1>
       <p>Saved in yellow. The customer gets no message now. You choose that when you press Confirm.</p>
@@ -139,6 +147,69 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       Object.keys(fields).forEach(function (k) { fd.set(k, fields[k]); });
       return fetch(API, { method: "POST", body: fd }).then(function (r) { return r.json(); });
     }
+
+    // ---------- Today / Tomorrow: that day's jobs and the route ----------
+    // Reads the calendar only. Jobs go in time order; the numbers are the stops in Google Maps.
+    var rBox = $("ob-route-list"), rBtns = document.querySelectorAll(".ob-route-btns button");
+    var rDay = "", rData = null, rAt = 0, rAsk = 0, rExtra = {};   // rExtra = jobs whose time has passed, put back on the route by hand
+    function mk(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; }
+    function onRoute(j) { return !!j.address && (!j.past || !!rExtra[j.id]); }
+    function routeUrl(start, stops) {
+      var u = "https://www.google.com/maps/dir/?api=1&travelmode=driving" + (start ? "&origin=" + encodeURIComponent(start) : "");
+      if (stops.length > 1) u += "&waypoints=" + stops.slice(0, -1).map(encodeURIComponent).join("%7C");
+      return u + "&destination=" + encodeURIComponent(stops[stops.length - 1]);
+    }
+    function drawRoute() {
+      var jobs = rData.jobs, stops = [], name = rDay === "today" ? "Today" : "Tomorrow", count = jobs.filter(function (j) { return j.address; }).length;
+      rBox.textContent = "";
+      var h = mk("h2", "", name + " "); h.appendChild(mk("span", "ob-muted", rData.date + (count ? " · " + count + (count === 1 ? " job" : " jobs") : ""))); rBox.appendChild(h);
+      if (!jobs.length) { rBox.appendChild(mk("p", "ob-note", "No jobs in the calendar.")); return; }
+      var list = mk("ol", "ob-jobs");
+      jobs.forEach(function (j) {
+        var on = onRoute(j), li = mk("li", on ? "" : "is-off"), body = mk("div");
+        // Two jobs in a row at the same address are one stop
+        if (on && stops[stops.length - 1] !== j.address) stops.push(j.address);
+        li.appendChild(mk("b", "ob-stop", on ? String(stops.length) : "–"));
+        var top = mk("div", "ob-job-time", j.time);
+        if (j.isNew) top.appendChild(mk("span", "ob-tag is-new", "Not confirmed"));
+        if (j.isReturn) top.appendChild(mk("span", "ob-tag", "Return visit"));
+        body.appendChild(top);
+        var who = mk(j.link ? "a" : "div", "ob-job-name", j.name); if (j.link) who.href = j.link;
+        body.appendChild(who);
+        body.appendChild(mk("div", "ob-job-addr", j.address || "No address, not on the route"));
+        if (j.job) body.appendChild(mk("div", "ob-job-what", j.job));
+        if (j.past && j.address) {
+          var past = mk("div", "ob-job-what", "Time passed. "), add = mk("button", "ob-linkbtn", on ? "Take off" : "Add to route");
+          add.type = "button"; add.addEventListener("click", function () { rExtra[j.id] = !on; drawRoute(); });
+          past.appendChild(add); body.appendChild(past);
+        }
+        li.appendChild(body); list.appendChild(li);
+      });
+      rBox.appendChild(list);
+      if (!stops.length) { rBox.appendChild(mk("p", "ob-note", jobs.some(function (j) { return j.address; }) ? "No jobs left today." : "No address on these jobs, so there is no route.")); return; }
+      var go = mk("a", "ob-route-go", "Show route"); go.href = routeUrl(rData.start, stops); go.target = "_blank"; go.rel = "noopener"; rBox.appendChild(go);
+      rBox.appendChild(mk("p", "ob-note", (rData.start ? "Starts from home." : "Starts from where you are now.") + (stops.length > 4 ? " More than 4 stops only show in the Google Maps app." : "")));
+    }
+    function loadRoute(quietly) {
+      var ask = ++rAsk;
+      function fail(m) { if (ask !== rAsk || quietly) return; rData = null; rBox.textContent = ""; rBox.appendChild(mk("p", "ob-note is-bad", m)); }
+      if (!key()) { fail("Enter the owner key first."); return; }
+      if (!quietly) { rData = null; rBox.textContent = ""; rBox.appendChild(mk("p", "ob-note", "Checking the calendar…")); }
+      post({ mode: "route", day: rDay }).then(function (j) {
+        if (ask !== rAsk) return;
+        if (!j.ok) { fail(/owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not load the jobs.")); return; }
+        rData = j; rAt = Date.now(); drawRoute();
+      }).catch(function () { fail("Network error. Tap the button again."); });
+    }
+    function openRoute(day) {
+      rAsk++; rDay = day; rExtra = {}; rBox.hidden = !day;
+      rBtns.forEach(function (b) { var on = b.dataset.day === day; b.classList.toggle("is-on", on); b.setAttribute("aria-expanded", on ? "true" : "false"); });
+      if (day) loadRoute(false);
+    }
+    rBtns.forEach(function (b) { b.addEventListener("click", function () { openRoute(rDay === b.dataset.day && rData ? "" : b.dataset.day); }); });
+    // Back on the page after a while (from Maps, from a booking): fresh jobs without a tap
+    function freshRoute() { if (rDay && rData && !document.hidden && Date.now() - rAt > 60000) loadRoute(true); }
+    document.addEventListener("visibilitychange", freshRoute); window.addEventListener("pageshow", freshRoute);
 
     // ---------- Date (phone calendar) → time slots ----------
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
@@ -531,6 +602,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         if (j.ok) {
           booked = true; clearPicks(); moreBtn.hidden = true;
           saveKey(key()); showKey();
+          if (rDay) loadRoute(!!rData);
           done.hidden = false;
           done.innerHTML = "<strong>✅ Booked (yellow). No message was sent to the customer.</strong><p>" + j.when + "<br>" + j.customer + "</p><p><a href=\"" + j.link + "\">Open booking to Confirm</a><br>There you see the message and choose if it goes out.</p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -602,6 +674,27 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     form #ob-key-card { box-shadow: 0 4px 14px -12px rgba(0,0,0,.4); }
     form button.ob-btn { background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 8px 20px -10px #4f46e5; }
 
+    /* ---- Today / Tomorrow route ---- */
+    .ob-route-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .ob-route-btns button { min-height: 50px; border: 1.5px solid var(--brand); border-radius: 14px; background: var(--card); color: var(--brand); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+    .ob-route-btns button.is-on { background: var(--brand); color: #fff; }
+    .ob-route-list > .ob-note:only-child { margin: 0; }
+    .ob-jobs { list-style: none; margin: 0; padding: 0; }
+    .ob-jobs li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+    .ob-stop { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-size: .9rem; }
+    .ob-jobs .is-off .ob-stop { background: var(--busy); color: var(--muted); }
+    .ob-jobs .is-off .ob-job-time, .ob-jobs .is-off .ob-job-name { opacity: .65; }
+    .ob-job-time { font-weight: 700; color: var(--h-when); }
+    .ob-job-name { display: block; font-weight: 700; font-size: 1.08rem; color: var(--ink); }
+    a.ob-job-name { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+    .ob-job-addr { font-size: .95rem; }
+    .ob-job-what { font-size: .88rem; color: var(--muted); }
+    .ob-job-what .ob-linkbtn { padding: 8px 6px 8px 0; font-size: .95rem; }
+    .ob-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--line); color: var(--ink); font-size: .75rem; font-weight: 600; white-space: nowrap; }
+    .ob-tag.is-new { background: #fde047; color: #422006; }
+    .ob-route-go { display: grid; place-items: center; min-height: 52px; margin-top: 4px; border-radius: 14px; background: #15803d; color: #fff; font-size: 1.05rem; font-weight: 700; text-decoration: none; }
+    .ob-route-list .ob-route-go + .ob-note { text-align: center; }
+
     /* ---- Fill from a screenshot ---- */
     .ob-photo-btn { width: 100%; min-height: 52px; border: 1.5px dashed #16a34a; border-radius: 14px; background: color-mix(in srgb, #16a34a 12%, var(--card)); color: var(--h-cust); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
     .ob-photo-more { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--h-cust); font: inherit; font-weight: 600; cursor: pointer; }
@@ -646,6 +739,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       .ob-card .ob-slots { grid-template-columns: repeat(3, 1fr); }
       form .ob-btn { display: block; width: 360px; margin: 10px auto 0; }
       main.ob { padding-top: 14px; }
+      .ob-route-btns, .ob-route-list { max-width: 520px; }
       main.ob .ob-head { display: flex; align-items: baseline; gap: 14px; }
       main.ob .ob-head h1 { font-size: 1.4rem; margin: 0 0 8px; }
       main.ob .ob-head p { margin: 0 0 8px; }

@@ -10,6 +10,7 @@
 //
 // GET  /api/owner-book.php                      → small form page (key remembered on this device)
 // POST /api/owner-book.php  mode=day&date=...    → real free/busy windows for that date (JSON)
+// POST /api/owner-book.php  mode=route&day=today|tomorrow → that day's jobs for the route list (JSON, only reads the calendar)
 // POST /api/owner-book.php  (booking fields)     → creates the booking (JSON)
 require __DIR__ . '/_booking.php';
 
@@ -70,6 +71,42 @@ function ob_day(string $date): array {
     $out[] = ['start' => $hm, 'label' => $label, 'free' => !$taken && $s > $now, 'booked' => $taken, 'past' => $s <= $now];
   }
   return $out;
+}
+
+/**
+ * One day's jobs in driving order (by time) for the route list, read from the calendar. Cancelled and moved entries are left out.
+ * Entries typed by hand in the calendar have no customer details: their title is shown as the name.
+ */
+function ob_route_jobs(DateTimeImmutable $day): array {
+  $next = $day->modify('+1 day'); $now = new DateTimeImmutable('now', bk_tz()); $jobs = [];
+  foreach (bk_day_events($day) as $e) {
+    $p = $e['extendedProperties']['private'] ?? []; $sum = trim((string) ($e['summary'] ?? '')); $st = $p['bkStatus'] ?? '';
+    if (in_array($st, ['moved', 'declined'], true) || preg_match('/^(CANCELL?ED\b|MOVED\s*(→|:))/iu', $sum)) continue;
+    if (in_array($e['eventType'] ?? 'default', ['birthday', 'workingLocation'], true)) continue;
+    $s = (new DateTimeImmutable($e['start']['dateTime'] ?? $e['start']['date'], bk_tz()))->setTimezone(bk_tz());
+    $n = (new DateTimeImmutable($e['end']['dateTime'] ?? $e['end']['date'], bk_tz()))->setTimezone(bk_tz());
+    $from = max($s, $day); $to = min($n, $next);
+    if ($to < $from || $s >= $next || ($n <= $day && $s < $day)) continue;
+    // The calendar app saves notes as HTML once they are edited by hand
+    $desc = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|</(p|div|li)>#i', "\n", (string) ($e['description'] ?? ''))), ENT_QUOTES, 'UTF-8');
+    $get = fn($label) => preg_match('/^\s*' . $label . ':[ \t]*(.*)$/mu', $desc, $m) ? trim($m[1]) : '';
+    $title = $sum;
+    do { $was = $title; $title = preg_replace('/^(NEW:|(RETURN VISIT\s*–\s*)?(NEW|CONFIRMED):|CONFIRMED\b|RESCHEDULED:|RETURN VISIT\s*–)[\s:–-]*/iu', '', $title); } while ($title !== $was);
+    $addr = trim((string) ($e['location'] ?? '')) ?: $get('Address');
+    if (preg_match('#https?://#i', $addr)) $addr = ''; // a video call link, not a place
+    $name = $get('Customer'); $id = (string) ($e['id'] ?? ''); $link = '';
+    // Bookings made by this system open their own page (Change time is there); hand-made entries have none
+    if ($st !== '') try { $link = bk_action_url($id); } catch (Throwable $x) { /* no key file: no link */ }
+    $all = isset($e['start']['date']) || ($s <= $day && $n >= $next);
+    $jobs[] = [
+      'id' => $id, 'time' => $all ? 'All day' : bk_when_parts($from, $to)[1], 'name' => $name ?: ($title ?: ($sum ?: 'No title')),
+      'job' => $name !== '' ? preg_replace('/^Return visit – /u', '', $get('Service')) : '', 'address' => $addr, 'link' => $link,
+      'isNew' => $st === 'new' || ($st === '' && preg_match('/^NEW:/u', $sum) === 1), 'isReturn' => !empty($p['bkReturnOf']) || stripos($sum, 'return visit') !== false,
+      'past' => $n <= $now, 'sort' => ($all ? '1' : '0') . $from->format('Hi') . $to->format('dHi'),
+    ];
+  }
+  usort($jobs, fn($a, $b) => strcmp($a['sort'], $b['sort'])); // all-day entries last
+  return array_map(function ($j) { unset($j['sort']); return $j; }, $jobs);
 }
 
 // ---------------- Form page ----------------
@@ -147,6 +184,14 @@ if (($_POST['mode'] ?? '') === 'sheetcheck') {
 if (($_POST['mode'] ?? '') === 'day') {
   try { bk_json(['ok' => true, 'date' => (string) ($_POST['date'] ?? ''), 'windows' => ob_day((string) ($_POST['date'] ?? ''))]); }
   catch (Throwable $e) { bk_json(['ok' => false, 'error' => 'Calendar not reachable: ' . $e->getMessage()], 503); }
+}
+
+// Route list at the top of the owner page. Today starts from where the phone is (no start given), tomorrow from home.
+if (($_POST['mode'] ?? '') === 'route') {
+  $tomorrow = ($_POST['day'] ?? '') === 'tomorrow';
+  $day = new DateTimeImmutable($tomorrow ? 'tomorrow' : 'today', bk_tz());
+  try { bk_json(['ok' => true, 'date' => $day->format('l, M j'), 'start' => $tomorrow ? BK_HOME_ADDRESS : '', 'jobs' => ob_route_jobs($day)]); }
+  catch (Throwable $e) { error_log('[booking] route: ' . $e->getMessage()); bk_json(['ok' => false, 'error' => 'The calendar could not be reached. Try again.'], 503); }
 }
 
 // Fields: name, phone, email (optional), address (+ unit), city, postal, service, details, date, window
