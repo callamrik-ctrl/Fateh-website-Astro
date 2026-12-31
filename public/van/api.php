@@ -36,9 +36,9 @@ try {
     van_write('van-ui.json', $ui);
     bk_json(['ok' => true, 'ui' => $ui]);
   }
-  if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs((int) ($_GET['days'] ?? 14))]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }
+  if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs((int) ($_GET['days'] ?? 14), (int) ($_GET['back'] ?? 0))]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }
   // Job close (Dec 31): the job's own Zoho draft completed from the van page
-  if (in_array($a, ['closeinfo', 'jobclose', 'reopen', 'presets', 'presetlearn'], true)) {
+  if (in_array($a, ['closeinfo', 'jobclose', 'reopen', 'presets', 'presetlearn', 'invstatus', 'jobpay', 'cancelinfo', 'jobcancel', 'pastjobs', 'custsearch'], true)) {
     require_once __DIR__ . '/_van-close.php';
     try {
       if ($a === 'closeinfo') bk_json(['ok' => true, 'info' => van_close_info((string) ($_GET['ck'] ?? '')), 'presets' => van_presets()]);
@@ -46,6 +46,12 @@ try {
       if ($a === 'reopen' && $post) { van_close_reopen((string) ($in['ck'] ?? '')); bk_json(['ok' => true, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
       if ($a === 'presets' && $post) bk_json(['ok' => true, 'presets' => van_presets_put((array) ($in['list'] ?? []))]);
       if ($a === 'presets') bk_json(['ok' => true, 'presets' => van_presets()]);
+      if ($a === 'pastjobs') bk_json(['ok' => true, 'past' => van_past_jobs()]);
+      if ($a === 'custsearch') bk_json(['ok' => true, 'found' => van_cust_search((string) ($_GET['q'] ?? ''))]);
+      if ($a === 'invstatus' && $post) bk_json(['ok' => true, 'st' => (object) van_inv_status((array) ($in['ids'] ?? []))]);
+      if ($a === 'jobpay' && $post) { $r = van_close_pay((string) ($in['ck'] ?? ''), (string) ($in['how'] ?? 'cash')); bk_json(['ok' => true, 'closed' => $r, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
+      if ($a === 'cancelinfo') bk_json(['ok' => true, 'info' => van_cancel_info((string) ($_GET['ck'] ?? ''))]);
+      if ($a === 'jobcancel' && $post) { $r = van_job_cancel((string) ($in['ck'] ?? ''), !empty($in['notify']), (string) ($in['name'] ?? '')); van_log('jobcancel ' . ($in['ck'] ?? '') . ' msg ' . ($r['msg'] ?? '')); bk_json(['ok' => true, 'cancel' => $r, 'closedAll' => (object) van_read(VAN_CLOSE_FILE), 'order' => van_order_get(), 'cust' => van_cust_get(), 'jobs' => (object) van_jobs_get()]); }
       if ($a === 'presetlearn' && $post) bk_json(['ok' => true, 'learn' => van_presets_learn()]);
     } catch (Throwable $e) { van_log($a . ': ' . $e->getMessage()); bk_json(['ok' => false, 'error' => $e->getMessage()]); }
     bk_json(['ok' => false, 'error' => 'Not allowed'], 405);

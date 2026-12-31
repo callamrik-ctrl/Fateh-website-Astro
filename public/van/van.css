@@ -615,3 +615,61 @@ details.more .btn { margin-top: 6px; }
 .oknote { text-align: center; margin-top: 4px; }
 .workrow { justify-content: space-between; }
 .workrow b { flex: none; color: var(--blue); }
+/* Dec 31 round 2: Job close, filter, colours, quantity box, keyboard */
+.kbup .shade { top: var(--vvt, 0); bottom: auto; height: var(--vvh, 100%); }
+.kbup .sheet { max-height: calc(var(--vvh, 100vh) - 8px); }
+.swwrap > .swdel { width: auto; padding: 0; display: none; }
+.swwrap > .swdel .swbtn { border: 0; height: 100%; width: 96px; background: var(--red); color: #fff; font-weight: 700; font-size: 15px; }
+.swwrap > .swdel.green .swbtn, .swwrap > .swdel .swbtn.green { background: var(--green); }
+.swwrap.swing > .swdel, .swwrap.swopen > .swdel { display: flex; }
+.qtap { cursor: pointer; }
+.qtap.qopen { outline: 2px solid var(--blue); }
+.qpop { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding: 8px 4px 10px; background: #eef3fd; border-radius: 10px; margin: 2px 0 6px; }
+.qpop .qplabel { margin-right: auto; color: var(--muted); font-size: 14px; }
+.qpop .qpin { width: 72px; font-size: 22px; text-align: center; height: 44px; border: 1px solid #9fb3df; border-radius: 10px; background: #fff; }
+.qpop .qok { border: 0; background: var(--blue); color: #fff; font-weight: 700; border-radius: 10px; height: 44px; padding: 0 14px; font-size: 16px; }
+.jfbar { display: flex; gap: 6px; margin: 2px 0 10px; flex-wrap: wrap; }
+.jfchip { border: 1px solid #c9ced8; background: #fff; color: var(--blue); border-radius: 20px; padding: 7px 12px; font-size: 15px; font-weight: 600; }
+.jfchip.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.jsbox { margin-bottom: 10px; }
+.cbadge { display: inline-block; flex: none; font-size: 13px; font-weight: 700; border-radius: 12px; padding: 3px 9px; }
+.cbadge.paid { background: #e3f4e4; color: #1b5e20; }
+.cbadge.due { background: #fff1dc; color: #a24d00; }
+.cbadge.nc { background: #fff1dc; color: #a24d00; }
+.cbadge.up { background: #e3eafa; color: var(--blue); }
+.cbadge.canc { background: #eceff1; color: #546e7a; }
+.closedcard.paid { background: #f2faf2; border-color: #81c784; }
+.closedcard.due { background: #fff8ee; border-color: #ffb74d; }
+.closedcard.due .closedline { color: #a24d00; }
+.nccard { border-color: #ffb74d; }
+.nchead { color: #a24d00; }
+.closeb { color: var(--blue); border-color: #c9ced8; background: #fff; font-weight: 700; }
+.partline { color: #a24d00; font-weight: 600; }
+.crow2 { padding: 10px 12px; margin-bottom: 8px; }
+.crow2.paid { border-left: 4px solid #66bb6a; }
+.crow2.due { border-left: 4px solid #ffa726; }
+.crow2.canc { border-left: 4px solid #b0bec5; }
+.crtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.crname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crbot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.srow { display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px; font: inherit; color: inherit; }
+.flash { box-shadow: 0 0 0 3px #64b5f6; transition: box-shadow .3s; }
+.whead { font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 2px 4px; text-transform: uppercase; letter-spacing: .03em; }
+.inctick { display: flex; align-items: center; gap: 8px; margin: 8px 2px; font-size: 16px; }
+.inctick input { width: 22px; height: 22px; }
+.cadds { display: flex; gap: 8px; margin: 8px 0; }
+.discline .cdollar, .discline .crate { color: #a24d00; }
+.discline .dlabel { font-weight: 600; margin-right: auto; color: #a24d00; }
+.ctotals { margin: 8px 0 4px; }
+.csum { display: flex; justify-content: space-between; font-size: 16px; padding: 2px 0; color: #37474f; }
+.csum.disc { color: #a24d00; }
+.ctotals .ctotal { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
+.cpart { text-align: right; color: #a24d00; font-weight: 600; }
+.cparts { margin: 10px 0; padding-left: 20px; }
+.cparts li { margin: 4px 0; }
+.cmsgprev { margin: 8px 0 12px; font-size: 15px; }
+.cmsgprev .wa { background: #e7f8e3; border-radius: 10px; padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; }
+.btn.red { background: var(--red); }
+.jfbar { flex-wrap: nowrap; }
+.jfchip { flex: 1; padding: 7px 6px; font-size: 15px; white-space: nowrap; }
+.jfn { display: inline-block; margin-left: 5px; background: #ff9800; color: #fff; border-radius: 10px; min-width: 18px; padding: 0 5px; font-size: 12px; line-height: 18px; }

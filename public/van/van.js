@@ -30,6 +30,21 @@
     return j;
   }
   let toastTimer;
+  // Keyboard (Dec 31): what he types in, and what is found under a search box, stays above the iPhone keyboard
+  (function () {
+    const vv = window.visualViewport; if (!vv) return;
+    const setVh = () => { document.documentElement.style.setProperty('--vvh', vv.height + 'px'); document.documentElement.style.setProperty('--vvt', vv.offsetTop + 'px'); document.documentElement.classList.toggle('kbup', window.innerHeight - vv.height > 120); };
+    vv.addEventListener('resize', setVh); vv.addEventListener('scroll', setVh); setVh();
+    document.addEventListener('focusin', e => {
+      const el = e.target; if (!el || !el.matches || !el.matches('input:not([type=checkbox]):not([type=radio]):not([type=time]), textarea')) return;
+      setTimeout(() => {
+        if (document.activeElement !== el) return;
+        const r = el.getBoundingClientRect(), top = vv.offsetTop, H = vv.height;
+        if (el.matches('[type=search], .search')) { if (r.top < top + 4 || r.top > top + H * 0.3) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        else if (r.bottom > top + H - 16 || r.top < top + 4) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 380);
+    });
+  })();
   document.addEventListener('focusin', e => {
     const t = e.target;
     if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.classList.contains('oqty'))) setTimeout(() => { try { if (document.activeElement === t) t.select(); } catch (err) {} }, 0);
@@ -202,8 +217,11 @@
   let swOpen = null;
   document.addEventListener('touchstart', e => { if (swOpen && !swOpen.contains(e.target)) swOpen.swClose(); }, { passive: true });
   function swipeRemove(row, onRemove, text, cls) {
-    const W = 96;
-    const del = h('button', { type: 'button', class: 'swdel' + (cls ? ' ' + cls : '') }, text || 'Remove');
+    // onRemove may be a list of buttons [{text, cls, fn}] (customer swipe: Job close and Cancel)
+    const acts = Array.isArray(onRemove) ? onRemove : [{ text: text || 'Remove', cls, fn: onRemove }];
+    const W = 96 * acts.length;
+    const btns = acts.map(a => { const b = h('button', { type: 'button', class: 'swbtn' + (a.cls ? ' ' + a.cls : '') }, a.text); return b; });
+    const del = h('div', { class: 'swdel' + (acts.length > 1 ? ' multi' : '') + (acts.length === 1 && acts[0].cls ? ' ' + acts[0].cls : ''), style: 'width:' + W + 'px' }, ...btns);
     const wrap = h('div', { class: 'swwrap' }, del, row);
     let x0 = 0, y0 = 0, dx = 0, base = 0, on = false, moved = false;
     const setX = x => { row.style.transform = x ? 'translateX(' + x + 'px)' : ''; };
@@ -228,7 +246,7 @@
     row.addEventListener('touchend', end);
     row.addEventListener('touchcancel', () => { on = false; row.style.transition = ''; wrap.classList.remove('swing'); if (!wrap.classList.contains('swopen')) setX(0); });
     row.addEventListener('click', e => { if (moved || wrap.classList.contains('swopen')) { e.stopPropagation(); e.preventDefault(); if (!moved) close(); moved = false; } }, true);
-    del.addEventListener('click', () => { close(); onRemove(); });
+    btns.forEach((b, i) => b.addEventListener('click', () => { close(); acts[i].fn(); }));
     return wrap;
   }
   // Fold a customer's list by tapping the name; the last open/closed stays (this phone)
@@ -1327,7 +1345,7 @@
         const a = document.activeElement;
         const typing = a && a.classList && (a.classList.contains('oqty') || a.classList.contains('osearch'));
         if (pendingOps.length) orderRenderWaiting = true;
-        else if (S.view === 'order' || S.view === 'jobs') { if (typing || document.querySelector('.shade, .bigphoto, .jobflow')) orderRenderWaiting = true; else { const y = window.scrollY; render(); window.scrollTo(0, y); } }
+        else if (S.view === 'order' || S.view === 'jobs') { if (typing || document.querySelector('.shade, .bigphoto, .jobflow, .qpop')) orderRenderWaiting = true; else { const y = window.scrollY; render(); window.scrollTo(0, y); } }
         refreshNavCount();
       } catch (e) { pendingOps.splice(pendingOps.indexOf(ops), 1); toast('Order list not saved: ' + e.message, null, true); }
     });
@@ -1489,14 +1507,17 @@
 
   // ---------- Job close (Dec 31) ----------
   // One small screen: the booked work and price (from the job's own Zoho draft), "+ Add" from his preset works,
-  // tax, how it was paid, Confirm. Confirm completes that job's draft in Zoho; nothing is sent to the customer.
+  // a discount, tax, how it was paid, Confirm. Confirm completes that job's draft in Zoho; nothing is sent to the customer.
   const closedOf = ck => { const c = (S.closed || {})[ck]; return c && c.state === 'done' ? c : null; };
   const money = v => '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  const money2 = v => '$' + (Math.round(v * 100) / 100).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\.00$/, '');
   const PAY = [['cash', 'Cash'], ['etransfer', 'E-Transfer'], ['card', 'Card'], ['no', 'Not paid yet']];
-  const closeText = c => [money(c.total || 0), c.paid ? (c.how === 'zoho' ? 'paid in Zoho' : 'paid ' + ((PAY.find(p => p[0] === c.how) || [])[1] || '').toLowerCase()) : 'not paid yet', c.inv || ''].filter(Boolean).join(' · ');
+  const payName = how => how === 'zoho' ? 'in Zoho' : ((PAY.find(p => p[0] === how) || [])[1] || '').toLowerCase();
+  const closeText = c => [money(c.total || 0), c.paid ? 'paid ' + payName(c.how) : 'not paid yet', c.inv || ''].filter(Boolean).join(' · ');
+  const isDiscLine = l => /^\s*discount\b/i.test(l.desc || '');
   function jobClose(j) {
     const ck = j.ck, cust = j.cust;
-    const st = { lines: [], tax: '0', pay: '', review: false, rtime: '20:00', info: null, used: {} };
+    const st = { lines: [], disc: 0, showDisc: false, tax: '0', pay: '', review: false, rtime: '20:00', info: null, used: {} };
     const body = h('div', null, h('div', { class: 'sub' }, 'Reading the bill in Zoho…'));
     const okBtn = h('button', { class: 'btn', disabled: true }, 'Confirm');
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } },
@@ -1504,9 +1525,35 @@
         body, h('div', { class: 'stick' }, okBtn, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
     document.body.append(shade);
     const canEdit = () => st.info && ['draft', 'new', 'nobill'].includes(st.info.mode);
-    const total = () => { const sub = st.lines.reduce((a, l) => a + (+l.rate || 0) * (+l.qty || 0), 0); return Math.round(sub * (st.tax === '13' ? 1.13 : 1) * 100) / 100; };
+    // a line he names "Discount" comes off too, it never adds (Dec 31)
+    const sums = () => {
+      let sub = 0, dl = 0;
+      st.lines.forEach(l => { const v = (+l.rate || 0) * (+l.qty || 0); if (isDiscLine(l)) dl += v; else sub += v; });
+      const disc = Math.min(sub, Math.round(((+st.disc || 0) + dl) * 100) / 100), base = sub - disc;
+      const tax = st.tax === '13' ? Math.round(base * 13) / 100 : 0;
+      return { sub, disc, tax, total: Math.round((base + tax) * 100) / 100 };
+    };
+    const total = () => sums().total;
     const mat = (jobAlloc().find(x => x.ck === ck) || { list: [] }).list.filter(x => x.kept + x.van > 0);
     mat.forEach(x => { st.used[x.id] = x.kept + x.van; });
+    const totBox = h('div', { class: 'ctotals' });
+    const drawTotals = () => {
+      totBox.innerHTML = '';
+      const inf = st.info;
+      if (inf.mode === 'sent' || inf.mode === 'paid') {
+        totBox.append(h('div', { class: 'ctotal' }, 'Total ' + money2(inf.total)));
+        if (inf.paidSoFar > 0.004 && inf.mode === 'sent') totBox.append(h('div', { class: 'cpart' }, money2(inf.paidSoFar) + ' paid, ' + money2(inf.balance) + ' due'));
+        return;
+      }
+      const s = sums();
+      // HST on: Subtotal, HST, Total one under the other. No tax: only the Total.
+      if (s.tax || s.disc) {
+        totBox.append(h('div', { class: 'csum' }, h('span', null, 'Subtotal'), h('span', null, money2(s.sub))));
+        if (s.disc) totBox.append(h('div', { class: 'csum disc' }, h('span', null, 'Discount'), h('span', null, '−' + money2(s.disc))));
+        if (st.tax === '13') totBox.append(h('div', { class: 'csum' }, h('span', null, 'HST 13%'), h('span', null, money2(s.tax))));
+      }
+      totBox.append(h('div', { class: 'ctotal' }, 'Total ' + money2(s.total)));
+    };
     const draw = () => {
       body.innerHTML = '';
       const inf = st.info;
@@ -1517,35 +1564,47 @@
         const box = h('div', { class: 'closelines' });
         st.lines.forEach((l, i) => {
           const d = h('input', { type: 'text', class: 'cdesc', value: l.desc, placeholder: 'What was done', maxlength: '200', readonly: !canEdit() });
-          d.addEventListener('input', () => { l.desc = d.value; });
+          d.addEventListener('input', () => { l.desc = d.value; drawTotals(); });
           const r = h('input', { type: 'text', inputmode: 'decimal', class: 'crate', value: l.rate === '' ? '' : String(l.rate), 'aria-label': 'Price', readonly: !canEdit() });
           r.addEventListener('focus', () => setTimeout(() => { try { r.select(); } catch (e) {} }, 0));
-          r.addEventListener('input', () => { const v = r.value.replace(/[^\d.]/g, ''); if (v !== r.value) r.value = v; l.rate = v === '' ? '' : +v; tot.textContent = 'Total ' + money(total()); });
+          r.addEventListener('input', () => { const v = r.value.replace(/[^\d.]/g, ''); if (v !== r.value) r.value = v; l.rate = v === '' ? '' : +v; drawTotals(); });
           const q = l.qty !== 1 || canEdit() ? h('div', { class: 'cqty' }, canEdit() ? h('button', { type: 'button', class: 'stp', onclick: () => { l.qty = Math.max(1, (l.qty || 1) - 1); draw(); } }, '−') : '', h('span', null, '×' + l.qty), canEdit() ? h('button', { type: 'button', class: 'stp', onclick: () => { l.qty = (l.qty || 1) + 1; draw(); } }, '+') : '') : '';
-          box.append(h('div', { class: 'cline' }, h('div', { class: 'cltop' }, d, canEdit() ? h('button', { type: 'button', class: 'x', 'aria-label': 'Take this line off', onclick: () => { st.lines.splice(i, 1); draw(); } }, '×') : ''),
-            h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, '$'), r, q)));
+          box.append(h('div', { class: 'cline' + (isDiscLine(l) ? ' discline' : '') }, h('div', { class: 'cltop' }, d, canEdit() ? h('button', { type: 'button', class: 'x', 'aria-label': 'Take this line off', onclick: () => { st.lines.splice(i, 1); draw(); } }, '×') : ''),
+            h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, isDiscLine(l) ? '−$' : '$'), r, q)));
         });
+        // the discount: he types 30, the page takes it off (the iPhone number keypad has no minus)
+        if (canEdit() && (st.showDisc || st.disc > 0)) {
+          const dv = h('input', { type: 'text', inputmode: 'decimal', class: 'crate', value: st.disc ? String(st.disc) : '', placeholder: '0', 'aria-label': 'Discount' });
+          dv.addEventListener('focus', () => setTimeout(() => { try { dv.select(); } catch (e) {} }, 0));
+          dv.addEventListener('input', () => { const v = dv.value.replace(/[^\d.]/g, ''); if (v !== dv.value) dv.value = v; st.disc = +v || 0; drawTotals(); });
+          box.append(h('div', { class: 'cline discline' }, h('div', { class: 'clbot' }, h('span', { class: 'dlabel' }, 'Discount'), h('span', { class: 'cdollar' }, '−$'), dv,
+            h('button', { type: 'button', class: 'x', 'aria-label': 'Take the discount off', onclick: () => { st.disc = 0; st.showDisc = false; draw(); } }, '×'))));
+          if (st.focusDisc) { st.focusDisc = false; setTimeout(() => dv.focus(), 30); }
+        }
         body.append(box);
-        if (canEdit()) body.append(h('button', { class: 'smallbtn caddb', onclick: () => pickWork(w => { st.lines.push({ desc: w.name, rate: w.rate, qty: 1 }); draw(); }, () => { st.lines.push({ desc: '', rate: '', qty: 1 }); draw(); setTimeout(() => { const all = body.querySelectorAll('.cdesc'); if (all.length) all[all.length - 1].focus(); }, 30); }) }, '+ Add'));
+        if (canEdit()) body.append(h('div', { class: 'cadds' },
+          h('button', { class: 'smallbtn caddb', onclick: () => pickWork(w => { st.lines.push({ desc: w.name, rate: w.rate, qty: 1 }); draw(); },
+            () => { st.lines.push({ desc: '', rate: '', qty: 1 }); draw(); setTimeout(() => { const all = body.querySelectorAll('.cdesc'); if (all.length) all[all.length - 1].focus(); }, 30); },
+            it => { st.lines.push({ desc: label(it), rate: '', qty: 1 }); draw(); setTimeout(() => { const all = body.querySelectorAll('.cline:not(.discline) .crate'); if (all.length) all[all.length - 1].focus(); }, 30); }) }, '+ Add'),
+          !(st.showDisc || st.disc > 0) ? h('button', { class: 'smallbtn caddb', onclick: () => { st.showDisc = true; st.focusDisc = true; draw(); } }, '− Discount') : ''));
         if (canEdit()) body.append(h('div', { class: 'chips2' }, ...[['0', 'No tax'], ['13', '+13% HST']].map(([v, t]) => h('button', { class: 'chip2' + (st.tax === v ? ' on' : ''), onclick: () => { st.tax = v; draw(); } }, t))));
       }
-      const tot = h('div', { class: 'ctotal' }, 'Total ' + money(inf.mode === 'sent' || inf.mode === 'paid' ? inf.total : total()));
-      body.append(tot);
+      body.append(totBox); drawTotals();
       // material set aside for this job: all used unless he says some was left
       if (mat.length) {
         const m = h('details', { class: 'more cmat' }, h('summary', null, 'Material: all used (' + mat.length + ')'));
         mat.forEach(x => { const it = byId(x.id); const had = x.kept + x.van;
-          const q = h('input', { type: 'text', inputmode: 'numeric', class: 'oqty', value: st.used[x.id] });
+          const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: st.used[x.id], 'aria-label': 'Used' });
           q.addEventListener('input', () => { const v = q.value.replace(/\D/g, ''); if (v !== q.value) q.value = v; st.used[x.id] = Math.min(had, +v || 0); });
+          dblTapEdit(q);
           m.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, had + ' there · used:')), q));
         });
         m.append(h('div', { class: 'sub' }, 'What was not used goes back into van stock.'));
         body.append(m);
       }
-      // payment: one tap
-      if (inf.mode !== 'paid' && inf.mode !== 'void' && inf.mode !== 'gone' && inf.mode !== 'shared') {
-        body.append(h('div', { class: 'hhead' }, 'Payment'), h('div', { class: 'chips2' }, ...PAY.map(([v, t]) => h('button', { class: 'chip2' + (st.pay === v ? ' on' : ''), onclick: () => { st.pay = v; draw(); } }, t))));
-      }
+      // payment: one tap for a job paid in full; part payments he puts in Zoho himself
+      const needPay = !['paid', 'void', 'gone', 'shared'].includes(inf.mode);
+      if (needPay) body.append(h('div', { class: 'hhead' }, 'Payment'), h('div', { class: 'chips2' }, ...PAY.map(([v, t]) => h('button', { class: 'chip2' + (st.pay === v ? ' on' : ''), onclick: () => { st.pay = v; draw(); } }, t))));
       // review request: saved now, sent once the WhatsApp message is set up
       const rv = h('input', { type: 'checkbox', checked: st.review });
       rv.addEventListener('change', () => { st.review = rv.checked; draw(); });
@@ -1553,53 +1612,70 @@
       rt.addEventListener('change', () => { st.rtime = rt.value || '20:00'; });
       body.append(h('div', { class: 'creview' }, h('label', null, rv, ' Ask for a review this evening at '), rt,
         h('div', { class: 'sub' }, st.review ? 'Setup is not ready yet: saved for later, nothing is sent now.' : 'Not set up yet. Your pick on each job.')));
-      const needPay = !['paid', 'void', 'gone', 'shared'].includes(inf.mode);
       okBtn.disabled = needPay && !st.pay;
-      const what = inf.mode === 'draft' ? 'completes ' + inf.inv + ' in Zoho' : inf.mode === 'new' ? 'makes the Zoho draft' : inf.mode === 'sent' ? 'leaves ' + inf.inv + ' as it is' : '';
-      okBtn.textContent = needPay && !st.pay ? 'Pick the payment first' : 'Confirm: close job' + (st.pay && st.pay !== 'no' && needPay ? ', ' + money(inf.mode === 'sent' ? Math.min(inf.balance, total() || inf.balance) : total()) + ' paid' : '');
-      okNote.textContent = [what, st.pay && st.pay !== 'no' && needPay && inf.mode !== 'nobill' ? 'records the payment' : '', 'nothing is sent to the customer'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.';
+      const what = inf.mode === 'draft' ? 'completes ' + inf.inv + ' in Zoho' : inf.mode === 'new' ? 'makes the Zoho draft' : inf.mode === 'sent' ? 'leaves the lines of ' + inf.inv + ' as they are' : '';
+      const payAmt = inf.mode === 'sent' ? inf.balance : total();
+      okBtn.textContent = needPay && !st.pay ? 'Pick the payment first' : 'Confirm: close job' + (st.pay && st.pay !== 'no' && needPay ? ', ' + money2(payAmt) + ' paid' : '');
+      okNote.textContent = [what, st.pay && st.pay !== 'no' && needPay && inf.mode !== 'nobill' ? 'records the payment' + (inf.mode === 'sent' && inf.paidSoFar > 0.004 ? ' of what is still due' : '') : '', 'nothing is sent to the customer'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.';
     };
     const okNote = h('div', { class: 'sub oknote' });
     okBtn.after(okNote);
     let busy = false;
     okBtn.addEventListener('click', async () => {
       if (busy || okBtn.disabled) return;
-      if (canEdit() && st.info.mode !== 'nobill' && !st.lines.some(l => (l.desc || '').trim())) return toast('Add at least one line for the bill', null, true);
+      const work = st.lines.filter(l => (l.desc || '').trim() && !isDiscLine(l));
+      if (canEdit() && st.info.mode !== 'nobill' && !work.length) return toast('Add at least one line for the bill', null, true);
       if (st.lines.some(l => (l.desc || '').trim() && (l.rate === '' || isNaN(+l.rate)))) return toast('A line has no price', null, true);
+      const s = sums();
+      if (canEdit() && (+st.disc || 0) + st.lines.filter(isDiscLine).reduce((a, l) => a + (+l.rate || 0) * (+l.qty || 0), 0) > s.sub + 0.001) return toast('The discount is more than the work', null, true);
       busy = true; okBtn.disabled = true; okBtn.textContent = 'Closing…';
       try {
-        const j2 = await api('jobclose', { ck, name: cust.name, lines: st.lines.filter(l => (l.desc || '').trim()).map(l => ({ desc: l.desc.trim(), rate: +l.rate || 0, qty: +l.qty || 1 })), tax: st.tax,
+        const j2 = await api('jobclose', { ck, name: cust.name, lines: work.map(l => ({ desc: l.desc.trim(), rate: +l.rate || 0, qty: +l.qty || 1 })), disc: canEdit() ? s.disc : 0, tax: st.tax,
           paid: !!st.pay && st.pay !== 'no', how: st.pay, modified: st.info.modified || '', used: st.used, review: st.review ? { want: true, time: st.rtime } : null });
         S.closed = j2.closedAll || S.closed; if (j2.order) S.order = j2.order; if (j2.cust) S.cust = j2.cust; if (j2.jobs) S.jobs = j2.jobs;
-        shade.remove(); render();
         const c = j2.closed || {};
+        if (c.invId) delete invSt[c.invId]; invAt = 0;
+        shade.remove(); render();
         toast('Closed: ' + cust.name + ' · ' + closeText(c) + ((c.notes || []).length ? '. ' + c.notes.join('. ') : ''));
       } catch (e) { busy = false; okBtn.disabled = false; draw(); toast(e.message, null, true); }
     });
     api('closeinfo&ck=' + encodeURIComponent(ck)).then(r => {
       if (r.info.closed) { shade.remove(); S.closed[ck] = r.info.closed; render(); return toast(cust.name + ' is already closed'); }
-      st.info = r.info; st.lines = (r.info.lines || []).map(l => ({ desc: l.desc, rate: l.rate, qty: l.qty || 1 })); st.tax = r.info.tax || '0';
+      st.info = r.info; st.lines = (r.info.lines || []).map(l => ({ desc: l.desc, rate: l.rate, qty: l.qty || 1 })); st.tax = r.info.tax || '0'; st.disc = +r.info.disc || 0;
       presetCache = r.presets || presetCache;
       draw();
     }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
   }
-  // his preset works: tap one to add it; a free line; the list is his to change
+  // Add work: search on top; his usual works; "Include products" adds the van stock list (with photos)
   let presetCache = null;
-  function pickWork(onPick, onFree) {
+  function pickWork(onPick, onFree, onProduct) {
     const list = h('div');
+    const search = h('input', { class: 'search wsearch', type: 'search', placeholder: 'Search', style: 'border:1px solid #c9ced8' });
+    const inc = h('input', { type: 'checkbox' });
     const shade = h('div', { class: 'shade top2', style: 'z-index:27', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
-      h('h2', null, 'Add work'), list,
+      h('h2', null, 'Add work'), search, h('label', { class: 'inctick' }, inc, ' Include products'), list,
       h('button', { class: 'btn light', onclick: () => { shade.remove(); onFree(); } }, '+ A line of my own'),
       h('button', { class: 'btn light', onclick: () => { shade.remove(); editWorks(); } }, 'Change this list'),
       h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade);
     const drawList = () => {
       list.innerHTML = '';
-      const L = (presetCache && presetCache.list) || [];
-      if (!L.length) list.append(h('div', { class: 'sub', style: 'padding:6px 0' }, presetCache && presetCache.learned ? 'Your list is empty. Add your usual works with "Change this list".' : 'Your list is not made yet.'),
+      const q = search.value.trim().toLowerCase();
+      const L = ((presetCache && presetCache.list) || []).filter(w => !q || q.split(/\s+/).every(t => w.name.toLowerCase().includes(t)));
+      if (!(presetCache && presetCache.list || []).length) list.append(h('div', { class: 'sub', style: 'padding:6px 0' }, presetCache && presetCache.learned ? 'Your list is empty. Add your usual works with "Change this list".' : 'Your list is not made yet.'),
         presetCache && presetCache.learned ? '' : h('button', { class: 'btn', onclick: () => { shade.remove(); learnWorks(); } }, 'Make it from my past bills'));
+      else if (!L.length && !inc.checked) list.append(h('div', { class: 'sub', style: 'padding:8px 0' }, 'No work matches. Tick "Include products" to look in the van stock list too.'));
+      if (inc.checked && L.length) list.append(h('div', { class: 'whead' }, 'Services'));
       L.forEach(w => list.append(h('button', { class: 'oline pickrow workrow', onclick: () => { shade.remove(); onPick(w); } }, h('span', { class: 'info' }, h('span', { class: 'pname2' }, w.name)), h('b', null, money(w.rate)))));
+      if (inc.checked) {
+        const P = S.items.filter(it => it.on !== false && matches(it, search.value)).slice(0, q ? 60 : 30);
+        list.append(h('div', { class: 'whead' }, 'Products' + (q ? '' : ' (type to search)')));
+        if (!P.length) list.append(h('div', { class: 'sub', style: 'padding:6px 0' }, 'No product matches.'));
+        P.forEach(it => list.append(h('button', { class: 'oline pickrow', onclick: () => { shade.remove(); onProduct(it); } }, pickThumb(it), pickInfo(it, ' · ' + vanAll(it) + ' in van'))));
+      }
     };
+    search.addEventListener('input', drawList);
+    inc.addEventListener('change', drawList);
     if (presetCache) drawList(); else api('presets').then(r => { presetCache = r.presets; drawList(); }).catch(e => list.append(h('div', { class: 'sub short' }, e.message)));
   }
   async function learnWorks() {
@@ -1612,6 +1688,7 @@
       }
     } catch (e) { toast(e.message, null, true); }
   }
+  // his list: change a name or price in place, × takes one off, + New work, Save
   function editWorks() {
     const rows = ((presetCache && presetCache.list) || []).map(w => Object.assign({}, w));
     const list = h('div');
@@ -1620,18 +1697,73 @@
       rows.forEach((w, i) => {
         const n = h('input', { type: 'text', value: w.name, maxlength: '120', class: 'cdesc', placeholder: 'Work' }); n.addEventListener('input', () => { w.name = n.value; });
         const r = h('input', { type: 'text', inputmode: 'decimal', value: w.rate, class: 'crate', 'aria-label': 'Price' }); r.addEventListener('input', () => { const v = r.value.replace(/[^\d.]/g, ''); if (v !== r.value) r.value = v; w.rate = +v || 0; });
-        list.append(h('div', { class: 'cline' }, h('div', { class: 'cltop' }, n, h('button', { class: 'x', onclick: () => { rows.splice(i, 1); draw(); } }, '×')), h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, '$'), r)));
+        list.append(h('div', { class: 'cline' }, h('div', { class: 'cltop' }, n, h('button', { class: 'x', 'aria-label': 'Take this work off the list', onclick: () => { rows.splice(i, 1); draw(); } }, '×')), h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, '$'), r)));
       });
     };
     draw();
     const shade = h('div', { class: 'shade top2', style: 'z-index:27' }, h('div', { class: 'sheet' },
-      h('h2', null, 'Your works and prices'), h('p', { class: 'note' }, 'Tap a name or price to change it. These show under + Add on Job close.'), list,
+      h('h2', null, 'Your works and prices (' + rows.length + ')'), h('p', { class: 'note' }, 'Tap a name or price to change it, × takes one off. These show under + Add on Job close.'), list,
       h('button', { class: 'smallbtn', onclick: () => { rows.push({ name: '', rate: 0 }); draw(); setTimeout(() => { const a = list.querySelectorAll('.cdesc'); a[a.length - 1].focus(); }, 30); } }, '+ New work'),
       h('div', { class: 'stick' }, h('button', { class: 'btn', onclick: async () => {
         try { const r = await api('presets', { list: rows.filter(w => (w.name || '').trim()) }); presetCache = r.presets; shade.remove(); toast('List saved (' + presetCache.list.length + ')'); }
         catch (e) { toast(e.message, null, true); }
       } }, 'Save list'), h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
     document.body.append(shade);
+  }
+  // Add payment on a job closed as not paid: one tap records what is still due (part payments: in Zoho)
+  function addPayment(ck, name, due) {
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, 'Payment: ' + name), h('p', { class: 'note' }, 'Records ' + (due ? money2(due) + ', what is still due,' : 'what is still due') + ' in Zoho. A part payment or an advance: put it in Zoho, the page reads it from there.'),
+      h('div', { class: 'chips2' }, ...PAY.filter(p => p[0] !== 'no').map(([v, t]) => h('button', { class: 'chip2', onclick: async e => {
+        e.target.disabled = true;
+        try { const r = await api('jobpay', { ck, how: v }); S.closed = r.closedAll || S.closed; if (r.closed && r.closed.invId) delete invSt[r.closed.invId]; invAt = 0; shade.remove(); render(); toast(name + ': paid ' + t.toLowerCase()); }
+        catch (er) { e.target.disabled = false; toast(er.message, null, true); }
+      } }, t))),
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+  }
+  // Cancel from Customer jobs: asks once, says plainly whether the customer gets a message (his Dec 27 rule)
+  function jobCancel(j) {
+    const ck = j.ck, cust = j.cust, isBk = /^e:/.test(ck);
+    const notify = h('input', { type: 'checkbox', checked: true });
+    const msgBox = h('div', { class: 'cmsgprev' }, isBk ? 'Reading the message…' : '');
+    const yes = h('button', { class: 'btn red' }, isBk ? 'Yes, cancel and send WhatsApp' : 'Yes, cancel the job');
+    const parts = h('ul', { class: 'cparts' });
+    let info = null;
+    const drawMsg = () => {
+      if (!isBk) return;
+      yes.textContent = notify.checked && info && info.phone ? 'Yes, cancel and send WhatsApp' : 'Yes, cancel without message';
+      msgBox.innerHTML = '';
+      if (!info) return msgBox.append('Reading the message…');
+      if (!info.phone) return msgBox.append(h('b', null, 'No phone on this booking: no message will be sent.'));
+      msgBox.append(notify.checked ? h('div', null, h('b', null, 'The customer gets this WhatsApp:'), h('div', { class: 'wa' }, info.preview || '')) : h('b', null, 'No message will be sent to the customer.'));
+    };
+    notify.addEventListener('change', drawMsg);
+    const matN = (jobAlloc().find(x => x.ck === ck) || { list: [] }).list.length;
+    if (isBk) parts.append(h('li', null, 'The calendar entry stays, grey, marked CANCELLED. The time is free again.'));
+    parts.append(h('li', null, matN ? 'Material kept for this job goes back into van stock; not ordered yet comes off the order.' : 'No material on this job.'));
+    const invLi = h('li', null, j.cal && j.cal.inv ? 'The Zoho draft ' + j.cal.inv + ' stays as it is.' : 'Zoho is not touched.');
+    parts.append(invLi);
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
+      h('h2', null, 'Cancel ' + cust.name + '\'s job?'), h('div', { class: 'sub' }, [cust.day ? dayLabel(cust.day) : '', j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')),
+      parts, isBk ? h('label', { class: 'inctick' }, notify, ' Send WhatsApp to customer') : '', msgBox,
+      h('div', { class: 'stick' }, yes, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Keep the job'))));
+    document.body.append(shade);
+    if (isBk) api('cancelinfo&ck=' + encodeURIComponent(ck)).then(r => { info = r.info; if (info.inv) invLi.textContent = 'The Zoho draft ' + info.inv + ' stays as it is.'; drawMsg(); }).catch(e => { msgBox.innerHTML = ''; msgBox.append(h('span', { class: 'short' }, e.message)); });
+    drawMsg();
+    let busy = false;
+    yes.addEventListener('click', async () => {
+      if (busy || (isBk && !info)) return;
+      busy = true; yes.disabled = true; yes.textContent = 'Cancelling…';
+      try {
+        const r = await api('jobcancel', { ck, name: cust.name, notify: isBk && notify.checked && !!info.phone });
+        S.closed = r.closedAll || S.closed; if (r.order) S.order = r.order; if (r.cust) S.cust = r.cust; if (r.jobs) S.jobs = r.jobs;
+        if (calJobs && j.cal) { const x = calJobs.find(y => y.ev === j.cal.ev); if (x) x.cancelled = true; }
+        shade.remove(); render();
+        const m = (r.cancel || {}).msg;
+        toast(cust.name + ' cancelled. ' + ({ sent: 'The customer got the WhatsApp cancellation.', off: 'No message was sent to the customer.', none: '', nophone: 'No phone on the booking, no message was sent.', failed: 'The WhatsApp could not be sent: message the customer yourself.' }[m] || ''), null, m === 'failed');
+      } catch (e) { busy = false; yes.disabled = false; drawMsg(); toast(e.message, null, true); }
+    });
   }
 
   // Swipe Remove on a customer's job (Dec 31): off the job and off the order for them. Pieces already kept for
@@ -1653,103 +1785,245 @@
     else toast(label(it) + ' taken off ' + j.cust.name + '\'s job', () => { if (!S.jobs[j.ck]) S.jobs[j.ck] = { cust: j.cust, items: {}, t: new Date().toISOString() }; S.jobs[j.ck].items[x.id] = x.need; orderOps([Object.assign({ op: 'jneed', id: x.id, qty: x.need }, custOp(j.cust))].concat(keep ? [Object.assign({ op: 'merge', id: keep.id, qty: keep.qty, list: 'now' }, custOp(keep.cust))] : []), () => render()); render(); });
   }
 
-  // ---------- Customer jobs page (Dec 30) ----------
-  // Coming jobs from the calendar (2 weeks) and customers typed by hand. Per job: what it needs and, worked out by
-  // the page, what is in the van and what is to buy. After the job: one "All used"; 7 days later it counts as used.
-  let calJobs = null, calJobsAt = 0, calErr = '';
+  // ---------- Customer jobs page (Dec 30, filter Dec 31) ----------
+  // Upcoming: coming jobs from the calendar (2 weeks) and customers typed by hand, past jobs not closed on top.
+  // Closed: jobs closed here, bills paid in Zoho and his last 50 jobs from Zoho. Cancelled: cancelled bookings.
+  // Colours: green = closed and paid, orange = closed but money due, white "Job close" = still open.
+  let calJobs = null, calJobsAt = 0, calErr = '', invSt = {}, invAt = 0, pastJobs = null, pastErr = '', pastLoading = false, jobsDirty = false;
+  let jf = 'up', jq = '', oldFound = {}, oldBusy = '';
+  const NC_FROM = window.VAN_NC_FROM || '2026-12-31';   // "Not closed" counts from the day Job close went live; older jobs were done in Zoho
+  const jobsRerender = () => {
+    if (S.view !== 'jobs') return;
+    const a = document.activeElement;
+    if (document.querySelector('.shade, .qpop') || (a && a.tagName === 'INPUT')) { jobsDirty = true; return; }
+    jobsDirty = false; const y = window.scrollY; render(); window.scrollTo(0, y);
+  };
+  function loadInvSt(force) {
+    const ids = new Set();
+    (calJobs || []).forEach(x => { if (x.invId && !x.cancelled) ids.add(x.invId); });
+    Object.values(S.closed || {}).forEach(c => { if (c.state === 'done' && c.invId && !(c.paid && c.how !== 'zoho' && c.day < todayIso())) ids.add(c.invId); });
+    if (!ids.size || (!force && Date.now() - invAt < 120000)) return;
+    invAt = Date.now();
+    api('invstatus', { ids: [...ids].slice(0, 25) }).then(r => { invSt = Object.assign({}, invSt, r.st || {}); jobsRerender(); }).catch(() => {});
+  }
+  function loadPast() {
+    if (pastLoading) return; pastLoading = true;
+    const step = n => api('pastjobs').then(r => { pastJobs = r.past.list; pastErr = ''; jobsRerender(); if (r.past.busy && n < 12) step(n + 1); else pastLoading = false; })
+      .catch(e => { pastErr = e.message; pastLoading = false; jobsRerender(); });
+    step(0);
+  }
+  // where a job stands: open / closed (paid or money due) / cancelled
+  function jobState(j) {
+    const c = (S.closed || {})[j.ck];
+    if ((c && c.state === 'cancelled') || (j.cal && j.cal.cancelled)) return { k: 'cancelled', c };
+    const inv = invSt[(c && c.invId) || (j.cal && j.cal.invId) || ''] || null;
+    const zPaid = inv && inv.status === 'paid';
+    if (c && c.state === 'done') return { k: 'closed', c, inv, paid: !!c.paid || zPaid, due: zPaid ? 0 : inv ? inv.balance : (c.paid ? 0 : c.total || 0) };
+    if (zPaid) return { k: 'closed', zoho: true, inv, paid: true, due: 0 };
+    return { k: 'open', inv };
+  }
+  const partText = inv => inv && inv.status !== 'draft' && inv.total - inv.balance > 0.004 && inv.balance > 0.004 ? money2(inv.total - inv.balance) + ' paid, ' + money2(inv.balance) + ' due' : '';
+  const digitsOf = s => (s || '').replace(/\D/g, '');
+  // one search, all three lists: a name, or the last 4 digits of the phone
+  const qHit = (q, name, ph4) => { const d = digitsOf(q); if (d.length >= 4 && d === q.replace(/\s/g, '')) return !!ph4 && d.slice(-4) === ph4; return q.toLowerCase().split(/\s+/).filter(Boolean).every(t => (name || '').toLowerCase().includes(t)); };
   function jobsView() {
     const frag = document.createDocumentFragment();
     if (!calJobs || Date.now() - calJobsAt > 120000) {
       calJobsAt = Date.now();
-      api('jobs&days=14').then(j => { calJobs = j.jobs || []; calErr = j.err || ''; if (S.view === 'jobs' && !document.querySelector('.shade')) { const y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(e => { calJobs = calJobs || []; calErr = e.message; });
-    }
+      api('jobs&days=14&back=7').then(j => { calJobs = j.jobs || []; calErr = j.err || ''; loadInvSt(true); jobsRerender(); }).catch(e => { calJobs = calJobs || []; calErr = e.message; });
+    } else loadInvSt();
+    if (!pastJobs && !pastLoading && (jf === 'closed' || jq)) loadPast();
     const all = jobAlloc(), today = todayIso();
     const byCk = new Map(all.map(j => [j.ck, j]));
     // calendar jobs with nothing on them yet still show (one short line each)
     (calJobs || []).forEach(x => { const ck = 'e:' + x.ev; const known = [...byCk.values()].find(j => j.cust.ev === x.ev) || byCk.get(ck); if (known) { known.cal = x; return; } byCk.set(ck, { ck, cust: { name: x.name, day: x.day, ev: x.ev, ck }, list: [], buy: 0, cal: x, t: '' }); });
     const jobs = [...byCk.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || ((a.cal ? tMin(a.cal.time) : 9999) - (b.cal ? tMin(b.cal.time) : 9999)) || (a.t || '').localeCompare(b.t || ''));
-    const past = jobs.filter(j => j.cust.day && j.cust.day < today && j.list.length);
-    const coming = jobs.filter(j => !(j.cust.day && j.cust.day < today));
+    jobs.forEach(j => { j.st = jobState(j); });
+    const live = jobs.filter(j => j.st.k !== 'cancelled');
+    const past = live.filter(j => j.cust.day && j.cust.day < today && j.list.length);
+    const pastCks = new Set(past.map(j => j.ck));
+    const notClosed = live.filter(j => j.cal && j.cust.day && j.cust.day < today && j.cust.day >= NC_FROM && j.st.k === 'open' && !pastCks.has(j.ck) && !j.cust.gone);
+    const coming = live.filter(j => !(j.cust.day && j.cust.day < today));
     const toBuy = coming.reduce((a, j) => a + j.buy, 0);
+    // ---- Closed rows: closed here, paid in Zoho, his last 50 jobs from Zoho (no bill twice) ----
+    const closedRows = [], seen = new Set();
+    Object.entries(S.closed || {}).forEach(([ck, c]) => { if (c.state !== 'done') return; const j = byCk.get(ck); const st = j ? j.st : jobState({ ck });
+      const inv = st.inv; closedRows.push({ key: ck, ck, date: c.day || (c.at || '').slice(0, 10), name: c.name || (j && j.cust.name) || '', work: (c.lines || []).map(l => l.desc).join(' + ') || (j && j.cal && j.cal.job) || '',
+        total: inv ? inv.total : c.total || 0, paid: st.paid, how: st.paid && !c.paid ? 'zoho' : c.how, due: st.due, part: partText(inv), num: c.inv || (inv && inv.number) || '', here: c, ph4: j && j.cal ? j.cal.ph4 : '' });
+      if (c.inv) seen.add(c.inv); });
+    jobs.forEach(j => { if (j.st.k === 'closed' && j.st.zoho && !(S.closed || {})[j.ck] && (j.cust.day || '') < today) { const inv = j.st.inv;
+      closedRows.push({ key: j.ck, ck: j.ck, date: j.cust.day, name: j.cust.name, work: (j.cal && j.cal.job) || '', total: inv.total, paid: true, how: 'zoho', due: 0, num: inv.number, ph4: j.cal ? j.cal.ph4 : '' }); seen.add(inv.number); } });
+    (pastJobs || []).forEach(p => { if (seen.has(p.num)) return; seen.add(p.num);
+      closedRows.push({ key: 'z' + p.id, date: p.date, name: p.name, work: p.work === null ? '…' : p.work, total: p.total, paid: p.bal <= 0.004, how: 'zoho', due: p.bal, part: p.bal > 0.004 && p.total - p.bal > 0.004 ? money2(p.total - p.bal) + ' paid, ' + money2(p.bal) + ' due' : '', num: p.num, ph4: p.ph4, zoho: true }); });
+    closedRows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.num || '').localeCompare(a.num || ''));
+    // ---- Cancelled rows ----
+    const cancRows = [], cseen = new Set();
+    Object.entries(S.closed || {}).forEach(([ck, c]) => { if (c.state !== 'cancelled') return; cseen.add(ck); const j = byCk.get(ck);
+      cancRows.push({ key: ck, date: c.day || (j && j.cust.day) || (c.at || '').slice(0, 10), name: c.name || (j && j.cust.name) || '', time: j && j.cal ? j.cal.time : '', work: j && j.cal ? j.cal.job : '', msg: c.msg, ph4: j && j.cal ? j.cal.ph4 : '' }); });
+    (calJobs || []).forEach(x => { if (!x.cancelled || cseen.has('e:' + x.ev)) return; cancRows.push({ key: 'e:' + x.ev, date: x.day, name: x.name, time: x.time, work: x.job, msg: '', ph4: x.ph4 }); });
+    cancRows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const notCnt = notClosed.length;
+    // ---- top: filter and search ----
+    const chip = (k, t, n) => h('button', { class: 'jfchip' + (jf === k ? ' on' : ''), 'aria-label': t + (n ? ', ' + n + ' not closed' : ''), onclick: () => { jf = k; jq = ''; oldFound = {}; render(); window.scrollTo(0, 0); } }, t, n ? h('span', { class: 'jfn' }, String(n)) : '');
     frag.append(top('Customer jobs', h('small', null, toBuy ? toBuy + ' to buy' : ''),
-      h('div', { class: 'opts' }, h('span', null, 'Next 2 weeks'), h('button', { class: 'scanbtn', onclick: () => pickProducts([], (ids, q) => { if (ids.length) pickCustomer(c => { addToJob(c, ids, null, q); }); }, { qty: true }) }, 'Tick products first'))));
+      h('div', { class: 'opts' }, h('span', null, jf === 'up' ? 'Next 2 weeks' : jf === 'closed' ? 'Closed jobs' : 'Cancelled'), jf === 'up' ? h('button', { class: 'scanbtn', onclick: () => pickProducts([], (ids, q) => { if (ids.length) pickCustomer(c => { addToJob(c, ids, null, q); }); }, { qty: true }) }, 'Tick products first') : '')));
     const main = h('main', { class: 'pad' });
-    // after the job: one screen, one button
-    if (past.length) {
-      const used = {};   // ck -> {id: used}
-      const box = h('div', { class: 'card afterjob' }, h('div', { class: 'custhead' }, '✓ After the job (' + past.length + ')'),
-        h('div', { class: 'sub' }, 'Change a number only if some was left. Do nothing and it counts as used 7 days after the job.'));
-      past.forEach(j => {
-        used[j.ck] = {};
-        box.append(h('div', { class: 'jobsub' }, h('b', null, j.cust.name), ' · ' + dayLabel(j.cust.day), j.cust.ev && !j.cust.gone ? h('button', { class: 'smallbtn closeb', style: 'margin-left:8px', onclick: () => jobClose(j) }, '✓ Job close') : ''));
-        j.list.forEach(x => { const it = byId(x.id); const had = x.kept + x.van; used[j.ck][x.id] = had;
-          const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: had, 'aria-label': 'Used' });
-          dblTapEdit(q);
-          q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; used[j.ck][x.id] = Math.min(had, Math.round(+d || 0)); });
-          box.append(h('div', { class: 'oline orow' }, thumbEl(it, '', () => itemSheet(it)), h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
-            h('div', { class: 'sub' }, had ? 'Used' + (x.buy ? ' · ' + x.buy + ' were never bought' : '') : 'Nothing was there' + (x.ord ? ' · ' + x.ord + ' still coming (goes to van stock)' : ''))), had ? q : ''));
-        });
-      });
-      box.append(h('button', { class: 'btn', onclick: () => {
-        orderOps(past.map(j => ({ op: 'jdone', ck: j.ck, used: used[j.ck] })), () => { render(); const b = lastBatches(past.length); toast('Done: ' + past.length + ' job' + (past.length === 1 ? '' : 's') + ' counted as used, leftovers in van stock', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); });
-      } }, 'All used (' + past.length + ' job' + (past.length === 1 ? '' : 's') + ')'));
-      main.append(box);
-    }
-    if (calJobs === null) main.append(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Reading your calendar…'));
-    if (calErr) main.append(h('div', { class: 'sub short', style: 'padding:6px 2px' }, calErr));
-    if (!coming.length && calJobs !== null) main.append(h('div', { class: 'empty' }, 'No jobs in the next 2 weeks. A customer with no booking yet? Add them below.'));
-    let lastDay = null;
-    coming.forEach(j => {
-      const d = j.cust.day || '';
-      if (d !== lastDay) { main.append(h('div', { class: 'jdayhead' }, d ? dayLabel(d) : 'No booking yet')); lastDay = d; }
-      const cl = closedOf(j.ck);
-      if (cl) {
-        main.append(h('div', { class: 'card jobcard closedcard' }, h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, j.cust.name),
-          h('div', { class: 'sub' }, [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · '))), h('span', { class: 'jstate ok' }, '✓ Closed')),
-          h('div', { class: 'sub closedline' }, closeText(cl) + (cl.review && cl.review.want ? ' · review request saved' : '')),
-          h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + j.cust.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: j.ck }).then(r => { S.closed = r.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again')));
-        return;
+    main.append(h('div', { class: 'jfbar' }, chip('up', 'Upcoming', notCnt), chip('closed', 'Closed'), chip('canc', 'Cancelled')));
+    const sq = h('input', { class: 'search csearch', type: 'search', placeholder: 'Customer: name or last 4 digits of phone', value: jq, autocomplete: 'off', style: 'border:1px solid #c9ced8' });
+    const sx = h('button', { class: 'sx', 'aria-label': 'Clear search', hidden: !jq, onclick: () => { jq = ''; oldFound = {}; render(); } }, '×');
+    main.append(h('div', { class: 'sbox jsbox' }, sq, sx));
+    const listBox = h('div');
+    main.append(listBox);
+    // a row of the Closed or Cancelled list, or a search result
+    const closedRowEl = (r, tag) => {
+      const cls = r.paid ? 'paid' : 'due';
+      const badge = r.paid ? '✓ Paid' + (r.how && r.how !== 'zoho' ? ' ' + payName(r.how) : r.how === 'zoho' ? ' in Zoho' : '') : r.part || 'Not paid' + (r.due ? ' · ' + money2(r.due) + ' due' : '');
+      return h('div', { class: 'card crow2 ' + cls, 'data-key': r.key },
+        h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name || 'No name'), h('b', null, money2(r.total || 0))),
+        h('div', { class: 'sub' }, [r.date ? shortDate(r.date) : '', r.work].filter(Boolean).join(' · ')),
+        h('div', { class: 'crbot' }, h('span', { class: 'cbadge ' + cls }, badge), h('span', { class: 'sub' }, [tag, r.num].filter(Boolean).join(' · ')),
+          r.here && !r.paid ? h('button', { class: 'smallbtn', onclick: () => addPayment(r.ck, r.name, r.due) }, 'Add payment') : '',
+          r.here ? h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + r.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: r.ck }).then(x => { S.closed = x.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
+    };
+    const cancRowEl = (r, tag) => h('div', { class: 'card crow2 canc', 'data-key': r.key },
+      h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name), h('span', { class: 'cbadge canc' }, 'Cancelled')),
+      h('div', { class: 'sub' }, [r.date ? dayLabel(r.date) : '', r.time, r.work].filter(Boolean).join(' · ')),
+      h('div', { class: 'sub' }, [tag, { sent: 'customer got the WhatsApp', off: 'no message sent', nophone: 'no phone, no message', failed: 'WhatsApp could not be sent' }[r.msg] || ''].filter(Boolean).join(' · ')));
+    // ---- the open job card (Upcoming) ----
+    const jobCard = (j, ncMark) => {
+      const st = j.st;
+      const canClose = !j.cust.gone;
+      const today1 = (j.cust.day || '') <= today || !j.cust.ev;
+      const sub = [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : '', j.cust.gone ? '⚠ not in the calendar any more' : ''].filter(Boolean).join(' · ');
+      if (st.k === 'closed') {
+        const c = st.c, inv = st.inv;
+        const txt = c ? closeText(Object.assign({}, c, st.paid && !c.paid ? { paid: true, how: 'zoho' } : {})) : [money2(inv.total), 'paid in Zoho', inv.number].join(' · ');
+        return h('div', { class: 'card jobcard closedcard ' + (st.paid ? 'paid' : 'due'), 'data-key': j.ck }, h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, j.cust.name), h('div', { class: 'sub' }, sub)),
+          h('span', { class: 'cbadge ' + (st.paid ? 'paid' : 'due') }, st.paid ? '✓ Closed · Paid' : 'Not paid')),
+          h('div', { class: 'sub closedline' }, txt + (c && c.review && c.review.want ? ' · review request saved' : '') + (!st.paid && st.inv && partText(st.inv) ? ' · ' + partText(st.inv) : '')),
+          j.list.length ? h('div', { class: 'sub' }, 'Material on it counts as used by itself.') : '',
+          h('div', { class: 'jobbtns' }, c && !st.paid ? h('button', { class: 'smallbtn', onclick: () => addPayment(j.ck, j.cust.name, st.due) }, 'Add payment') : '',
+            c ? h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + j.cust.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: j.ck }).then(r => { S.closed = r.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
       }
-      const canClose = !!j.cust.ev && !j.cust.gone;
-      const closeB = () => h('button', { class: 'smallbtn closeb', onclick: () => jobClose(j) }, '✓ Job close');
+      const closeB = () => h('button', { class: 'smallbtn closeb', onclick: () => jobClose(j) }, 'Job close');
+      const part = partText(st.inv);
       const folded = j.list.length > 0 && foldSet('jobs').has(j.ck);
       const head = h('div', { class: 'jobhead' }, h('div', { class: 'info' + (j.list.length ? ' tap foldtap' : ''), onclick: j.list.length ? () => { const y = window.scrollY; foldFlip('jobs', j.ck); render(); window.scrollTo(0, y); } : null },
         h('div', { class: 'name' }, j.list.length ? h('span', { class: 'farrow' }, folded ? '▸' : '▾') : '', j.cust.name),
-        h('div', { class: 'sub' }, [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : '', j.cust.gone ? '⚠ not in the calendar any more' : '', folded ? j.list.length + ' product' + (j.list.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · '))),
-        !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add')
+        h('div', { class: 'sub' }, [ncMark ? '' : '', sub, folded ? j.list.length + ' product' + (j.list.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ')),
+        part ? h('div', { class: 'sub partline' }, part) : ''),
+        ncMark ? h('span', { class: 'cbadge nc' }, 'Not closed') : !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add')
           : h('span', { class: 'jstate ' + (j.buy ? 'short' : 'ok') }, j.buy ? j.buy + ' to buy' : '✓ Ready'));
-      const headW = canClose ? swipeRemove(head, () => jobClose(j), 'Job close', 'green') : head;
-      const today1 = canClose && (j.cust.day || '') <= today;
-      if (!j.list.length) { main.append(h('div', { class: 'card jobcard empty1' }, headW, today1 ? h('div', { class: 'jobbtns' }, closeB()) : '')); return; }
-      const box = h('div', { class: 'card jobcard' + (folded ? ' folded' : '') }, headW);
-      if (folded) { if (today1) box.append(h('div', { class: 'jobbtns' }, closeB())); main.append(box); return; }
+      // swipe on the customer: exactly two buttons, Job close and Cancel
+      const headW = canClose ? swipeRemove(head, [{ text: 'Job close', cls: 'green', fn: () => jobClose(j) }, { text: 'Cancel', fn: () => jobCancel(j) }]) : head;
+      const cardCls = 'card jobcard' + (ncMark ? ' nccard' : '');
+      if (!j.list.length) return h('div', { class: cardCls + ' empty1', 'data-key': j.ck }, headW, canClose && today1 ? h('div', { class: 'jobbtns' }, closeB()) : '');
+      const box = h('div', { class: cardCls + (folded ? ' folded' : ''), 'data-key': j.ck }, headW);
+      if (folded) { if (canClose && today1) box.append(h('div', { class: 'jobbtns' }, closeB())); return box; }
       j.list.forEach(x => { const it = byId(x.id);
-        const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.need, 'aria-label': 'Needed' });
+        const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.need, 'aria-label': 'Needed', 'data-min': '1' });
         dblTapEdit(q);
         let t = null;
         q.addEventListener('input', () => { const dd = q.value.replace(/\D/g, ''); if (dd !== q.value) q.value = dd; const v = Math.round(+dd || 0); if (v < 1) return; clearTimeout(t); t = setTimeout(() => setNeed(j, x.id, v), 600); });
-        q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) q.value = x.need; setTimeout(() => { if (orderRenderWaiting && S.view === 'jobs' && !document.querySelector('.shade') && !(document.activeElement && document.activeElement.classList.contains('oqty'))) { orderRenderWaiting = false; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 800); });
+        q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) q.value = x.need; setTimeout(() => { if (orderRenderWaiting && S.view === 'jobs' && !document.querySelector('.shade, .qpop') && !(document.activeElement && document.activeElement.classList.contains('oqty'))) { orderRenderWaiting = false; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 800); });
         box.append(swipeRemove(h('div', { class: 'oline orow' + (x.buy ? ' needbuy' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
           h('div', { class: 'info tap', onclick: () => itemSheet(it, { job: j }) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x))), q),
           () => removeFromJob(j, x, it)));
       });
-      const btns = h('div', { class: 'jobbtns' }, today1 ? closeB() : '', h('button', { class: 'smallbtn', onclick: () => pickProducts(j.list.map(x => x.id), (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add'));
+      const btns = h('div', { class: 'jobbtns' }, canClose && today1 ? closeB() : '', h('button', { class: 'smallbtn', onclick: () => pickProducts(j.list.map(x => x.id), (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add'));
       if (j.buy) btns.append(h('button', { class: 'smallbtn addb', onclick: () => { addToOrder(j.list.filter(x => x.buy > 0).map(x => ({ id: x.id, qty: x.buy, cust: j.cust }))); toast(j.buy + ' piece' + (j.buy === 1 ? '' : 's') + ' for ' + j.cust.name + ' on the order list'); setTimeout(render, 50); } }, 'Add ' + j.buy + ' to the order'));
-      if (!j.cust.ev || j.cust.gone) btns.append(h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jdone', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + ': counted as used', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job done'),
-        h('button', { class: 'smallbtn', onclick: () => { if (!confirm('Take ' + j.cust.name + '\'s job off? Anything kept for it goes into van stock. Not ordered yet comes off the order; ordered pieces go to van stock when they come.')) return; orderOps([{ op: 'jcancel', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + '\'s job taken off', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job off'));
       box.append(btns);
-      main.append(box);
-    });
-    main.append(h('button', { class: 'btn light', style: 'margin-top:12px', onclick: () => pickCustomer(c => pickProducts([], (ids, q) => addToJob(c, ids, null, q), { qty: true, haveText: ' · already on this job' })) }, '+ A customer with no booking'));
-    // what was counted as used or given back, with Undo
-    const recent = jobBatches();
-    if (recent.length) {
-      const det = h('details', { class: 'more usedbox' }, h('summary', null, 'Done and given back (' + recent.length + ')'));
-      recent.forEach(b => det.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, b.cust.name + (b.how === 'cancel' ? ' · job off' : ' · done')),
-        h('div', { class: 'sub' }, shortDate(b.at.slice(0, 10)) + (b.how === 'auto' ? ' (by itself)' : b.how === 'cancel' ? '' : ' (by you)') + (b.text ? ' · ' + b.text : ''))),
-        h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jundo', batch: b.batch }], () => toast('Put back: ' + b.cust.name)); render(); } }, 'Undo'))));
-      main.append(det);
-    }
+      return box;
+    };
+    const goTo = (f, key) => { jf = f; jq = ''; oldFound = {}; render(); setTimeout(() => { const el = document.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 60); };
+    const drawList = () => {
+      listBox.innerHTML = '';
+      const q = jq.trim();
+      if (q) {
+        // search: every list at once, each result marked with where it is
+        const d = digitsOf(q), digitQ = d.length && d === q.replace(/\s/g, '');
+        if (digitQ && d.length < 4) { listBox.append(h('div', { class: 'sub', style: 'padding:8px 2px' }, 'Type 4 digits of the phone, or a name.')); return; }
+        const res = [];
+        [...notClosed.map(j => ['Not closed', j]), ...coming.map(j => ['Upcoming', j])].forEach(([tag, j]) => { if (qHit(q, j.cust.name, j.cal && j.cal.ph4)) res.push(h('button', { class: 'card srow', onclick: () => goTo('up', j.ck) },
+          h('div', { class: 'crtop' }, h('b', null, j.cust.name), h('span', { class: 'cbadge ' + (j.st.k === 'closed' ? (j.st.paid ? 'paid' : 'due') : 'up') }, j.st.k === 'closed' ? (j.st.paid ? '✓ Closed · Paid' : 'Not paid') : tag)),
+          h('div', { class: 'sub' }, [j.cust.day ? dayLabel(j.cust.day) : 'No booking yet', j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')))); });
+        const shownUp = new Set([...notClosed, ...coming].map(j => j.ck));
+        closedRows.forEach(r => { if (!shownUp.has(r.key) && qHit(q, r.name, r.ph4)) res.push(closedRowEl(r, 'Closed')); });
+        cancRows.forEach(r => { if (qHit(q, r.name, r.ph4)) res.push(cancRowEl(r, '')); });
+        // older customers: looked up in Zoho by the phone digits
+        const old = digitQ && oldFound[d];
+        if (old) old.forEach(c => { const bills = c.bills.filter(b => !seen.has(b.num)); if (!bills.length) { if (!c.bills.length) res.push(h('div', { class: 'whead' }, c.name + ' · no bills in Zoho')); return; }
+          res.push(h('div', { class: 'whead' }, c.name + ' · older bills in Zoho'));
+          bills.forEach(b => res.push(closedRowEl({ key: 'o' + b.id, date: b.date, name: c.name, work: b.work || '', total: b.total, paid: b.bal <= 0.004 && b.status !== 'draft', how: 'zoho', due: b.bal, num: b.num + (b.status === 'draft' ? ' (draft)' : ''), part: b.bal > 0.004 && b.total - b.bal > 0.004 ? money2(b.total - b.bal) + ' paid, ' + money2(b.bal) + ' due' : '' }, 'Zoho'))); });
+        if (digitQ && !oldFound[d] && oldBusy !== d) { oldBusy = d; api('custsearch&q=' + d).then(r => { oldFound[d] = r.found || []; oldBusy = ''; if (jq.trim() === q) drawList(); }).catch(() => { oldFound[d] = []; oldBusy = ''; }); }
+        if (digitQ && !oldFound[d]) res.push(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Looking in Zoho too…'));
+        if (pastLoading && !pastJobs) res.push(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Loading your past jobs from Zoho…'));
+        if (!res.length) listBox.append(h('div', { class: 'empty' }, 'No customer found for "' + q + '".'));
+        res.forEach(x => listBox.append(x));
+        return;
+      }
+      if (jf === 'closed') {
+        if (!closedRows.length) listBox.append(h('div', { class: 'empty' }, pastLoading ? 'Loading your past jobs from Zoho…' : pastErr || 'No closed jobs yet.'));
+        closedRows.forEach(r => listBox.append(closedRowEl(r, r.zoho ? '' : r.here ? '' : '')));
+        if (pastLoading && closedRows.length) listBox.append(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Loading more from Zoho…'));
+        if (pastErr && closedRows.length) listBox.append(h('div', { class: 'sub short', style: 'padding:6px 2px' }, pastErr));
+        return;
+      }
+      if (jf === 'canc') {
+        if (!cancRows.length) listBox.append(h('div', { class: 'empty' }, 'No cancelled jobs in the last week or the next 2 weeks.'));
+        cancRows.forEach(r => listBox.append(cancRowEl(r, '')));
+        return;
+      }
+      // Upcoming. Past jobs not closed stay on top, so no bill is missed.
+      if (notClosed.length) {
+        listBox.append(h('div', { class: 'jdayhead nchead' }, 'Not closed yet (' + notClosed.length + ')'));
+        notClosed.forEach(j => { const c = jobCard(j, true); const s = c.querySelector('.jobhead .sub'); if (s) s.textContent = dayLabel(j.cust.day) + (s.textContent ? ' · ' + s.textContent : ''); listBox.append(c); });
+      }
+      // after the job: one screen, one button (material)
+      if (past.length) {
+        const used = {};   // ck -> {id: used}
+        const box = h('div', { class: 'card afterjob' }, h('div', { class: 'custhead' }, '✓ After the job (' + past.length + ')'),
+          h('div', { class: 'sub' }, 'Change a number only if some was left. Do nothing and it counts as used 7 days after the job.'));
+        past.forEach(j => {
+          used[j.ck] = {};
+          box.append(h('div', { class: 'jobsub' }, h('b', null, j.cust.name), ' · ' + dayLabel(j.cust.day), j.st.k === 'closed' ? h('span', { class: 'cbadge ' + (j.st.paid ? 'paid' : 'due'), style: 'margin-left:8px' }, j.st.paid ? '✓ Closed · Paid' : 'Not paid') : !j.cust.gone ? h('button', { class: 'smallbtn closeb', style: 'margin-left:8px', onclick: () => jobClose(j) }, 'Job close') : ''));
+          j.list.forEach(x => { const it = byId(x.id); const had = x.kept + x.van; used[j.ck][x.id] = had;
+            const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: had, 'aria-label': 'Used' });
+            dblTapEdit(q);
+            q.addEventListener('input', () => { const dd = q.value.replace(/\D/g, ''); if (dd !== q.value) q.value = dd; used[j.ck][x.id] = Math.min(had, Math.round(+dd || 0)); });
+            box.append(h('div', { class: 'oline orow' }, thumbEl(it, '', () => itemSheet(it)), h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
+              h('div', { class: 'sub' }, had ? 'Used' + (x.buy ? ' · ' + x.buy + ' were never bought' : '') : 'Nothing was there' + (x.ord ? ' · ' + x.ord + ' still coming (goes to van stock)' : ''))), had ? q : ''));
+          });
+        });
+        box.append(h('button', { class: 'btn', onclick: () => {
+          orderOps(past.map(j => ({ op: 'jdone', ck: j.ck, used: used[j.ck] })), () => { render(); const b = lastBatches(past.length); toast('Done: ' + past.length + ' job' + (past.length === 1 ? '' : 's') + ' counted as used, leftovers in van stock', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); });
+        } }, 'All used (' + past.length + ' job' + (past.length === 1 ? '' : 's') + ')'));
+        listBox.append(box);
+      }
+      if (calJobs === null) listBox.append(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Reading your calendar…'));
+      if (calErr) listBox.append(h('div', { class: 'sub short', style: 'padding:6px 2px' }, calErr));
+      if (!coming.length && calJobs !== null) listBox.append(h('div', { class: 'empty' }, 'No jobs in the next 2 weeks. A customer with no booking yet? Add them below.'));
+      let lastDay = null;
+      coming.forEach(j => {
+        const d = j.cust.day || '';
+        if (d !== lastDay) { listBox.append(h('div', { class: 'jdayhead' }, d ? dayLabel(d) : 'No booking yet')); lastDay = d; }
+        listBox.append(jobCard(j, false));
+      });
+      listBox.append(h('button', { class: 'btn light', style: 'margin-top:12px', onclick: () => pickCustomer(c => pickProducts([], (ids, q) => addToJob(c, ids, null, q), { qty: true, haveText: ' · already on this job' })) }, '+ A customer with no booking'));
+      // what was counted as used or given back, with Undo
+      const recent = jobBatches();
+      if (recent.length) {
+        const det = h('details', { class: 'more usedbox' }, h('summary', null, 'Done and given back (' + recent.length + ')'));
+        recent.forEach(b => det.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, b.cust.name + (b.how === 'cancel' ? ' · job off' : ' · done')),
+          h('div', { class: 'sub' }, shortDate(b.at.slice(0, 10)) + (b.how === 'auto' ? ' (by itself)' : b.how === 'cancel' ? '' : ' (by you)') + (b.text ? ' · ' + b.text : ''))),
+          h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jundo', batch: b.batch }], () => toast('Put back: ' + b.cust.name)); render(); } }, 'Undo'))));
+        listBox.append(det);
+      }
+    };
+    let st0 = null;
+    sq.addEventListener('input', () => { jq = sq.value; sx.hidden = !jq; if (jq && !pastJobs && !pastLoading) loadPast(); clearTimeout(st0); st0 = setTimeout(drawList, 200); });
+    sq.addEventListener('blur', () => setTimeout(() => { if (jobsDirty && !document.querySelector('.shade') && !(document.activeElement && document.activeElement.tagName === 'INPUT')) jobsRerender(); }, 300));
+    drawList();
     frag.append(main);
     return frag;
   }
@@ -1785,24 +2059,39 @@
     orderOps(u.filter(x => x.at === at).map(x => ({ op: 'custundo', uid: x.uid })), () => toast('Back with ' + u[0].cust.name));
   }
 
-  // Phone quantity boxes in the order screens: double tap opens them (his wish, Dec 29), same everywhere
+  // Quantity boxes in lists (Dec 31): a tap opens a small "− n +" under the row; a tap on the number in the middle
+  // opens the iPhone number keypad. Same everywhere a quantity stands in a list. (Replaces the old double tap.)
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  let qpop = null;
+  const closeQpop = () => { if (!qpop) return; const p = qpop; qpop = null; p.node.remove(); p.el.classList.remove('qopen'); p.el.dispatchEvent(new Event('blur')); };
+  document.addEventListener('touchstart', e => { if (qpop && !qpop.node.contains(e.target) && e.target !== qpop.el) closeQpop(); }, { passive: true, capture: true });
+  document.addEventListener('mousedown', e => { if (qpop && !qpop.node.contains(e.target) && e.target !== qpop.el) closeQpop(); }, true);
+  function openQ(el) {
+    if (qpop && qpop.el === el) return;
+    closeQpop();
+    const min = el.dataset.min !== undefined ? +el.dataset.min : 0;
+    const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty qpin', value: el.value, 'aria-label': el.getAttribute('aria-label') || 'Quantity', autocomplete: 'off' });
+    const put = v => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const step = d => { const v = Math.max(min, Math.round((+el.value || 0) + d)); inp.value = String(v); put(String(v)); };
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); inp.setSelectionRange(0, inp.value.length); } catch (e) {} }, 0));
+    inp.addEventListener('input', () => { const d = inp.value.replace(/\D/g, ''); if (d !== inp.value) inp.value = d; put(d); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeQpop(); } });
+    const node = h('div', { class: 'qpop' }, h('span', { class: 'qplabel' }, el.getAttribute('aria-label') || 'How many'),
+      h('button', { type: 'button', class: 'stp', onclick: () => step(-1) }, '−'), inp, h('button', { type: 'button', class: 'stp', onclick: () => step(1) }, '+'),
+      h('button', { type: 'button', class: 'qok', onclick: closeQpop }, 'OK'));
+    const row = el.closest('.swwrap') || el.closest('.oline') || el.parentElement;
+    row.after(node);
+    el.classList.add('qopen');
+    qpop = { el, node };
+    setTimeout(() => { const r = node.getBoundingClientRect(), vv = window.visualViewport, H = vv ? vv.height + vv.offsetTop : innerHeight; if (r.bottom > H - 10) node.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30);
+  }
   const dblTapEdit = el => {
-    if (coarse) el.readOnly = true;
-    let last = 0, moved = false, x0 = 0, y0 = 0;
-    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = false; if (!el.readOnly) return; }, { passive: true });
+    el.readOnly = true; el.classList.add('qtap');
+    let moved = false, x0 = 0, y0 = 0;
+    el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; moved = false; }, { passive: true });
     el.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) moved = true; }, { passive: true });
-    el.addEventListener('touchend', e => {
-      if (!el.readOnly) return;
-      if (moved) { last = 0; return; }          // a scroll: leave it alone
-      e.preventDefault();                       // no focus, no keyboard on a single tap
-      const now = Date.now();
-      if (now - last < 400) {
-        last = 0; el.readOnly = false; el.focus();
-        try { el.select(); el.setSelectionRange(0, el.value.length); } catch (err) {}
-      } else { last = now; toast('Double-tap the number to change it'); }
-    });
-    el.addEventListener('blur', () => { if (coarse) el.readOnly = true; });
+    el.addEventListener('touchend', e => { if (moved) return; e.preventDefault(); e.stopPropagation(); openQ(el); });
+    el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openQ(el); });
   };
   // "Received all" (Dec 29): every ordered product on one screen, filled with what was ordered; lower the
   // short ones, one Save. Van stock goes up, what is short keeps waiting. Undo after Save.

@@ -1187,27 +1187,37 @@ function van_cust_tick(): array {
   return van_cust_get();
 }
 /** Coming jobs from the business calendar, today and the next two weeks, for Customer jobs and "Order for a customer". */
-function van_cust_jobs(int $days = 14): array {
-  $tz = bk_tz(); $day = new DateTimeImmutable('today', $tz); $end = $day->modify('+' . max(1, min(31, $days)) . ' days'); $out = [];
+function van_cust_jobs(int $days = 14, int $back = 0): array {
+  // $back > 0 (Customer jobs page): also earlier days, cancelled bookings (flagged) and each booking's Zoho draft id
+  $tz = bk_tz(); $today = new DateTimeImmutable('today', $tz); $day = $today->modify('-' . max(0, min(31, $back)) . ' days'); $end = $today->modify('+' . max(1, min(31, $days)) . ' days'); $out = [];
   if (bk_mock()) $items = array_filter((array) (van_read('van-mock-events.json')['events'] ?? []), fn($x) => empty($x['movedTo']) && ($x['day'] ?? '') >= $day->format('Y-m-d') && ($x['day'] ?? '') < $end->format('Y-m-d'));
   else {
     $r = bk_api('GET', 'https://www.googleapis.com/calendar/v3/calendars/' . rawurlencode(BK_CALENDAR_ID) . '/events?' . http_build_query([
-      'timeMin' => $day->format(DATE_RFC3339), 'timeMax' => $end->format(DATE_RFC3339), 'singleEvents' => 'true', 'orderBy' => 'startTime', 'maxResults' => 150, 'timeZone' => BK_TZ]));
+      'timeMin' => $day->format(DATE_RFC3339), 'timeMax' => $end->format(DATE_RFC3339), 'singleEvents' => 'true', 'orderBy' => 'startTime', 'maxResults' => 250, 'timeZone' => BK_TZ]));
     $items = [];
     foreach ($r['items'] ?? [] as $e) {
       if (($e['status'] ?? '') === 'cancelled' || in_array($e['eventType'] ?? 'default', ['birthday', 'workingLocation', 'outOfOffice', 'focusTime'], true)) continue;
       $p = $e['extendedProperties']['private'] ?? []; $sum = trim((string) ($e['summary'] ?? ''));
-      if (in_array($p['bkStatus'] ?? '', ['moved', 'declined'], true) || preg_match('/^(CANCELL?ED\b|MOVED\s*(→|:))/iu', $sum)) continue;
+      if (($p['bkStatus'] ?? '') === 'moved' || preg_match('/^MOVED\s*(→|:)/iu', $sum)) continue;
+      $cancelled = ($p['bkStatus'] ?? '') === 'declined' || preg_match('/^CANCELL?ED\b/iu', $sum);
+      if ($cancelled && $back === 0) continue;
       $desc = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|</(p|div|li)>#i', "\n", (string) ($e['description'] ?? ''))), ENT_QUOTES, 'UTF-8');
       $get = fn($label) => preg_match('/^\s*' . $label . ':[ \t]*(.*)$/mu', $desc, $m) ? trim($m[1]) : '';
       $title = $sum;
-      do { $was = $title; $title = preg_replace('/^(NEW:|(RETURN VISIT\s*–\s*)?(NEW|CONFIRMED):|CONFIRMED\b|RESCHEDULED:|RETURN VISIT\s*–)[\s:–-]*/iu', '', $title); } while ($title !== $was);
+      do { $was = $title; $title = preg_replace('/^(CANCELL?ED:|NEW:|(RETURN VISIT\s*–\s*)?(NEW|CONFIRMED):|CONFIRMED\b|RESCHEDULED:|RETURN VISIT\s*–)[\s:–-]*/iu', '', $title); } while ($title !== $was);
       $s = new DateTimeImmutable($e['start']['dateTime'] ?? $e['start']['date'], $tz); $s = $s->setTimezone($tz);
       $items[] = ['id' => (string) ($e['id'] ?? ''), 'name' => $get('Customer') ?: ($title ?: 'No title'), 'job' => $get('Customer') !== '' ? $get('Service') : '',
-        'day' => $s->format('Y-m-d'), 'time' => isset($e['start']['date']) ? 'All day' : $s->format('g:i A')];
+        'day' => $s->format('Y-m-d'), 'time' => isset($e['start']['date']) ? 'All day' : $s->format('g:i A'), 'cancelled' => $cancelled, 'invId' => (string) ($p['bkInvId'] ?? ''), 'inv' => (string) ($p['bkInv'] ?? ''),
+        'ph4' => $back > 0 ? substr(preg_replace('/\D/', '', (string) (bk_event_customer($e)[1] ?? '')), -4) : ''];
     }
   }
-  foreach ($items as $x) if (!empty($x['id']) && empty($x['gone'])) $out[] = ['ev' => $x['id'], 'name' => van_text((string) ($x['name'] ?? ''), 60), 'job' => van_text((string) ($x['job'] ?? ''), 60), 'day' => (string) $x['day'], 'time' => (string) ($x['time'] ?? '')];
+  foreach ($items as $x) {
+    if (empty($x['id']) || !empty($x['gone'])) continue;
+    if (!empty($x['cancelled']) && $back === 0) continue;
+    $o = ['ev' => $x['id'], 'name' => van_text((string) ($x['name'] ?? ''), 60), 'job' => van_text((string) ($x['job'] ?? ''), 60), 'day' => (string) $x['day'], 'time' => (string) ($x['time'] ?? '')];
+    if ($back > 0) $o += ['cancelled' => !empty($x['cancelled']), 'invId' => (string) ($x['invId'] ?? ''), 'inv' => (string) ($x['inv'] ?? ''), 'ph4' => (string) ($x['ph4'] ?? '')];
+    $out[] = $o;
+  }
   return $out;
 }
 function van_order_put(array $lines, array $names): void {
