@@ -281,6 +281,7 @@ function ba_same_customer(array $ev, array $more, DateTimeImmutable $s, DateTime
     'service' => 'Service call', 'details' => '(none given)', 'photoCount' => 0, 'price' => '',
     'lat' => (string) ($p['bkLat'] ?? ''), 'lng' => (string) ($p['bkLng'] ?? ''),
   ], $s, $e);
+  $z = $ev['extendedProperties']['private']['bkZohoId'] ?? ''; if ($z !== '') $new['extendedProperties']['private']['bkZohoId'] = $z; // the Zoho customer he picked
   $new['extendedProperties']['private'] += $more['props'] ?? []; // which bill it belongs to, see BZ_PROPS
   return $new;
 }

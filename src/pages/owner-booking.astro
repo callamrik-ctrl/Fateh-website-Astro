@@ -44,6 +44,15 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <p class="ob-note" id="ob-photo-note" role="status">Choose a WhatsApp screenshot. The photo is not saved anywhere.</p>
       </section>
 
+      <section class="ob-card ob-c-find">
+        <label class="ob-field" for="ob-find"><span>Old customer? Last 4 digits of the phone</span></label>
+        <div class="ob-find-row">
+          <input id="ob-find" type="text" inputmode="tel" enterkeyhint="search" autocomplete="off" maxlength="17" placeholder="1234">
+          <button type="button" id="ob-find-go">Find</button>
+        </div>
+        <div id="ob-find-list" aria-live="polite" hidden></div>
+      </section>
+
       <div class="ob-cols"><div class="ob-col">
       <section class="ob-card ob-c-when">
         <h2>📅 When</h2>
@@ -97,6 +106,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
           <span class="ob-price"><b>$</b><input id="ob-price" type="text" inputmode="decimal" value="120" maxlength="9" autocomplete="off"></span>
         </label>
         <label class="ob-field"><span>Details</span><textarea id="ob-details" rows="3" placeholder="What to do, parts, price quoted…"></textarea></label>
+        <button type="button" class="ob-linkbtn ob-left" id="ob-left" hidden></button>
       </section>
       </div></div>
 
@@ -118,7 +128,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
-  <script is:inline src="/owner-booking-photo.js?v=5"></script>
+  <script is:inline src="/owner-booking-photo.js?v=6"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -523,11 +533,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       put("address", r.street); put("city", r.city); put("postal", r.postal);
       $("ob-address").type = "text";
 
-      // Details: two empty lines on top for his own note, then the whole text of the screenshot
+      // Details: two empty lines on top for his own note, then what the job is, in the customer's own words
       var old = booked ? "" : detailsEl.value;
       if (photoText && old.slice(-photoText.length) === photoText) old = old.slice(0, -photoText.length);
       old = old.replace(/\s+$/, "");
-      photoText = r.text; detailsEl.value = (old ? old + "\n\n" : "\n\n") + r.text;
+      photoText = r.text; detailsEl.value = (old ? old + "\n\n" : "\n\n") + r.text; left = r.left.slice();
+      if (booked) dropZoho();
       if (booked) { $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; priceIn.value = PRICE; done.hidden = true; }
 
       // Day and time the customer asked for
@@ -539,6 +550,8 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       }
       booked = false;
       Object.keys(r.check).forEach(function (f) { if (BOX[f] && box(f)) setCheck(f, r.check[f]); });
+      if (r.note.phone && !r.check.phone) setCheck("phone", r.note.phone, true);
+      checkZoho();
       var a = addressesIn(r); if (a.length) await lookUp(a, {}); else clearPicks();
     }
     /** "+ Add another photo": fills only empty boxes. A different value is pointed out in red, never replaced. */
@@ -554,12 +567,11 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       $("ob-address").type = "text";
 
       // The new text goes under the old one; lines that both screenshots show are added once
-      var oldText = detailsEl.value.replace(/\s+$/, ""), oldL = oldText.split("\n").filter(function (l) { return l.trim(); }), add = r.text.split("\n"), newL = add.filter(function (l) { return l.trim(); }), k = Math.min(oldL.length, newL.length);
-      while (k && oldL.slice(-k).join("\n") !== newL.slice(0, k).join("\n")) k--;
-      for (var i = 0; k && i < add.length; i++) if (add[i].trim() && --k === 0) { add = add.slice(i + 1); break; }
-      add = add.join("\n").trim();
+      var plainLine = function (l) { return l.toLowerCase().replace(/[^a-z0-9]/g, ""); }, oldText = detailsEl.value.replace(/\s+$/, ""), had0 = plainLine(oldText);
+      var add = r.text.split("\n").filter(function (l) { return l.trim() && had0.indexOf(plainLine(l)) === -1; }).join("\n");
+      r.left.forEach(function (l) { if (left.indexOf(l) === -1) left.push(l); });
       var tail = detailsEl.value.slice(-photoText.length) === photoText;
-      if (add) { detailsEl.value = (oldText ? oldText + "\n\n" : "\n\n") + add; photoText = tail ? photoText + "\n\n" + add : add; }
+      if (add) { detailsEl.value = (oldText ? oldText + "\n" : "\n\n") + add; photoText = tail && photoText ? photoText + "\n" + add : add; }
 
       if (r.date && !dateIn.value) setDay(r);
       else if (r.date) {
@@ -574,13 +586,111 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (newStreet || !had.address && r.guesses.length) await lookUp(addressesIn({ street: newStreet ? r.street : "", city: box("city"), postal: box("postal"), guesses: r.guesses }), had);
       else if (r.city && !had.city && !box("postal")) await lookUp([{ street: box("address"), city: r.city, postal: "" }], had);
     }
+    function fitDetails() {
+      setCheck("details", detailsEl.value.trim().replace(/\n/g, "\r\n").length > DETAILS_MAX ? "Too long: only the first " + DETAILS_MAX + " characters are saved." : "");
+      detailsEl.rows = Math.min(24, detailsEl.value.split("\n").length + 1);
+    }
     function finishPhoto() {
       var need = { name: "Name", phone: "Phone", address: "Address", city: "City", postal: "Postal code" };
       Object.keys(need).forEach(function (f) { if (!box(f)) setCheck(f, need[f] + " not found in the screenshot."); });
-      setCheck("details", detailsEl.value.trim().replace(/\n/g, "\r\n").length > DETAILS_MAX ? "Too long: only the first " + DETAILS_MAX + " characters are saved." : "");
-      detailsEl.rows = Math.min(24, detailsEl.value.split("\n").length + 1);
+      fitDetails(); showLeft();
+      if (!detailsEl.value.trim()) setCheck("details", "The job is not in the screenshot.", true);
       moreBtn.hidden = false;
       photoNote.textContent = document.querySelector(".is-check") ? "✅ Filled. Check the red boxes, then choose the service." : "✅ Filled. Take a quick look, then choose the service.";
+    }
+
+    // Lines of the customer that are not about the job stay out of Details; one tap puts them in
+    var leftBtn = $("ob-left"), left = [];
+    function showLeft() { leftBtn.hidden = !left.length; leftBtn.textContent = "+ Add the rest of what they wrote (" + left.length + (left.length === 1 ? " line)" : " lines)"); }
+    leftBtn.addEventListener("click", function () {
+      detailsEl.value = detailsEl.value.replace(/\s+$/, "") + "\n\n" + left.join("\n"); left = []; showLeft(); fitDetails();
+    });
+
+    // ---------- Old customer from Zoho, by the last digits of the phone ----------
+    // Only reads. A tap fills the form and the invoice goes on that customer; nothing in Zoho is changed.
+    var findIn = $("ob-find"), findBtn = $("ob-find-go"), findList = $("ob-find-list"), fromZoho = null, findAsk = 0;
+    function digits(v) { var d = v.replace(/\D/g, ""); return d.length === 11 && d[0] === "1" ? d.slice(1) : d; }
+    function findNote(text, bad) { findList.hidden = false; findList.textContent = ""; findList.appendChild(mk("p", "ob-note" + (bad ? " is-bad" : ""), text)); }
+    function find() {
+      var d = digits(findIn.value), ask = ++findAsk;
+      if (d.length < 4) { findNote("Type the last 4 digits of the phone, or the full number.", true); return; }
+      if (!key()) { findNote("Enter the owner key first.", true); return; }
+      findBtn.disabled = true; findNote("Looking in Zoho…"); if (document.activeElement === findIn) findIn.blur();
+      post({ mode: "find", digits: d }).then(function (j) {
+        if (ask !== findAsk) return;
+        if (!j.ok) { findNote(/owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not search."), true); return; }
+        if (!j.list.length) { findNote("No customer in Zoho with a phone ending in " + d + ". Fill in the form as a new customer."); return; }
+        drawFound(j, d);
+      }).catch(function () { if (ask === findAsk) findNote("Network error. Tap Find again.", true); })
+        .finally(function () { if (ask === findAsk) findBtn.disabled = false; });
+    }
+    findBtn.addEventListener("click", find);
+    findIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (!findBtn.disabled) find(); } });
+    function copyText(text, btn) {
+      function told(ok) { btn.textContent = ok ? "Copied ✓" : "Not copied"; setTimeout(function () { btn.textContent = "Copy"; }, 2000); }
+      function old() {
+        var a = document.createElement("textarea"), ok = false; a.value = text; a.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px"; document.body.appendChild(a);
+        a.focus(); a.setSelectionRange(0, text.length); try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); told(ok);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { told(true); }, old); else old();
+    }
+    function drawFound(j, d) {
+      findList.textContent = ""; findList.hidden = false;
+      findList.appendChild(mk("p", "ob-note", (j.list.length === 1 && !j.more ? "1 customer" : j.list.length + (j.more ? "+" : "") + " customers") + " ending in " + d + ". Tap the address to fill the form."));
+      j.list.forEach(function (c) {
+        var box = mk("div", "ob-hit"), top = mk("div", "ob-hit-name", c.name); if (!c.active) top.appendChild(mk("span", "ob-tag", "Inactive in Zoho"));
+        box.appendChild(top); box.appendChild(mk("div", "ob-job-what", c.phone));
+        (c.addresses.length ? c.addresses : [null]).forEach(function (a) {
+          var row = mk("div", "ob-hit-row"), use = mk("button", "ob-hit-use", a ? "📍 " + a.line : "No address saved. Tap to use the name and phone"), cp = mk("button", "ob-hit-copy", "Copy");
+          use.type = cp.type = "button";
+          use.addEventListener("click", function () { useCustomer(c, a); });
+          cp.addEventListener("click", function () { copyText([c.name, c.phone, a ? a.line : ""].filter(Boolean).join("\n"), cp); });
+          row.appendChild(use); row.appendChild(cp); box.appendChild(row);
+        });
+        findList.appendChild(box);
+      });
+      if (j.more) findList.appendChild(mk("p", "ob-note", "More customers have these digits. Type the full number to see only one."));
+    }
+    async function useCustomer(c, a) {
+      if (booked) startOver();
+      fromZoho = { id: c.id, name: c.name, phone: digits(c.phone) };
+      function set(f, v) { $(BOX[f]).value = v; delete fromPhoto[f]; setCheck(f, ""); }
+      set("name", c.name); set("phone", c.phone); if (c.email && !box("email")) set("email", c.email);
+      clearPicks(); googlePostal = "";
+      if (a) {
+        var p = a.postal ? { street: a.address, unit: a.unit, city: a.city, postal: a.postal } : ObPhoto.splitAddress(a.line);
+        set("address", p.street); set("unit", p.unit); set("city", p.city); set("postal", p.postal); $("ob-address").type = "text";
+      }
+      findAsk++; findIn.value = ""; findList.textContent = "";
+      var line = mk("p", "ob-note ob-hit-on", "✅ " + c.name + " from Zoho. The invoice goes on this customer. "), off = mk("button", "ob-linkbtn", "Undo"); off.type = "button";
+      off.addEventListener("click", function () { ["name", "phone", "address", "unit", "city", "postal"].forEach(function (f) { if (a || f === "name" || f === "phone") set(f, ""); }); if (c.email && box("email") === c.email) set("email", ""); clearPicks(); dropZoho(); });
+      line.appendChild(off); findList.appendChild(line); findList.hidden = false;
+      if (!c.active) setCheck("name", "Inactive in Zoho. Make this customer active there, or the invoice can't be made.");
+      if (a && !a.postal) {                 // an old address without a city or postal code: Google fills in the rest
+        try {
+          var g = await findAddress({ street: p.street, city: p.city, postal: "" });
+          if (!fromZoho || fromZoho.id !== c.id || box("address") !== p.street) return;
+          if (g.length === 1) useGoogle(g[0], { street: p.street, city: p.city, postal: p.postal, unit: p.unit }, {});
+          else setCheck("address", "Zoho has no full address. Check it.");
+        } catch (e) { setCheck("address", "Zoho has no full address. Check it."); }
+      }
+    }
+    function dropZoho() { fromZoho = null; findList.hidden = true; findList.textContent = ""; }
+    /** Name or phone changed after a pick. Another name AND another number = another person, so the pick is dropped. */
+    function checkZoho() {
+      if (!fromZoho) return;
+      var n = box("name").toLowerCase().replace(/\s+/g, " "), z = fromZoho.name.toLowerCase(), sameName = n === z, words = z.split(" ");
+      var near = n.split(" ").some(function (w) { return w.length > 1 && !/^(?:singh|kaur|kumar|sharma|patel|khan|inc\.?|ltd\.?)$/.test(w) && words.indexOf(w) !== -1; });
+      if (digits(box("phone")) !== fromZoho.phone && !near) { dropZoho(); return; }
+      if (n && !sameName && !$(BOX.name).closest(".ob-field").querySelector(".ob-check:not(.is-soft)")) setCheck("name", "The booking gets this name. Zoho and the invoice keep “" + fromZoho.name + "”.", true);
+    }
+    ["name", "phone"].forEach(function (f) { $(BOX[f]).addEventListener("change", checkZoho); });
+    /** The boxes of the last booking are cleared before the next customer goes in. */
+    function startOver() {
+      Object.keys(BOX).forEach(function (f) { $(BOX[f]).value = ""; setCheck(f, ""); });
+      fromPhoto = {}; photoText = ""; left = []; showLeft(); detailsEl.rows = 3;
+      $("ob-service-pick").value = ""; $("ob-service-other").value = ""; $("ob-service-other-wrap").hidden = true; priceIn.value = PRICE; done.hidden = true; booked = false;
+      dateIn.value = ""; if (wide.matches) drawCal(); dateIn.dispatchEvent(new Event("change"));
     }
 
     // ---------- Submit ----------
@@ -596,12 +706,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         by: "owner", name: $("ob-name").value, phone: $("ob-phone").value, email: $("ob-email").value,
         address: $("ob-address").value, unit: $("ob-unit").value, city: $("ob-city").value, postal: $("ob-postal").value,
         service: service, price: priceIn.value.trim() || PRICE, details: $("ob-details").value, date: picked.date, window: picked.custom ? "" : picked.start,
-        custom_start: cs, custom_end: ce, force: (picked.busy || picked.custom) ? "1" : "", alert: "1"
+        custom_start: cs, custom_end: ce, force: (picked.busy || picked.custom) ? "1" : "", alert: "1", zoho_id: fromZoho ? fromZoho.id : ""
       };
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
-          booked = true; clearPicks(); moreBtn.hidden = true;
+          booked = true; clearPicks(); moreBtn.hidden = true; left = []; showLeft();
           saveKey(key()); showKey();
           if (rDay) loadRoute(!!rData);
           done.hidden = false;
@@ -695,6 +805,20 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     .ob-tag.is-new { background: #fde047; color: #422006; }
     .ob-route-go { display: grid; place-items: center; min-height: 52px; margin-top: 4px; border-radius: 14px; background: #15803d; color: #fff; font-size: 1.05rem; font-weight: 700; text-decoration: none; }
     .ob-route-list .ob-route-go + .ob-note { text-align: center; }
+
+    /* ---- Old customer from Zoho ---- */
+    .ob-c-find .ob-field { margin-bottom: 0; }
+    .ob-find-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .ob-find-row input { width: 100%; height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
+    .ob-find-row button { min-width: 84px; height: 48px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .ob-find-row button:disabled { opacity: .6; }
+    .ob-hit { padding: 12px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; overflow-wrap: anywhere; }
+    .ob-hit-name { font-weight: 700; font-size: 1.05rem; }
+    .ob-hit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 8px 0; }
+    .ob-hit-row button { min-height: 48px; border-radius: 12px; font: inherit; cursor: pointer; }
+    .ob-hit-use { padding: 8px 12px; text-align: left; border: 1.5px solid var(--brand); background: var(--card); color: var(--ink); font-weight: 600; }
+    .ob-hit-row .ob-hit-copy { min-width: 92px; padding: 8px 10px; border: 1px solid var(--line); background: var(--busy); color: var(--ink); font-weight: 700; }
+    .ob-left { display: block; padding: 6px 0; text-align: left; }
 
     /* ---- Fill from a screenshot ---- */
     .ob-photo-btn { width: 100%; min-height: 52px; border: 1.5px dashed #16a34a; border-radius: 14px; background: color-mix(in srgb, #16a34a 12%, var(--card)); color: var(--h-cust); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }

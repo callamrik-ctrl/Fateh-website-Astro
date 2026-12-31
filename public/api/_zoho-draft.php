@@ -9,6 +9,8 @@
 //    Exception (Dec 29): a "New job" for the same customer always gets its own draft, next to an older open one.
 //  - Nothing that exists in Zoho is ever changed or deleted. This file only reads, makes a NEW customer, makes a NEW draft
 //    and adds an internal comment to the draft it just made. Nothing is emailed.
+//  - A customer he picked on the owner page (search by the last digits of the phone) gets the draft, also when the booking has another name.
+//    That name is not changed in Zoho: Zoho would change it on that customer's old bills too.
 //  - In doubt it does not guess: the draft gets a "Check customer" note (calendar + internal Zoho comment).
 // No secrets here: the connection (booking-private/zoho.json) is the one made in Shop admin > Settings.
 
@@ -294,6 +296,77 @@ function bz_by_phone(string $phone): array {
   return array_values($out);
 }
 
+/** One customer by id; null when it is no longer in Zoho. */
+function bz_contact(string $id): ?array {
+  try { $c = bz_get('/contacts/' . rawurlencode($id))['contact'] ?? []; }
+  catch (BzRefused $e) {
+    if (in_array($e->getCode(), [5, 1002, 404], true) || stripos($e->getMessage(), 'not exist') !== false) return null;
+    throw $e; // e.g. too many requests: that says nothing about the customer
+  }
+  return ($c['contact_type'] ?? 'customer') === 'customer' && !empty($c['contact_id']) ? $c : null;
+}
+
+/** A Zoho address block (all in one box, or split in city / province / code) on one line; '' when only the country is filled in. */
+function bz_addr_line($a): string {
+  if (!is_array($a)) return '';
+  $g = fn($k) => trim((string) ($a[$k] ?? ''));
+  $main = array_filter([$g('address'), $g('street2'), $g('city')], fn($v) => $v !== '');
+  $zip = $g('zip') ?: $g('zipcode');
+  if (!$main) return '';
+  if ($g('city') !== '' || $zip !== '') $main[] = trim('ON ' . $zip);
+  $t = preg_replace('/\s*\R\s*/u', ', ', bz_plain(implode(', ', $main)));
+  return trim(preg_replace(['/[\s\x{00A0}]+/u', '/\s+,/', '/(,\s*)+/', '/,?\s*Canada$/iu'], [' ', ',', ', ', ''], $t), ' ,');
+}
+
+/**
+ * His search on the owner page: customers whose phone or mobile ends with these digits (4 or more), with every address
+ * Zoho has for them: work addresses of their bills (newest first), then the ones on the customer. Only reads.
+ * Returns ['list' => [['id','name','phone','email','active','addresses' => [['line','address','unit','city','postal']]]], 'more' => bool].
+ */
+function bz_find(string $digits): array {
+  $d = bz_digits($digits);
+  if (strlen($d) < 4) return ['list' => [], 'more' => false];
+  $hit = [];
+  for ($page = 1; $page <= 3; $page++) {
+    $r = bz_get('/contacts', ['contact_type' => 'customer', 'phone_contains' => substr($d, -4), 'per_page' => 200, 'page' => $page]);
+    foreach ($r['contacts'] ?? [] as $c) foreach (['mobile', 'phone'] as $k) {
+      $n = bz_digits((string) ($c[$k] ?? ''));
+      if ($n !== '' && str_ends_with($n, $d)) { $hit[(string) $c['contact_id']] = $c + ['hit' => $n]; break; }
+    }
+    if (empty($r['page_context']['has_more_page'])) break;
+  }
+  uasort($hit, fn($a, $b) => (($b['status'] ?? 'active') === 'active') <=> (($a['status'] ?? 'active') === 'active'));
+  $out = [];
+  foreach (array_slice($hit, 0, 8, true) as $id => $c) {
+    $lines = [];
+    $inv = bz_get('/invoices', ['customer_id' => $id, 'per_page' => 50, 'sort_column' => 'created_time', 'sort_order' => 'D'])['invoices'] ?? [];
+    foreach ($inv as $i) if ((string) ($i['customer_id'] ?? '') === (string) $id) $lines[] = trim(preg_replace('/[\s\x{00A0}]+/u', ' ', bz_draft_addr($i)));
+    $full = bz_contact((string) $id) ?? [];
+    foreach ([$full['billing_address'] ?? null, $full['shipping_address'] ?? null, ...array_values((array) ($full['addresses'] ?? []))] as $a) $lines[] = bz_addr_line($a);
+    $seen = [];
+    foreach ($lines as $l) {
+      if (mb_strlen($l) < 5) continue;
+      foreach ($seen as $x) if (bz_lower($x) === bz_lower($l) || bz_addr_match($x, $l) === 'same') continue 2;
+      if (count($seen) < 6) $seen[] = $l;
+    }
+    // "Priya Example 905-555-0142" was saved that way because the name was taken: the number is not part of the name
+    $name = trim(preg_replace('/\s+\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/', '', bz_plain((string) $c['contact_name'])));
+    $out[] = ['id' => (string) $id, 'name' => bz_name($name), 'phone' => strlen($c['hit']) === 10 ? substr($c['hit'], 0, 3) . '-' . substr($c['hit'], 3, 3) . '-' . substr($c['hit'], 6) : $c['hit'],
+              'email' => filter_var($c['email'] ?? '', FILTER_VALIDATE_EMAIL) ? (string) $c['email'] : '', 'active' => ($c['status'] ?? 'active') === 'active',
+              'addresses' => array_map('bz_addr_form', $seen)];
+  }
+  return ['list' => $out, 'more' => count($hit) > 8];
+}
+/** One address line cut up for the boxes of the form; what can't be read stays in 'address'. */
+function bz_addr_form(string $line): array {
+  $r = ['line' => $line, 'address' => $line, 'unit' => '', 'city' => '', 'postal' => ''];
+  if (!($s = bz_addr_split($line)) || !preg_match('/^(.*), ON (\S{3} \S{3})$/u', $s[1], $m)) return $r;
+  [$street, $unit] = array_pad(preg_split('/\s*,\s*/', $s[0], 2), 2, '');
+  // "Unit 3, 10 Main St": the part with the house number and street is the address
+  if ($unit !== '' && preg_match('/^(unit|apt|apartment|suite|#)/i', $street)) [$street, $unit] = [$unit, $street];
+  return ['line' => $s[0] . ', ' . $s[1], 'address' => $street, 'unit' => $unit, 'city' => $m[1], 'postal' => $m[2]];
+}
+
 /** Customers with a similar name (at most a few), other than the ones given. */
 function bz_by_name(string $name, array $notIds = []): array {
   $common = ['singh', 'kaur', 'kumar', 'sharma', 'patel', 'khan', 'muhammad', 'mohammad', 'mohammed', 'md', 'ali', 'inc', 'ltd'];
@@ -341,6 +414,7 @@ function bz_draft(string $id): ?array {
  * Finds the job's open draft, or makes one.
  * $j: name, phone, email, address, date (Y-m-d), item, price;
  *     own = invoice id of this same work's bill (return visit, booked again), used first while it is a draft;
+ *     cust = the Zoho customer he picked on the owner page: the draft goes on that one, whatever name is on the booking;
  *     newJob = a "New job": other drafts of the customer are not its bill; before = what an earlier try noted; note = keeps that note.
  * $create = false (tick off) only looks; $again = an earlier try did not finish.
  * Returns ['state' => made|linked|none, 'number', 'id', 'check' => [notes], 'warn' => [notes for the page only]].
@@ -358,7 +432,13 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $usable = strlen($phone) === 10 && !in_array($phone, $own, true);
   if (!$usable) $check[] = strlen($phone) === 10 ? 'the phone on this booking is your own number, not the customer\'s' : 'no customer phone number on this booking';
 
-  $found = $usable ? bz_by_phone($phone) : [];
+  $picked = null;
+  if (($j['cust'] ?? '') !== '') {
+    $picked = bz_contact($j['cust']);
+    if (!$picked) $check[] = 'the customer you picked is no longer in Zoho';
+    elseif ($create && ($picked['status'] ?? 'active') !== 'active') throw new RuntimeException('the customer you picked is inactive in Zoho, make it active there first');
+  }
+  $found = $picked ? [$picked] : ($usable ? bz_by_phone($phone) : []);
   // 1. An open draft for this customer and address: use it, make nothing
   $same = []; $near = [];
   $scan = function (array $drafts) use (&$same, &$near, $addr) {
@@ -366,6 +446,11 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   };
   foreach (array_slice($found, 0, 4) as $c) $scan(bz_drafts((string) $c['contact_id']));
   $others = [];
+  if ($picked && !$same && $usable) {
+    // The same number on another customer record: its open draft for this address is only pointed out
+    foreach (array_slice(array_filter(bz_by_phone($phone), fn($c) => (string) $c['contact_id'] !== (string) $picked['contact_id']), 0, 3) as $c)
+      foreach (bz_drafts((string) $c['contact_id']) as $d) if (bz_addr_match($addr, bz_draft_addr($d)) === 'same') $others[] = $d;
+  }
   if (!$found) {
     // Phone not in Zoho: he may have moved the draft to another customer record, or typed another number there
     foreach (bz_drafts() as $d) {
@@ -408,8 +493,9 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   }
   if (count($found) > 1) $check[] = 'this phone is on ' . count($found) . ' customers in Zoho (' . implode(', ', array_map('bz_label', array_slice($found, 0, 3))) . ')';
   elseif ($found && !$active) $check[] = 'the customer with this phone (' . bz_label($found[0]) . ') is inactive in Zoho';
-  elseif ($cid !== '' && $active && !bz_share_word($name, (string) $active[0]['contact_name'])) $check[] = 'the booking says ' . $name . ', this phone in Zoho is ' . bz_label($active[0]);
-  if (!$found || $again) {
+  elseif ($picked && !bz_similar_name($name, (string) $picked['contact_name'])) $check[] = 'the booking says ' . $name . ', this customer in Zoho is ' . bz_label($picked);
+  elseif (!$picked && $cid !== '' && $active && !bz_share_word($name, (string) $active[0]['contact_name'])) $check[] = 'the booking says ' . $name . ', this phone in Zoho is ' . bz_label($active[0]);
+  if (!$picked && (!$found || $again)) {
     $sim = bz_by_name($name, [...array_map(fn($c) => (string) $c['contact_id'], $found), $cid]);
     if ($sim) $check[] = 'similar name already in Zoho with another or no phone: ' . implode(', ', array_map('bz_label', array_slice($sim, 0, 3)));
   }
@@ -510,7 +596,7 @@ function bz_run(string $eventId, bool $create, bool $again = false): array {
     $start = (new DateTimeImmutable($ev['start']['dateTime'] ?? ($ev['start']['date'] ?? 'now'), bk_tz()))->setTimezone(bk_tz());
     $r = bz_job(['name' => bz_desc_get($desc, 'Customer') ?: ($first === 'there' ? '' : $first), 'phone' => $phone, 'email' => preg_match('/\S+@\S+/', bz_desc_get($desc, 'Email'), $m) ? $m[0] : '',
                  'address' => (string) ($ev['location'] ?? '') ?: bz_desc_get($desc, 'Address'), 'date' => $start->format('Y-m-d'),
-                 'item' => bz_item($ev), 'price' => bz_price($ev), 'own' => (string) ($p['bkInvOf'] ?? ''), 'newJob' => !empty($p['bkNewJob']), 'before' => (string) ($p['bkInvOld'] ?? ''),
+                 'cust' => (string) ($p['bkZohoId'] ?? ''), 'item' => bz_item($ev), 'price' => bz_price($ev), 'own' => (string) ($p['bkInvOf'] ?? ''), 'newJob' => !empty($p['bkNewJob']), 'before' => (string) ($p['bkInvOld'] ?? ''),
                  // Saved before anything is made. If it can't be saved, nothing is made and "Create invoice" can try again
                  'note' => fn(string $v) => bk_patch_event($eventId, ['extendedProperties' => ['private' => ['bkInvOld' => $v]]])], $create, $again) + ['error' => ''];
   } catch (Throwable $e) {

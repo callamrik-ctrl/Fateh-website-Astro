@@ -11,6 +11,7 @@
 // GET  /api/owner-book.php                      → small form page (key remembered on this device)
 // POST /api/owner-book.php  mode=day&date=...    → real free/busy windows for that date (JSON)
 // POST /api/owner-book.php  mode=route&day=today|tomorrow → that day's jobs for the route list (JSON, only reads the calendar)
+// POST /api/owner-book.php  mode=find&digits=...  → old customers from Zoho whose phone ends with these digits (JSON, only reads Zoho)
 // POST /api/owner-book.php  (booking fields)     → creates the booking (JSON)
 require __DIR__ . '/_booking.php';
 
@@ -20,6 +21,7 @@ header('Referrer-Policy: no-referrer');
 
 const OB_DAYS_AHEAD = 90;
 const OB_MAX_BAD_KEYS = 10; // wrong keys per IP per hour
+const OB_MAX_FINDS = 40;    // customer searches per hour, all devices together
 
 function ob_key(): string {
   if (getenv('OWNER_BOOK_KEY')) return trim((string) getenv('OWNER_BOOK_KEY'));
@@ -36,6 +38,18 @@ function ob_bad_key_count(bool $add): int {
   $hits = array_values(array_filter((array) json_decode((string) @file_get_contents($file), true), fn($t) => $t > $now - 3600));
   if ($add) { $hits[] = $now; @file_put_contents($file, json_encode($hits)); }
   return count($hits);
+}
+
+/** Counts a customer search; false = too many this hour. If it can't be counted, there is no search. */
+function ob_find_allowed(): bool {
+  $h = @fopen(sys_get_temp_dir() . '/bk_ownerfind_' . md5(__DIR__) . '.json', 'c+');
+  if (!$h || !flock($h, LOCK_EX)) return false;
+  $now = time();
+  $hits = array_values(array_filter((array) json_decode((string) stream_get_contents($h), true), fn($t) => $t > $now - 3600));
+  $ok = count($hits) < OB_MAX_FINDS;
+  if ($ok) { $hits[] = $now; rewind($h); ftruncate($h, 0); $ok = fwrite($h, json_encode($hits)) !== false; }
+  fclose($h);
+  return $ok;
 }
 
 function ob_check_key(): void {
@@ -195,6 +209,16 @@ if (($_POST['mode'] ?? '') === 'route') {
   catch (Throwable $e) { error_log('[booking] route: ' . $e->getMessage()); bk_json(['ok' => false, 'error' => 'The calendar could not be reached. Try again.'], 503); }
 }
 
+// Old customers from Zoho by the last digits of the phone. Customer details: only behind the owner key, never logged
+if (($_POST['mode'] ?? '') === 'find') {
+  $d = bk_clean_phone((string) ($_POST['digits'] ?? ''));
+  if (strlen($d) < 4 || strlen($d) > 10) bk_json(['ok' => false, 'error' => 'Type the last 4 digits of the phone, or the full number.'], 422);
+  if (!ob_find_allowed()) bk_json(['ok' => false, 'error' => 'Too many searches. Try again in an hour.'], 429);
+  require_once __DIR__ . '/_zoho-draft.php';
+  try { bz_left(true); bk_json(['ok' => true] + bz_find($d)); }
+  catch (Throwable $e) { error_log('[booking] find customer: ' . $e->getMessage()); bk_json(['ok' => false, 'error' => 'Zoho did not answer. Try again.'], 503); }
+}
+
 // Fields: name, phone, email (optional), address (+ unit), city, postal, service, details, date, window
 $t = fn($k, $max = 200) => mb_substr(trim((string) ($_POST[$k] ?? '')), 0, $max);
 $nameParts = preg_split('/\s+/', $t('name', 120), 2);
@@ -208,6 +232,8 @@ $b = [
   'lat' => '', 'lng' => '', 'photoCount' => 0,
   // Price for the Zoho draft (made on Confirm). Empty = the usual price, see BZ_AMOUNT in _zoho-draft.php
   'price' => bk_price_in($t('price', 12)),
+  // Set when the customer was picked from Zoho with the search on the page
+  'zohoId' => preg_match('/^\w{1,30}$/', $t('zoho_id', 31)) ? $t('zoho_id', 31) : '',
   // Who made it: Claude passes by=claude; the form page used by hand = owner
   'source' => (($_POST['by'] ?? '') === 'claude') ? 'Claude' : 'Owner (owner page)',
 ];
@@ -215,7 +241,8 @@ $date = $t('date', 10);
 $startHm = ob_window_start($t('window', 20) ?: $t('start', 5));
 
 $err = [];
-if (!preg_match("/^[\p{L}' .-]{2,60}$/u", $b['firstName'])) $err['name'] = 'Enter the customer name.';
+// A company from Zoho can start with a number ("1234567 Ontario Inc."), so numbers are fine next to letters
+if (mb_strlen($t('name', 120)) < 2 || !preg_match("/^(?=.*\p{L})[\p{L}\p{M}\p{N}'’ .,&\/()-]+$/u", $t('name', 120))) $err['name'] = 'Enter the customer name.';
 if (strlen($phone) !== 10) $err['phone'] = 'Phone must have 10 digits.';
 if ($b['email'] !== '' && !filter_var($b['email'], FILTER_VALIDATE_EMAIL)) $err['email'] = 'Email is not valid (leave it blank if none).';
 if (mb_strlen($b['address']) < 5) $err['address'] = 'Enter the street address.';

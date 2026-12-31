@@ -1,8 +1,8 @@
 // Owner booking page only: reads a WhatsApp screenshot and gives back the booking details.
 // The photo is read on the phone / computer itself (Tesseract, free, no key). It is never uploaded or saved.
 // ObPhoto.read(file, progress) -> { lines, width, height }
-// ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, guesses, date, start, end, text, found, check: {field: why} }
-//   text = the customer's own messages only; guesses = other bits that may be the address (used only if Google knows them)
+// ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, guesses, date, start, end, text, left, found, check: {field: why} }
+//   text = only what the job is, from the customer's own messages; left = their other lines (greetings, times, side talk); guesses = other bits that may be the address (used only if Google knows them)
 // ObPhoto.pick(places, want)   -> the Google places that fit the read address, best first (one = sure, several = he chooses)
 (function (root) {
   "use strict";
@@ -177,7 +177,7 @@
       if (/^\d+ unread messages?$/i.test(text)) return;
       if (y0 > H * 0.8 && /^(message|type a message|my reply)\b.{0,6}$/i.test(text)) return;
       var mine = x0 - left > span * 0.2, conf = ws;
-      if (!prev || y0 - prev.y1 > hh * 1.7 || prev.mine !== mine && y0 - prev.y1 > hh * 1.2) { prev = { mine: mine, lines: [] }; out.groups.push(prev); }
+      if (!prev || y0 - prev.y1 > hh * 1.7 || prev.mine !== mine && y0 - prev.y1 > hh * 0.9) { prev = { mine: mine, lines: [] }; out.groups.push(prev); }
       prev.lines.push({ text: text, words: conf, x0: x0 }); prev.y1 = y1;
       prev.mine = Math.min.apply(null, prev.lines.map(function (l) { return l.x0; })) - left > span * 0.2;
     });
@@ -351,18 +351,117 @@
     return r;
   }
 
+  // ---------- What the job is ----------
+  /** "John Smith (text)" -> "John Smith"; a number, an @name or an app's own word is not a name. */
+  function nameOnTop(head) {
+    var t = head.replace(/^~\s?/, "").replace(/\((?:text|sms|call|mobile|cell|home|work|whatsapp)\).*$/i, "").replace(/[^\p{L}' .\-]+$/u, "").replace(/\s+/g, " ").trim();
+    if (!/^\p{Lu}[\p{L}'.\-]+(?: \p{Lu}[\p{L}'.\-]*){0,3}$/u.test(t) || t.length < 3) return "";
+    if (/\b(?:whatsapp|messages?|chats?|business|inbox|telus|connect|today|yesterday|unknown|customer|new|group|plumbing|plumber|electric(?:al)?|calls?|edit|back|search|info|contact|online)\b/i.test(t) || cityIn(t) === t) return "";
+    return t;
+  }
+  // Words that say what the job is
+  var JOB = new RegExp("\\b(?:leak\\w*|drip\\w*|clog\\w*|block(?:ed|age)|unclog\\w*|back(?:ed|ing|s)?[ -]?up|drain\\w*|pipes?|piping|taps?|faucets?|toilets?|flush\\w*|sinks?|showers?|(?:bath)?tubs?|bidets?|water|heaters?|tanks?|tankless|boilers?|furnace|pumps?|sump|sewer|sewage|" +
+    "valves?|shut[ -]?offs?|hose|bibb?|dishwasher|washer|washing machine|dryer|laundry|fridge|stove|cooktop|range|oven|microwave|gas|lights?|lighting|lamps?|bulbs?|switch(?:es)?|dimmers?|outlets?|plugs?|sockets?|breakers?|panel|wires?|wiring|rewir\\w*|electric\\w*|power|circuit|fuses?|gfci|charger|ev|" +
+    "fans?|chandeliers?|fixtures?|detectors?|alarm|thermostat|doorbell|install\\w*|replac\\w*|repair\\w*|fix(?:ed|ing|es)?|broken?|damaged?|crack\\w*|burst|froze\\w*|freez\\w*|flood\\w*|overflow\\w*|pressure|softener|osmosis|r\\.?o\\.? system|plumb\\w*|rough[ -]?in|renovat\\w*|reno|" +
+    "vanity|garburator|disposal|humidifier|sprinklers?|backflow|backwater|caulk\\w*|noises?|smell\\w*|sparks?|sparking|tripp?(?:ed|ing|s)?|hook(?:ed|ing)?[ -]?up|not working|(?:does|do|did|is)(?:n'?t| not) (?:work|turn|flush|drain|open|close|heat)\\w*|stopped working|" +
+    "pani|paani|nalka|tooti|bijli|batti|geyser|kharab)\\b", "i");
+  // The same, but these also turn up in side talk ("can you change the time")
+  var MAYBE = /\b(?:basement|kitchen|washroom|bathroom|powder room|garage|attic|ceiling|walls?|hot|cold|change|changed|move|remove|add|upgrade|connect|disconnect|seal|inspect\w*|permit|quote|estimate|issue|problem|handyman|work done|buzz(?:er)?|entry code|side door|lockbox)\b/i;
+  // Goes with a job line of another message ("It started yesterday")
+  var GOES = /\b(?:it|its|it's|they|them|this|that|these|those|one|both|started|since|years? old|new|model|brand|inch(?:es)?|photos?|pictures?|video|upstairs|downstairs|floor|level|room|outside|behind|under|above|below)\b/i;
+  // His own lines asking for the details, and other talk that is never the job
+  var ASKS = /\b(?:reply (?:here|back)|(?:these|your|the|following) (?:\w+ )?(?:details|info(?:rmation)?)|(?:send|share|provide|give|text|confirm|need|have)(?: me| us)? (?:(?:your|the|ur|my) )+(?:\w+ )?(?:name|address|email|phone|number|location|details|info(?:rmation)?|postal code|pictures?|photos?|video)|book it for you|once it'?s booked|get a confirmation|what'?s your|what is your|fateh(?:plumelec)?|our (?:rate|price|service charge)|i(?:'ll| will) (?:be there|come|call|send|let you know|text|explain)|(?:we|i) can come|on my way|running late)\b/i;
+  var TALK = /\b(?:my name is|this is|i am|i'm|how are you|hope (?:you|all|this)|nice to|(?:got|found|saw|took) (?:your|ur|you)|referred|recommended|(?:gave|give) me your|reviews?|google|kijiji|facebook|instagram|how much|charge|price|cost|cash|e-?transfer|payment|pay|paid|invoice|receipt|discount|(?:can|could|when|will|would|are|r) (?:you|u) (?:please )?(?:come|available|free|send|call|text|here|there|let)|what time|which day|let (?:me|us) know|(?:call|text|message|reach|whatsapp) (?:me|us|my)|thank\w*|sorry|confirm\w*|appointment|booking|booked|weekend|kids|school|vacation|church|gurdwara|temple|lunch|dinner|weather|traffic|happy|merry|congrat\w*|birthday|christmas)\b/i;
+  // Words that carry nothing by themselves: small talk, days, times, being at home
+  var FILL = {};
+  ("a an the and or but so if then of to in on at by for from with as is are was be been am do does did not no will would can could should may might must shall i me my mine we us our you u ur your yours he she his her it its this that there here what when where which who how " +
+   "hi hello hey dear sir madam mam maam bro brother bhai ji paji uncle sat sri akal ssa namaste salam good morning afternoon evening night noon ok okay k kk sure yes yeah yep yup nope thanks thank thx ty tks much so very really welcome please plz pls perfect great fine cool nice awesome alright right got get done bye see soon later no problem np worries lol haha oh ah well just also too even still again " +
+   "today tonight tomorrow yesterday tmrw tmw monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun week weeks weekend weekday weekdays day days date time times hour hours hrs minute minutes min mins month next last coming after before between around about until till past early earlier late later am pm oclock clock asap now anytime any some all whole every each " +
+   "lets kindly available availability free home open busy possible prefer preferred preferable preference works work working suit suits suitable best better convenient accommodate come coming came arrive visit reach go going back be ready wait waiting know let sounds like need want have has had having full name first phone number cell mobile email mail e address property postal code city unit apt service location details detail info information reply send sent ontario canada on ca").split(" ").forEach(function (w) { FILL[w] = 1; });
+  var MONTH = new RegExp("^(?:" + MON + ")$");
+  function content(t) {                 // the words that are left when small talk, days, times and numbers are taken out
+    return t.toLowerCase().replace(/[’`]/g, "'").replace(/\b(\w+)'(?:s|m|re|ll|ve|d|t)\b/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(function (w) {
+      return w.length > 1 && !FILL[w] && !/^\d+(?:st|nd|rd|th|am|pm)?$/.test(w) && !MONTH.test(w);
+    });
+  }
+  /** One message, as the customer typed it: lines that only wrapped at the edge of the bubble are joined again. */
+  function typed(g) {
+    var out = [], R = Math.max.apply(null, g.lines.map(function (l) { return l.words[l.words.length - 1].x1; }));
+    g.lines.forEach(function (l, i) {
+      var p = g.lines[i - 1], w = l.words[0], joined = p && !label(l.text) && !/^(?:[•*\-–]|\d{1,2}[.)])\s*\S/.test(l.text) && R - p.words[p.words.length - 1].x1 < (w.x1 - w.x0) + (w.y1 - w.y0) * 0.7;
+      if (joined) out[out.length - 1].text += " " + l.text; else out.push({ text: l.text, x0: l.x0 });
+    });
+    return out;
+  }
+  /** Fills r.text (the job) and r.left (the customer's other lines). */
+  function jobText(theirs, r) {
+    var name = r.name.toLowerCase().split(/\s+/), streets = [r.street].concat(r.guesses.map(function (g) { return g.street; })).filter(function (x) { return /\s/.test(x); });
+    function bare(t) {                   // without phone, email, address, postal code, city and the customer's own name
+      t = noContact(t).replace(/\b(?:fix|change|move|set)(?: up)? (?:(?:a|the|my) )?(?:time|timing|day|date|appointment)\b/ig, " ");
+      var pc = postalIn(t, false); if (pc) t = t.replace(pc.raw, " ; ");
+      t = t.replace(STREET, " ; ");
+      streets.forEach(function (x) { t = t.replace(new RegExp(esc(x).replace(/ /g, "[\\s,]+"), "i"), " ; "); });
+      var c = cityIn(t); if (c) t = t.replace(new RegExp("\\b" + esc(c).replace(/ /g, "\\s+") + "\\b", "i"), " ");
+      return t;
+    }
+    function weigh(t) {                  // 2 = the job, 1 = could belong to it, 0 = not the job
+      var b = bare(t), c = content(b).filter(function (w) { return name.indexOf(w) === -1; });
+      if (ASKS.test(b)) return 0;
+      if (!c.length && !JOB.test(b)) return 0;
+      if (JOB.test(b)) return 2;
+      if (TALK.test(b)) return 0;
+      return MAYBE.test(b) ? 2 : t.trim().split(/\s+/).length >= 3 || /\bsince\b/i.test(b) ? 1 : 0;
+    }
+    var HELLO = /^(?:(?:hi+|hello|hey|dear|good (?:morning|afternoon|evening)|sat sri akal|ssa|namaste|ok(?:ay)?|yes|sure|thank(?:s| you)?(?: (?:so|very) much)?|sir|madam|there|bro|brother|bhai|ji|fateh)\b[\s,.!-]*)+/i;
+    var said = [];                       // [message][{ t, w }]
+    theirs.forEach(function (g) {
+      var L = typed(g), min = Math.min.apply(null, L.map(function (l) { return l.x0; })), quote = false, m = [];
+      L.forEach(function (l, i) {
+        // An answer with my own message quoted above it: "You", then the quoted words a little further in
+        if (/^(?:you|fateh\b.*)$/i.test(l.text) && L[i + 1] && L.length > 1) { quote = true; return; }
+        if (quote && l.x0 > min + 4) return;
+        quote = false;
+        var lb = label(l.text), t = lb && lb.f !== "other" ? lb.rest : l.text;
+        t = t.replace(/^[•*–\-]\s*/, "").replace(HELLO, "");
+        (t.match(/[^.!?;]+(?:[.!?;](?!\s|$)[^.!?;]*)*[.!?;]*/g) || []).forEach(function (q) {
+          q = q.trim().replace(HELLO, ""); if (!/[A-Za-z0-9]{2}/.test(q)) return;
+          var w = weigh(q);
+          if (lb && lb.f !== "other" && w < 2) w = 0;
+          // "My address is … and the tap is leaking": only the part about the job
+          if (w === 2 && (bare(q) !== q || /\b(?:my name is|this is|i am|i'm)\b/i.test(q))) {
+            var part = q.split(/\s*,\s+|\s+-\s+|\s+and\s+/i).filter(function (x) { return weigh(x) === 2 || bare(x) === x && weigh(x) === 1; });
+            if (part.length) q = part.join(", ").replace(/^(?:and|but|so)\s+/i, "");
+          }
+          var b = bare(q); m.push({ t: q.charAt(0).toUpperCase() + q.slice(1), w: w, line: i, done: ASKS.test(b) || !content(b).length && !/\b(?:\d*(?:am|pm)|morning|noon|afternoon|evening|night|today|tomorrow|week\w*|any ?time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(b) || (b !== q || name.indexOf(q.toLowerCase().split(/\s+/)[0]) !== -1) && !content(b).some(function (z) { return name.indexOf(z) === -1; }) });
+        });
+      });
+      if (m.length) said.push(m);
+    });
+    var has = said.map(function (m) { return m.some(function (x) { return x.w === 2; }); }), any = has.indexOf(true) !== -1, job = [];
+    said.forEach(function (m, i) {
+      var out = [], at = -1;
+      m.forEach(function (x) {
+        var keep = x.w === 2 || x.w === 1 && (!any || has[i] || (has[i - 1] || has[i + 1]) && GOES.test(x.t));
+        if (!keep) { if (!x.done && x.t.split(/\s+/).length > 1) r.left.push(x.t); return; }
+        if (x.line === at) out[out.length - 1] += " " + x.t; else out.push(x.t);
+        at = x.line;
+      });
+      if (out.length) job.push(out.join("\n"));
+    });
+    r.text = job.join("\n");
+  }
+
   // ---------- Everything together ----------
   function parse(pages, now) {
     now = now || new Date();
     var pg = pages.map(clean), groups = [], chips = [], head = "", headConf = 0;
     pg.forEach(function (p) { groups = groups.concat(p.groups); chips = chips.concat(p.chips); if (!head && p.head) { head = p.head; headConf = p.headConf; } });
-    var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", date: "", start: null, end: null, whenRaw: "", text: "", check: {} };
+    var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", date: "", start: null, end: null, whenRaw: "", text: "", left: [], check: {}, note: {} };
     r.found = groups.length > 0; r.guesses = [];
     var theirs = groups.filter(function (g) { return !g.mine; }), mine = groups.filter(function (g) { return g.mine; });
     // The customer's details stand on the right side (a computer picture with the chat list on the left): then every message counts
     function told(gs) { var t = gs.map(function (g) { return g.lines.map(function (l) { return l.text; }).join(" "); }).join("\n"), m = t.match(MAIL); return phones(t).length > 0 || !!m && !OWN_EMAIL.test(m[0].replace(/\s/g, "")) || STREET.test(t); }
     if (mine.length && !told(theirs) && told(mine)) { theirs = groups; mine = []; }
-    r.text = theirs.map(function (g) { return g.lines.map(function (l) { return l.text; }).join("\n"); }).join("\n\n");
 
     // Labelled lines ("Full name : ..."), with wrapped lines joined back. The newest filled answer wins.
     var F = {}, free = [];
@@ -383,6 +482,8 @@
     if (p && !pv) { var fix = phones(p.v.replace(/[OoQDIli|SsBZz]/g, function (c) { return DIG[c] || c; }))[0]; if (fix) { pv = fix; r.check.phone = "One digit was hard to read."; } }
     if (!pv) free.some(function (x) { var q = phones(x.text)[0]; if (q) { pv = q; src = x; } return !!q; });
     if (!pv && phones(head)[0]) { pv = phones(head)[0]; src = null; if (headConf < 70) r.check.phone = "Read from the top of the chat."; }
+    var topPhone = phones(head)[0] || "";
+    if (pv && src && topPhone && topPhone !== pv) r.note.phone = "The top of the chat shows " + showPhone(topPhone) + ".";
     if (pv) { r.phone = showPhone(pv); if (src && lowPhone(src.words, pv) < 75) r.check.phone = r.check.phone || "Hard to read. Check every digit."; }
 
     // Email (a long one can wrap to the next line; an underline can hide "_")
@@ -425,7 +526,7 @@
     nv = nv.replace(/[^\p{L}' .\-]/gu, " ").replace(/\s+/g, " ").trim();
     if (nv && low(n.words, nv) < 60) r.check.name = "Hard to read.";
     if (!nv) {
-      var mm = all.match(/\b(?:my name is|this is|name is|i am|i'm|im)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/);
+      var mm = all.match(/\b(?:my name is|this is|name is|i am|i'm|im)\s+([A-Z][a-z]+(?: +[A-Z][a-z]+){0,2})/);
       if (mm) nv = mm[1];
       if (!nv) theirs.some(function (g) {
         return g.lines.some(function (l, i) {
@@ -435,10 +536,14 @@
           nv = l.text; return true;
         });
       });
-      if (!nv && /^~?\s?[A-Z][a-z'\-]+(?:\s+[A-Z][a-z'\-]+){1,2}$/.test(head)) nv = head.replace(/^~\s?/, "");
       if (nv) r.check.name = "Guessed from the chat.";
     }
+    // The name on top of the chat: used when no name was written, or when it is the longer form of the same name
+    var topName = nameOnTop(head);
+    if (topName && (!nv || !/\s/.test(nv) && topName.toLowerCase().indexOf(nv.toLowerCase() + " ") === 0)) { nv = topName; r.check.name = "Name from the top of the chat."; }
     r.name = nv;
+
+    jobText(theirs, r);
 
     // Day and time: "Preferred day and time" first, then the rest of the customer's words, then my own message ("I'll come tomorrow at 5")
     // "Today" and "tomorrow" count from the day the chat shows above the messages
@@ -509,6 +614,6 @@
     return list.sort(function (a, b) { return b.near - a.near; });
   }
 
-  root.ObPhoto = { read: read, parse: parse, near: near, pick: pick, sameCity: sameCity, fromOcr: fromOcr };
+  root.ObPhoto = { read: read, parse: parse, splitAddress: splitAddress, near: near, pick: pick, sameCity: sameCity, fromOcr: fromOcr };
   if (typeof module !== "undefined") module.exports = root.ObPhoto;
 })(typeof window !== "undefined" ? window : globalThis);

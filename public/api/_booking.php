@@ -353,7 +353,9 @@ function bk_build_event(array $b, DateTimeImmutable $s, DateTimeImmutable $e): a
       'bkFirst' => $b['firstName'], 'bkPhone' => $b['phone'], 'bkStatus' => 'new',
     ] + ($b['lat'] !== '' ? ['bkLat' => $b['lat'], 'bkLng' => $b['lng']] : [])
       // Price for the invoice draft (owner form only). Kept out of the title and notes, so no message or email can show it
-      + (!empty($b['price']) ? ['bkPrice' => (string) $b['price']] : [])],
+      + (!empty($b['price']) ? ['bkPrice' => (string) $b['price']] : [])
+      // The Zoho customer he picked on the owner page; the invoice draft goes on that one
+      + (!empty($b['zohoId']) ? ['bkZohoId' => (string) $b['zohoId']] : [])],
   ];
 }
 
