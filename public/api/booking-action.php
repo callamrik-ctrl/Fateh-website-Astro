@@ -180,6 +180,7 @@ function ba_inv_box(array $r): string {
   $notes = ($check && implode('', $check) !== '' ? '<br>👤 ' . BZ_CHECK . ': ' . ba_h(implode('; ', $check)) : '')
          . implode('', array_map(fn($w) => '<br>⚠️ ' . ba_h($w), $r['warn'] ?? []));
   $calm = $ok && $notes === '';
+  if (!empty($r['renamed'])) $notes .= '<br>👤 The name of this customer in Zoho is now ' . ba_h($r['renamed']) . ', also on old invoices.';
   return '<div class="msg" style="background:' . ($calm ? '#ecfdf3;border-color:#a7f3d0;color:#065f46' : '#fffbeb;border-color:#fde68a;color:#92400e') . '">' . $t . $notes . '</div>'
     . (in_array($r['state'], ['pending', 'failed'], true)
       ? '<form method="post" action="' . ba_h($r['url'] ?? $self) . '" onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.textContent=\'Working…\'"><input type="hidden" name="a" value="invoice"><button class="g" type="submit" style="margin:0 0 14px">🧾 Create invoice (no message to the customer)</button></form>' : '');
@@ -396,6 +397,12 @@ function ba_tick(string $phone, string $template, array $vars, string $invoice, 
     . '["change","input","when"].forEach(function(k){F.addEventListener(k,f)});window.addEventListener("pageshow",function(){b.disabled=false;f()});f()})()</script>';
 }
 
+/** What his "Change the name in Zoho too" tick on the owner page will do when this booking is confirmed. */
+function ba_rename_line(array $ev): string {
+  $p = $ev['extendedProperties']['private'] ?? [];
+  return BZ_ON && ($p['bkStatus'] ?? '') === 'new' && ($p['bkZohoName'] ?? '') !== '' ? '<p class="small" style="margin:12px 2px 0">👤 The name in Zoho will change from ' . ba_h($p['bkZohoWas'] ?? '') . ' to ' . ba_h(bz_name((string) $p['bkZohoName'])) . ', also on old invoices.</p>' : '';
+}
+
 /** "Service: Leak" → "Service: Return visit – Leak" */
 function ba_ret_service(string $desc): string { return preg_replace('/^Service:[ \t]*(?!Return visit)/m', 'Service: Return visit – ', $desc, 1); }
 
@@ -490,7 +497,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       }
       $priv = $ev['extendedProperties']['private'] ?? [];
       $bill = bz_same_work($priv); // this visit follows the first visit's own bill while that is still a draft
-      foreach (['bkNoMsg', 'bkMsg', ...BZ_PROPS] as $k) unset($priv[$k]); // they belong to the first visit; the bill is worked out again for this one
+      foreach (['bkNoMsg', 'bkMsg', 'bkZohoName', 'bkZohoWas', ...BZ_PROPS] as $k) unset($priv[$k]); // they belong to the first visit; the bill is worked out again for this one
       $priv = $bill + $priv;
       if ($price) $priv['bkPrice'] = $price['price'];
       ba_new([
@@ -595,7 +602,7 @@ if ($action === 'reschedule' || $action === 'return') {
   // Moving a yellow booking also confirms it, so there it has the invoice tick too, as on Confirm
   $new = BZ_ON && $status === 'new';
   ba_page('Change time', ba_form('reschedule', $who . ba_when() . '</div><div class="ob-col">',
-    ba_tick($phone, 'rescheduled', [$first, '{D}', '{T}', $addr], $new ? $invWhat : '', 'ob-act',
+    ba_rename_line($ev) . ba_tick($phone, 'rescheduled', [$first, '{D}', '{T}', $addr], $new ? $invWhat : '', 'ob-act',
       $new ? ba_btns('🔁 Move') : ['01' => '🔁 Move booking and send WhatsApp', '00' => '🔁 Move booking without message'], bz_same_work($ev['extendedProperties']['private'] ?? []))), '', true);
 }
 
@@ -610,7 +617,7 @@ function ba_confirm_form(string $self, string $phone, array $vars, string $invWh
 $btn = fn($a, $cls, $label, $confirm = '') => '<form method="post" action="' . ba_h($self) . '"' . ($confirm ? ' onsubmit="return confirm(\'' . $confirm . '\')"' : '')
   . '><input type="hidden" name="a" value="' . $a . '"><button class="' . $cls . '" type="submit">' . $label . '</button></form>';
 ba_page('Online booking', $invBox . $details . $where . '<hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0 6px">'
-  . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat, bz_same_work($ev['extendedProperties']['private'] ?? [])) : '')
+  . ba_rename_line($ev) . ($status === 'new' ? ba_confirm_form($self, $phone, $confirmVars, $invWhat, bz_same_work($ev['extendedProperties']['private'] ?? [])) : '')
   . '<a href="' . ba_h($self) . '&a=reschedule"><button class="b" type="button">🔁 Change time</button></a>'
   // Return visit and New job only on confirmed bookings (a new/yellow one hasn't been visited yet)
   . ($status === 'new' ? '' : '<a href="' . ba_h($self) . '&a=return"><button class="o" type="button">↩️ Return visit<br><small>Same work, going back</small></button></a>'

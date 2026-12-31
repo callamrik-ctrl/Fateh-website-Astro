@@ -237,6 +237,7 @@ $b = [
   // Who made it: Claude passes by=claude; the form page used by hand = owner
   'source' => (($_POST['by'] ?? '') === 'claude') ? 'Claude' : 'Owner (owner page)',
 ];
+if ($b['zohoId'] !== '' && !empty($_POST['zoho_rename']) && $t('zoho_was', 120) !== '' && $t('zoho_was', 120) !== $t('name', 120)) $b += ['zohoName' => $t('name', 120), 'zohoWas' => $t('zoho_was', 120)];
 $date = $t('date', 10);
 $startHm = ob_window_start($t('window', 20) ?: $t('start', 5));
 

@@ -7,10 +7,11 @@
 //    The Details text never goes on it: his own notes and the customer's messages.
 //  - A job that already has a DRAFT for the same customer and the same work address gets no new one; that draft's number is used.
 //    Exception (Dec 29): a "New job" for the same customer always gets its own draft, next to an older open one.
-//  - Nothing that exists in Zoho is ever changed or deleted. This file only reads, makes a NEW customer, makes a NEW draft
+//  - Nothing that exists in Zoho is ever changed or deleted, with one exception: a customer's name, and only when he ticked
+//    "Change the name in Zoho too" on the owner page (Dec 31, see bz_rename). No invoice is ever edited. This file only reads, makes a NEW customer, makes a NEW draft
 //    and adds an internal comment to the draft it just made. Nothing is emailed.
 //  - A customer he picked on the owner page (search by the last digits of the phone) gets the draft, also when the booking has another name.
-//    That name is not changed in Zoho: Zoho would change it on that customer's old bills too.
+//    Without his tick that name is not changed in Zoho, because Zoho then shows it on that customer's old bills too.
 //  - In doubt it does not guess: the draft gets a "Check customer" note (calendar + internal Zoho comment).
 // No secrets here: the connection (booking-private/zoho.json) is the one made in Shop admin > Settings.
 
@@ -51,9 +52,9 @@ function bz_cfg(): array {
 }
 
 /** Seconds left for Zoho. Starts counting at the first call of the page (or of bz_start()). */
-function bz_left(bool $restart = false): float {
+function bz_left(bool $restart = false, float $secs = BZ_SECONDS): float {
   static $end = null;
-  if ($end === null || $restart) $end = microtime(true) + BZ_SECONDS;
+  if ($end === null || $restart) $end = microtime(true) + $secs;
   return $end - microtime(true);
 }
 
@@ -98,7 +99,7 @@ function bz_token(array $c): string {
   return $tok = (string) $j['access_token'];
 }
 
-/** Only GET and POST exist here on purpose: nothing in Zoho can be edited or deleted from this file. */
+/** Only GET and POST here on purpose. The one thing that is ever edited in Zoho is a customer's name, see bz_rename(). */
 function bz_get(string $path, array $q = []): array {
   $c = bz_cfg();
   return bz_http('GET', $c['api_domain'] . '/books/v3' . $path . '?' . http_build_query($q + ['organization_id' => $c['org_id']]), null,
@@ -306,6 +307,47 @@ function bz_contact(string $id): ?array {
   return ($c['contact_type'] ?? 'customer') === 'customer' && !empty($c['contact_id']) ? $c : null;
 }
 
+/** The name as the owner page shows it. "Priya Example 905-555-0142" was saved that way because the name was taken: the number is not part of the name. */
+function bz_shown_name(string $v): string {
+  return bz_name(trim(preg_replace('/\s+\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/', '', bz_plain($v))));
+}
+
+/**
+ * Changes the name of one customer in Zoho; his tick on the owner page asks for it. $was = the name he saw there.
+ * Everything else on the customer is sent back as it was, because Zoho can drop contact persons that are left out of an update,
+ * and it is compared afterwards. Returns '' when the name is now $new, otherwise why it is not (or what to check).
+ */
+function bz_rename(string $id, string $was, string $new): string {
+  $new = bz_name($new);
+  if ($new === '') return 'the new name is empty';
+  $c = bz_contact($id);
+  if (!$c) return 'the customer is no longer in Zoho';
+  if (bz_plain((string) $c['contact_name']) === $new) return '';
+  if (bz_shown_name((string) $c['contact_name']) !== $was) return 'the name in Zoho was changed in the meantime (' . bz_label($c) . '), so it was left alone';
+  $only = fn($a, array $keys) => array_filter(array_intersect_key((array) $a, array_flip($keys)), fn($v) => $v !== null && $v !== '');
+  $addr = ['attention', 'address', 'street2', 'city', 'state', 'state_code', 'zip', 'country', 'phone', 'fax'];
+  $body = ['contact_name' => $new, 'contact_type' => 'customer']
+    + $only($c, ['customer_sub_type', 'company_name', 'website', 'notes', 'payment_terms', 'payment_terms_label', 'currency_id', 'is_taxable', 'tax_id', 'language_code', 'credit_limit'])
+    + array_filter(['billing_address' => $only($c['billing_address'] ?? [], $addr), 'shipping_address' => $only($c['shipping_address'] ?? [], $addr),
+        'contact_persons' => array_values(array_map(fn($p) => $only($p, ['contact_person_id', 'salutation', 'first_name', 'last_name', 'email', 'phone', 'mobile', 'department', 'designation', 'skype', 'is_primary_contact']), (array) ($c['contact_persons'] ?? []))),
+        'custom_fields' => array_values(array_map(fn($f) => $only($f, ['customfield_id', 'value']), (array) ($c['custom_fields'] ?? [])))]);
+  $cfg = bz_cfg();
+  try {
+    bz_http('PUT', $cfg['api_domain'] . '/books/v3/contacts/' . rawurlencode($id) . '?' . http_build_query(['organization_id' => $cfg['org_id']]),
+            json_encode($body, JSON_UNESCAPED_UNICODE), ['Authorization: Zoho-oauthtoken ' . bz_token($cfg), 'Content-Type: application/json']);
+  } catch (BzRefused $e) {
+    if ((int) $e->getCode() === 3062 || stripos($e->getMessage(), 'already exist') !== false) return 'another customer in Zoho already has the name ' . $new;
+    return $e->getMessage();
+  }
+  $d = bz_contact($id) ?? [];
+  if (bz_plain((string) ($d['contact_name'] ?? '')) !== $new) return 'Zoho did not keep the new name';
+  $see = fn(array $x) => json_encode([$only($x, ['status', 'customer_sub_type', 'company_name', 'website', 'notes', 'payment_terms', 'tax_id', 'phone', 'mobile', 'email']),
+    $only($x['billing_address'] ?? [], $addr), $only($x['shipping_address'] ?? [], $addr),
+    array_map(fn($p) => $only($p, ['contact_person_id', 'first_name', 'last_name', 'email', 'phone', 'mobile']), array_values((array) ($x['contact_persons'] ?? []))),
+    array_map(fn($f) => $only($f, ['customfield_id', 'value']), array_values((array) ($x['custom_fields'] ?? [])))], JSON_PARTIAL_OUTPUT_ON_ERROR);
+  return $see($c) === $see($d) ? '' : 'CHANGED|the name was changed, but something else on this customer looks different now, please look at the customer in Zoho';
+}
+
 /** A Zoho address block (all in one box, or split in city / province / code) on one line; '' when only the country is filled in. */
 function bz_addr_line($a): string {
   if (!is_array($a)) return '';
@@ -349,9 +391,7 @@ function bz_find(string $digits): array {
       foreach ($seen as $x) if (bz_lower($x) === bz_lower($l) || bz_addr_match($x, $l) === 'same') continue 2;
       if (count($seen) < 6) $seen[] = $l;
     }
-    // "Priya Example 905-555-0142" was saved that way because the name was taken: the number is not part of the name
-    $name = trim(preg_replace('/\s+\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/', '', bz_plain((string) $c['contact_name'])));
-    $out[] = ['id' => (string) $id, 'name' => bz_name($name), 'phone' => strlen($c['hit']) === 10 ? substr($c['hit'], 0, 3) . '-' . substr($c['hit'], 3, 3) . '-' . substr($c['hit'], 6) : $c['hit'],
+    $out[] = ['id' => (string) $id, 'name' => bz_shown_name((string) $c['contact_name']), 'phone' => strlen($c['hit']) === 10 ? substr($c['hit'], 0, 3) . '-' . substr($c['hit'], 3, 3) . '-' . substr($c['hit'], 6) : $c['hit'],
               'email' => filter_var($c['email'] ?? '', FILTER_VALIDATE_EMAIL) ? (string) $c['email'] : '', 'active' => ($c['status'] ?? 'active') === 'active',
               'addresses' => array_map('bz_addr_form', $seen)];
   }
@@ -415,6 +455,7 @@ function bz_draft(string $id): ?array {
  * $j: name, phone, email, address, date (Y-m-d), item, price;
  *     own = invoice id of this same work's bill (return visit, booked again), used first while it is a draft;
  *     cust = the Zoho customer he picked on the owner page: the draft goes on that one, whatever name is on the booking;
+ *     rename = that customer gets the booking's name right after this;
  *     newJob = a "New job": other drafts of the customer are not its bill; before = what an earlier try noted; note = keeps that note.
  * $create = false (tick off) only looks; $again = an earlier try did not finish.
  * Returns ['state' => made|linked|none, 'number', 'id', 'check' => [notes], 'warn' => [notes for the page only]].
@@ -485,7 +526,12 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   $exact = array_values(array_filter($active, fn($c) => in_array(implode(' ', bz_words((string) $c['contact_name'])), [implode(' ', bz_words($name)), implode(' ', bz_words($name . ' ' . $j['phone']))], true)));
   $cid = '';
   if (count($active) === 1) $cid = (string) $active[0]['contact_id'];
-  elseif (count($active) > 1 && count($exact) === 1) $cid = (string) $exact[0]['contact_id'];
+  elseif (count($active) > 1) {
+    // Saved more than once with this phone: the one with the booking's name (the oldest of several), so the same customer isn't saved again
+    $like = $exact ?: array_values(array_filter($active, fn($c) => bz_similar_name($name, (string) $c['contact_name'])));
+    usort($like, fn($a, $b) => strcmp((string) ($a['created_time'] ?? ''), (string) ($b['created_time'] ?? '')));
+    if ($like) $cid = (string) $like[0]['contact_id'];
+  }
   if ($cid === '' && $same) {
     // New job: stay with the customer his older draft for this address is on
     $c0 = (string) (reset($same)['customer_id'] ?? '');
@@ -493,7 +539,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
   }
   if (count($found) > 1) $check[] = 'this phone is on ' . count($found) . ' customers in Zoho (' . implode(', ', array_map('bz_label', array_slice($found, 0, 3))) . ')';
   elseif ($found && !$active) $check[] = 'the customer with this phone (' . bz_label($found[0]) . ') is inactive in Zoho';
-  elseif ($picked && !bz_similar_name($name, (string) $picked['contact_name'])) $check[] = 'the booking says ' . $name . ', this customer in Zoho is ' . bz_label($picked);
+  elseif ($picked && empty($j['rename']) && !bz_similar_name($name, (string) $picked['contact_name'])) $check[] = 'the booking says ' . $name . ', this customer in Zoho is ' . bz_label($picked);
   elseif (!$picked && $cid !== '' && $active && !bz_share_word($name, (string) $active[0]['contact_name'])) $check[] = 'the booking says ' . $name . ', this phone in Zoho is ' . bz_label($active[0]);
   if (!$picked && (!$found || $again)) {
     $sim = bz_by_name($name, [...array_map(fn($c) => (string) $c['contact_id'], $found), $cid]);
@@ -596,13 +642,23 @@ function bz_run(string $eventId, bool $create, bool $again = false): array {
     $start = (new DateTimeImmutable($ev['start']['dateTime'] ?? ($ev['start']['date'] ?? 'now'), bk_tz()))->setTimezone(bk_tz());
     $r = bz_job(['name' => bz_desc_get($desc, 'Customer') ?: ($first === 'there' ? '' : $first), 'phone' => $phone, 'email' => preg_match('/\S+@\S+/', bz_desc_get($desc, 'Email'), $m) ? $m[0] : '',
                  'address' => (string) ($ev['location'] ?? '') ?: bz_desc_get($desc, 'Address'), 'date' => $start->format('Y-m-d'),
-                 'cust' => (string) ($p['bkZohoId'] ?? ''), 'item' => bz_item($ev), 'price' => bz_price($ev), 'own' => (string) ($p['bkInvOf'] ?? ''), 'newJob' => !empty($p['bkNewJob']), 'before' => (string) ($p['bkInvOld'] ?? ''),
+                 'cust' => (string) ($p['bkZohoId'] ?? ''), 'rename' => ($p['bkZohoName'] ?? '') !== '', 'item' => bz_item($ev), 'price' => bz_price($ev), 'own' => (string) ($p['bkInvOf'] ?? ''), 'newJob' => !empty($p['bkNewJob']), 'before' => (string) ($p['bkInvOld'] ?? ''),
                  // Saved before anything is made. If it can't be saved, nothing is made and "Create invoice" can try again
                  'note' => fn(string $v) => bk_patch_event($eventId, ['extendedProperties' => ['private' => ['bkInvOld' => $v]]])], $create, $again) + ['error' => ''];
   } catch (Throwable $e) {
     error_log('[booking] zoho draft: ' . $e->getMessage());
     $r['error'] = $e->getMessage();
     if (!$create) $r['state'] = 'none';
+  }
+  // His tick "Change the name in Zoho too": after the draft, so it can never cost the booking its bill. Once done it is not done again.
+  $q = $ev['extendedProperties']['private'] ?? []; $renamed = false;
+  if ($ev && ($q['bkZohoName'] ?? '') !== '' && ($q['bkZohoId'] ?? '') !== '' && $lock !== false) {
+    $why = 'Zoho did not answer';
+    if ($r['error'] === '') try { bz_left(true, 7); $why = bz_rename((string) $q['bkZohoId'], (string) ($q['bkZohoWas'] ?? ''), (string) $q['bkZohoName']); }
+    catch (Throwable $e) { error_log('[booking] zoho name: ' . $e->getMessage()); $why = $e->getMessage(); }
+    $renamed = $why === '' || str_starts_with($why, 'CHANGED|');
+    if ($renamed) $r['renamed'] = bz_name((string) $q['bkZohoName']);
+    if ($why !== '') $r['check'][] = $renamed ? substr($why, 8) : 'the name in Zoho was NOT changed to ' . bz_name((string) $q['bkZohoName']) . ' (' . $why . ')';
   }
   // Number (or the reason there is none) on the calendar entry
   try {
@@ -614,7 +670,7 @@ function bz_run(string $eventId, bool $create, bool $again = false): array {
     elseif ($r['state'] === 'failed') $lines[] = BZ_LINE . ': NOT MADE (' . $r['error'] . ') - open the booking and press "Create invoice"';
     if ($r['check']) $lines[] = BZ_CHECK . ': ' . implode('; ', $r['check']);
     bk_patch_event($eventId, ['description' => bz_desc((string) ($ev['description'] ?? ''), $lines), 'extendedProperties' => ['private' =>
-      ['bkInvState' => $r['state'], 'bkInv' => $r['number'], 'bkInvId' => $r['id'], 'bkInvCheck' => $r['check'] ? '1' : '']]]);
+      ['bkInvState' => $r['state'], 'bkInv' => $r['number'], 'bkInvId' => $r['id'], 'bkInvCheck' => $r['check'] ? '1' : ''] + ($renamed ? ['bkZohoName' => ''] : [])]]);
   } catch (Throwable $e) {
     error_log('[booking] zoho number on calendar: ' . $e->getMessage());
     $r['warn'][] = 'The number could not be written on the calendar entry' . ($r['number'] !== '' ? '. Please add ' . $r['number'] . ' yourself.' : '.');
