@@ -394,6 +394,7 @@
     return out;
   }
   /** Fills r.text (the job) and r.left (the customer's other lines). */
+  var TIMES = /\b(?:\d*(?:am|pm)|morning|noon|afternoon|evening|night|today|tomorrow|week\w*|any ?time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
   function jobText(theirs, r) {
     var name = r.name.toLowerCase().split(/\s+/), streets = [r.street].concat(r.guesses.map(function (g) { return g.street; })).filter(function (x) { return /\s/.test(x); });
     function bare(t) {                   // without phone, email, address, postal code, city and the customer's own name
@@ -432,7 +433,7 @@
             var part = q.split(/\s*,\s+|\s+-\s+|\s+and\s+/i).filter(function (x) { return weigh(x) === 2 || bare(x) === x && weigh(x) === 1; });
             if (part.length) q = part.join(", ").replace(/^(?:and|but|so)\s+/i, "");
           }
-          var b = bare(q); m.push({ t: q.charAt(0).toUpperCase() + q.slice(1), w: w, line: i, done: ASKS.test(b) || !content(b).length && !/\b(?:\d*(?:am|pm)|morning|noon|afternoon|evening|night|today|tomorrow|week\w*|any ?time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(b) || (b !== q || name.indexOf(q.toLowerCase().split(/\s+/)[0]) !== -1) && !content(b).some(function (z) { return name.indexOf(z) === -1; }) });
+          var b = bare(q); m.push({ t: q.charAt(0).toUpperCase() + q.slice(1), w: w, line: i, done: ASKS.test(b) || !TIMES.test(q) && (b !== q || !content(b).length || name.indexOf(q.toLowerCase().split(/\s+/)[0]) !== -1) && !content(b).some(function (z) { return name.indexOf(z) === -1; }) });
         });
       });
       if (m.length) said.push(m);
