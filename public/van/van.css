@@ -584,3 +584,34 @@ details.more .btn { margin-top: 6px; }
 .custcard .swwrap > .oline { background: #fffdf7; }
 .swwrap:has(> .orow[hidden]) { display: none; }
 .keptnote { margin: -2px 0 4px; text-align: right; }
+
+/* ---- Dec 31 (2): Job close ---- */
+.closeb { font-weight: 700; color: var(--green); border-color: #a5d6a7; }
+.swwrap > .swdel.green { background: var(--green); }
+.swwrap > .jobhead { position: relative; z-index: 1; background: #fff; transition: transform .18s; }
+.closedcard { background: #f6fbf6; border-color: #a5d6a7; }
+.closedcard .closedline { color: #1b5e20; font-weight: 600; margin-top: 4px; }
+.closesheet h2 { margin-bottom: 0; }
+.closewhy { background: #fff8e1; border: 1px solid #f0c36d; color: #5b3b00; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 14px; }
+.closelines { margin-top: 8px; }
+.cline { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.cltop { display: flex; align-items: center; gap: 6px; }
+.cltop .cdesc, .cline .cdesc { flex: 1; min-width: 0; padding: 8px; border: 1px solid #c9ced8; border-radius: 8px; font-size: 16px; }
+.cdesc[readonly], .crate[readonly] { background: #f4f6fa; border-color: transparent; }
+.clbot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.cdollar { font-weight: 700; color: var(--muted); }
+.crate { width: 90px; padding: 8px; border: 1px solid #c9ced8; border-radius: 8px; font-size: 18px; font-weight: 700; text-align: right; }
+.cqty { display: flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 600; color: var(--muted); }
+.cqty .stp { width: 34px; height: 34px; font-size: 20px; }
+.caddb { margin: 8px 0 4px; font-weight: 700; }
+.chips2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.chip2 { border: 1px solid #c9d6f2; background: #fff; color: var(--blue); border-radius: 18px; padding: 8px 14px; font-size: 15px; font-weight: 600; }
+.chip2.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.ctotal { font-size: 20px; font-weight: 700; color: var(--blue); text-align: right; margin: 8px 0; }
+.cmat summary { font-size: 14px; }
+.creview { margin: 12px 0 4px; padding: 8px 10px; border: 1px dashed #c9ced8; border-radius: 10px; font-size: 14px; color: #444; }
+.creview label { display: inline-flex; align-items: center; gap: 6px; }
+.creview .rtime { font-size: 15px; padding: 4px 6px; border: 1px solid #c9ced8; border-radius: 6px; }
+.oknote { text-align: center; margin-top: 4px; }
+.workrow { justify-content: space-between; }
+.workrow b { flex: none; color: var(--blue); }

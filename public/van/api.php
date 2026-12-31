@@ -27,7 +27,7 @@ try {
     if (van_jobs_get() || $cust['mat'] || ($order && array_filter($order, fn($l) => $l['ck'] !== ''))) {
       try { $cust = van_cust_tick(); if (!empty($GLOBALS['van_tick_ran'])) { $order = van_order_get(); $load = van_load(); } } catch (Throwable $e) { van_log('customer material: ' . $e->getMessage()); }
     }
-    bk_json(['ok' => true, 'v' => $pageV] + $load + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => $order, 'cust' => $cust, 'jobs' => (object) van_jobs_get(), 'ui' => (object) van_read('van-ui.json')]);
+    bk_json(['ok' => true, 'v' => $pageV] + $load + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => $order, 'cust' => $cust, 'jobs' => (object) van_jobs_get(), 'ui' => (object) van_read('van-ui.json'), 'closed' => (object) van_read('van-closed.json')]);
   }
   if ($a === 'ui' && $post) {   // page settings kept on the server, same on every phone and computer
     $ui = van_read('van-ui.json');
@@ -37,6 +37,19 @@ try {
     bk_json(['ok' => true, 'ui' => $ui]);
   }
   if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs((int) ($_GET['days'] ?? 14))]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }
+  // Job close (Dec 31): the job's own Zoho draft completed from the van page
+  if (in_array($a, ['closeinfo', 'jobclose', 'reopen', 'presets', 'presetlearn'], true)) {
+    require_once __DIR__ . '/_van-close.php';
+    try {
+      if ($a === 'closeinfo') bk_json(['ok' => true, 'info' => van_close_info((string) ($_GET['ck'] ?? '')), 'presets' => van_presets()]);
+      if ($a === 'jobclose' && $post) { $r = van_close_do($in); van_log('jobclose ' . ($in['ck'] ?? '') . ' ' . json_encode($r['closed']['steps'] ?? [])); bk_json(['ok' => true] + $r + ['closedAll' => (object) van_read(VAN_CLOSE_FILE), 'order' => van_order_get(), 'cust' => van_cust_get(), 'jobs' => (object) van_jobs_get()]); }
+      if ($a === 'reopen' && $post) { van_close_reopen((string) ($in['ck'] ?? '')); bk_json(['ok' => true, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
+      if ($a === 'presets' && $post) bk_json(['ok' => true, 'presets' => van_presets_put((array) ($in['list'] ?? []))]);
+      if ($a === 'presets') bk_json(['ok' => true, 'presets' => van_presets()]);
+      if ($a === 'presetlearn' && $post) bk_json(['ok' => true, 'learn' => van_presets_learn()]);
+    } catch (Throwable $e) { van_log($a . ': ' . $e->getMessage()); bk_json(['ok' => false, 'error' => $e->getMessage()]); }
+    bk_json(['ok' => false, 'error' => 'Not allowed'], 405);
+  }
   if ($a === 'ocr' && $post) {
     $r = van_vision_read((string) ($in['image'] ?? ''));
     van_log('ocr ' . ($r['ok'] ? 'vision ' . ($r['used'] ?? '') : $r['why']));
