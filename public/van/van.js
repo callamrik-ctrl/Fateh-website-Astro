@@ -193,25 +193,37 @@
     inp.addEventListener('input', () => { S.q = inp.value; x.hidden = !inp.value; onInput(); });
     return h('div', { class: 'sbox' }, inp, x);
   }
-  // Phone: swipe a row right to turn the product On, left to turn it Off
+  // Phone: swipe a row right to turn the product On. Swipe left shows an "Off" button; only pressing it turns the
+  // product Off (Dec 31: a swipe by mistake must not make a product vanish from the list)
+  let offOpen = null;
+  document.addEventListener('touchstart', e => { if (offOpen && !offOpen.contains(e.target)) offOpen.offClose(); }, { passive: true });
   function addSwipe(row, it, after) {
-    let x0 = 0, y0 = 0, dx = 0, on = false;
-    row.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; row.style.transition = 'none'; }, { passive: true });
+    let x0 = 0, y0 = 0, dx = 0, on = false, btn = null;
+    const close = () => { row.style.transform = ''; row.classList.remove('offopen'); if (btn) { btn.remove(); btn = null; } if (offOpen === row) offOpen = null; };
+    row.offClose = close;
+    row.addEventListener('touchstart', e => { if (btn && e.target === btn) return; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; row.style.transition = 'none'; }, { passive: true });
     row.addEventListener('touchmove', e => {
       if (!on) return;
       if (row.classList.contains('dragging')) { on = false; row.style.transform = ''; return; }
       const t = e.touches[0]; dx = t.clientX - x0;
-      if (Math.abs(t.clientY - y0) > Math.abs(dx)) { on = false; row.style.transform = ''; return; }
-      if (Math.abs(dx) > 12) { row.style.transform = 'translateX(' + Math.max(-90, Math.min(90, dx)) + 'px)'; row.classList.toggle('sw-on', dx > 0); row.classList.toggle('sw-off', dx < 0); }
+      if (Math.abs(t.clientY - y0) > Math.abs(dx)) { on = false; if (!btn) row.style.transform = ''; return; }
+      if (Math.abs(dx) > 12) { row.style.transform = 'translateX(' + Math.max(-90, Math.min(90, (btn ? -90 : 0) + dx)) + 'px)'; row.classList.toggle('sw-on', dx > 0 && !it.on); row.classList.toggle('sw-off', dx < 0 && it.on); }
     }, { passive: true });
     row.addEventListener('touchend', () => {
-      row.style.transition = ''; row.style.transform = ''; row.classList.remove('sw-on', 'sw-off');
+      row.style.transition = ''; row.classList.remove('sw-on', 'sw-off');
       if (!on) return; on = false;
-      if (dx > 70 && !it.on) { saveField(it, 'on', true, false); toast(label(it) + ' turned On'); after(); }
-      else if (dx < -70 && it.on) { saveField(it, 'on', false, true); toast(label(it) + ' turned Off'); after(); }
+      if (dx > 70 && !it.on) { close(); saveField(it, 'on', true, false); toast(label(it) + ' turned On'); after(); return; }
+      if (dx < -70 && it.on && !btn) {
+        if (offOpen && offOpen !== row) offOpen.offClose();
+        row.style.transform = 'translateX(-90px)'; row.classList.add('offopen'); offOpen = row;
+        btn = h('button', { type: 'button', class: 'offbtn', onclick: e => { e.stopPropagation(); e.preventDefault(); close(); saveField(it, 'on', false, true); toast(label(it) + ' turned Off'); after(); } }, 'Off');
+        row.append(btn); return;
+      }
+      if (btn && dx > 20) { close(); return; }
+      row.style.transform = btn ? 'translateX(-90px)' : '';
     });
+    row.addEventListener('click', e => { if (btn && e.target !== btn) { e.stopPropagation(); e.preventDefault(); close(); } }, true);
   }
-
   // Phone (Dec 31): swipe a row left, a red "Remove" shows behind it (like iPhone Messages); press it to take the
   // product out. Up/down still scrolls, a tap still opens the product, a tap on an open row closes it.
   let swOpen = null;
@@ -1515,13 +1527,14 @@
   const payName = how => how === 'zoho' ? 'in Zoho' : ((PAY.find(p => p[0] === how) || [])[1] || '').toLowerCase();
   const closeText = c => [money(c.total || 0), c.paid ? 'paid ' + payName(c.how) : 'not paid yet', c.inv || ''].filter(Boolean).join(' · ');
   const isDiscLine = l => /^\s*discount\b/i.test(l.desc || '');
-  function jobClose(j) {
+  // ed (round 3): Edit of an unpaid bill with this same screen, {bill, ck, after}; only work, discount, tax; Save
+  function jobClose(j, ed) {
     const ck = j.ck, cust = j.cust;
     const st = { lines: [], disc: 0, showDisc: false, tax: '0', pay: '', review: false, rtime: '20:00', info: null, used: {} };
     const body = h('div', null, h('div', { class: 'sub' }, 'Reading the bill in Zoho…'));
     const okBtn = h('button', { class: 'btn', disabled: true }, 'Confirm');
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } },
-      h('div', { class: 'sheet closesheet' }, h('h2', null, 'Job close: ' + cust.name), h('div', { class: 'sub' }, [cust.day ? dayLabel(cust.day) : '', j.cal ? j.cal.time : ''].filter(Boolean).join(' · ')),
+      h('div', { class: 'sheet closesheet' }, h('h2', null, (ed ? 'Edit bill: ' : 'Job close: ') + cust.name), h('div', { class: 'sub' }, [cust.day ? dayLabel(cust.day) : '', j.cal ? j.cal.time : ''].filter(Boolean).join(' · ')),
         body, h('div', { class: 'stick' }, okBtn, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
     document.body.append(shade);
     const canEdit = () => st.info && ['draft', 'new', 'nobill'].includes(st.info.mode);
@@ -1534,7 +1547,7 @@
       return { sub, disc, tax, total: Math.round((base + tax) * 100) / 100 };
     };
     const total = () => sums().total;
-    const mat = (jobAlloc().find(x => x.ck === ck) || { list: [] }).list.filter(x => x.kept + x.van > 0);
+    const mat = ed ? [] : (jobAlloc().find(x => x.ck === ck) || { list: [] }).list.filter(x => x.kept + x.van > 0);
     mat.forEach(x => { st.used[x.id] = x.kept + x.van; });
     const totBox = h('div', { class: 'ctotals' });
     const drawTotals = () => {
@@ -1558,7 +1571,7 @@
       body.innerHTML = '';
       const inf = st.info;
       if (inf.why) body.append(h('div', { class: 'closewhy' }, inf.why));
-      if (inf.inv) body.append(h('div', { class: 'sub' }, (inf.mode === 'draft' ? 'Draft ' : '') + inf.inv + (inf.mode === 'draft' ? ' in Zoho' : '')));
+      if (inf.inv) body.append(h('div', { class: 'sub' }, ed ? 'Bill ' + inf.inv + ' in Zoho' + (ed.bill.status === 'draft' ? ' (draft)' : '') : (inf.mode === 'draft' ? 'Draft ' : '') + inf.inv + (inf.mode === 'draft' ? ' in Zoho' : '')));
       // the work on the bill
       if (canEdit() || st.lines.length) {
         const box = h('div', { class: 'closelines' });
@@ -1569,8 +1582,12 @@
           r.addEventListener('focus', () => setTimeout(() => { try { r.select(); } catch (e) {} }, 0));
           r.addEventListener('input', () => { const v = r.value.replace(/[^\d.]/g, ''); if (v !== r.value) r.value = v; l.rate = v === '' ? '' : +v; drawTotals(); });
           const q = l.qty !== 1 || canEdit() ? h('div', { class: 'cqty' }, canEdit() ? h('button', { type: 'button', class: 'stp', onclick: () => { l.qty = Math.max(1, (l.qty || 1) - 1); draw(); } }, '−') : '', h('span', null, '×' + l.qty), canEdit() ? h('button', { type: 'button', class: 'stp', onclick: () => { l.qty = (l.qty || 1) + 1; draw(); } }, '+') : '') : '';
-          box.append(h('div', { class: 'cline' + (isDiscLine(l) ? ' discline' : '') }, h('div', { class: 'cltop' }, d, canEdit() ? h('button', { type: 'button', class: 'x', 'aria-label': 'Take this line off', onclick: () => { st.lines.splice(i, 1); draw(); } }, '×') : ''),
-            h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, isDiscLine(l) ? '−$' : '$'), r, q)));
+          const take = () => { const gone = st.lines.splice(i, 1)[0]; draw(); toast((gone.desc || 'Line') + ' taken off the bill', () => { st.lines.splice(Math.min(i, st.lines.length), 0, gone); draw(); }); };
+          const noPrice = l.mat && (l.rate === '' || +l.rate === 0);
+          const row = h('div', { class: 'cline' + (isDiscLine(l) ? ' discline' : '') + (l.mat ? ' matline' : '') }, h('div', { class: 'cltop' }, d, canEdit() && !coarse ? h('button', { type: 'button', class: 'x', 'aria-label': 'Take this line off', onclick: take }, '×') : ''),
+            h('div', { class: 'clbot' }, h('span', { class: 'cdollar' }, isDiscLine(l) ? '−$' : '$'), r, q),
+            l.mat ? h('div', { class: 'sub matnote' + (noPrice ? ' short' : '') }, noPrice ? 'From van stock · no price, not on the bill (type a price to charge it)' : 'From van stock') : '');
+          box.append(canEdit() ? swipeRemove(row, take, 'Delete') : row);
         });
         // the discount: he types 30, the page takes it off (the iPhone number keypad has no minus)
         if (canEdit() && (st.showDisc || st.disc > 0)) {
@@ -1586,7 +1603,9 @@
           h('button', { class: 'smallbtn caddb', onclick: () => pickWork(w => { st.lines.push({ desc: w.name, rate: w.rate, qty: 1 }); draw(); },
             () => { st.lines.push({ desc: '', rate: '', qty: 1 }); draw(); setTimeout(() => { const all = body.querySelectorAll('.cdesc'); if (all.length) all[all.length - 1].focus(); }, 30); },
             it => { st.lines.push({ desc: label(it), rate: '', qty: 1 }); draw(); setTimeout(() => { const all = body.querySelectorAll('.cline:not(.discline) .crate'); if (all.length) all[all.length - 1].focus(); }, 30); }) }, '+ Add'),
-          !(st.showDisc || st.disc > 0) ? h('button', { class: 'smallbtn caddb', onclick: () => { st.showDisc = true; st.focusDisc = true; draw(); } }, '− Discount') : ''));
+          !(st.showDisc || st.disc > 0) ? h('button', { class: 'smallbtn caddb', onclick: () => { st.showDisc = true; st.focusDisc = true; draw(); } }, '− Discount') : '',
+          st.lines.some(l => l.mat) ? h('button', { class: 'smallbtn caddb', onclick: () => { const keep = st.lines.slice(); const n = st.lines.filter(l => l.mat).length; st.lines = st.lines.filter(l => !l.mat); draw(); toast(n + ' stock item' + (n === 1 ? '' : 's') + ' taken off the bill (still counted as used)', () => { st.lines = keep; draw(); }); } }, 'Remove all items') : ''));
+        if (canEdit() && coarse && st.lines.length) body.append(h('div', { class: 'sub swhint' }, 'Swipe a line left, then Delete, to take it off the bill.'));
         if (canEdit()) body.append(h('div', { class: 'chips2' }, ...[['0', 'No tax'], ['13', '+13% HST']].map(([v, t]) => h('button', { class: 'chip2' + (st.tax === v ? ' on' : ''), onclick: () => { st.tax = v; draw(); } }, t))));
       }
       body.append(totBox); drawTotals();
@@ -1603,6 +1622,7 @@
         body.append(m);
       }
       // payment: one tap for a job paid in full; part payments he puts in Zoho himself
+      if (ed) { okBtn.disabled = false; okBtn.textContent = 'Save bill'; okNote.textContent = 'Changes ' + inf.inv + ' in Zoho, nothing is sent to the customer.'; return; }
       const needPay = !['paid', 'void', 'gone', 'shared'].includes(inf.mode);
       if (needPay) body.append(h('div', { class: 'hhead' }, 'Payment'), h('div', { class: 'chips2' }, ...PAY.map(([v, t]) => h('button', { class: 'chip2' + (st.pay === v ? ' on' : ''), onclick: () => { st.pay = v; draw(); } }, t))));
       // review request: saved now, sent once the WhatsApp message is set up
@@ -1623,12 +1643,21 @@
     let busy = false;
     okBtn.addEventListener('click', async () => {
       if (busy || okBtn.disabled) return;
-      const work = st.lines.filter(l => (l.desc || '').trim() && !isDiscLine(l));
+      const unpriced = l => l.mat && (l.rate === '' || !(+l.rate > 0));
+      const work = st.lines.filter(l => (l.desc || '').trim() && !isDiscLine(l) && !unpriced(l));
       if (canEdit() && st.info.mode !== 'nobill' && !work.length) return toast('Add at least one line for the bill', null, true);
-      if (st.lines.some(l => (l.desc || '').trim() && (l.rate === '' || isNaN(+l.rate)))) return toast('A line has no price', null, true);
+      if (st.lines.some(l => !unpriced(l) && (l.desc || '').trim() && (l.rate === '' || isNaN(+l.rate)))) return toast('A line has no price', null, true);
       const s = sums();
       if (canEdit() && (+st.disc || 0) + st.lines.filter(isDiscLine).reduce((a, l) => a + (+l.rate || 0) * (+l.qty || 0), 0) > s.sub + 0.001) return toast('The discount is more than the work', null, true);
-      busy = true; okBtn.disabled = true; okBtn.textContent = 'Closing…';
+      busy = true; okBtn.disabled = true; okBtn.textContent = ed ? 'Saving…' : 'Closing…';
+      if (ed) {
+        try {
+          const r = await api('billedit', { id: ed.bill.id, ck: ed.ck || '', lines: work.map(l => ({ desc: l.desc.trim(), rate: +l.rate || 0, qty: +l.qty || 1 })), disc: s.disc, tax: st.tax, modified: ed.bill.modified });
+          S.closed = r.closedAll || S.closed; delete invSt[ed.bill.id]; invAt = 0; pastJobs = null;
+          shade.remove(); render(); toast(r.bill.num + ' saved in Zoho: ' + money2(r.bill.total)); if (ed.after) ed.after(r.bill);
+        } catch (e) { busy = false; okBtn.disabled = false; draw(); toast(e.message, null, true); }
+        return;
+      }
       try {
         const j2 = await api('jobclose', { ck, name: cust.name, lines: work.map(l => ({ desc: l.desc.trim(), rate: +l.rate || 0, qty: +l.qty || 1 })), disc: canEdit() ? s.disc : 0, tax: st.tax,
           paid: !!st.pay && st.pay !== 'no', how: st.pay, modified: st.info.modified || '', used: st.used, review: st.review ? { want: true, time: st.rtime } : null });
@@ -1639,9 +1668,19 @@
         toast('Closed: ' + cust.name + ' · ' + closeText(c) + ((c.notes || []).length ? '. ' + c.notes.join('. ') : ''));
       } catch (e) { busy = false; okBtn.disabled = false; draw(); toast(e.message, null, true); }
     });
+    if (ed) {
+      const b = ed.bill;
+      st.info = { mode: 'draft', inv: b.num, modified: b.modified, lines: b.lines };
+      st.lines = b.lines.map(l => ({ desc: l.desc, rate: l.rate, qty: l.qty || 1 })); st.tax = b.taxPct || '0'; st.disc = +b.disc || 0;
+      draw();
+      return;
+    }
     api('closeinfo&ck=' + encodeURIComponent(ck)).then(r => {
       if (r.info.closed) { shade.remove(); S.closed[ck] = r.info.closed; render(); return toast(cust.name + ' is already closed'); }
       st.info = r.info; st.lines = (r.info.lines || []).map(l => ({ desc: l.desc, rate: l.rate, qty: l.qty || 1 })); st.tax = r.info.tax || '0'; st.disc = +r.info.disc || 0;
+      // the items put on the job come onto the bill by themselves, price empty: he types it; no price = not on the bill
+      if (canEdit() && r.info.mode !== 'nobill') mat.forEach(x => { const it = byId(x.id); if (!it) return; const nm = label(it); if (st.lines.some(l => (l.desc || '').trim().toLowerCase() === nm.toLowerCase())) return;
+        st.lines.push({ desc: nm, rate: '', qty: x.kept + x.van, mat: true, id: x.id }); });
       presetCache = r.presets || presetCache;
       draw();
     }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
@@ -1785,6 +1824,79 @@
     else toast(label(it) + ' taken off ' + j.cust.name + '\'s job', () => { if (!S.jobs[j.ck]) S.jobs[j.ck] = { cust: j.cust, items: {}, t: new Date().toISOString() }; S.jobs[j.ck].items[x.id] = x.need; orderOps([Object.assign({ op: 'jneed', id: x.id, qty: x.need }, custOp(j.cust))].concat(keep ? [Object.assign({ op: 'merge', id: keep.id, qty: keep.qty, list: 'now' }, custOp(keep.cust))] : []), () => render()); render(); });
   }
 
+  // ---------- Round 3 (Dec 31): customer details, phone menu, a bill on the page ----------
+  const mapUrl = a => 'https://maps.apple.com/?q=' + encodeURIComponent(a);
+  // A tap on the number never calls straight away: he calls from his business line app, so Copy is there too
+  function phoneMenu(phone) {
+    const d = digitsOf(phone).slice(-10);
+    const shade = h('div', { class: 'shade top3', onclick: e => { if (e.target === shade) shade.remove(); } });
+    const item = (t, fn, href) => href ? h('a', { class: 'pmitem', href, target: href.startsWith('http') ? '_blank' : null, rel: 'noopener', onclick: () => setTimeout(() => shade.remove(), 300) }, t) : h('button', { class: 'pmitem', onclick: fn }, t);
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(phone); toast(phone + ' copied'); }
+      catch (e) { const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = phone; document.body.append(t); t.select(); try { document.execCommand('copy'); toast(phone + ' copied'); } catch (x) { toast('Could not copy', null, true); } t.remove(); }
+      shade.remove();
+    };
+    shade.append(h('div', { class: 'sheet pmenu' }, h('div', { class: 'pmhead' }, phone),
+      item('Copy', copy), item('Call', null, 'tel:+1' + d), item('Message', null, 'sms:+1' + d), item('WhatsApp', null, 'https://wa.me/1' + d),
+      navigator.share ? item('Other apps…', () => { navigator.share({ text: phone }).catch(() => {}); shade.remove(); }) : '',
+      h('button', { class: 'pmitem pmcancel', onclick: () => shade.remove() }, 'Cancel')));
+    document.body.append(shade);
+  }
+  const billLines = b => {
+    const box = h('div', { class: 'billbox' });
+    b.lines.forEach(l => box.append(h('div', { class: 'bline' }, h('span', { class: 'bdesc' }, (l.qty !== 1 ? l.qty + ' × ' : '') + l.desc + (l.qty !== 1 ? ' (' + money2(l.rate) + ' each)' : '')), h('b', null, money2(l.total)))));
+    const row = (t, v, cls) => h('div', { class: 'csum' + (cls ? ' ' + cls : '') }, h('span', null, t), h('span', null, v));
+    if (b.disc || b.tax) box.append(row('Subtotal', money2(b.sub)));
+    if (b.disc) box.append(row('Discount', '−' + money2(b.disc), 'disc'));
+    if (b.tax) box.append(row('HST ' + (b.taxPct === '13' ? '13%' : ''), money2(b.tax)));
+    box.append(h('div', { class: 'ctotal' }, 'Total ' + money2(b.total)));
+    return box;
+  };
+  // A closed job's bill right here: works, discount, subtotal, HST, total, paid and due, the payments.
+  // Unpaid: Edit (same screen as Job close). Paid or part paid: Open in Zoho, so the payment record isn't touched.
+  function billSheet(invId, o) {
+    o = o || {};
+    const body = h('div', null, h('div', { class: 'sub' }, 'Reading the bill in Zoho…'));
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet billsheet' }, h('h2', null, o.name || 'Bill'), body,
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Close')));
+    document.body.append(shade);
+    if (!invId) { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, 'This job has no bill in Zoho.')); return; }
+    api('billinfo&id=' + encodeURIComponent(invId)).then(r => {
+      const b = r.bill; body.innerHTML = '';
+      body.append(h('div', { class: 'sub' }, [b.date ? shortDate(b.date) : '', b.num, b.status === 'draft' ? 'draft' : ''].filter(Boolean).join(' · ')));
+      body.append(billLines(b));
+      const paidCls = b.bal <= 0.004 && b.status !== 'draft' ? 'paid' : 'due';
+      body.append(h('div', { class: 'bpaid ' + paidCls }, b.bal <= 0.004 && b.status !== 'draft' ? '✓ Paid in full' : b.paid > 0.004 ? money2(b.paid) + ' paid, ' + money2(b.bal) + ' due' : 'Not paid · ' + money2(b.bal) + ' due'));
+      (b.payments || []).forEach(p => body.append(h('div', { class: 'sub bpay' }, [p.date ? shortDate(p.date) : '', p.mode, money2(p.amount)].filter(Boolean).join(' · '))));
+      const btns = h('div', { class: 'jobbtns' });
+      if (b.canEdit) btns.append(h('button', { class: 'smallbtn', onclick: () => { shade.remove(); jobClose({ ck: o.ck || 'bill:' + b.id, cust: { name: o.name || b.name, day: b.date } }, { bill: b, ck: o.ck || '', after: () => billSheet(invId, o) }); } }, 'Edit'));
+      else btns.append(h('a', { class: 'smallbtn', href: b.url, target: '_blank', rel: 'noopener' }, 'Open in Zoho'));
+      body.append(btns);
+      if (b.canEdit) body.append(h('div', { class: 'sub' }, 'Edit changes this bill in Zoho only when you press Save. Nothing goes to the customer.'));
+    }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
+  }
+  // Tap on a customer's name: phone (menu), job address big, own address small when different, the job's bill
+  function custSheet(j) {
+    const body = h('div', null, h('div', { class: 'sub' }, j.cust.ev ? 'Reading…' : ''));
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet custsheet' }, h('h2', null, j.cust.name),
+      h('div', { class: 'sub' }, [j.cust.day ? dayLabel(j.cust.day) : 'No booking', j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')), body,
+      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Close')));
+    document.body.append(shade);
+    if (!/^e:/.test(j.ck)) { body.innerHTML = ''; body.append(h('div', { class: 'sub' }, 'A customer with no booking: no address or phone saved here.')); return; }
+    api('custinfo&ck=' + encodeURIComponent(j.ck)).then(r => {
+      const i = r.info; body.innerHTML = '';
+      if (i.addr) body.append(h('a', { class: 'caddr', href: mapUrl(i.addr), target: '_blank', rel: 'noopener' }, i.addr));
+      if (i.own) body.append(h('a', { class: 'cown', href: mapUrl(i.own), target: '_blank', rel: 'noopener' }, 'Customer\'s address: ' + i.own));
+      if (!i.addr && !i.own) body.append(h('div', { class: 'sub' }, 'No address on this booking.'));
+      body.append(i.phone ? h('button', { class: 'cphone', onclick: () => phoneMenu(i.phone) }, i.phone) : h('div', { class: 'sub' }, 'No phone on this booking.'));
+      if (i.inv) {
+        const b = i.inv;
+        body.append(h('div', { class: 'whead' }, (b.status === 'draft' ? 'Draft bill ' : 'Bill ') + b.num), billLines(b));
+        body.append(h('div', { class: 'bpaid ' + (b.bal <= 0.004 && b.status !== 'draft' ? 'paid' : 'due') }, b.status === 'draft' ? 'Draft, not paid yet' : b.bal <= 0.004 ? '✓ Paid in full' : b.paid > 0.004 ? money2(b.paid) + ' paid, ' + money2(b.bal) + ' due' : 'Not paid · ' + money2(b.bal) + ' due'));
+      } else body.append(h('div', { class: 'sub', style: 'margin-top:8px' }, 'No Zoho bill on this job yet.'));
+    }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
+  }
+
   // ---------- Customer jobs page (Dec 30, filter Dec 31) ----------
   // Upcoming: coming jobs from the calendar (2 weeks) and customers typed by hand, past jobs not closed on top.
   // Closed: jobs closed here, bills paid in Zoho and his last 50 jobs from Zoho. Cancelled: cancelled bookings.
@@ -1849,12 +1961,12 @@
     const closedRows = [], seen = new Set();
     Object.entries(S.closed || {}).forEach(([ck, c]) => { if (c.state !== 'done') return; const j = byCk.get(ck); const st = j ? j.st : jobState({ ck });
       const inv = st.inv; closedRows.push({ key: ck, ck, date: c.day || (c.at || '').slice(0, 10), name: c.name || (j && j.cust.name) || '', work: (c.lines || []).map(l => l.desc).join(' + ') || (j && j.cal && j.cal.job) || '',
-        total: inv ? inv.total : c.total || 0, paid: st.paid, how: st.paid && !c.paid ? 'zoho' : c.how, due: st.due, part: partText(inv), num: c.inv || (inv && inv.number) || '', here: c, ph4: j && j.cal ? j.cal.ph4 : '' });
+        total: inv ? inv.total : c.total || 0, paid: st.paid, how: st.paid && !c.paid ? 'zoho' : c.how, due: st.due, part: partText(inv), num: c.inv || (inv && inv.number) || '', here: c, ph4: j && j.cal ? j.cal.ph4 : '', invId: c.invId || (j && j.cal && j.cal.invId) || '' });
       if (c.inv) seen.add(c.inv); });
     jobs.forEach(j => { if (j.st.k === 'closed' && j.st.zoho && !(S.closed || {})[j.ck] && (j.cust.day || '') < today) { const inv = j.st.inv;
-      closedRows.push({ key: j.ck, ck: j.ck, date: j.cust.day, name: j.cust.name, work: (j.cal && j.cal.job) || '', total: inv.total, paid: true, how: 'zoho', due: 0, num: inv.number, ph4: j.cal ? j.cal.ph4 : '' }); seen.add(inv.number); } });
+      closedRows.push({ key: j.ck, ck: j.ck, date: j.cust.day, name: j.cust.name, work: (j.cal && j.cal.job) || '', total: inv.total, paid: true, how: 'zoho', due: 0, num: inv.number, ph4: j.cal ? j.cal.ph4 : '', invId: j.cal.invId }); seen.add(inv.number); } });
     (pastJobs || []).forEach(p => { if (seen.has(p.num)) return; seen.add(p.num);
-      closedRows.push({ key: 'z' + p.id, date: p.date, name: p.name, work: p.work === null ? '…' : p.work, total: p.total, paid: p.bal <= 0.004, how: 'zoho', due: p.bal, part: p.bal > 0.004 && p.total - p.bal > 0.004 ? money2(p.total - p.bal) + ' paid, ' + money2(p.bal) + ' due' : '', num: p.num, ph4: p.ph4, zoho: true }); });
+      closedRows.push({ key: 'z' + p.id, date: p.date, name: p.name, work: p.work === null ? '…' : p.work, total: p.total, paid: p.bal <= 0.004, how: 'zoho', due: p.bal, part: p.bal > 0.004 && p.total - p.bal > 0.004 ? money2(p.total - p.bal) + ' paid, ' + money2(p.bal) + ' due' : '', num: p.num, ph4: p.ph4, zoho: true, invId: p.id }); });
     closedRows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.num || '').localeCompare(a.num || ''));
     // ---- Cancelled rows ----
     const cancRows = [], cseen = new Set();
@@ -1878,12 +1990,13 @@
     const closedRowEl = (r, tag) => {
       const cls = r.paid ? 'paid' : 'due';
       const badge = r.paid ? '✓ Paid' + (r.how && r.how !== 'zoho' ? ' ' + payName(r.how) : r.how === 'zoho' ? ' in Zoho' : '') : r.part || 'Not paid' + (r.due ? ' · ' + money2(r.due) + ' due' : '');
-      return h('div', { class: 'card crow2 ' + cls, 'data-key': r.key },
+      const stop = fn => e => { e.stopPropagation(); fn(); };
+      return h('div', { class: 'card crow2 tapbill ' + cls, 'data-key': r.key, onclick: () => billSheet(r.invId, { ck: r.here ? r.ck : '', name: r.name }) },
         h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name || 'No name'), h('b', null, money2(r.total || 0))),
         h('div', { class: 'sub' }, [r.date ? shortDate(r.date) : '', r.work].filter(Boolean).join(' · ')),
         h('div', { class: 'crbot' }, h('span', { class: 'cbadge ' + cls }, badge), h('span', { class: 'sub' }, [tag, r.num].filter(Boolean).join(' · ')),
-          r.here && !r.paid ? h('button', { class: 'smallbtn', onclick: () => addPayment(r.ck, r.name, r.due) }, 'Add payment') : '',
-          r.here ? h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + r.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: r.ck }).then(x => { S.closed = x.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
+          r.here && !r.paid ? h('button', { class: 'smallbtn', onclick: stop(() => addPayment(r.ck, r.name, r.due)) }, 'Add payment') : '',
+          r.here ? h('button', { class: 'linkbtn', onclick: e => { e.stopPropagation(); if (!confirm('Open ' + r.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: r.ck }).then(x => { S.closed = x.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
     };
     const cancRowEl = (r, tag) => h('div', { class: 'card crow2 canc', 'data-key': r.key },
       h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name), h('span', { class: 'cbadge canc' }, 'Cancelled')),
@@ -1898,7 +2011,9 @@
       if (st.k === 'closed') {
         const c = st.c, inv = st.inv;
         const txt = c ? closeText(Object.assign({}, c, st.paid && !c.paid ? { paid: true, how: 'zoho' } : {})) : [money2(inv.total), 'paid in Zoho', inv.number].join(' · ');
-        return h('div', { class: 'card jobcard closedcard ' + (st.paid ? 'paid' : 'due'), 'data-key': j.ck }, h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, j.cust.name), h('div', { class: 'sub' }, sub)),
+        const invId = (c && c.invId) || (j.cal && j.cal.invId) || '';
+        return h('div', { class: 'card jobcard closedcard tapbill ' + (st.paid ? 'paid' : 'due'), 'data-key': j.ck, onclick: e => { if (!e.target.closest('button, a')) billSheet(invId, { ck: c ? j.ck : '', name: j.cust.name }); } },
+          h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, h('span', { class: 'nametap', onclick: e => { e.stopPropagation(); custSheet(j); } }, j.cust.name)), h('div', { class: 'sub' }, sub)),
           h('span', { class: 'cbadge ' + (st.paid ? 'paid' : 'due') }, st.paid ? '✓ Closed · Paid' : 'Not paid')),
           h('div', { class: 'sub closedline' }, txt + (c && c.review && c.review.want ? ' · review request saved' : '') + (!st.paid && st.inv && partText(st.inv) ? ' · ' + partText(st.inv) : '')),
           j.list.length ? h('div', { class: 'sub' }, 'Material on it counts as used by itself.') : '',
@@ -1909,7 +2024,7 @@
       const part = partText(st.inv);
       const folded = j.list.length > 0 && foldSet('jobs').has(j.ck);
       const head = h('div', { class: 'jobhead' }, h('div', { class: 'info' + (j.list.length ? ' tap foldtap' : ''), onclick: j.list.length ? () => { const y = window.scrollY; foldFlip('jobs', j.ck); render(); window.scrollTo(0, y); } : null },
-        h('div', { class: 'name' }, j.list.length ? h('span', { class: 'farrow' }, folded ? '▸' : '▾') : '', j.cust.name),
+        h('div', { class: 'name' }, j.list.length ? h('span', { class: 'farrow' }, folded ? '▸' : '▾') : '', h('span', { class: 'nametap', onclick: e => { e.stopPropagation(); custSheet(j); } }, j.cust.name)),
         h('div', { class: 'sub' }, [ncMark ? '' : '', sub, folded ? j.list.length + ' product' + (j.list.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ')),
         part ? h('div', { class: 'sub partline' }, part) : ''),
         ncMark ? h('span', { class: 'cbadge nc' }, 'Not closed') : !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add')
@@ -1954,7 +2069,7 @@
         const old = digitQ && oldFound[d];
         if (old) old.forEach(c => { const bills = c.bills.filter(b => !seen.has(b.num)); if (!bills.length) { if (!c.bills.length) res.push(h('div', { class: 'whead' }, c.name + ' · no bills in Zoho')); return; }
           res.push(h('div', { class: 'whead' }, c.name + ' · older bills in Zoho'));
-          bills.forEach(b => res.push(closedRowEl({ key: 'o' + b.id, date: b.date, name: c.name, work: b.work || '', total: b.total, paid: b.bal <= 0.004 && b.status !== 'draft', how: 'zoho', due: b.bal, num: b.num + (b.status === 'draft' ? ' (draft)' : ''), part: b.bal > 0.004 && b.total - b.bal > 0.004 ? money2(b.total - b.bal) + ' paid, ' + money2(b.bal) + ' due' : '' }, 'Zoho'))); });
+          bills.forEach(b => res.push(closedRowEl({ key: 'o' + b.id, date: b.date, name: c.name, work: b.work || '', total: b.total, paid: b.bal <= 0.004 && b.status !== 'draft', how: 'zoho', due: b.bal, invId: b.id, num: b.num + (b.status === 'draft' ? ' (draft)' : ''), part: b.bal > 0.004 && b.total - b.bal > 0.004 ? money2(b.total - b.bal) + ' paid, ' + money2(b.bal) + ' due' : '' }, 'Zoho'))); });
         if (digitQ && !oldFound[d] && oldBusy !== d) { oldBusy = d; api('custsearch&q=' + d).then(r => { oldFound[d] = r.found || []; oldBusy = ''; if (jq.trim() === q) drawList(); }).catch(() => { oldFound[d] = []; oldBusy = ''; }); }
         if (digitQ && !oldFound[d]) res.push(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Looking in Zoho too…'));
         if (pastLoading && !pastJobs) res.push(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Loading your past jobs from Zoho…'));
@@ -1986,7 +2101,7 @@
           h('div', { class: 'sub' }, 'Change a number only if some was left. Do nothing and it counts as used 7 days after the job.'));
         past.forEach(j => {
           used[j.ck] = {};
-          box.append(h('div', { class: 'jobsub' }, h('b', null, j.cust.name), ' · ' + dayLabel(j.cust.day), j.st.k === 'closed' ? h('span', { class: 'cbadge ' + (j.st.paid ? 'paid' : 'due'), style: 'margin-left:8px' }, j.st.paid ? '✓ Closed · Paid' : 'Not paid') : !j.cust.gone ? h('button', { class: 'smallbtn closeb', style: 'margin-left:8px', onclick: () => jobClose(j) }, 'Job close') : ''));
+          box.append(h('div', { class: 'jobsub' }, h('b', { class: 'nametap', onclick: () => custSheet(j) }, j.cust.name), ' · ' + dayLabel(j.cust.day), j.st.k === 'closed' ? h('span', { class: 'cbadge ' + (j.st.paid ? 'paid' : 'due'), style: 'margin-left:8px' }, j.st.paid ? '✓ Closed · Paid' : 'Not paid') : !j.cust.gone ? h('button', { class: 'smallbtn closeb', style: 'margin-left:8px', onclick: () => jobClose(j) }, 'Job close') : ''));
           j.list.forEach(x => { const it = byId(x.id); const had = x.kept + x.van; used[j.ck][x.id] = had;
             const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: had, 'aria-label': 'Used' });
             dblTapEdit(q);

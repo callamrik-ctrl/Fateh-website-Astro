@@ -38,7 +38,7 @@ try {
   }
   if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs((int) ($_GET['days'] ?? 14), (int) ($_GET['back'] ?? 0))]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }
   // Job close (Dec 31): the job's own Zoho draft completed from the van page
-  if (in_array($a, ['closeinfo', 'jobclose', 'reopen', 'presets', 'presetlearn', 'invstatus', 'jobpay', 'cancelinfo', 'jobcancel', 'pastjobs', 'custsearch'], true)) {
+  if (in_array($a, ['closeinfo', 'jobclose', 'reopen', 'presets', 'presetlearn', 'invstatus', 'jobpay', 'cancelinfo', 'jobcancel', 'pastjobs', 'custsearch', 'custinfo', 'billinfo', 'billedit'], true)) {
     require_once __DIR__ . '/_van-close.php';
     try {
       if ($a === 'closeinfo') bk_json(['ok' => true, 'info' => van_close_info((string) ($_GET['ck'] ?? '')), 'presets' => van_presets()]);
@@ -46,6 +46,9 @@ try {
       if ($a === 'reopen' && $post) { van_close_reopen((string) ($in['ck'] ?? '')); bk_json(['ok' => true, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
       if ($a === 'presets' && $post) bk_json(['ok' => true, 'presets' => van_presets_put((array) ($in['list'] ?? []))]);
       if ($a === 'presets') bk_json(['ok' => true, 'presets' => van_presets()]);
+      if ($a === 'custinfo') bk_json(['ok' => true, 'info' => van_cust_info((string) ($_GET['ck'] ?? ''))]);
+      if ($a === 'billinfo') bk_json(['ok' => true, 'bill' => van_bill_info((string) ($_GET['id'] ?? ''))]);
+      if ($a === 'billedit' && $post) { $b = van_bill_edit($in); bk_json(['ok' => true, 'bill' => $b, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
       if ($a === 'pastjobs') bk_json(['ok' => true, 'past' => van_past_jobs()]);
       if ($a === 'custsearch') bk_json(['ok' => true, 'found' => van_cust_search((string) ($_GET['q'] ?? ''))]);
       if ($a === 'invstatus' && $post) bk_json(['ok' => true, 'st' => (object) van_inv_status((array) ($in['ids'] ?? []))]);

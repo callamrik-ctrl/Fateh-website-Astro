@@ -673,3 +673,32 @@ details.more .btn { margin-top: 6px; }
 .jfbar { flex-wrap: nowrap; }
 .jfchip { flex: 1; padding: 7px 6px; font-size: 15px; white-space: nowrap; }
 .jfn { display: inline-block; margin-left: 5px; background: #ff9800; color: #fff; border-radius: 10px; min-width: 18px; padding: 0 5px; font-size: 12px; line-height: 18px; }
+/* Dec 31 round 3 */
+.swaway { position: relative; overflow: hidden; }
+.swaway > .swawaybg { display: none; position: absolute; inset: 0; background: var(--red); color: #fff; font-weight: 700; justify-content: flex-end; align-items: center; padding-right: 18px; }
+.swaway.swing > .swawaybg { display: flex; }
+.swaway > .cline { position: relative; background: #fff; transition: transform .15s; }
+.matline .cdesc { background: #f7f9fd; }
+.matnote { margin-top: 2px; font-size: 12px; }
+.swhint { font-size: 12px; margin: 2px 0 6px; }
+.shade.top3 { z-index: 30; }
+.pmenu { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.pmhead { text-align: center; color: var(--muted); font-size: 15px; padding: 4px 0 10px; }
+.pmitem { display: block; width: 100%; text-align: center; padding: 14px; font-size: 18px; color: var(--blue); background: #f2f5fb; border: 0; border-radius: 12px; margin-bottom: 8px; text-decoration: none; font-weight: 600; box-sizing: border-box; }
+.pmcancel { background: #fff; border: 1px solid #c9ced8; }
+.caddr { display: block; font-size: 20px; font-weight: 700; color: var(--blue); margin: 10px 0 4px; text-decoration: none; line-height: 1.3; }
+.cown { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; text-decoration: none; }
+.cphone { display: block; width: 100%; text-align: left; border: 1px solid #c9ced8; background: #fff; border-radius: 10px; padding: 12px; font-size: 18px; color: var(--blue); font-weight: 600; margin: 8px 0; }
+.billbox { margin: 8px 0; }
+.bline { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.bdesc { flex: 1; }
+.bpaid { font-weight: 700; margin: 8px 0 4px; }
+.bpaid.paid { color: #1b5e20; }
+.bpaid.due { color: #a24d00; }
+.bpay { margin-left: 2px; }
+.nametap { cursor: pointer; text-decoration: underline; text-decoration-color: #c9ced8; text-underline-offset: 3px; }
+.crow2.tapbill, .closedcard.tapbill { cursor: pointer; }
+.swwrap > .cline { position: relative; z-index: 1; background: #fff; transition: transform .18s; }
+.row.offopen, .arow.offopen { position: relative; overflow: visible; }
+.offbtn { position: absolute; top: 0; bottom: 0; right: -90px; width: 90px; border: 0; background: #6b7280; color: #fff; font-weight: 700; font-size: 16px; z-index: 3; }
+main { overflow-x: clip; }

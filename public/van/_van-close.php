@@ -364,6 +364,115 @@ function van_cust_search(string $digits): array {
   return $out;
 }
 
+// ---------------- Round 3: customer details, a bill read on the page, Edit of an unpaid bill ----------------
+/** The address of that very bill in Zoho Books (his own login opens it). */
+function van_zoho_url(string $invId): string {
+  $c = bz_cfg();
+  $host = preg_replace('#^https?://(www\.)?zohoapis\.#', 'https://books.zoho.', (string) ($c['api_domain'] ?? 'https://www.zohoapis.com'));
+  if (!preg_match('#^https://books\.zoho\.[a-z.]+$#', $host)) $host = 'https://books.zoho.com';
+  return $host . '/app/' . rawurlencode((string) $c['org_id']) . '#/invoices/' . rawurlencode($invId);
+}
+function van_fmt_phone(string $v): string { $d = substr(preg_replace('/\D/', '', $v), -10); return strlen($d) === 10 ? substr($d, 0, 3) . '-' . substr($d, 3, 3) . '-' . substr($d, 6) : trim($v); }
+/** Tap on a customer's name: phone, job address, the customer's own address, the job's bill. Read only. */
+function van_cust_info(string $ck): array {
+  if (!preg_match('/^e:(.+)$/', $ck, $m)) return ['booking' => false];
+  bz_left(true);
+  if (bk_mock()) {
+    $x = null; foreach ((array) (van_read('van-mock-events.json')['events'] ?? []) as $y) if (($y['id'] ?? '') === $m[1]) $x = $y;
+    if (!$x) throw new RuntimeException('That booking is not in the calendar any more');
+    $name = (string) $x['name']; $phone = (string) ($x['phone'] ?? ''); $addr = (string) ($x['location'] ?? ''); $own = (string) ($x['ownAddr'] ?? '');
+    $invId = (string) ($x['invId'] ?? ''); $job = (string) ($x['job'] ?? ''); $when = ($x['day'] ?? '') . ' ' . ($x['time'] ?? '');
+  } else {
+    $e = bk_get_event($m[1]);
+    [$first, $phone] = bk_event_customer($e);
+    $d = (string) ($e['description'] ?? '');
+    $name = bz_desc_get($d, 'Customer') ?: $first; $addr = trim((string) ($e['location'] ?? '')); $job = bz_item($e);
+    $invId = bz_state($e)['id']; $own = ''; $when = '';
+  }
+  $out = ['booking' => true, 'name' => van_text($name, 60), 'phone' => van_fmt_phone($phone), 'addr' => $addr, 'job' => $job, 'inv' => null];
+  if ($invId !== '') {
+    $inv = van_close_invoice($invId);
+    if ($inv) {
+      $out['inv'] = van_bill_view($inv);
+      if (!bk_mock() && ($cid = (string) ($inv['customer_id'] ?? '')) !== '' && bz_left() > 2) {
+        $c = bz_contact($cid);
+        if ($c) {
+          $own = bz_addr_line($c['billing_address'] ?? null);
+          if ($out['phone'] === '') $out['phone'] = van_fmt_phone((string) (($c['mobile'] ?? '') ?: ($c['phone'] ?? '')));
+        }
+      }
+    }
+  }
+  if ($own !== '' && ($addr === '' || bz_addr_match($addr, $own) !== 'same')) $out['own'] = $own;
+  if ($addr === '' && $own !== '') { $out['addr'] = $own; unset($out['own']); }
+  return $out;
+}
+/** A bill as the page shows it: each work, quantity, price, discount, subtotal, HST, total, paid, due and the payments. */
+function van_bill_view(array $inv, bool $payments = false): array {
+  $lines = [];
+  foreach ((array) ($inv['line_items'] ?? []) as $l) {
+    $d = trim((string) (($l['description'] ?? '') ?: ($l['name'] ?? '')));
+    $q = (float) ($l['quantity'] ?? 1); $r = (float) ($l['rate'] ?? 0);
+    $lines[] = ['desc' => $d, 'qty' => $q, 'rate' => $r, 'total' => (float) ($l['item_total'] ?? $q * $r)];
+  }
+  $total = (float) ($inv['total'] ?? 0); $bal = (float) ($inv['balance'] ?? 0);
+  $tax = 0.0; foreach ((array) ($inv['taxes'] ?? []) as $t) $tax += (float) ($t['tax_amount'] ?? 0);
+  $sub = isset($inv['sub_total']) ? (float) $inv['sub_total'] : array_sum(array_column($lines, 'total'));
+  $disc = (float) ($inv['discount_total'] ?? 0);
+  if (!isset($inv['taxes'])) $tax = max(0, round($total - ($sub - $disc), 2));
+  $v = ['id' => (string) $inv['invoice_id'], 'num' => (string) $inv['invoice_number'], 'status' => (string) $inv['status'], 'date' => (string) ($inv['date'] ?? ''),
+        'name' => van_text(bz_shown_name((string) ($inv['customer_name'] ?? '')), 60), 'lines' => $lines, 'sub' => $sub, 'disc' => $disc, 'tax' => round($tax, 2),
+        'taxPct' => van_close_tax($inv), 'total' => $total, 'bal' => $bal, 'paid' => van_money($total - $bal), 'modified' => (string) ($inv['last_modified_time'] ?? ''),
+        'url' => van_zoho_url((string) $inv['invoice_id'])];
+  $v['canEdit'] = $v['status'] === 'draft' || (in_array($v['status'], ['sent', 'overdue', 'viewed', 'unpaid'], true) && $v['paid'] < 0.005);
+  if ($payments) {
+    $ps = $inv['payments'] ?? null;
+    if (!is_array($ps)) { try { $ps = bz_get('/invoices/' . rawurlencode($v['id']) . '/payments')['payments'] ?? []; } catch (Throwable $e) { $ps = []; } }
+    $v['payments'] = array_map(fn($p) => ['date' => (string) ($p['date'] ?? ''), 'mode' => (string) ($p['payment_mode'] ?? ($p['mode'] ?? '')), 'amount' => (float) ($p['amount'] ?? 0)], $ps);
+  }
+  return $v;
+}
+function van_bill_info(string $invId): array {
+  if (!preg_match('/^\d{3,25}$/', $invId)) throw new RuntimeException('Bad bill');
+  bz_left(true);
+  $inv = van_close_invoice($invId);
+  if (!$inv) throw new RuntimeException('That bill is not in Zoho any more');
+  return van_bill_view($inv, true);
+}
+/** Edit of an unpaid bill, only on his Save: never when the bill was changed in Zoho since he opened it, never a paid one. */
+function van_bill_edit(array $in): array {
+  $invId = (string) ($in['id'] ?? '');
+  if (!preg_match('/^\d{3,25}$/', $invId)) throw new RuntimeException('Bad bill');
+  $lines = van_close_clean_lines((array) ($in['lines'] ?? []));
+  if (!$lines) throw new RuntimeException('Add at least one line for the bill');
+  $tax = (string) ($in['tax'] ?? '0'); if (!isset(BZ_TAX_IDS[$tax])) $tax = '0';
+  $disc = max(0, round((float) ($in['disc'] ?? 0), 2));
+  $sub = 0; foreach ($lines as $l) $sub += $l['rate'] * $l['qty'];
+  if ($disc > $sub + 0.001) throw new RuntimeException('The discount is more than the work');
+  $lock = van_close_lock();
+  try {
+    bz_left(true);
+    $inv = van_close_invoice($invId);
+    if (!$inv) throw new RuntimeException('That bill is not in Zoho any more');
+    $v = van_bill_view($inv);
+    if (!$v['canEdit']) throw new RuntimeException($v['num'] . ' has a payment or is ' . $v['status'] . ' in Zoho. Open it in Zoho to change it.');
+    if ((string) ($in['modified'] ?? '') !== $v['modified']) throw new RuntimeException($v['num'] . ' was changed in Zoho since you opened it. Close this and open it again.');
+    $body = ['customer_id' => (string) $inv['customer_id'], 'line_items' => array_map(fn($l) => ['description' => $l['desc'], 'rate' => $l['rate'], 'quantity' => $l['qty'], 'tax_id' => BZ_TAX_IDS[$tax]], $lines),
+             'discount_type' => 'entity_level', 'is_discount_before_tax' => true, 'discount' => $disc];
+    $r = bz_http('PUT', bz_cfg()['api_domain'] . '/books/v3/invoices/' . rawurlencode($invId) . '?' . http_build_query(['organization_id' => bz_cfg()['org_id']]), json_encode($body),
+                 ['Authorization: Zoho-oauthtoken ' . bz_token(bz_cfg()), 'Content-Type: application/json']);
+    $new = $r['invoice'] ?? (van_close_invoice($invId) ?? $inv);
+    van_inv_forget($invId);
+    // keep the page's own record of a job closed here in step
+    $ck = (string) ($in['ck'] ?? ''); $all = van_read(VAN_CLOSE_FILE);
+    foreach ($all as $k => &$c) if (($c['invId'] ?? '') === $invId && ($ck === '' || $k === $ck)) { $c['lines'] = $lines; $c['tax'] = $tax; $c['disc'] = $disc; $c['total'] = (float) ($new['total'] ?? van_close_sum($lines, $tax, $disc)); }
+    unset($c); van_write(VAN_CLOSE_FILE, $all);
+    $P = van_read(VAN_PAST_FILE); if (isset($P['work'][$invId])) { unset($P['work'][$invId]); $P['at'] = 0; van_write(VAN_PAST_FILE, $P); }
+    van_log('billedit ' . $v['num']);
+    return van_bill_view($new, true);
+  } finally { van_close_unlock($lock); }
+}
+
 /** Undo of a close on the page only (Zoho stays as it is). */
 function van_close_reopen(string $ck): void {
   $lock = van_close_lock();
