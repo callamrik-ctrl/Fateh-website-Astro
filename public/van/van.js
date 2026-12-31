@@ -1852,48 +1852,59 @@
     box.append(h('div', { class: 'ctotal' }, 'Total ' + money2(b.total)));
     return box;
   };
+  // The bill part, one and the same wherever a bill shows (customer details, a closed job's bill)
+  function billPart(b, o, closeSheet, reopen) {
+    const box = h('div');
+    box.append(h('div', { class: 'sub' }, [b.date ? shortDate(b.date) : '', b.num, b.status === 'draft' ? 'draft' : ''].filter(Boolean).join(' · ')));
+    box.append(billLines(b));
+    const full = b.bal <= 0.004 && b.status !== 'draft';
+    box.append(h('div', { class: 'bpaid ' + (full ? 'paid' : 'due') }, full ? '✓ Paid in full' : b.paid > 0.004 ? money2(b.paid) + ' paid, ' + money2(b.bal) + ' due' : b.status === 'draft' ? 'Draft, not paid yet · ' + money2(b.bal) + ' due' : 'Not paid · ' + money2(b.bal) + ' due'));
+    (b.payments || []).forEach(p => box.append(h('div', { class: 'sub bpay' }, [p.date ? shortDate(p.date) : '', p.mode, money2(p.amount)].filter(Boolean).join(' · '))));
+    const btns = h('div', { class: 'jobbtns' });
+    if (b.canEdit) btns.append(h('button', { class: 'smallbtn', onclick: () => { closeSheet(); jobClose({ ck: o.ck || 'bill:' + b.id, cust: { name: o.name || b.name, day: b.date } }, { bill: b, ck: o.ck || '', after: reopen }); } }, 'Edit'));
+    else btns.append(h('a', { class: 'smallbtn', href: b.url, target: '_blank', rel: 'noopener' }, 'Open in Zoho'));
+    box.append(btns);
+    if (b.canEdit) box.append(h('div', { class: 'sub' }, 'Edit changes this bill in Zoho only when you press Save. Nothing goes to the customer.'));
+    return box;
+  }
   // A closed job's bill right here: works, discount, subtotal, HST, total, paid and due, the payments.
   // Unpaid: Edit (same screen as Job close). Paid or part paid: Open in Zoho, so the payment record isn't touched.
   function billSheet(invId, o) {
     o = o || {};
     const body = h('div', null, h('div', { class: 'sub' }, 'Reading the bill in Zoho…'));
-    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet billsheet' }, h('h2', null, o.name || 'Bill'), body,
-      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Close')));
+    const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet billsheet' }, h('h2', null, o.name || 'Bill'), body));
     document.body.append(shade);
     if (!invId) { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, 'This job has no bill in Zoho.')); return; }
     api('billinfo&id=' + encodeURIComponent(invId)).then(r => {
-      const b = r.bill; body.innerHTML = '';
-      body.append(h('div', { class: 'sub' }, [b.date ? shortDate(b.date) : '', b.num, b.status === 'draft' ? 'draft' : ''].filter(Boolean).join(' · ')));
-      body.append(billLines(b));
-      const paidCls = b.bal <= 0.004 && b.status !== 'draft' ? 'paid' : 'due';
-      body.append(h('div', { class: 'bpaid ' + paidCls }, b.bal <= 0.004 && b.status !== 'draft' ? '✓ Paid in full' : b.paid > 0.004 ? money2(b.paid) + ' paid, ' + money2(b.bal) + ' due' : 'Not paid · ' + money2(b.bal) + ' due'));
-      (b.payments || []).forEach(p => body.append(h('div', { class: 'sub bpay' }, [p.date ? shortDate(p.date) : '', p.mode, money2(p.amount)].filter(Boolean).join(' · '))));
-      const btns = h('div', { class: 'jobbtns' });
-      if (b.canEdit) btns.append(h('button', { class: 'smallbtn', onclick: () => { shade.remove(); jobClose({ ck: o.ck || 'bill:' + b.id, cust: { name: o.name || b.name, day: b.date } }, { bill: b, ck: o.ck || '', after: () => billSheet(invId, o) }); } }, 'Edit'));
-      else btns.append(h('a', { class: 'smallbtn', href: b.url, target: '_blank', rel: 'noopener' }, 'Open in Zoho'));
-      body.append(btns);
-      if (b.canEdit) body.append(h('div', { class: 'sub' }, 'Edit changes this bill in Zoho only when you press Save. Nothing goes to the customer.'));
+      body.innerHTML = '';
+      body.append(billPart(r.bill, o, () => shade.remove(), () => billSheet(invId, o)));
     }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
   }
-  // Tap on a customer's name: phone (menu), job address big, own address small when different, the job's bill
-  function custSheet(j) {
-    const body = h('div', null, h('div', { class: 'sub' }, j.cust.ev ? 'Reading…' : ''));
+  // An address as people read it: street on the first line, city, province and postal code on the second
+  function addrEl(line, small) {
+    const parts = String(line || '').replace(/,?\s*Canada\s*$/i, '').split(',').map(x => x.trim()).filter(Boolean);
+    let n = 1;
+    if (parts.length > 2 && /^(unit|apt|apartment|suite|ste|#|basement|bsmt|upper|lower)\b/i.test(parts[0])) n = 2;
+    const first = parts.slice(0, n).join(', '), rest = parts.slice(n).join(', ');
+    return h('a', { class: 'caddr' + (small ? ' small' : ''), href: mapUrl(line), target: '_blank', rel: 'noopener' }, h('span', { class: 'a1' }, first || line), rest ? h('span', { class: 'a2' }, rest) : '');
+  }
+  // Tap on a customer's name (Upcoming, Closed, Cancelled, search): job address, the customer's own address when
+  // different, phone (menu), the job's bill. A past job from Zoho with no booking: read from its bill.
+  function custSheet(j, invId) {
+    const isBk = /^e:/.test(j.ck || '');
+    const body = h('div', null, h('div', { class: 'sub' }, isBk || invId ? 'Reading…' : ''));
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet custsheet' }, h('h2', null, j.cust.name),
-      h('div', { class: 'sub' }, [j.cust.day ? dayLabel(j.cust.day) : 'No booking', j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')), body,
-      h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Close')));
+      h('div', { class: 'sub' }, [j.cust.day ? dayLabel(j.cust.day) : (isBk ? '' : 'No booking'), j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')), body));
     document.body.append(shade);
-    if (!/^e:/.test(j.ck)) { body.innerHTML = ''; body.append(h('div', { class: 'sub' }, 'A customer with no booking: no address or phone saved here.')); return; }
-    api('custinfo&ck=' + encodeURIComponent(j.ck)).then(r => {
+    if (!isBk && !invId) { body.innerHTML = ''; body.append(h('div', { class: 'sub' }, 'A customer with no booking: no address or phone saved here.')); return; }
+    api('custinfo&ck=' + encodeURIComponent(j.ck || '') + (invId ? '&inv=' + encodeURIComponent(invId) : '')).then(r => {
       const i = r.info; body.innerHTML = '';
-      if (i.addr) body.append(h('a', { class: 'caddr', href: mapUrl(i.addr), target: '_blank', rel: 'noopener' }, i.addr));
-      if (i.own) body.append(h('a', { class: 'cown', href: mapUrl(i.own), target: '_blank', rel: 'noopener' }, 'Customer\'s address: ' + i.own));
-      if (!i.addr && !i.own) body.append(h('div', { class: 'sub' }, 'No address on this booking.'));
-      body.append(i.phone ? h('button', { class: 'cphone', onclick: () => phoneMenu(i.phone) }, i.phone) : h('div', { class: 'sub' }, 'No phone on this booking.'));
-      if (i.inv) {
-        const b = i.inv;
-        body.append(h('div', { class: 'whead' }, (b.status === 'draft' ? 'Draft bill ' : 'Bill ') + b.num), billLines(b));
-        body.append(h('div', { class: 'bpaid ' + (b.bal <= 0.004 && b.status !== 'draft' ? 'paid' : 'due') }, b.status === 'draft' ? 'Draft, not paid yet' : b.bal <= 0.004 ? '✓ Paid in full' : b.paid > 0.004 ? money2(b.paid) + ' paid, ' + money2(b.bal) + ' due' : 'Not paid · ' + money2(b.bal) + ' due'));
-      } else body.append(h('div', { class: 'sub', style: 'margin-top:8px' }, 'No Zoho bill on this job yet.'));
+      if (i.addr) body.append(addrEl(i.addr));
+      if (i.own) body.append(h('div', { class: 'ownlab' }, 'Customer\'s address'), addrEl(i.own, true));
+      if (!i.addr && !i.own) body.append(h('div', { class: 'sub' }, 'No address on file.'));
+      if (i.phone) body.append(h('button', { class: 'cphone', onclick: () => phoneMenu(i.phone) }, '📞 ' + i.phone));
+      if (i.inv) body.append(h('div', { class: 'whead' }, 'Bill'), billPart(i.inv, { ck: j.ck && closedOf(j.ck) ? j.ck : '', name: j.cust.name }, () => shade.remove(), () => custSheet(j, invId)));
+      else body.append(h('div', { class: 'sub', style: 'margin-top:6px' }, 'No Zoho bill on this job yet.'));
     }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'closewhy' }, e.message)); });
   }
 
@@ -1992,14 +2003,14 @@
       const badge = r.paid ? '✓ Paid' + (r.how && r.how !== 'zoho' ? ' ' + payName(r.how) : r.how === 'zoho' ? ' in Zoho' : '') : r.part || 'Not paid' + (r.due ? ' · ' + money2(r.due) + ' due' : '');
       const stop = fn => e => { e.stopPropagation(); fn(); };
       return h('div', { class: 'card crow2 tapbill ' + cls, 'data-key': r.key, onclick: () => billSheet(r.invId, { ck: r.here ? r.ck : '', name: r.name }) },
-        h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name || 'No name'), h('b', null, money2(r.total || 0))),
+        h('div', { class: 'crtop' }, h('b', { class: 'crname nametap', onclick: stop(() => custSheet({ ck: /^[en]:/.test(r.key) ? r.key : '', cust: { name: r.name, day: r.date } }, r.invId)) }, r.name || 'No name'), h('b', null, money2(r.total || 0))),
         h('div', { class: 'sub' }, [r.date ? shortDate(r.date) : '', r.work].filter(Boolean).join(' · ')),
         h('div', { class: 'crbot' }, h('span', { class: 'cbadge ' + cls }, badge), h('span', { class: 'sub' }, [tag, r.num].filter(Boolean).join(' · ')),
           r.here && !r.paid ? h('button', { class: 'smallbtn', onclick: stop(() => addPayment(r.ck, r.name, r.due)) }, 'Add payment') : '',
-          r.here ? h('button', { class: 'linkbtn', onclick: e => { e.stopPropagation(); if (!confirm('Open ' + r.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: r.ck }).then(x => { S.closed = x.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
+          r.here && !r.paid ? h('button', { class: 'linkbtn', onclick: e => { e.stopPropagation(); if (!confirm('Open ' + r.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: r.ck }).then(x => { S.closed = x.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
     };
     const cancRowEl = (r, tag) => h('div', { class: 'card crow2 canc', 'data-key': r.key },
-      h('div', { class: 'crtop' }, h('b', { class: 'crname' }, r.name), h('span', { class: 'cbadge canc' }, 'Cancelled')),
+      h('div', { class: 'crtop' }, h('b', { class: 'crname nametap', onclick: () => custSheet({ ck: r.key, cust: { name: r.name, day: r.date }, cal: r.time ? { time: r.time, job: r.work } : null }) }, r.name), h('span', { class: 'cbadge canc' }, 'Cancelled')),
       h('div', { class: 'sub' }, [r.date ? dayLabel(r.date) : '', r.time, r.work].filter(Boolean).join(' · ')),
       h('div', { class: 'sub' }, [tag, { sent: 'customer got the WhatsApp', off: 'no message sent', nophone: 'no phone, no message', failed: 'WhatsApp could not be sent' }[r.msg] || ''].filter(Boolean).join(' · ')));
     // ---- the open job card (Upcoming) ----
@@ -2018,7 +2029,7 @@
           h('div', { class: 'sub closedline' }, txt + (c && c.review && c.review.want ? ' · review request saved' : '') + (!st.paid && st.inv && partText(st.inv) ? ' · ' + partText(st.inv) : '')),
           j.list.length ? h('div', { class: 'sub' }, 'Material on it counts as used by itself.') : '',
           h('div', { class: 'jobbtns' }, c && !st.paid ? h('button', { class: 'smallbtn', onclick: () => addPayment(j.ck, j.cust.name, st.due) }, 'Add payment') : '',
-            c ? h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + j.cust.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: j.ck }).then(r => { S.closed = r.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
+            c && !st.paid ? h('button', { class: 'linkbtn', onclick: () => { if (!confirm('Open ' + j.cust.name + '\'s job again on this page?\n\nZoho stays as it is: the bill and any payment are not changed.')) return; api('reopen', { ck: j.ck }).then(r => { S.closed = r.closedAll; render(); }).catch(e => toast(e.message, null, true)); } }, 'Open again') : ''));
       }
       const closeB = () => h('button', { class: 'smallbtn closeb', onclick: () => jobClose(j) }, 'Job close');
       const part = partText(st.inv);
@@ -2060,7 +2071,7 @@
         if (digitQ && d.length < 4) { listBox.append(h('div', { class: 'sub', style: 'padding:8px 2px' }, 'Type 4 digits of the phone, or a name.')); return; }
         const res = [];
         [...notClosed.map(j => ['Not closed', j]), ...coming.map(j => ['Upcoming', j])].forEach(([tag, j]) => { if (qHit(q, j.cust.name, j.cal && j.cal.ph4)) res.push(h('button', { class: 'card srow', onclick: () => goTo('up', j.ck) },
-          h('div', { class: 'crtop' }, h('b', null, j.cust.name), h('span', { class: 'cbadge ' + (j.st.k === 'closed' ? (j.st.paid ? 'paid' : 'due') : 'up') }, j.st.k === 'closed' ? (j.st.paid ? '✓ Closed · Paid' : 'Not paid') : tag)),
+          h('div', { class: 'crtop' }, h('b', { class: 'nametap', onclick: e => { e.stopPropagation(); custSheet(j); } }, j.cust.name), h('span', { class: 'cbadge ' + (j.st.k === 'closed' ? (j.st.paid ? 'paid' : 'due') : 'up') }, j.st.k === 'closed' ? (j.st.paid ? '✓ Closed · Paid' : 'Not paid') : tag)),
           h('div', { class: 'sub' }, [j.cust.day ? dayLabel(j.cust.day) : 'No booking yet', j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : ''].filter(Boolean).join(' · ')))); });
         const shownUp = new Set([...notClosed, ...coming].map(j => j.ck));
         closedRows.forEach(r => { if (!shownUp.has(r.key) && qHit(q, r.name, r.ph4)) res.push(closedRowEl(r, 'Closed')); });

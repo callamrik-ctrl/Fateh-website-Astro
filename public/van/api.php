@@ -46,7 +46,7 @@ try {
       if ($a === 'reopen' && $post) { van_close_reopen((string) ($in['ck'] ?? '')); bk_json(['ok' => true, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
       if ($a === 'presets' && $post) bk_json(['ok' => true, 'presets' => van_presets_put((array) ($in['list'] ?? []))]);
       if ($a === 'presets') bk_json(['ok' => true, 'presets' => van_presets()]);
-      if ($a === 'custinfo') bk_json(['ok' => true, 'info' => van_cust_info((string) ($_GET['ck'] ?? ''))]);
+      if ($a === 'custinfo') bk_json(['ok' => true, 'info' => !empty($_GET['inv']) && !preg_match('/^e:/', (string) ($_GET['ck'] ?? '')) ? van_cust_info_bill((string) $_GET['inv']) : van_cust_info((string) ($_GET['ck'] ?? ''))]);
       if ($a === 'billinfo') bk_json(['ok' => true, 'bill' => van_bill_info((string) ($_GET['id'] ?? ''))]);
       if ($a === 'billedit' && $post) { $b = van_bill_edit($in); bk_json(['ok' => true, 'bill' => $b, 'closedAll' => (object) van_read(VAN_CLOSE_FILE)]); }
       if ($a === 'pastjobs') bk_json(['ok' => true, 'past' => van_past_jobs()]);

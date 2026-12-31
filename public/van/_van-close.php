@@ -393,7 +393,7 @@ function van_cust_info(string $ck): array {
   if ($invId !== '') {
     $inv = van_close_invoice($invId);
     if ($inv) {
-      $out['inv'] = van_bill_view($inv);
+      $out['inv'] = van_bill_view($inv, true);
       if (!bk_mock() && ($cid = (string) ($inv['customer_id'] ?? '')) !== '' && bz_left() > 2) {
         $c = bz_contact($cid);
         if ($c) {
@@ -405,6 +405,29 @@ function van_cust_info(string $ck): array {
   }
   if ($own !== '' && ($addr === '' || bz_addr_match($addr, $own) !== 'same')) $out['own'] = $own;
   if ($addr === '' && $own !== '') { $out['addr'] = $own; unset($out['own']); }
+  return $out;
+}
+/** The job's address on a bill: his "Work Address" field. */
+function van_inv_workaddr(array $inv): string {
+  $v = (string) ($inv['cf_work_address'] ?? '');
+  if ($v === '') foreach ((array) ($inv['custom_fields'] ?? []) as $f) if (($f['api_name'] ?? '') === 'cf_work_address' || stripos((string) ($f['label'] ?? ''), 'work address') !== false) { $v = (string) ($f['value'] ?? ''); break; }
+  return trim(preg_replace('/\s+/u', ' ', strip_tags($v)));
+}
+/** Customer details from a bill alone (past jobs from Zoho, no booking): work address, the customer's address and phone. */
+function van_cust_info_bill(string $invId): array {
+  if (!preg_match('/^\d{3,25}$/', $invId)) throw new RuntimeException('Bad bill');
+  bz_left(true);
+  $inv = van_close_invoice($invId);
+  if (!$inv) throw new RuntimeException('That bill is not in Zoho any more');
+  $out = ['booking' => false, 'name' => van_text(bz_shown_name((string) ($inv['customer_name'] ?? '')), 60), 'phone' => '', 'addr' => van_inv_workaddr($inv), 'inv' => van_bill_view($inv, true)];
+  $own = '';
+  if (($cid = (string) ($inv['customer_id'] ?? '')) !== '' && bz_left() > 2) {
+    $c = bk_mock() ? null : bz_contact($cid);
+    if ($c) { $own = bz_addr_line($c['billing_address'] ?? null); $out['phone'] = van_fmt_phone((string) (($c['mobile'] ?? '') ?: ($c['phone'] ?? ''))); }
+  }
+  if (bk_mock()) { $out['phone'] = van_fmt_phone((string) ($inv['phone'] ?? '')); $own = (string) ($inv['own'] ?? ''); }
+  if ($out['addr'] === '') { $out['addr'] = $own; $own = ''; }
+  if ($own !== '' && bz_addr_match($out['addr'], $own) !== 'same') $out['own'] = $own;
   return $out;
 }
 /** A bill as the page shows it: each work, quantity, price, discount, subtotal, HST, total, paid, due and the payments. */

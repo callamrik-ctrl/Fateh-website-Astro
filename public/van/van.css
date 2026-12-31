@@ -702,3 +702,20 @@ details.more .btn { margin-top: 6px; }
 .row.offopen, .arow.offopen { position: relative; overflow: visible; }
 .offbtn { position: absolute; top: 0; bottom: 0; right: -90px; width: 90px; border: 0; background: #6b7280; color: #fff; font-weight: 700; font-size: 16px; z-index: 3; }
 main { overflow-x: clip; }
+/* compact customer details and bill (Dec 31 evening) */
+.custsheet, .billsheet { padding-top: 10px; font-size: 15px; }
+.custsheet h2, .billsheet h2 { font-size: 17px; }
+.custsheet .sub, .billsheet .sub { font-size: 13px; }
+.caddr { display: block; font-size: 16px; font-weight: 600; color: var(--blue); margin: 8px 0 2px; text-decoration: none; line-height: 1.3; }
+.caddr .a1, .caddr .a2 { display: block; }
+.caddr .a2 { font-weight: 400; }
+.caddr.small { font-size: 13px; color: var(--muted); margin-top: 0; }
+.ownlab { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.cphone { display: inline-block; width: auto; border: 0; background: none; padding: 6px 0; margin: 2px 0; font-size: 16px; color: var(--blue); font-weight: 600; }
+.custsheet .whead, .billsheet .whead { margin: 8px 2px 2px; }
+.billbox { margin: 4px 0; }
+.bline { padding: 4px 0; font-size: 15px; }
+.billsheet .csum, .custsheet .csum { font-size: 14px; padding: 1px 0; }
+.billsheet .ctotal, .custsheet .ctotal { font-size: 17px; margin: 4px 0; }
+.bpaid { margin: 4px 0 2px; font-size: 15px; }
+.billsheet .jobbtns, .custsheet .jobbtns { margin-top: 6px; }
