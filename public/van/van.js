@@ -988,6 +988,7 @@
         opanel,
         needRow,
         stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
+        keptAll(it.id) ? h('div', { class: 'sub keptnote' }, '+ ' + keptAll(it.id) + ' kept for customers, ' + vanAll(it) + ' in the van in all') : '',
         storageOn() ? stepRow('Storage', stoIn, () => setSto((+stoIn.value || 0) - 1), () => setSto((+stoIn.value || 0) + 1)) : '',
         storageOn() ? moveBox : '',
         h('div', { class: 'field' }, h('span', null, 'Required (minimum)'), minInp),
@@ -1249,7 +1250,16 @@
     return list;
   }
   const todayIso = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
-  const lineState = x => { const p = []; if (x.kept) p.push(x.kept + ' kept for them'); if (x.van) p.push(x.van + ' in van'); if (x.ord) p.push(x.ord + ' ordered'); if (x.now) p.push(x.now + ' on the order'); if (x.buy) p.push(x.buy + ' to buy'); return p.join(' · '); };
+  // Dec 31 (his ask): the whole count in the van (van stock + pieces kept there for customers), not the share
+  // for this job. When some must be bought, say how many of the van's pieces are for other jobs.
+  const keptAll = id => custMat().filter(m => m.id === id).reduce((a, m) => a + m.q, 0);
+  const vanAll = it => stockOf(it) + keptAll(it.id);
+  const lineState = x => {
+    const it = byId(x.id), all = it ? vanAll(it) : x.van + x.kept, others = Math.max(0, all - x.van - x.kept), p = [];
+    p.push(all + ' in van' + (x.buy && others ? ', ' + others + ' for other jobs' : ''));
+    if (x.kept) p.push(x.kept + ' kept for them'); if (x.ord) p.push(x.ord + ' ordered'); if (x.now) p.push(x.now + ' on the order'); if (x.buy) p.push(x.buy + ' to buy');
+    return p.join(' · ');
+  };
   const custMat = () => ((S.cust && S.cust.mat) || []).filter(m => m.q > 0 && byId(m.id));
   function dayLabel(d) {
     if (!d) return '';
@@ -1761,7 +1771,7 @@
       q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) { q.value = qtyOf(l); } });
       return q;
     };
-    const subOf = (it, l) => (l && l.ck ? 'For ' + l.cust.name + ' · ' : '') + 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
+    const subOf = (it, l) => (l && l.ck ? 'For ' + l.cust.name + ' · ' + vanAll(it) + ' in van' : 'Van ' + stockOf(it)) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
     // one line, as he liked it (7:18 screenshot): photo, name with Van/Need, quantity, button. No red ×
     // (Remove from order is in the product popup, with Undo).
     const swipeOff = l => () => {
@@ -2263,7 +2273,7 @@
         const slot = h('span', { class: 'qslot' });
         const showQ = () => { slot.innerHTML = ''; if (opt.qty && chosen.has(it.id)) slot.append(qtyStep(it.id)); };
         box.addEventListener('change', () => { box.checked ? chosen.add(it.id) : chosen.delete(it.id); showQ(); count(); });
-        const row = h('label', { class: 'oline pickrow' + (opt.qty ? ' withq' : ''), style: 'cursor:pointer' }, box, pickThumb(it), pickInfo(it, have ? (opt.haveText || ' · already in setup') : ''), slot);
+        const row = h('label', { class: 'oline pickrow' + (opt.qty ? ' withq' : ''), style: 'cursor:pointer' }, box, pickThumb(it), pickInfo(it, (opt.qty ? ' · ' + vanAll(it) + ' in van' : '') + (have ? (opt.haveText || ' · already in setup') : '')), slot);
         // a tap on the − / + / number never ticks or unticks the row
         row.addEventListener('click', e => { if (e.target.closest && e.target.closest('.pickqty')) e.preventDefault(); });
         showQ();

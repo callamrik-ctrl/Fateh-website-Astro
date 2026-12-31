@@ -583,3 +583,4 @@ details.more .btn { margin-top: 6px; }
 .laterbox .swwrap > .oline:not(.instore) { background: #fbfbf4; }
 .custcard .swwrap > .oline { background: #fffdf7; }
 .swwrap:has(> .orow[hidden]) { display: none; }
+.keptnote { margin: -2px 0 4px; text-align: right; }
