@@ -543,3 +543,19 @@ details.more .btn { margin-top: 6px; }
 .jobrow .jday { flex: none; width: 82px; font-size: 13px; font-weight: 700; color: var(--blue); }
 .jdayhead { font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: .03em; }
 .usedbox .oline .smallbtn { flex: none; }
+
+/* ---- Dec 30 (2): Customer jobs page ---- */
+.jobcard { padding: 8px 12px; }
+.jobcard.empty1 { padding: 6px 12px; }
+.jobhead { display: flex; align-items: center; gap: 8px; }
+.jobhead .name { font-size: 16px; }
+.jstate { flex: none; font-size: 13px; font-weight: 700; }
+.jstate.ok { color: var(--green); }
+.jstate.short { color: var(--red); }
+.orow.needbuy { background: #fff8f7; }
+.jobbtns { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; }
+.afterjob { border-color: #a5d6a7; background: #f6fbf6; }
+.jobsub { margin-top: 8px; font-size: 14px; color: #1b5e20; }
+.orowp.jobneed { flex-wrap: wrap; font-weight: 600; }
+.orowp.jobneed .sub { flex-basis: 100%; margin: 0; }
+.custlink { margin-top: 14px; }

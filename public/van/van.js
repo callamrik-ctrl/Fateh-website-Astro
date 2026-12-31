@@ -96,6 +96,7 @@
     S.orderBroken = !Array.isArray(j.order);   // the sheet could not be read just now: show it, change nothing
     S.order = j.order || [];
     S.cust = j.cust || { mat: [], used: [] };
+    S.jobs = j.jobs || {}; S.ui = j.ui || {};
     if (!moved && !S.orderBroken) { moved = true; moveOldOrder(); }
   }
   const pending = {};
@@ -129,6 +130,7 @@
     if (S.view === 'garage') app.append(listView(true));
     if (S.view === 'order') app.append(orderView());
     if (S.view === 'setups') app.append(setupsView());
+    if (S.view === 'jobs') app.append(jobsView());
     if (S.view === 'admin') app.append(adminView());
     if (S.view === 'check') app.append(checkView());
     if (S.view !== 'login') app.append(bar());
@@ -506,6 +508,7 @@
         h('button', { onclick: () => run({ on: false }, n + ' turned Off') }, 'Turn Off'),
         h('button', { onclick: () => numAsk('Required (minimum)', v => run({ min: v }, 'Minimum ' + v + ' set for ' + n)) }, 'Minimum'),
         h('button', { onclick: () => { if (!n) return; const c = addToOrder(ids().map(id => { const it = byId(id); const q = minShort(it); return q > 0 ? { id, qty: q, auto: true } : { id, qty: 1 }; })); toast(c + ' added to the order list'); S.sel = null; render(); } }, 'Add to order'),
+        h('button', { onclick: () => { if (!n) return toast('Tick some products first', null, true); const list = ids(); pickCustomer(c => { addToJob(c, list); S.sel = null; render(); }); } }, '👤 For a customer'),
         h('button', { onclick: catAsk }, 'Move group'),
         h('button', { class: 'bdel', onclick: () => { if (!n) return toast('Tick some products first', null, true); deleteItems(ids(), () => { S.sel = null; }); } }, 'Delete')));
   }
@@ -901,9 +904,14 @@
           h('button', { class: 'linkbtn redl', onclick: () => { const keep = Object.assign({}, x); orderOps([{ op: 'del', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0); toast('Taken off for ' + keep.cust.name, () => { putBack(keep); setTimeout(drawOrder, 0); }); } }, 'Remove for ' + x.cust.name));
       });
       S.order.filter(x => x.id === it.id && x.ck && x.list === 'ordered').forEach(x => opanel.append(h('div', { class: 'orowp' }, h('span', null, x.qty + ' ordered for ' + custTag(x.cust) + ', not received'),
-        h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(x); } }, 'Received'))));
+        h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(x); } }, 'Received')),
+        h('button', { class: 'linkbtn redl', onclick: () => {
+          if (!confirm('Take "' + label(it) + '" for ' + x.cust.name + ' off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
+          orderOps([{ op: 'unorder', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0);
+        } }, 'Not coming, take it off Ordered')));
       custMat().filter(m => m.id === it.id).forEach(m => opanel.append(h('div', { class: 'orowp' }, h('span', null, m.q + ' kept for ' + custTag(m.cust) + ' (not van stock)'),
         h('button', { class: 'smallbtn', onclick: () => backToVan(it, m.q, m.cust.name, q => { orderOps([{ op: 'custback', id: it.id, ck: m.cust.ck, qty: q }]); setTimeout(() => { drawOrder(); inp.value = stockOf(it); }, 0); }) }, 'Back to van'))));
+      jobAlloc().forEach(j => { const x = j.list.find(y => y.id === it.id); if (x) opanel.append(h('div', { class: 'orowp jobneed' }, h('span', null, '👤 ' + custTag(j.cust) + ': needs ' + x.need), h('span', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x)))); });
       const fc = S.forCust;
       opanel.append(fc
         ? h('button', { class: 'linkbtn', onclick: () => { addToOrder([{ id: it.id, qty: 1, cust: fc }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + fc.name); } }, '+ Add 1 for ' + fc.name)
@@ -1165,8 +1173,31 @@
   const nowLines = () => S.order.filter(l => l.list === 'now' && !l.ck && byId(l.id) && qtyOf(l) > 0);
   const custNow = () => S.order.filter(l => l.list === 'now' && l.ck && byId(l.id) && l.qty > 0);
   const laterLines = () => S.order.filter(l => l.list === 'later' && !l.ck && byId(l.id) && qtyOf(l) > 0);
-  const custKey = c => c.ev ? 'e:' + c.ev : 'n:' + c.name.toLowerCase();
-  const custOp = c => c ? { ck: custKey(c), cust: { name: c.name, day: c.day || '', ev: c.ev || '' } } : {};
+  const custKey = c => c.ck || (c.ev ? 'e:' + c.ev : 'n:' + c.name.toLowerCase());
+  const custOp = c => c ? { ck: custKey(c), cust: { name: c.name, day: c.day || '', ev: c.ev || '', ck: custKey(c) } } : {};
+  // Customer jobs (Dec 30): per job and product: need, kept (bought for them, here), ordered, on the order, from the
+  // van (pieces an earlier job holds are not free for the next one) and still to buy. Same sums as the server's.
+  function jobAlloc() {
+    const J = new Map();
+    const put = (ck, c) => { if (!J.has(ck)) J.set(ck, { ck, cust: c, t: '', items: new Map() }); return J.get(ck); };
+    const row = (j, id) => { if (!j.items.has(id)) j.items.set(id, { id, need: 0, kept: 0, ord: 0, now: 0, van: 0, buy: 0 }); return j.items.get(id); };
+    Object.entries(S.jobs || {}).forEach(([ck, jb]) => { const j = put(ck, jb.cust); j.t = jb.t || ''; j.keep = !!jb.keep; Object.entries(jb.items || {}).forEach(([id, q]) => { row(j, id).need = +q; }); });
+    S.order.forEach(l => { if (l.ck && l.cust) row(put(l.ck, l.cust), l.id)[l.list === 'ordered' ? 'ord' : 'now'] += l.qty; });
+    custMat().forEach(m => { row(put(m.cust.ck, m.cust), m.id).kept += m.q; });
+    const list = [...J.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || a.t.localeCompare(b.t));
+    const pool = {};
+    list.forEach(j => j.items.forEach(x => {
+      const it = byId(x.id); if (!it) { j.items.delete(x.id); return; }
+      if (!(x.id in pool)) pool[x.id] = stockOf(it);
+      x.need = Math.max(x.need, x.kept + x.ord + x.now);
+      const rest = x.need - x.kept - x.ord - x.now, take = Math.max(0, Math.min(rest, pool[x.id]));
+      pool[x.id] -= take; x.van = take; x.buy = rest - take;
+    }));
+    list.forEach(j => { j.list = [...j.items.values()]; j.buy = j.list.reduce((a, x) => a + x.buy, 0); });
+    return list;
+  }
+  const todayIso = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  const lineState = x => { const p = []; if (x.kept) p.push(x.kept + ' kept for them'); if (x.van) p.push(x.van + ' in van'); if (x.ord) p.push(x.ord + ' ordered'); if (x.now) p.push(x.now + ' on the order'); if (x.buy) p.push(x.buy + ' to buy'); return p.join(' · '); };
   const custMat = () => ((S.cust && S.cust.mat) || []).filter(m => m.q > 0 && byId(m.id));
   function dayLabel(d) {
     if (!d) return '';
@@ -1220,11 +1251,12 @@
         const j = await api('order', { ops });
         S.order = j.order || [];
         if (j.cust) S.cust = j.cust;
+        if (j.jobs) S.jobs = j.jobs;
         if (ops.some(o => o.op === 'recv' || o.op === 'unrecv')) purchasesP = null;
         if (after) after();
         const a = document.activeElement;
         const typing = a && a.classList && (a.classList.contains('oqty') || a.classList.contains('osearch'));
-        if (S.view === 'order') { if (typing || document.querySelector('.shade, .bigphoto, .jobflow')) orderRenderWaiting = true; else { const y = window.scrollY; render(); window.scrollTo(0, y); } }
+        if (S.view === 'order' || S.view === 'jobs') { if (typing || document.querySelector('.shade, .bigphoto, .jobflow')) orderRenderWaiting = true; else { const y = window.scrollY; render(); window.scrollTo(0, y); } }
         refreshNavCount();
       } catch (e) { toast('Order list not saved: ' + e.message, null, true); }
     });
@@ -1353,17 +1385,17 @@
     S.order.concat(custMat().map(m => ({ ck: m.cust.ck, cust: m.cust }))).forEach(l => { if (l.ck && l.cust && !known.some(k => k.ck === l.ck)) known.push(Object.assign({ ck: l.ck }, l.cust)); });
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
       h('h2', null, 'Order for which customer?'),
-      h('p', { class: 'note' }, 'Kept for that job, not counted as van stock. After the job day it counts as used by itself.'),
+      h('p', { class: 'note' }, 'Kept for that job, not counted as van stock.'),
       known.length ? h('div', null, h('div', { class: 'hhead' }, 'Already ordering for'), known.map(c => h('button', { class: 'pickrow jobrow', onclick: () => pick({ name: c.name, day: c.day || '', ev: c.ev || '' }) }, h('span', { class: 'jday' }, c.day ? dayLabel(c.day) : 'No booking'), h('span', { class: 'info' }, h('span', { class: 'pname2' }, c.name))))) : '',
       h('div', { class: 'hhead' }, 'Coming jobs'), list,
       h('div', { class: 'hhead', style: 'margin-top:10px' }, 'No booking yet?'), name,
       h('button', { class: 'btn', onclick: () => { const v = name.value.trim(); if (!v) return toast('Type the customer name', null, true); pick({ name: v, day: '', ev: '' }); } }, 'Use this name'),
       h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade);
-    api('jobs').then(j => {
+    api('jobs&days=14').then(j => {
       list.innerHTML = '';
       if (j.err) list.append(h('div', { class: 'sub short' }, j.err));
-      if (!j.jobs.length) { if (!j.err) list.append(h('div', { class: 'sub' }, 'No jobs in the calendar for today and the next 7 days.')); return; }
+      if (!j.jobs.length) { if (!j.err) list.append(h('div', { class: 'sub' }, 'No jobs in the calendar for the next 2 weeks.')); return; }
       let last = '';
       j.jobs.forEach(x => {
         if (x.day !== last) { list.append(h('div', { class: 'jdayhead' }, dayLabel(x.day))); last = x.day; }
@@ -1372,6 +1404,110 @@
       });
     }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'sub short' }, e.message + ' You can type the name instead.')); });
   }
+  // Products onto a customer's job (1 each, a product already on it keeps its number); what the job needs
+  function addToJob(c, ids, after) {
+    const ck = custKey(c), have = ((S.jobs[ck] || {}).items) || {};
+    const fresh = ids.filter(id => !(have[id] > 0));
+    if (!S.jobs[ck]) S.jobs[ck] = { cust: Object.assign({}, c, { ck }), items: {}, t: new Date().toISOString() };
+    fresh.forEach(id => { S.jobs[ck].items[id] = 1; const it = byId(id); if (it && !it.on) saveField(it, 'on', true); });
+    orderOps(fresh.map(id => Object.assign({ op: 'jneed', id, qty: 1 }, custOp(c))), after);
+    toast(fresh.length ? fresh.length + ' added to ' + c.name + '\'s job' : 'Already on ' + c.name + '\'s job');
+  }
+  const setNeed = (j, id, q) => { if (!S.jobs[j.ck]) S.jobs[j.ck] = { cust: j.cust, items: {}, t: new Date().toISOString() }; if (q > 0) S.jobs[j.ck].items[id] = q; else delete S.jobs[j.ck].items[id]; orderOps([Object.assign({ op: 'jneed', id, qty: q }, custOp(j.cust))]); };
+
+  // ---------- Customer jobs page (Dec 30) ----------
+  // Coming jobs from the calendar (2 weeks) and customers typed by hand. Per job: what it needs and, worked out by
+  // the page, what is in the van and what is to buy. After the job: one "All used"; 7 days later it counts as used.
+  let calJobs = null, calJobsAt = 0, calErr = '';
+  function jobsView() {
+    const frag = document.createDocumentFragment();
+    if (!calJobs || Date.now() - calJobsAt > 120000) {
+      calJobsAt = Date.now();
+      api('jobs&days=14').then(j => { calJobs = j.jobs || []; calErr = j.err || ''; if (S.view === 'jobs' && !document.querySelector('.shade')) { const y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(e => { calJobs = calJobs || []; calErr = e.message; });
+    }
+    const all = jobAlloc(), today = todayIso();
+    const byCk = new Map(all.map(j => [j.ck, j]));
+    // calendar jobs with nothing on them yet still show (one short line each)
+    (calJobs || []).forEach(x => { const ck = 'e:' + x.ev; const known = [...byCk.values()].find(j => j.cust.ev === x.ev) || byCk.get(ck); if (known) { known.cal = x; return; } byCk.set(ck, { ck, cust: { name: x.name, day: x.day, ev: x.ev, ck }, list: [], buy: 0, cal: x, t: '' }); });
+    const jobs = [...byCk.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || (a.cal && b.cal ? a.cal.time.localeCompare(b.cal.time) : 0));
+    const past = jobs.filter(j => j.cust.day && j.cust.day < today && j.list.length);
+    const coming = jobs.filter(j => !(j.cust.day && j.cust.day < today));
+    const toBuy = coming.reduce((a, j) => a + j.buy, 0);
+    frag.append(top('Customer jobs', h('small', null, toBuy ? toBuy + ' to buy' : ''),
+      h('div', { class: 'opts' }, h('span', null, 'Next 2 weeks'), h('button', { class: 'scanbtn', onclick: () => pickProducts([], ids => { if (ids.length) pickCustomer(c => { addToJob(c, ids); }); }) }, 'Tick products first'))));
+    const main = h('main', { class: 'pad' });
+    // after the job: one screen, one button
+    if (past.length) {
+      const used = {};   // ck -> {id: used}
+      const box = h('div', { class: 'card afterjob' }, h('div', { class: 'custhead' }, '✓ After the job (' + past.length + ')'),
+        h('div', { class: 'sub' }, 'Change a number only if some was left. Do nothing and it counts as used 7 days after the job.'));
+      past.forEach(j => {
+        used[j.ck] = {};
+        box.append(h('div', { class: 'jobsub' }, h('b', null, j.cust.name), ' · ' + dayLabel(j.cust.day)));
+        j.list.forEach(x => { const it = byId(x.id); const had = x.kept + x.van; used[j.ck][x.id] = had;
+          const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: had, 'aria-label': 'Used' });
+          dblTapEdit(q);
+          q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; used[j.ck][x.id] = Math.min(had, Math.round(+d || 0)); });
+          box.append(h('div', { class: 'oline orow' }, thumbEl(it, '', () => itemSheet(it)), h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
+            h('div', { class: 'sub' }, had ? 'Used' + (x.buy ? ' · ' + x.buy + ' were never bought' : '') : 'Nothing was there' + (x.ord ? ' · ' + x.ord + ' still coming (goes to van stock)' : ''))), had ? q : ''));
+        });
+      });
+      box.append(h('button', { class: 'btn', onclick: () => {
+        orderOps(past.map(j => ({ op: 'jdone', ck: j.ck, used: used[j.ck] })), () => { render(); const b = lastBatches(past.length); toast('Done: ' + past.length + ' job' + (past.length === 1 ? '' : 's') + ' counted as used, leftovers in van stock', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); });
+      } }, 'All used (' + past.length + ' job' + (past.length === 1 ? '' : 's') + ')'));
+      main.append(box);
+    }
+    if (calJobs === null) main.append(h('div', { class: 'sub', style: 'padding:6px 2px' }, 'Reading your calendar…'));
+    if (calErr) main.append(h('div', { class: 'sub short', style: 'padding:6px 2px' }, calErr));
+    if (!coming.length && calJobs !== null) main.append(h('div', { class: 'empty' }, 'No jobs in the next 2 weeks. A customer with no booking yet? Add them below.'));
+    let lastDay = null;
+    coming.forEach(j => {
+      const d = j.cust.day || '';
+      if (d !== lastDay) { main.append(h('div', { class: 'jdayhead' }, d ? dayLabel(d) : 'No booking yet')); lastDay = d; }
+      const head = h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, j.cust.name),
+        h('div', { class: 'sub' }, [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : '', j.cust.gone ? '⚠ not in the calendar any more' : ''].filter(Boolean).join(' · '))),
+        !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], ids => addToJob(j.cust, ids)) }, '+ Add')
+          : h('span', { class: 'jstate ' + (j.buy ? 'short' : 'ok') }, j.buy ? j.buy + ' to buy' : '✓ Ready'));
+      if (!j.list.length) { main.append(h('div', { class: 'card jobcard empty1' }, head)); return; }
+      const box = h('div', { class: 'card jobcard' }, head);
+      j.list.forEach(x => { const it = byId(x.id);
+        const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.need, 'aria-label': 'Needed' });
+        dblTapEdit(q);
+        let t = null;
+        q.addEventListener('input', () => { const dd = q.value.replace(/\D/g, ''); if (dd !== q.value) q.value = dd; const v = Math.round(+dd || 0); if (v < 1) return; clearTimeout(t); t = setTimeout(() => setNeed(j, x.id, v), 600); });
+        q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) q.value = x.need; setTimeout(() => { if (orderRenderWaiting && S.view === 'jobs' && !document.querySelector('.shade') && !(document.activeElement && document.activeElement.classList.contains('oqty'))) { orderRenderWaiting = false; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 800); });
+        box.append(h('div', { class: 'oline orow' + (x.buy ? ' needbuy' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'info tap', onclick: () => itemSheet(it, { job: j }) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x))), q));
+      });
+      const btns = h('div', { class: 'jobbtns' }, h('button', { class: 'smallbtn', onclick: () => pickProducts(j.list.map(x => x.id), ids => addToJob(j.cust, ids)) }, '+ Add'));
+      if (j.buy) btns.append(h('button', { class: 'smallbtn addb', onclick: () => { addToOrder(j.list.filter(x => x.buy > 0).map(x => ({ id: x.id, qty: x.buy, cust: j.cust }))); toast(j.buy + ' piece' + (j.buy === 1 ? '' : 's') + ' for ' + j.cust.name + ' on the order list'); setTimeout(render, 50); } }, 'Add ' + j.buy + ' to the order'));
+      if (!j.cust.ev || j.cust.gone) btns.append(h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jdone', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + ': counted as used', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job done'),
+        h('button', { class: 'smallbtn', onclick: () => { if (!confirm('Take ' + j.cust.name + '\'s job off? Anything kept for it goes into van stock. Not ordered yet comes off the order; ordered pieces go to van stock when they come.')) return; orderOps([{ op: 'jcancel', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + '\'s job taken off', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job off'));
+      box.append(btns);
+      main.append(box);
+    });
+    main.append(h('button', { class: 'btn light', style: 'margin-top:12px', onclick: () => pickCustomer(c => pickProducts([], ids => addToJob(c, ids))) }, '+ A customer with no booking'));
+    // what was counted as used or given back, with Undo
+    const recent = jobBatches();
+    if (recent.length) {
+      const det = h('details', { class: 'more usedbox' }, h('summary', null, 'Done and given back (' + recent.length + ')'));
+      recent.forEach(b => det.append(h('div', { class: 'oline' }, h('div', { class: 'info' }, h('div', { class: 'name' }, b.cust.name + (b.how === 'cancel' ? ' · job off' : ' · done')),
+        h('div', { class: 'sub' }, shortDate(b.at.slice(0, 10)) + (b.how === 'auto' ? ' (by itself)' : b.how === 'cancel' ? '' : ' (by you)') + (b.text ? ' · ' + b.text : ''))),
+        h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jundo', batch: b.batch }], () => toast('Put back: ' + b.cust.name)); render(); } }, 'Undo'))));
+      main.append(det);
+    }
+    frag.append(main);
+    return frag;
+  }
+  // job done / off records grouped by batch, newest first (last 14 days)
+  function jobBatches() {
+    const cut = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), m = new Map();
+    ((S.cust && S.cust.used) || []).forEach(u => { if (!u.batch || u.q <= 0 || u.at.slice(0, 10) < cut) return; if (!m.has(u.batch)) m.set(u.batch, { batch: u.batch, cust: u.cust, at: u.at, how: u.how, parts: [] }); const b = m.get(u.batch); const it = u.id && byId(u.id);
+      if (it) b.parts.push(u.q + ' × ' + label(it) + (u.kind === 'van' ? ' off van stock' : u.kind === 'back' ? ' back in van stock' : ' used')); });
+    return [...m.values()].map(b => Object.assign(b, { text: b.parts.slice(0, 3).join(', ') + (b.parts.length > 3 ? '…' : '') })).reverse();
+  }
+  const lastBatches = n => { const seen = []; ((S.cust && S.cust.used) || []).slice().reverse().forEach(u => { if (u.batch && u.q > 0 && !seen.includes(u.batch) && seen.length < n) seen.push(u.batch); }); return seen; };
+
   // How many of a customer's pieces go (back) into van stock
   function backToVan(it, max, who, cb, afterJob) {
     const inp = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: max, style: 'width:90px;font-size:22px' });
@@ -1626,34 +1762,9 @@
         h('div', { class: 'recvbar' }, h('button', { class: 'btn recvall', onclick: receiveAll }, '✓ Received all'), h('button', { class: 'btn light recvscan', onclick: scanBill }, '📷 Scan bill')),
         h('p', { class: 'note' }, 'Counted as coming, so they are not added to the order again. Received (or a scanned bill) puts them in van stock' + (ordered.some(l => l.ck) ? ' (a customer\'s are kept for them)' : '') + '. Not coming? Open the product.'), box);
     }
-    // Kept for customers (Dec 30): not in van stock; counted as used by itself once the job's day is over
-    if (cmat.length) {
-      main.append(h('div', { class: 'ohead' }, h('span', null, '👤 Kept for customers (' + byCust(cmat, m => m.cust.ck).length + ')')),
-        h('p', { class: 'note' }, 'Not counted in van stock. After the job day it counts as used by itself (Undo below). Leftover? Back to van.'));
-      byCust(cmat, m => m.cust.ck).forEach(g => {
-        const c = g.list[0].cust;
-        const when = c.gone ? h('div', { class: 'sub short' }, '⚠ This job is not in the calendar any more (cancelled or moved?). The material stays here.')
-          : !c.ev ? h('div', { class: 'sub' }, 'No booking: tap Used when the job is done.')
-          : h('div', { class: 'sub' }, 'Job ' + dayLabel(c.day) + (c.keep ? ' · kept after Undo, tap Used when done' : ' · counts as used after that day'));
-        const box = h('div', { class: 'card custcard' }, h('div', { class: 'custhead2' }, h('div', null, h('b', null, '👤 ' + c.name), when),
-          h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'custused', ck: c.ck }], () => toast('Marked used for ' + c.name, () => undoUsedFor(c.ck))); } }, 'Used')));
-        g.list.forEach(m => { const it = byId(m.id);
-          box.append(h('div', { class: 'oline orow forcust', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-            h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, m.q + ' kept · came ' + shortDate(m.got))),
-            h('button', { class: 'smallbtn mvbtn', onclick: () => backToVan(it, m.q, c.name, q => orderOps([{ op: 'custback', id: it.id, ck: c.ck, qty: q }])) }, 'Back to van'))); });
-        main.append(box);
-      });
-    }
-    const usedNow = usedRecent();
-    if (usedNow.length) {
-      const det = h('details', { class: 'more usedbox' }, h('summary', null, 'Used for customers (' + usedNow.length + ')'));
-      usedNow.forEach(u => { const it = byId(u.id); if (!it) return;
-        det.append(h('div', { class: 'oline' }, pickThumb(it), h('div', { class: 'info' }, h('div', { class: 'name' }, u.q + ' × ' + label(it)),
-          h('div', { class: 'sub' }, u.cust.name + ' · ' + shortDate(u.at.slice(0, 10)) + (u.how === 'auto' ? ' · by itself after the job day' : ' · marked by you'))),
-          h('button', { class: 'smallbtn', onclick: () => orderOps([{ op: 'custundo', uid: u.uid }], () => toast('Back with ' + u.cust.name)) }, 'Undo'),
-          h('button', { class: 'smallbtn', onclick: () => backToVan(it, u.q, u.cust.name, q => orderOps([{ op: 'custleft', uid: u.uid, id: u.id, qty: q }]), true) }, 'Some left'))); });
-      main.append(det);
-    }
+    // what is kept for customers lives on Customer jobs (one place, same numbers)
+    const jn = jobAlloc().filter(j => j.list.length).length;
+    if (jn) main.append(h('button', { class: 'btn light custlink', onclick: () => go('jobs') }, '👤 Customer jobs (' + jn + '): kept, in van, to buy'));
     filterRows();
     frag.append(main);
     return frag;
@@ -1980,6 +2091,9 @@
   function adminSetups() {
     const wrap = h('div');
     if (S.editSetup) return setupEditor();
+    const sw = h('input', { type: 'checkbox', checked: !!(S.ui && S.ui.setupsBtn) });
+    sw.addEventListener('change', async () => { try { const j = await api('ui', { setupsBtn: sw.checked }); S.ui = j.ui; render(); toast(sw.checked ? 'Job setups button is back at the bottom' : 'Job setups button hidden (nothing deleted)'); } catch (e) { toast(e.message, null, true); sw.checked = !sw.checked; } });
+    wrap.append(h('label', { class: 'card', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px' }, h('span', null, h('b', null, 'Job setups button at the bottom'), h('div', { class: 'sub' }, 'Off: Customer jobs is there instead. Your setups stay here.')), h('span', { class: 'switch' }, sw, h('span'))));
     wrap.append(h('button', { class: 'btn', style: 'margin:0 0 10px', onclick: () => { S.editSetup = { name: '', note: '', items: [], isNew: true }; render(); } }, '+ New setup'));
     for (const s of S.setups) {
       wrap.append(h('div', { class: 'card' }, h('h3', null, s.name), h('div', { class: 'sub' }, s.items.length + ' product(s)'),
@@ -2724,8 +2838,9 @@
     vs.addEventListener('contextmenu', e => e.preventDefault());
     vs.innerHTML = '<svg class="homei" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>';
     vs.append(S.view === 'garage' ? 'Storage' : 'Stock list');
-    const n = nowLines().length;
-    return h('nav', { class: 'bar' }, vs, b('order', 'Order list' + (n ? ' (' + n + ')' : '')), b('setups', 'Job setups'));
+    const n = nowLines().length + custNow().length;
+    // Dec 30: Customer jobs in the third place; Job setups only when switched on in Settings › Setups
+    return h('nav', { class: 'bar' }, vs, b('order', 'Order list' + (n ? ' (' + n + ')' : '')), b('jobs', 'Customer jobs'), S.ui && S.ui.setupsBtn ? b('setups', 'Job setups') : '');
   }
 
   // ---------- start ----------
