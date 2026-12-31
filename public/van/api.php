@@ -30,7 +30,10 @@ try {
     bk_json(['ok' => true, 'v' => $pageV] + $load + ['billMap' => (object) van_read('van-bill-map.json'), 'order' => $order, 'cust' => $cust, 'jobs' => (object) van_jobs_get(), 'ui' => (object) van_read('van-ui.json')]);
   }
   if ($a === 'ui' && $post) {   // page settings kept on the server, same on every phone and computer
-    $ui = van_read('van-ui.json'); $ui['setupsBtn'] = !empty($in['setupsBtn']); van_write('van-ui.json', $ui);
+    $ui = van_read('van-ui.json');
+    if (array_key_exists('setupsBtn', $in)) $ui['setupsBtn'] = !empty($in['setupsBtn']);
+    if (array_key_exists('storage', $in)) $ui['storage'] = !empty($in['storage']);   // Off only hides storage; the numbers stay in the sheet
+    van_write('van-ui.json', $ui);
     bk_json(['ok' => true, 'ui' => $ui]);
   }
   if ($a === 'jobs') { try { bk_json(['ok' => true, 'jobs' => van_cust_jobs((int) ($_GET['days'] ?? 14))]); } catch (Throwable $e) { van_log('jobs: ' . $e->getMessage()); bk_json(['ok' => true, 'jobs' => [], 'err' => 'The calendar could not be read just now. You can type the name instead.']); } }

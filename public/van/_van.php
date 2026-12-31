@@ -1296,6 +1296,7 @@ function van_order_ops(array $ops): array {
         case 'move':     // clock = Buy later, Move to order = back
           if ($i < 0) break;
           $lines[$i]['list'] = ($op['to'] ?? '') === 'later' ? 'later' : 'now';
+          if (array_key_exists('sto', $op)) $lines[$i]['sto'] = !empty($op['sto']) && $ck === '';   // Buy later by hand while storage is switched off
           break;
         case 'moveall':
           foreach ($lines as &$l) if ($l['list'] === 'later') $l['list'] = 'now';
@@ -1328,6 +1329,16 @@ function van_order_ops(array $ops): array {
         case 'unorder':  // not coming after all
           $o = $find($id, true, $ck);
           if ($o >= 0) array_splice($lines, $o, 1);
+          break;
+        case 'ordtovan': // taken off a customer's job (Dec 31): what was ordered for them still comes, now for van stock
+          if ($ck === '') break;
+          $o = $find($id, true, $ck);
+          if ($o < 0) break;
+          $oq = (int) $lines[$o]['qty']; $od = (string) ($lines[$o]['date'] ?? '');
+          array_splice($lines, $o, 1);
+          $v = $find($id, true, '');
+          if ($v >= 0) $lines[$v]['qty'] += $oq;
+          else $lines[] = ['id' => $id, 'list' => 'ordered', 'qty' => $oq, 'auto' => false, 'sto' => false, 'date' => $od, 'ck' => '', 'cust' => null];
           break;
         case 'unrecv':   // Undo of Received: van stock back down, the pieces wait as Ordered again
           if ($q < 1) break;

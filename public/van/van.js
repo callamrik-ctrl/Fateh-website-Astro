@@ -127,6 +127,7 @@
     app.innerHTML = '';
     if (S.view === 'login') return app.append(loginView());
     if (S.view === 'list') app.append(listView());
+    if (S.view === 'garage' && !storageOn()) S.view = 'list';
     if (S.view === 'garage') app.append(listView(true));
     if (S.view === 'order') app.append(orderView());
     if (S.view === 'setups') app.append(setupsView());
@@ -195,6 +196,48 @@
       else if (dx < -70 && it.on) { saveField(it, 'on', false, true); toast(label(it) + ' turned Off'); after(); }
     });
   }
+
+  // Phone (Dec 31): swipe a row left, a red "Remove" shows behind it (like iPhone Messages); press it to take the
+  // product out. Up/down still scrolls, a tap still opens the product, a tap on an open row closes it.
+  let swOpen = null;
+  document.addEventListener('touchstart', e => { if (swOpen && !swOpen.contains(e.target)) swOpen.swClose(); }, { passive: true });
+  function swipeRemove(row, onRemove, text) {
+    const W = 96;
+    const del = h('button', { type: 'button', class: 'swdel' }, text || 'Remove');
+    const wrap = h('div', { class: 'swwrap' }, del, row);
+    let x0 = 0, y0 = 0, dx = 0, base = 0, on = false, moved = false;
+    const setX = x => { row.style.transform = x ? 'translateX(' + x + 'px)' : ''; };
+    const close = () => { row.style.transition = ''; setX(0); wrap.classList.remove('swopen'); if (swOpen === wrap) swOpen = null; };
+    wrap.swClose = close;
+    row.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; moved = false; base = wrap.classList.contains('swopen') ? -W : 0; }, { passive: true });
+    row.addEventListener('touchmove', e => {
+      if (!on) return;
+      const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+      if (!moved) {
+        if (Math.abs(ddy) > 8 && Math.abs(ddy) >= Math.abs(ddx)) { on = false; return; }   // scrolling
+        if (Math.abs(ddx) < 10) return;
+        moved = true; row.style.transition = 'none'; wrap.classList.add('swing');
+      }
+      dx = ddx; setX(Math.min(0, Math.max(-W - 30, base + dx)));
+    }, { passive: true });
+    const end = () => {
+      if (!on) return; on = false; row.style.transition = ''; wrap.classList.remove('swing');
+      if (!moved) return;
+      if (base + dx < -W / 2) { setX(-W); wrap.classList.add('swopen'); if (swOpen && swOpen !== wrap) swOpen.swClose(); swOpen = wrap; } else close();
+    };
+    row.addEventListener('touchend', end);
+    row.addEventListener('touchcancel', () => { on = false; row.style.transition = ''; wrap.classList.remove('swing'); if (!wrap.classList.contains('swopen')) setX(0); });
+    row.addEventListener('click', e => { if (moved || wrap.classList.contains('swopen')) { e.stopPropagation(); e.preventDefault(); if (!moved) close(); moved = false; } }, true);
+    del.addEventListener('click', () => { close(); onRemove(); });
+    return wrap;
+  }
+  // Fold a customer's list by tapping the name; the last open/closed stays (this phone)
+  const foldKey = k => 'van-fold-' + k;
+  const foldSet = k => { try { return new Set(JSON.parse(localStorage.getItem(foldKey(k)) || '[]')); } catch (e) { return new Set(); } };
+  const foldFlip = (k, ck) => { const f = foldSet(k); f.has(ck) ? f.delete(ck) : f.add(ck); try { localStorage.setItem(foldKey(k), JSON.stringify([...f])); } catch (e) {} return f.has(ck); };
+  // 12-hour calendar time to minutes, so 9:00 AM comes before 11:00 AM
+  const tMin = t => { const m = /^(\d{1,2}):(\d{2})\s*([AP])M/i.exec(t || ''); if (!m) return t === 'All day' ? -1 : 9999; return (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2]; };
+  const evMin = ev => { const x = ev && (calJobs || []).find(y => y.ev === ev); return x ? tMin(x.time) : 9999; };
 
   // ---------- Plumbing | Electrical, sizes, storage ----------
   const ELEC_CATS = new Set(['Electrical', 'Wire', 'Boxes', 'Devices', 'Breakers', 'Connectors', 'Lighting']);
@@ -299,7 +342,7 @@
   async function deleteItems(ids, after) {
     const names = ids.map(id => byId(id)).filter(Boolean).map(label);
     if (!names.length) return;
-    if (!confirm('Delete ' + (names.length === 1 ? '"' + names[0] + '"' : names.length + ' products') + ' for good?\n\nDelete removes ' + (names.length === 1 ? 'the product' : 'them') + ' everywhere, with ' + (names.length === 1 ? 'its' : 'their') + ' van stock and storage. It also comes out of job setups and Van check. Bill and job records stay.\n\nOnly want it somewhere else? Press Cancel and use Change next to Group in the product (or Move group when several are ticked).')) return;
+    if (!confirm('Delete ' + (names.length === 1 ? '"' + names[0] + '"' : names.length + ' products') + ' for good?\n\nDelete removes ' + (names.length === 1 ? 'the product' : 'them') + ' everywhere, with ' + (names.length === 1 ? 'its' : 'their') + ' van stock' + (storageOn() ? ' and storage' : '') + '. It also comes out of job setups and Van check. Bill and job records stay.\n\nOnly want it somewhere else? Press Cancel and use Change next to Group in the product (or Move group when several are ticked).')) return;
     try {
       await api('delete', { ids });
       const gone = new Set(ids);
@@ -324,7 +367,10 @@
     } catch (e) { toast(e.message, null, true); }
   }
   const inDom = it => (S.dom === 'elec') === isElec(it);
-  const stoOf = it => (it.sto === null || it.sto === undefined) ? 0 : it.sto;
+  // Dec 31: Storage can be switched off in Settings. Off = the page shows and counts only the van; the storage
+  // numbers stay in the sheet untouched and come back as they were when it is switched On again.
+  const storageOn = () => !(S.ui && S.ui.storage === false);
+  const stoOf = it => (!storageOn() || it.sto === null || it.sto === undefined) ? 0 : it.sto;
   const simpleSize = s => s && !/×|x\d/i.test(s) && sizeNums(s).length === 1;
 
   function listView(garage) {
@@ -421,7 +467,7 @@
       }
       // summary: one line per category (van + storage), on the home list
       const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-      const sumBox = h('div', { class: 'catsum' }, h('div', { class: 'cshead' }, 'Summary' + (garage ? ' (storage)' : ' (van + storage)')));
+      const sumBox = h('div', { class: 'catsum' }, h('div', { class: 'cshead' }, 'Summary' + (garage ? ' (storage)' : storageOn() ? ' (van + storage)' : ' (van)')));
       let tp = 0, tq = 0, tv = 0, tn = 0;
       for (const c of cats) {
         const q = it => garage ? stoOf(it) : stockOf(it) + stoOf(it);
@@ -608,7 +654,7 @@
     });
     const shade = h('div', { class: 'shade top2', onclick: e => { if (e.target === shade) shade.remove(); } }, h('div', { class: 'sheet' },
       h('h2', null, 'Duplicate ' + cat),
-      h('p', { class: 'note' }, 'Every product in ' + cat + ' is copied with its size and sub-group. The name you type takes the place of "' + cat + '" in each product name. Copies are On, with van stock, storage, minimum and price empty. Products already in that category are not added twice.'),
+      h('p', { class: 'note' }, 'Every product in ' + cat + ' is copied with its size and sub-group. The name you type takes the place of "' + cat + '" in each product name. Copies are On, with van stock' + (storageOn() ? ', storage' : '') + ', minimum and price empty. Products already in that category are not added twice.'),
       inp, ex, h('label', { class: 'glab', style: 'display:flex;gap:8px;align-items:center' }, photos, 'Copy the photos too (untick when the colour is different)'),
       go, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel')));
     document.body.append(shade); drawEx(); inp.focus();
@@ -877,10 +923,10 @@
         q.addEventListener('focus', () => setTimeout(() => { try { q.select(); } catch (e) {} }, 0));
         let t = null;
         q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; const v = Math.round(+d || 0); if (v < 1) return; l.qty = v; l.auto = false; clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: it.id, qty: v }]), 500); });
-        const later = l.list === 'later';
+        const later = listOf(l) === 'later';
         opanel.append(h('div', { class: 'orowp' }, h('span', null, later ? 'Buy later' : 'On the order'), q,
-          h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'move', id: it.id, to: later ? 'now' : 'later' }]); drawOrder(); } }, later ? 'Move to order' : '🕒 Buy later')),
-          h('button', { class: 'linkbtn redl', onclick: () => {
+          h('button', { class: 'smallbtn', onclick: () => { orderOps([later ? { op: 'move', id: it.id, to: 'now' } : toLaterOp(l)]); drawOrder(); } }, later ? 'Move to order' : '🕒 Buy later')),
+          h('button', { class: 'pbtn red', onclick: () => {
             const r = removeFromOrder(it.id); drawOrder();
             if (r) toast(label(it) + ' taken off the order list', () => { putBack(r); drawOrder(); render(); });
           } }, 'Remove from order'));
@@ -891,7 +937,7 @@
       }
       if (o) opanel.append(h('div', { class: 'orowp' }, h('span', null, o.qty + ' ordered' + (o.date ? ' on ' + o.date : '') + ', not received'),
         h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(o); } }, 'Received')),
-        h('button', { class: 'linkbtn redl', onclick: () => {
+        h('button', { class: 'pbtn red', onclick: () => {
           if (!confirm('Take "' + label(it) + '" off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
           orderOps([{ op: 'unorder', id: it.id }]); setTimeout(drawOrder, 0);
         } }, 'Not coming, take it off Ordered'));
@@ -901,11 +947,11 @@
         let t = null;
         q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; const v = Math.round(+d || 0); if (v < 1) return; x.qty = v; clearTimeout(t); t = setTimeout(() => orderOps([{ op: 'set', id: it.id, qty: v, ck: x.ck }]), 500); });
         opanel.append(h('div', { class: 'orowp' }, h('span', null, '👤 For ' + custTag(x.cust)), q),
-          h('button', { class: 'linkbtn redl', onclick: () => { const keep = Object.assign({}, x); orderOps([{ op: 'del', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0); toast('Taken off for ' + keep.cust.name, () => { putBack(keep); setTimeout(drawOrder, 0); }); } }, 'Remove for ' + x.cust.name));
+          h('button', { class: 'pbtn red', onclick: () => { const keep = Object.assign({}, x); orderOps([{ op: 'del', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0); toast('Taken off for ' + keep.cust.name, () => { putBack(keep); setTimeout(drawOrder, 0); }); } }, 'Remove for ' + x.cust.name));
       });
       S.order.filter(x => x.id === it.id && x.ck && x.list === 'ordered').forEach(x => opanel.append(h('div', { class: 'orowp' }, h('span', null, x.qty + ' ordered for ' + custTag(x.cust) + ', not received'),
         h('button', { class: 'smallbtn', onclick: () => { close(); receiveAsk(x); } }, 'Received')),
-        h('button', { class: 'linkbtn redl', onclick: () => {
+        h('button', { class: 'pbtn red', onclick: () => {
           if (!confirm('Take "' + label(it) + '" for ' + x.cust.name + ' off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
           orderOps([{ op: 'unorder', id: it.id, ck: x.ck }]); setTimeout(drawOrder, 0);
         } }, 'Not coming, take it off Ordered')));
@@ -914,8 +960,11 @@
       jobAlloc().forEach(j => { const x = j.list.find(y => y.id === it.id); if (x) opanel.append(h('div', { class: 'orowp jobneed' }, h('span', null, '👤 ' + custTag(j.cust) + ': needs ' + x.need), h('span', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x)))); });
       const fc = S.forCust;
       opanel.append(fc
-        ? h('button', { class: 'linkbtn', onclick: () => { addToOrder([{ id: it.id, qty: 1, cust: fc }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + fc.name); } }, '+ Add 1 for ' + fc.name)
-        : h('button', { class: 'linkbtn', onclick: () => pickCustomer(c => { addToOrder([{ id: it.id, qty: 1, cust: c }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + c.name); }) }, '👤 Order for a customer…'));
+        ? h('button', { class: 'pbtn', onclick: () => { addToOrder([{ id: it.id, qty: 1, cust: fc }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + fc.name); } }, '+ Add 1 for ' + fc.name)
+        : h('button', { class: 'pbtn', onclick: () => pickCustomer(c => { addToOrder([{ id: it.id, qty: 1, cust: c }]); if (!it.on) saveField(it, 'on', true); setTimeout(drawOrder, 0); toast(label(it) + ' added for ' + c.name); }) }, '👤 Order for a customer…'));
+      // buttons next to each other sit in one row with a gap (Dec 31)
+      let grp = null;
+      [...opanel.children].forEach(el => { if (el.classList.contains('pbtn')) { if (!grp) { grp = h('div', { class: 'pacts' }); opanel.insertBefore(grp, el); } grp.append(el); } else grp = null; });
     };
     drawOrder();
     const stepRow = (lab, input, minus, plus) => h('div', { class: 'cstep' }, h('span', null, lab), h('div', { class: 'estep' }, h('button', { class: 'stp', onclick: minus }, '−'), input, h('button', { class: 'stp', onclick: plus }, '+')));
@@ -939,8 +988,8 @@
         opanel,
         needRow,
         stepRow('In the van', inp, () => set((+inp.value || 0) - 1), () => set((+inp.value || 0) + 1)),
-        stepRow('Storage', stoIn, () => setSto((+stoIn.value || 0) - 1), () => setSto((+stoIn.value || 0) + 1)),
-        moveBox,
+        storageOn() ? stepRow('Storage', stoIn, () => setSto((+stoIn.value || 0) - 1), () => setSto((+stoIn.value || 0) + 1)) : '',
+        storageOn() ? moveBox : '',
         h('div', { class: 'field' }, h('span', null, 'Required (minimum)'), minInp),
         more,
         h('button', { class: 'btn', onclick: close }, 'Done')));
@@ -1170,9 +1219,12 @@
   const minShort = it => (it.min === null ? 0 : Math.max(0, it.min - stockOf(it) - onOrder(it.id)));
   const lineOf = id => S.order.find(x => x.id === id && x.list !== 'ordered' && !x.ck);
   const qtyOf = l => { if (!l.auto) return l.qty; const it = byId(l.id); return it ? minShort(it) : 0; };
-  const nowLines = () => S.order.filter(l => l.list === 'now' && !l.ck && byId(l.id) && qtyOf(l) > 0);
+  // A Buy later line that is there only because of storage shows in Order now while storage is Off (nothing saved)
+  const listOf = l => (l.list === 'later' && l.sto && !l.ck && !storageOn()) ? 'now' : l.list;
+  const toLaterOp = l => Object.assign({ op: 'move', id: l.id, to: 'later' }, l.sto && !storageOn() ? { sto: false } : {});
+  const nowLines = () => S.order.filter(l => listOf(l) === 'now' && !l.ck && byId(l.id) && qtyOf(l) > 0);
   const custNow = () => S.order.filter(l => l.list === 'now' && l.ck && byId(l.id) && l.qty > 0);
-  const laterLines = () => S.order.filter(l => l.list === 'later' && !l.ck && byId(l.id) && qtyOf(l) > 0);
+  const laterLines = () => S.order.filter(l => listOf(l) === 'later' && !l.ck && byId(l.id) && qtyOf(l) > 0);
   const custKey = c => c.ck || (c.ev ? 'e:' + c.ev : 'n:' + c.name.toLowerCase());
   const custOp = c => c ? { ck: custKey(c), cust: { name: c.name, day: c.day || '', ev: c.ev || '', ck: custKey(c) } } : {};
   // Customer jobs (Dec 30): per job and product: need, kept (bought for them, here), ordered, on the order, from the
@@ -1184,7 +1236,7 @@
     Object.entries(S.jobs || {}).forEach(([ck, jb]) => { const j = put(ck, jb.cust); j.t = jb.t || ''; j.keep = !!jb.keep; Object.entries(jb.items || {}).forEach(([id, q]) => { row(j, id).need = +q; }); });
     S.order.forEach(l => { if (l.ck && l.cust) row(put(l.ck, l.cust), l.id)[l.list === 'ordered' ? 'ord' : 'now'] += l.qty; });
     custMat().forEach(m => { row(put(m.cust.ck, m.cust), m.id).kept += m.q; });
-    const list = [...J.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || a.t.localeCompare(b.t));
+    const list = [...J.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || (evMin(a.cust.ev) - evMin(b.cust.ev)) || a.t.localeCompare(b.t));
     const pool = {};
     list.forEach(j => j.items.forEach(x => {
       const it = byId(x.id); if (!it) { j.items.delete(x.id); return; }
@@ -1228,7 +1280,7 @@
       } else if (op.op === 'merge') { if (!L) S.order.push({ id: op.id, list: op.list === 'later' && !ck ? 'later' : 'now', qty: op.qty, auto: false, sto: !!op.sto && !ck, date: '', ck, cust: ccust }); }
       else if (op.op === 'set') { if (L) { if (op.qty < 1) S.order.splice(i, 1); else { L.qty = op.qty; L.auto = false; } } }
       else if (op.op === 'sync') { if (L && L.auto) { if (op.qty < 1) S.order.splice(i, 1); else L.qty = op.qty; } }
-      else if (op.op === 'move') { if (L) L.list = op.to === 'later' ? 'later' : 'now'; }
+      else if (op.op === 'move') { if (L) { L.list = op.to === 'later' ? 'later' : 'now'; if ('sto' in op) L.sto = !!op.sto; } }
       else if (op.op === 'moveall') S.order.forEach(x => { if (x.list === 'later') x.list = 'now'; });
       else if (op.op === 'del') { if (L) S.order.splice(i, 1); }
       else if (op.op === 'clear') S.order = S.order.filter(x => x.list !== 'now');
@@ -1237,6 +1289,7 @@
       } else if (op.op === 'recv') {
         if (o >= 0) { const q = Math.min(op.qty, S.order[o].qty); S.order[o].qty -= q; if (S.order[o].qty < 1) S.order.splice(o, 1); const it = byId(op.id); if (it && !ck) it.cur = stockOf(it) + q; }
       } else if (op.op === 'unorder') { if (o >= 0) S.order.splice(o, 1); }
+      else if (op.op === 'ordtovan') { if (o >= 0) { const x = S.order.splice(o, 1)[0]; const v = S.order.find(y => y.id === op.id && y.list === 'ordered' && !y.ck); if (v) v.qty += x.qty; else S.order.push({ id: op.id, list: 'ordered', qty: x.qty, auto: false, sto: false, date: x.date, ck: '', cust: null }); } }
       else if (op.op === 'custback' || op.op === 'custleft') { const it = byId(op.id); if (it) it.cur = stockOf(it) + op.qty; }
     }
   }
@@ -1405,15 +1458,35 @@
     }).catch(e => { list.innerHTML = ''; list.append(h('div', { class: 'sub short' }, e.message + ' You can type the name instead.')); });
   }
   // Products onto a customer's job (1 each, a product already on it keeps its number); what the job needs
-  function addToJob(c, ids, after) {
+  function addToJob(c, ids, after, qtys) {
     const ck = custKey(c), have = ((S.jobs[ck] || {}).items) || {};
     const fresh = ids.filter(id => !(have[id] > 0));
+    const qOf = id => Math.max(1, Math.round((qtys && qtys[id]) || 1));
     if (!S.jobs[ck]) S.jobs[ck] = { cust: Object.assign({}, c, { ck }), items: {}, t: new Date().toISOString() };
-    fresh.forEach(id => { S.jobs[ck].items[id] = 1; const it = byId(id); if (it && !it.on) saveField(it, 'on', true); });
-    orderOps(fresh.map(id => Object.assign({ op: 'jneed', id, qty: 1 }, custOp(c))), after);
+    fresh.forEach(id => { S.jobs[ck].items[id] = qOf(id); const it = byId(id); if (it && !it.on) saveField(it, 'on', true); });
+    orderOps(fresh.map(id => Object.assign({ op: 'jneed', id, qty: qOf(id) }, custOp(c))), after);
     toast(fresh.length ? fresh.length + ' added to ' + c.name + '\'s job' : 'Already on ' + c.name + '\'s job');
   }
   const setNeed = (j, id, q) => { if (!S.jobs[j.ck]) S.jobs[j.ck] = { cust: j.cust, items: {}, t: new Date().toISOString() }; if (q > 0) S.jobs[j.ck].items[id] = q; else delete S.jobs[j.ck].items[id]; orderOps([Object.assign({ op: 'jneed', id, qty: q }, custOp(j.cust))]); };
+
+  // Swipe Remove on a customer's job (Dec 31): off the job and off the order for them. Pieces already kept for
+  // them go into van stock; pieces ordered for them still come, for van stock.
+  function removeFromJob(j, x, it) {
+    const nowL = S.order.find(l => l.id === x.id && l.ck === j.ck && l.list !== 'ordered');
+    const keep = nowL ? Object.assign({}, nowL) : null;
+    if (x.kept || x.ord) {
+      const parts = []; if (x.kept) parts.push(x.kept + ' kept for them go into van stock'); if (x.ord) parts.push(x.ord + ' ordered for them still come, for van stock');
+      if (!confirm('Take ' + label(it) + ' off ' + j.cust.name + '\'s job?\n\n' + parts.join('. ') + '.')) return;
+    }
+    if (S.jobs[j.ck] && S.jobs[j.ck].items) delete S.jobs[j.ck].items[x.id];
+    const ops = [Object.assign({ op: 'jneed', id: x.id, qty: 0 }, custOp(j.cust))];
+    if (nowL) ops.push({ op: 'del', id: x.id, ck: j.ck });
+    if (x.kept) ops.push({ op: 'custback', id: x.id, ck: j.ck, qty: x.kept });
+    if (x.ord) ops.push({ op: 'ordtovan', id: x.id, ck: j.ck });
+    orderOps(ops, () => render()); render();
+    if (x.kept || x.ord) toast(label(it) + ' taken off ' + j.cust.name + '\'s job');
+    else toast(label(it) + ' taken off ' + j.cust.name + '\'s job', () => { if (!S.jobs[j.ck]) S.jobs[j.ck] = { cust: j.cust, items: {}, t: new Date().toISOString() }; S.jobs[j.ck].items[x.id] = x.need; orderOps([Object.assign({ op: 'jneed', id: x.id, qty: x.need }, custOp(j.cust))].concat(keep ? [Object.assign({ op: 'merge', id: keep.id, qty: keep.qty, list: 'now' }, custOp(keep.cust))] : []), () => render()); render(); });
+  }
 
   // ---------- Customer jobs page (Dec 30) ----------
   // Coming jobs from the calendar (2 weeks) and customers typed by hand. Per job: what it needs and, worked out by
@@ -1429,12 +1502,12 @@
     const byCk = new Map(all.map(j => [j.ck, j]));
     // calendar jobs with nothing on them yet still show (one short line each)
     (calJobs || []).forEach(x => { const ck = 'e:' + x.ev; const known = [...byCk.values()].find(j => j.cust.ev === x.ev) || byCk.get(ck); if (known) { known.cal = x; return; } byCk.set(ck, { ck, cust: { name: x.name, day: x.day, ev: x.ev, ck }, list: [], buy: 0, cal: x, t: '' }); });
-    const jobs = [...byCk.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || (a.cal && b.cal ? a.cal.time.localeCompare(b.cal.time) : 0));
+    const jobs = [...byCk.values()].sort((a, b) => ((a.cust.day || '9999').localeCompare(b.cust.day || '9999')) || ((a.cal ? tMin(a.cal.time) : 9999) - (b.cal ? tMin(b.cal.time) : 9999)) || (a.t || '').localeCompare(b.t || ''));
     const past = jobs.filter(j => j.cust.day && j.cust.day < today && j.list.length);
     const coming = jobs.filter(j => !(j.cust.day && j.cust.day < today));
     const toBuy = coming.reduce((a, j) => a + j.buy, 0);
     frag.append(top('Customer jobs', h('small', null, toBuy ? toBuy + ' to buy' : ''),
-      h('div', { class: 'opts' }, h('span', null, 'Next 2 weeks'), h('button', { class: 'scanbtn', onclick: () => pickProducts([], ids => { if (ids.length) pickCustomer(c => { addToJob(c, ids); }); }) }, 'Tick products first'))));
+      h('div', { class: 'opts' }, h('span', null, 'Next 2 weeks'), h('button', { class: 'scanbtn', onclick: () => pickProducts([], (ids, q) => { if (ids.length) pickCustomer(c => { addToJob(c, ids, null, q); }); }, { qty: true }) }, 'Tick products first'))));
     const main = h('main', { class: 'pad' });
     // after the job: one screen, one button
     if (past.length) {
@@ -1464,29 +1537,33 @@
     coming.forEach(j => {
       const d = j.cust.day || '';
       if (d !== lastDay) { main.append(h('div', { class: 'jdayhead' }, d ? dayLabel(d) : 'No booking yet')); lastDay = d; }
-      const head = h('div', { class: 'jobhead' }, h('div', { class: 'info' }, h('div', { class: 'name' }, j.cust.name),
-        h('div', { class: 'sub' }, [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : '', j.cust.gone ? '⚠ not in the calendar any more' : ''].filter(Boolean).join(' · '))),
-        !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], ids => addToJob(j.cust, ids)) }, '+ Add')
+      const folded = j.list.length > 0 && foldSet('jobs').has(j.ck);
+      const head = h('div', { class: 'jobhead' }, h('div', { class: 'info' + (j.list.length ? ' tap foldtap' : ''), onclick: j.list.length ? () => { const y = window.scrollY; foldFlip('jobs', j.ck); render(); window.scrollTo(0, y); } : null },
+        h('div', { class: 'name' }, j.list.length ? h('span', { class: 'farrow' }, folded ? '▸' : '▾') : '', j.cust.name),
+        h('div', { class: 'sub' }, [j.cal ? j.cal.time : '', j.cal && j.cal.job ? j.cal.job : '', j.cust.gone ? '⚠ not in the calendar any more' : '', folded ? j.list.length + ' product' + (j.list.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · '))),
+        !j.list.length ? h('button', { class: 'smallbtn', onclick: () => pickProducts([], (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add')
           : h('span', { class: 'jstate ' + (j.buy ? 'short' : 'ok') }, j.buy ? j.buy + ' to buy' : '✓ Ready'));
       if (!j.list.length) { main.append(h('div', { class: 'card jobcard empty1' }, head)); return; }
-      const box = h('div', { class: 'card jobcard' }, head);
+      const box = h('div', { class: 'card jobcard' + (folded ? ' folded' : '') }, head);
+      if (folded) { main.append(box); return; }
       j.list.forEach(x => { const it = byId(x.id);
         const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: x.need, 'aria-label': 'Needed' });
         dblTapEdit(q);
         let t = null;
         q.addEventListener('input', () => { const dd = q.value.replace(/\D/g, ''); if (dd !== q.value) q.value = dd; const v = Math.round(+dd || 0); if (v < 1) return; clearTimeout(t); t = setTimeout(() => setNeed(j, x.id, v), 600); });
         q.addEventListener('blur', () => { if (!(Math.round(+q.value || 0) > 0)) q.value = x.need; setTimeout(() => { if (orderRenderWaiting && S.view === 'jobs' && !document.querySelector('.shade') && !(document.activeElement && document.activeElement.classList.contains('oqty'))) { orderRenderWaiting = false; const y = window.scrollY; render(); window.scrollTo(0, y); } }, 800); });
-        box.append(h('div', { class: 'oline orow' + (x.buy ? ' needbuy' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
-          h('div', { class: 'info tap', onclick: () => itemSheet(it, { job: j }) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x))), q));
+        box.append(swipeRemove(h('div', { class: 'oline orow' + (x.buy ? ' needbuy' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+          h('div', { class: 'info tap', onclick: () => itemSheet(it, { job: j }) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' + (x.buy ? ' short' : '') }, lineState(x))), q),
+          () => removeFromJob(j, x, it)));
       });
-      const btns = h('div', { class: 'jobbtns' }, h('button', { class: 'smallbtn', onclick: () => pickProducts(j.list.map(x => x.id), ids => addToJob(j.cust, ids)) }, '+ Add'));
+      const btns = h('div', { class: 'jobbtns' }, h('button', { class: 'smallbtn', onclick: () => pickProducts(j.list.map(x => x.id), (ids, q) => addToJob(j.cust, ids, null, q), { qty: true, haveText: ' · already on this job' }) }, '+ Add'));
       if (j.buy) btns.append(h('button', { class: 'smallbtn addb', onclick: () => { addToOrder(j.list.filter(x => x.buy > 0).map(x => ({ id: x.id, qty: x.buy, cust: j.cust }))); toast(j.buy + ' piece' + (j.buy === 1 ? '' : 's') + ' for ' + j.cust.name + ' on the order list'); setTimeout(render, 50); } }, 'Add ' + j.buy + ' to the order'));
       if (!j.cust.ev || j.cust.gone) btns.append(h('button', { class: 'smallbtn', onclick: () => { orderOps([{ op: 'jdone', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + ': counted as used', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job done'),
         h('button', { class: 'smallbtn', onclick: () => { if (!confirm('Take ' + j.cust.name + '\'s job off? Anything kept for it goes into van stock. Not ordered yet comes off the order; ordered pieces go to van stock when they come.')) return; orderOps([{ op: 'jcancel', ck: j.ck }], () => { render(); const b = lastBatches(1); toast(j.cust.name + '\'s job taken off', () => { orderOps(b.map(x => ({ op: 'jundo', batch: x }))); render(); }); }); } }, 'Job off'));
       box.append(btns);
       main.append(box);
     });
-    main.append(h('button', { class: 'btn light', style: 'margin-top:12px', onclick: () => pickCustomer(c => pickProducts([], ids => addToJob(c, ids))) }, '+ A customer with no booking'));
+    main.append(h('button', { class: 'btn light', style: 'margin-top:12px', onclick: () => pickCustomer(c => pickProducts([], (ids, q) => addToJob(c, ids, null, q), { qty: true, haveText: ' · already on this job' })) }, '+ A customer with no booking'));
     // what was counted as used or given back, with Undo
     const recent = jobBatches();
     if (recent.length) {
@@ -1687,11 +1764,17 @@
     const subOf = (it, l) => (l && l.ck ? 'For ' + l.cust.name + ' · ' : '') + 'Van ' + stockOf(it) + (it.min !== null ? ' · Need ' + it.min : '') + (stoOf(it) > 0 ? ' · Storage ' + stoOf(it) : '') + (onOrder(it.id) ? ' · Ordered ' + onOrder(it.id) : '') + (it.price !== null ? ' · $' + it.price.toFixed(2) : '');
     // one line, as he liked it (7:18 screenshot): photo, name with Van/Need, quantity, button. No red ×
     // (Remove from order is in the product popup, with Undo).
-    const rowOf = (l, btn) => {
+    const swipeOff = l => () => {
+      const it = byId(l.id), keep = Object.assign({}, l);
+      orderOps([Object.assign({ op: 'del', id: l.id }, l.ck ? { ck: l.ck } : {})]); render();
+      toast(label(it) + (l.ck ? ' taken off for ' + l.cust.name : ' taken off the order list'), () => { putBack(keep); render(); });
+    };
+    const rowOf = (l, btn) => swipeRemove(rowOf1(l, btn), swipeOff(l));
+    const rowOf1 = (l, btn) => {
       const it = byId(l.id);
-      return h('div', { class: 'oline orow' + (l.list === 'later' ? ' later' : '') + (l.sto ? ' instore' : '') + (l.ck ? ' forcust' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+      return h('div', { class: 'oline orow' + (listOf(l) === 'later' ? ' later' : '') + (l.sto && storageOn() ? ' instore' : '') + (l.ck ? ' forcust' : ''), 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
         h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)), h('div', { class: 'sub' }, subOf(it, l)),
-          l.sto ? h('div', { class: 'stonote' }, 'In storage') : ''),
+          l.sto && storageOn() ? h('div', { class: 'stonote' }, 'In storage') : ''),
         qtyBox(l), btn);
     };
     if (!nNow && !later.length && !ordered.length && !cmat.length) main.append(h('div', { class: 'empty' }, 'The order list is empty. Add items from a setup, or add everything that is below required.'));
@@ -1705,19 +1788,20 @@
     if (now.length) {
       const box = h('div', { class: 'card' });
       now.forEach(l => box.append(rowOf(l,
-        h('button', { class: 'laterb', onclick: () => { orderOps([{ op: 'move', id: l.id, to: 'later' }]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, h('span', { class: 'blw' }, 'Buy later'), h('span', { class: 'bls' }, 'Later')))));
-      main.append(h('p', { class: 'note' }, 'Tap a product to open it or remove it. Same list on phone and computer.'), box);
+        h('button', { class: 'laterb', onclick: () => { orderOps([toLaterOp(l)]); render(); toast(label(byId(l.id)) + ' moved to Buy later', () => { orderOps([{ op: 'move', id: l.id, to: 'now' }]); render(); }); } }, h('span', { class: 'blw' }, 'Buy later'), h('span', { class: 'bls' }, 'Later')))));
+      main.append(h('p', { class: 'note' }, 'Tap a product to open it. ', h('span', { class: 'onphone' }, 'Swipe it left to remove it. '), 'Same list on phone and computer.'), box);
     }
     // Order now for customers: one group per customer, the same rows
     const byCust = (arr, keyOf) => { const g = []; arr.forEach(x => { const k = keyOf(x); let e = g.find(y => y.k === k); if (!e) g.push(e = { k, list: [] }); e.list.push(x); }); return g; };
     if (cnow.length) {
       byCust(cnow, l => l.ck).forEach(g => {
-        const c = g.list[0].cust;
-        const box = h('div', { class: 'card custcard' }, h('div', { class: 'custhead' }, '👤 For ' + custTag(c)));
-        g.list.forEach(l => box.append(rowOf(l, '')));
+        const c = g.list[0].cust, folded = foldSet('order').has(g.k);
+        const box = h('div', { class: 'card custcard' }, h('div', { class: 'custhead tap foldtap', onclick: () => { const y = window.scrollY; foldFlip('order', g.k); render(); window.scrollTo(0, y); } },
+          h('span', { class: 'farrow' }, folded ? '▸' : '▾'), '👤 For ' + custTag(c) + (folded ? ' · ' + g.list.length + ' product' + (g.list.length === 1 ? '' : 's') : '')));
+        if (!folded) g.list.forEach(l => box.append(rowOf(l, '')));
         main.append(box);
       });
-      if (!now.length) main.append(h('p', { class: 'note' }, 'Tap a product to open it or remove it.'));
+      if (!now.length) main.append(h('p', { class: 'note' }, 'Tap a product to open it.', h('span', { class: 'onphone' }, ' Swipe it left to remove it.')));
     }
     if (!nNow && (later.length || ordered.length || cmat.length)) main.append(h('div', { class: 'empty', style: 'padding:14px' }, 'Nothing to order now.'));
     refresh();
@@ -1753,10 +1837,13 @@
       const box = h('div', { class: 'card' });
       ordered.forEach(l => {
         const it = byId(l.id);
-        box.append(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
+        box.append(swipeRemove(h('div', { class: 'oline orow ordered', 'data-id': it.id }, thumbEl(it, '', () => itemSheet(it)),
           h('div', { class: 'info tap', onclick: () => itemSheet(it) }, h('div', { class: 'name' }, label(it)),
             h('div', { class: 'sub' }, l.qty + ' ordered' + (l.ck ? ' for ' + custTag(l.cust) : '') + (l.date ? ' on ' + l.date : '') + (l.ck ? '' : ' · Van ' + stockOf(it)))),
-          h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')));
+          h('button', { class: 'smallbtn recvb', onclick: () => receiveAsk(l) }, 'Received')), () => {
+            if (!confirm('Take "' + label(it) + '"' + (l.ck ? ' for ' + l.cust.name : '') + ' off Ordered? Use this only if it is not coming. Van stock does not change.')) return;
+            orderOps([Object.assign({ op: 'unorder', id: l.id }, l.ck ? { ck: l.ck } : {})]); render(); toast(label(it) + ' taken off Ordered');
+          }));
       });
       main.append(h('div', { class: 'ohead' }, h('span', null, '📦 Ordered, not received (' + ordered.length + ')')),
         h('div', { class: 'recvbar' }, h('button', { class: 'btn recvall', onclick: receiveAll }, '✓ Received all'), h('button', { class: 'btn light recvscan', onclick: scanBill }, '📷 Scan bill')),
@@ -1811,17 +1898,17 @@
     if (s.note) main.append(h('p', { class: 'note' }, s.note));
     const entries = s.items.filter(x => byId(x.id));
     // + Add products right here on the job page (search with photos, tick many); each comes in with need 1
-    const addProd = () => pickProducts(s.items.map(x => x.id), async ids => {
+    const addProd = () => pickProducts(s.items.map(x => x.id), async (ids, q) => {
       if (!ids.length) return;
       const before = S.setups.map(z => ({ name: z.name, note: z.note, items: z.items.map(y => ({ id: y.id, qty: y.qty })) }));
-      ids.forEach(id => { if (!s.items.some(x => x.id === id)) s.items.push({ id, qty: 1 }); });
+      ids.forEach(id => { if (!s.items.some(x => x.id === id)) s.items.push({ id, qty: q[id] || 1 }); });
       render();
       try {
         await api('setups', { setups: S.setups }); markSetupItemsOn([s]);
-        toast(ids.length + ' added to ' + s.name + ' (need 1 each, tap a name to change it)');
+        toast(ids.length + ' added to ' + s.name);
         render();
       } catch (e) { S.setups = before; render(); toast(e.message, null, true); }
-    });
+    }, { qty: true });
     const addBtn = () => h('button', { class: 'btn light setadd', onclick: addProd }, '+ Add products to this job');
     if (!entries.length) main.append(h('div', { class: 'empty' }, 'No products in this setup yet.'), addBtn());
     const summary = h('div', { class: 'ssum' });
@@ -1988,8 +2075,20 @@
     return frag;
   }
 
+  // Storage on/off (Dec 31): same on every phone and computer
+  function storageSwitch() {
+    const sw = h('input', { type: 'checkbox', checked: storageOn() });
+    sw.addEventListener('change', async () => {
+      try { const j = await api('ui', { storage: sw.checked }); S.ui = j.ui; render(); toast(sw.checked ? 'Storage is back everywhere' : 'Storage hidden everywhere (the numbers are kept)'); }
+      catch (e) { toast(e.message, null, true); sw.checked = !sw.checked; }
+    });
+    return h('label', { class: 'card', style: 'display:flex;align-items:center;justify-content:space-between;gap:10px' },
+      h('span', null, h('b', null, 'Storage'), h('div', { class: 'sub' }, sw.checked ? 'On: storage shows next to van stock.' : 'Off: only the van shows and counts. Storage numbers are kept for when you turn it On.')),
+      h('span', { class: 'switch' }, sw, h('span')));
+  }
   function adminProducts() {
     const wrap = h('div');
+    wrap.append(storageSwitch());
     const list = h('div');
     const head = h('div', { class: 'asort' });
     const search = searchBox('Search all products', () => draw(), 'border:1px solid #c9ced8');
@@ -2123,7 +2222,7 @@
     if (!e.items.length) box.append(h('div', { class: 'sub', style: 'padding:10px 12px' }, 'No products yet. Tap + Add products.'));
     else box.prepend(h('p', { class: 'note', style: 'margin:8px 12px' }, 'Tap a name to set van stock and need. Stock saves right away; need saves when you tap Save setup.'));
     wrap.append(name, note, box,
-      h('button', { class: 'btn light', onclick: () => pickProducts(e.items.map(x => x.id), ids => { ids.forEach(id => { if (!e.items.find(x => x.id === id)) e.items.push({ id, qty: 1 }); }); render(); }) }, '+ Add products'),
+      h('button', { class: 'btn light', onclick: () => pickProducts(e.items.map(x => x.id), (ids, q) => { ids.forEach(id => { if (!e.items.find(x => x.id === id)) e.items.push({ id, qty: q[id] || 1 }); }); render(); }, { qty: true }) }, '+ Add products'),
       h('button', { class: 'btn', onclick: async () => {
         const nm = (e.name || '').trim();
         if (!nm) return toast('Give the setup a name', null, true);
@@ -2136,12 +2235,24 @@
     return wrap;
   }
 
-  function pickProducts(already, cb) {
-    const chosen = new Set();
+  // opt.qty (Dec 31): a ticked row asks how many right there (− 1 +); cb gets the ids and {id: how many}
+  function pickProducts(already, cb, opt) {
+    opt = opt || {};
+    const chosen = new Set(), qty = {};
     const list = h('div');
     const search = h('input', { class: 'search', type: 'search', placeholder: 'Search, then tick as many as you want', style: 'border:1px solid #c9ced8' });
-    const addBtn = h('button', { class: 'btn', onclick: () => { shade.remove(); cb([...chosen]); } }, 'Add 0 products');
-    const count = () => { addBtn.textContent = 'Add ' + chosen.size + ' product' + (chosen.size === 1 ? '' : 's'); addBtn.disabled = !chosen.size; };
+    const addBtn = h('button', { class: 'btn', onclick: () => { shade.remove(); const ids = [...chosen]; const q = {}; ids.forEach(id => { q[id] = qty[id] || 1; }); cb(ids, q); } }, 'Add 0 products');
+    const count = () => { const pcs = [...chosen].reduce((a, id) => a + (qty[id] || 1), 0); addBtn.textContent = 'Add ' + chosen.size + ' product' + (chosen.size === 1 ? '' : 's') + (opt.qty && pcs > chosen.size ? ' (' + pcs + ' pieces)' : ''); addBtn.disabled = !chosen.size; };
+    const qtyStep = id => {
+      const q = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', class: 'oqty', value: qty[id] || 1, 'aria-label': 'How many' });
+      const setQ = v => { v = Math.max(1, Math.min(999, Math.round(v) || 1)); qty[id] = v; q.value = v; count(); };
+      q.addEventListener('input', () => { const d = q.value.replace(/\D/g, ''); if (d !== q.value) q.value = d; if (+d >= 1) { qty[id] = Math.min(999, Math.round(+d)); count(); } });
+      q.addEventListener('blur', () => setQ(+q.value || 1));
+      q.addEventListener('focus', () => setTimeout(() => { try { q.select(); } catch (e) {} }, 0));
+      const btn = (t, d) => h('button', { type: 'button', class: 'stp', onclick: e => { e.preventDefault(); e.stopPropagation(); setQ((qty[id] || 1) + d); } }, t);
+      const w = h('div', { class: 'estep pickqty', onclick: e => e.stopPropagation() }, btn('−', -1), q, btn('+', 1));
+      return w;
+    };
     const draw = () => {
       list.innerHTML = '';
       const found = S.items.filter(it => matches(it, search.value)).slice(0, 120);
@@ -2149,13 +2260,19 @@
       found.forEach(it => {
         const have = already.includes(it.id);
         const box = h('input', { type: 'checkbox', checked: have || chosen.has(it.id), disabled: have, style: 'width:22px;height:22px;flex:none' });
-        box.addEventListener('change', () => { box.checked ? chosen.add(it.id) : chosen.delete(it.id); count(); });
-        list.append(h('label', { class: 'oline pickrow', style: 'cursor:pointer' }, box, pickThumb(it), pickInfo(it, have ? ' · already in setup' : '')));
+        const slot = h('span', { class: 'qslot' });
+        const showQ = () => { slot.innerHTML = ''; if (opt.qty && chosen.has(it.id)) slot.append(qtyStep(it.id)); };
+        box.addEventListener('change', () => { box.checked ? chosen.add(it.id) : chosen.delete(it.id); showQ(); count(); });
+        const row = h('label', { class: 'oline pickrow' + (opt.qty ? ' withq' : ''), style: 'cursor:pointer' }, box, pickThumb(it), pickInfo(it, have ? (opt.haveText || ' · already in setup') : ''), slot);
+        // a tap on the − / + / number never ticks or unticks the row
+        row.addEventListener('click', e => { if (e.target.closest && e.target.closest('.pickqty')) e.preventDefault(); });
+        showQ();
+        list.append(row);
       });
     };
     search.addEventListener('input', draw);
     const shade = h('div', { class: 'shade', onclick: ev => { if (ev.target === shade) shade.remove(); } },
-      h('div', { class: 'sheet' }, h('h2', null, 'Add products'), h('p', { class: 'note' }, 'Ticks stay when you search again.'), search, list,
+      h('div', { class: 'sheet' }, h('h2', null, opt.title || 'Add products'), h('p', { class: 'note' }, opt.qty ? 'Tick a product, then set how many on its row. Ticks stay when you search again.' : 'Ticks stay when you search again.'), search, list,
         h('div', { style: 'position:sticky;bottom:-18px;background:#fff;padding-bottom:6px' }, addBtn, h('button', { class: 'btn light', onclick: () => shade.remove() }, 'Cancel'))));
     document.body.append(shade);
     draw(); count(); search.focus();
@@ -2829,7 +2946,7 @@
     const vs = b('list', 'Stock list');
     // long press "Van stock" = Storage
     let t = null, fired = false;
-    const startLP = () => { fired = false; clearTimeout(t); t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(20); S.q = ''; S.sel = null; S.size = ''; go('garage'); }, 550); };
+    const startLP = () => { fired = false; clearTimeout(t); if (!storageOn()) return; t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(20); S.q = ''; S.sel = null; S.size = ''; go('garage'); }, 550); };
     const stopLP = () => clearTimeout(t);
     vs.addEventListener('touchstart', startLP, { passive: true });
     vs.addEventListener('mousedown', startLP);

@@ -559,3 +559,27 @@ details.more .btn { margin-top: 6px; }
 .orowp.jobneed { flex-wrap: wrap; font-weight: 600; }
 .orowp.jobneed .sub { flex-basis: 100%; margin: 0; }
 .custlink { margin-top: 14px; }
+
+/* ---- Dec 31: popup buttons, fold a customer, how many in the pick list, swipe to Remove ---- */
+.pacts { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 6px 0 4px; }
+.pbtn { display: inline-block; margin: 0; border: 1px solid #c9d6f2; background: #fff; color: var(--blue); border-radius: 8px; padding: 6px 9px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.pbtn.red { color: var(--red); border-color: #f3b5b0; }
+.foldtap { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.farrow { display: inline-block; width: 16px; color: var(--muted); font-size: 13px; }
+.custhead.foldtap { display: flex; align-items: center; gap: 2px; }
+.jobcard.folded { padding: 8px 12px; }
+.pickrow.withq { flex-wrap: wrap; }
+.pickrow .qslot { margin-left: auto; flex: none; }
+.pickrow .qslot:empty { display: none; }
+.pickqty { gap: 4px; }
+.pickqty input.oqty { width: 46px; height: 36px; padding: 4px; text-align: center; font-size: 17px; font-weight: 700; border: 1px solid #c9ced8; border-radius: 8px; }
+.pickqty .stp { width: 34px; height: 34px; font-size: 20px; }
+.swwrap { position: relative; overflow: hidden; }
+.swwrap > .swdel { display: none; position: absolute; top: 0; right: 0; bottom: 0; width: 96px; border: 0; background: var(--red); color: #fff; font-weight: 700; font-size: 15px; }
+.swwrap.swing > .swdel, .swwrap.swopen > .swdel { display: block; }
+.swwrap > .oline { position: relative; z-index: 1; background: #fff; transition: transform .18s; }
+.swwrap > .oline.needbuy { background: #fff8f7; }
+.swwrap > .orow.instore { background: #f1f7fe; }
+.laterbox .swwrap > .oline:not(.instore) { background: #fbfbf4; }
+.custcard .swwrap > .oline { background: #fffdf7; }
+.swwrap:has(> .orow[hidden]) { display: none; }
