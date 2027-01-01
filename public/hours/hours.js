@@ -130,12 +130,10 @@
   // ---------- period ----------
   const periods = w => w.periods;
   const P = w => periods(w).find(p => p.from === S.from);
-  function homePeriod(w) {   // the last finished pay period; the running one if there is no other
-    const t = S.d.today, done = periods(w).filter(p => p.to < t);
-    if (!w.days.length) return periods(w)[periods(w).length - 1].from;
-    if (w.status !== 'Active') return periods(w).filter(p => w.days.some(x => x.date >= p.from && x.date <= p.to)).pop().from;   // the last one he worked
-    const last = done[done.length - 1];
-    return (last || periods(w)[periods(w).length - 1]).from;
+  function homePeriod(w) {   // where the page opens: the running pay period, so wrong times can be put right as the days go
+    const t = S.d.today, all = periods(w), now = all.find(p => p.from <= t && p.to >= t), worked = all.filter(p => w.days.some(x => x.date >= p.from && x.date <= p.to));
+    if (w.status !== 'Active' && worked.length) return worked.pop().from;   // has left: the last period he worked
+    return (now || all[all.length - 1]).from;
   }
   const isPeriodOf = p => p.to < S.d.today ? 'done' : p.from <= S.d.today ? 'running' : 'future';
 
