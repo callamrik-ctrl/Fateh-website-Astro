@@ -529,6 +529,39 @@
       paid ? amountCell(x) : null, h('td', { class: 'tags' }, tag));
   }
 
+  /**
+   * A finger on the dates of the strip: to the left = the period before, to the right = the next one (the side its arrow is on).
+   * Same limits and same question about unsaved changes as the arrows. The worker list, the view buttons and the
+   * edge of the screen (the phone's own "back") are left alone, and up and down still scrolls the page.
+   */
+  function swipe(go, can) {
+    let x0 = null, y0 = 0, dx = 0, on = false, b = null;
+    const end = ok => { const n = Math.sign(dx), far = Math.abs(dx) >= 45, was = on; x0 = null; on = false; dx = 0;
+      if (!was) return;
+      b.style.transform = ''; b.style.opacity = '';
+      if (!ok || !far || !can(n)) return;
+      go(n);
+      const now = document.querySelector('.when b'); if (now && !document.querySelector('.modal')) now.classList.add(n < 0 ? 'inr' : 'inl');
+    };
+    return {
+      ontouchstart: e => {
+        const t = e.touches[0]; if (on) end(false); x0 = null;
+        if (e.touches.length > 1 || e.target.closest('.who, .seg') || t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+        x0 = t.clientX; y0 = t.clientY; dx = 0; b = e.currentTarget.querySelector('.when b');
+      },
+      ontouchmove: e => {
+        if (x0 === null) return;
+        const t = e.touches[0], y = t.clientY - y0; dx = t.clientX - x0;
+        if (e.touches.length > 1) return end(false);
+        if (!on) { if (Math.abs(dx) < 10 && Math.abs(y) < 10) return; if (Math.abs(dx) < Math.abs(y) * 1.3) { x0 = null; return; } on = true; }
+        if (e.cancelable) e.preventDefault();   // the page does not move, and the finger's end is not a tap on an arrow
+        const k = can(Math.sign(dx)) ? .6 : .15;
+        b.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx * k)).toFixed(0) + 'px)'; b.style.opacity = can(Math.sign(dx)) ? String(Math.max(.45, 1 - Math.abs(dx) / 200)) : '';
+      },
+      ontouchend: () => end(true), ontouchcancel: () => end(false),
+    };
+  }
+
   function page() {
     const w = W(), d = S.d, paid = w.settings.some(s => s.as === 'Paid'), yr = S.mode === 'year', fix = S.mode === 'fix', p = P(w), all = allDays(w), live = all.filter(x => !x.skip);
     const a = yr ? S.year + '-01-01' : p.from, b = yr ? S.year + '-12-31' : p.to;
@@ -545,7 +578,7 @@
     for (const [t, st] of [['Active', true], ['Not active', false]]) { const l = d.workers.filter(x => (x.status === 'Active') === st); if (l.length) ws.append(h('optgroup', { label: t }, l.map(x => h('option', { value: x.key, style: 'color:' + colorOf(x) }, x.name)))); }
     ws.value = S.w;
     const seg = (m, t) => h('button', { type: 'button', class: (m === 'year') === yr ? 'on' : '', 'aria-pressed': (m === 'year') === yr ? 'true' : 'false', onclick: () => { S.mode = m; if (m === 'year') S.year = years(w).includes(Y) ? Y : years(w)[0]; render(); } }, t);
-    f.append(h('nav', { class: 'strip' }, h('span', { class: 'who' }, ws), h('span', { class: 'seg', role: 'group', 'aria-label': 'View' }, seg('period', w.now.period), seg('year', 'Yearly')),
+    f.append(h('nav', Object.assign({ class: 'strip' }, swipe(n => (n < 0 ? prev : next) && step(n), n => n < 0 ? prev : next)), h('span', { class: 'who' }, ws), h('span', { class: 'seg', role: 'group', 'aria-label': 'View' }, seg('period', w.now.period), seg('year', 'Yearly')),
       h('span', { class: 'when' }, h('button', { type: 'button', 'aria-label': 'Previous', disabled: !prev, onclick: () => step(-1) }, ic('left')), h('b', null, yr ? S.year : rangeY(a, b)), h('button', { type: 'button', 'aria-label': 'Next', disabled: !next, onclick: () => step(1) }, ic('right')))));
     // days to review: always in view
     if (fix) f.append(h('button', { type: 'button', class: 'rev back', onclick: () => { S.mode = 'period'; render(); } }, ic('left'), h('b', null, reds ? plural(reds, 'day') + ' to review' : 'All reviewed'), h('span', { class: 'grow' }), 'Back'));

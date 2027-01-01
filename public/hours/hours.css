@@ -38,6 +38,9 @@ input::placeholder, textarea::placeholder { color: #7b8494; }
 .when { display: flex; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; } .when b { min-width: 184px; text-align: center; font-size: 16px; }
 .when button { width: 40px; height: 38px; border: 0; border-radius: 9px; background: none; color: #fff; font-size: 17px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; } .when button:hover { background: var(--g2); } .when button:disabled { opacity: .35; cursor: default; }
 .strip :focus-visible { outline-color: #fff; }
+.when { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .when button:disabled { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .when b { transition: transform .12s ease-out; } .when b.inl { animation: inl .18s ease-out; } .when b.inr { animation: inr .18s ease-out; } }
+@keyframes inl { from { transform: translateX(-40px); opacity: .3; } } @keyframes inr { from { transform: translateX(40px); opacity: .3; } }
 .rev { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-radius: 11px; background: var(--redl); color: var(--red); font: inherit; font-size: 16px; padding: 10px 14px; margin-bottom: 9px; cursor: pointer; text-align: left; } .rev:hover { background: #fbdcd9; }
 
 .sec { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 9px; }
