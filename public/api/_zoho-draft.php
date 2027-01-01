@@ -523,7 +523,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
 
   // 2. Which customer
   $active = array_values(array_filter($found, fn($c) => ($c['status'] ?? 'active') === 'active'));
-  $exact = array_values(array_filter($active, fn($c) => in_array(implode(' ', bz_words((string) $c['contact_name'])), [implode(' ', bz_words($name)), implode(' ', bz_words($name . ' ' . $j['phone']))], true)));
+  $exact = array_values(array_filter($active, fn($c) => in_array(implode(' ', bz_words((string) $c['contact_name'])), [implode(' ', bz_words($name)), implode(' ', bz_words($name . ' ' . $j['phone'])), implode(' ', bz_words($name . ' ' . bk_phone_dash($j['phone'])))], true)));
   $cid = '';
   if (count($active) === 1) $cid = (string) $active[0]['contact_id'];
   elseif (count($active) > 1) {
@@ -593,6 +593,7 @@ function bz_job(array $j, bool $create, bool $again = false): array {
 
 function bz_new_customer(string $name, string $phone, string $email, string $billing, array &$check): string {
   [$first, $last] = array_pad(explode(' ', $name, 2), 2, '');
+  $phone = bk_phone_dash($phone);
   $person = array_filter(['first_name' => $first, 'last_name' => $last, 'phone' => $phone, 'mobile' => $phone,
                           'email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : ''], fn($v) => $v !== '') + ['is_primary_contact' => true];
   $c = ['contact_name' => $name, 'contact_type' => 'customer', 'customer_sub_type' => 'individual', 'payment_terms' => 0, 'payment_terms_label' => 'Due on Receipt',

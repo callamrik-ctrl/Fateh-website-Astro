@@ -657,7 +657,7 @@ function shop_zoho_invoice(string $orderId, array $d, int $paidCents): array {
   $c = shop_zoho_cfg();
   if (empty($c['refresh_token']) || empty($c['org_id'])) return ['', ''];
   $tok = shop_zoho_token($c);
-  $name = trim((string) ($d[4] ?? '')) ?: 'Online customer'; $email = trim((string) ($d[6] ?? '')); $phone = (string) ($d[5] ?? '');
+  $name = trim((string) ($d[4] ?? '')) ?: 'Online customer'; $email = trim((string) ($d[6] ?? '')); $phone = bk_phone_dash((string) ($d[5] ?? ''));
   $cid = '';
   if ($email !== '') foreach (shop_zoho_api($c, $tok, 'GET', '/contacts?email=' . rawurlencode($email))['contacts'] ?? [] as $ct) { $cid = $ct['contact_id']; break; }
   if ($cid === '') {

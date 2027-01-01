@@ -382,6 +382,19 @@ function bk_clean_phone(string $v): string {
   return $d;
 }
 
+/**
+ * The one way a phone number is written on a new customer in Zoho: 647-555-0123 (his word, Jan 1, 2027).
+ * Used wherever this site saves one: bookings (_zoho-draft.php) and the shop (_shop.php). A leading 1 or +1 is dropped.
+ * Anything that is not a 10-digit Canada / US number (another country, an extension) stays as typed.
+ * Not for links and messages: WhatsApp, SMS and call links have their own format.
+ */
+function bk_phone_dash(string $v): string {
+  $v = trim($v); $d = preg_replace('/\D/', '', $v);
+  if (strlen($d) === 11 && $d[0] === '1') $d = substr($d, 1);
+  elseif (str_starts_with($v, '+')) return $v; // +44… is not ours, even with 10 digits
+  return preg_match('/^[2-9]\d{9}$/', $d) && !preg_match('/[a-z#]/i', $v) ? substr($d, 0, 3) . '-' . substr($d, 3, 3) . '-' . substr($d, 6) : $v;
+}
+
 function bk_validate(array $in): array {
   $t = fn($k, $max = 200) => mb_substr(trim((string) ($in[$k] ?? '')), 0, $max);
   $b = [
