@@ -530,18 +530,18 @@
   }
 
   /**
-   * A finger on the dates of the strip: to the left = the period before, to the right = the next one (the side its arrow is on).
+   * A finger on the dates of the strip: from right to left = the next period, from left to right = the one before (like turning a page).
    * Same limits and same question about unsaved changes as the arrows. The worker list, the view buttons and the
    * edge of the screen (the phone's own "back") are left alone, and up and down still scrolls the page.
    */
   function swipe(go, can) {
     let x0 = null, y0 = 0, dx = 0, on = false, b = null;
-    const end = ok => { const n = Math.sign(dx), far = Math.abs(dx) >= 45, was = on; x0 = null; on = false; dx = 0;
+    const end = ok => { const n = -Math.sign(dx), far = Math.abs(dx) >= 45, was = on; x0 = null; on = false; dx = 0;
       if (!was) return;
       b.style.transform = ''; b.style.opacity = '';
       if (!ok || !far || !can(n)) return;
       go(n);
-      const now = document.querySelector('.when b'); if (now && !document.querySelector('.modal')) now.classList.add(n < 0 ? 'inr' : 'inl');
+      const now = document.querySelector('.when b'); if (now && !document.querySelector('.modal')) now.classList.add(n < 0 ? 'inl' : 'inr');
     };
     return {
       ontouchstart: e => {
@@ -555,8 +555,8 @@
         if (e.touches.length > 1) return end(false);
         if (!on) { if (Math.abs(dx) < 10 && Math.abs(y) < 10) return; if (Math.abs(dx) < Math.abs(y) * 1.3) { x0 = null; return; } on = true; }
         if (e.cancelable) e.preventDefault();   // the page does not move, and the finger's end is not a tap on an arrow
-        const k = can(Math.sign(dx)) ? .6 : .15;
-        b.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx * k)).toFixed(0) + 'px)'; b.style.opacity = can(Math.sign(dx)) ? String(Math.max(.45, 1 - Math.abs(dx) / 200)) : '';
+        const more = can(-Math.sign(dx)), k = more ? .6 : .15;   // the dates go with the finger
+        b.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx * k)).toFixed(0) + 'px)'; b.style.opacity = more ? String(Math.max(.45, 1 - Math.abs(dx) / 200)) : '';
       },
       ontouchend: () => end(true), ontouchcancel: () => end(false),
     };
