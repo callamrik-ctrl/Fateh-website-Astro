@@ -1,6 +1,7 @@
-// Owner booking page only: reads a WhatsApp screenshot and gives back the booking details.
+// Owner booking page only: reads a WhatsApp screenshot, or a message that was copied and pasted, and gives back the booking details.
 // The photo is read on the phone / computer itself (Tesseract, free, no key). It is never uploaded or saved.
 // ObPhoto.read(file, progress) -> { lines, width, height }
+// ObPhoto.parse([{ paste: text }], now) -> the same, from a pasted message: same rules, no picture reading
 // ObPhoto.parse(pages, now)    -> { name, phone, email, street, unit, city, postal, guesses, date, start, end, text, left, found, check: {field: why} }
 //   text = only what the job is, from the customer's own messages; left = their other lines (greetings, times, side talk); guesses = other bits that may be the address (used only if Google knows them)
 // ObPhoto.pick(places, want)   -> the Google places that fit the read address, best first (one = sure, several = he chooses)
@@ -184,6 +185,39 @@
     return out;
   }
 
+  // ---------- A pasted message ----------
+  // Several messages copied together from WhatsApp: "[2:27 PM, 12/26/2026] Ravi Sample: text" or "[2026-12-26, 2:27:33 PM] Ravi Sample: text"
+  var STAMP = /^\[([^\]]{6,40})\]\s*([^:]{1,60}):\s?(.*)$/, ME = /^(?:you|fateh\b.*)$/i;
+  /** Pasted text -> the same shape clean() gives for a picture. A lone message is the customer's. */
+  function fromPaste(text, now) {
+    var out = { head: "", headConf: 100, chips: [], groups: [] }, g = null, y = 0;
+    text = String(text).slice(0, 12000).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/[\u00a0\u2007\u202f\t]/g, " ").replace(/[\u2010-\u2012]/g, "-").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\r\n?|\u2028|\u2029/g, "\n");
+    text.split("\n").forEach(function (l) {
+      var st = l.trim().match(STAMP);
+      if (st && /\d[:.]\d\d/.test(st[1])) {
+        var who = st[2].replace(/^~\s?/, "").trim(), mine = ME.test(who), day = stampDay(st[1], now);
+        if (!mine && !out.head) out.head = who;
+        if (day) out.chips.push(day);
+        g = { mine: mine, real: true, lines: [] }; out.groups.push(g); l = st[3];
+      }
+      l = l.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, " ").replace(/ +/g, " ").trim();
+      if (!/[A-Za-z0-9]/.test(l)) return;
+      if (!g) { g = { mine: false, real: true, lines: [] }; out.groups.push(g); }
+      y += 60;
+      var x = 0; g.lines.push({ text: l, x0: 0, words: l.split(" ").map(function (w) { var o = { t: w, c: 100, x0: x, x1: x + w.length * 20, y0: y, y1: y + 30 }; x = o.x1 + 10; return o; }) });
+    });
+    out.groups = out.groups.filter(function (q) { return q.lines.length; });
+    return out;
+  }
+  /** Day of a copied message as "dec 26", so "tomorrow" counts from there. 5/1/2027 can be read two ways: the one that is not ahead of today and nearest to it. */
+  function stampDay(t, now) {
+    var m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/), c = [];
+    if (m) c.push([+m[2], +m[3], +m[1]]);
+    else if ((m = t.match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4}|\d{2})\b/))) { var yr = +m[3] < 100 ? 2000 + +m[3] : +m[3]; c.push([+m[1], +m[2], yr], [+m[2], +m[1], yr]); }
+    c = c.filter(function (x) { return x[0] >= 1 && x[0] <= 12 && x[1] >= 1 && x[1] <= 31; }).map(function (x) { return { x: x, d: addDays(now, 1) - new Date(x[2], x[0] - 1, x[1]) }; }).filter(function (o) { return o.d > 0; }).sort(function (a, b) { return a.d - b.d; });
+    return c.length ? MONTHS[c[0].x[0] - 1] + " " + c[0].x[1] : "";
+  }
+
   // ---------- Fields ----------
   var LABELS = [
     ["name", /^(?:full|your|customer|client|first(?: and last)?)?\s*name$/i], ["phone", /^(?:phone|cell|mobile|contact|tel|telephone|ph|whatsapp)(?:\s*(?:number|no\.?|num|#|phone))?$/i],
@@ -335,7 +369,8 @@
   /** Picks the first day the customer named that has not passed. */
   function when(texts, base, now) {
     var time = null, dates = [];
-    texts.forEach(function (t) { t = tidy(t); if (!time) time = findTime(t); if (!dates.length) dates = findDates(t, base, now); });
+    texts.forEach(function (t) { t = tidy(t.replace(STREET, function (x) { return x.replace(/\d+[a-z]?[ ,]+\D*$/i, " ; "); }));      // "at 12 Sample Court" is not 12 o'clock
+      if (!time) time = findTime(t); if (!dates.length) dates = findDates(t, base, now); });
     var r = { date: "", start: null, end: null, raw: time ? time.raw : "", sure: true };
     var nowM = now.getHours() * 60 + now.getMinutes(), today = iso(now);
     if (time) { r.start = Math.ceil(time.s / 15) * 15; r.end = Math.max(r.start + 15, Math.floor(time.e / 15) * 15); r.sure = time.sure; }
@@ -386,6 +421,7 @@
   }
   /** One message, as the customer typed it: lines that only wrapped at the edge of the bubble are joined again. */
   function typed(g) {
+    if (g.real) return g.lines.map(function (l) { return { text: l.text, x0: l.x0 }; });      // pasted: the lines are the customer's own
     var out = [], R = Math.max.apply(null, g.lines.map(function (l) { return l.words[l.words.length - 1].x1; }));
     g.lines.forEach(function (l, i) {
       var p = g.lines[i - 1], w = l.words[0], joined = p && !label(l.text) && !/^(?:[•*\-–]|\d{1,2}[.)])\s*\S/.test(l.text) && R - p.words[p.words.length - 1].x1 < (w.x1 - w.x0) + (w.y1 - w.y0) * 0.7;
@@ -396,7 +432,7 @@
   /** Fills r.text (the job) and r.left (the customer's other lines). */
   var TIMES = /\b(?:\d*(?:am|pm)|morning|noon|afternoon|evening|night|today|tomorrow|week\w*|any ?time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
   function jobText(theirs, r) {
-    var name = r.name.toLowerCase().split(/\s+/), streets = [r.street].concat(r.guesses.map(function (g) { return g.street; })).filter(function (x) { return /\s/.test(x); });
+    var name = r.name.toLowerCase().split(/\s+/), streets = [r.street].concat(r.guesses.map(function (g) { return g.street; }).filter(function (x) { return !JOB.test(x); })).filter(function (x) { return /\s/.test(x); });
     function bare(t) {                   // without phone, email, address, postal code, city and the customer's own name
       t = noContact(t).replace(/\b(?:fix|change|move|set)(?: up)? (?:(?:a|the|my) )?(?:time|timing|day|date|appointment)\b/ig, " ");
       var pc = postalIn(t, false); if (pc) t = t.replace(pc.raw, " ; ");
@@ -432,6 +468,10 @@
           if (w === 2 && (bare(q) !== q || /\b(?:my name is|this is|i am|i'm)\b/i.test(q))) {
             var part = q.split(/\s*,\s+|\s+-\s+|\s+and\s+/i).filter(function (x) { return weigh(x) === 2 || bare(x) === x && weigh(x) === 1; });
             if (part.length) q = part.join(", ").replace(/^(?:and|but|so)\s+/i, "");
+            if (noContact(q) !== q || postalIn(q, false) || STREET.test(q)) {             // everything in one line without commas: what is left around the phone and address
+              var rest = bare(q).split(/\s*[;,]\s*/).filter(function (x) { return weigh(x) === 2; });
+              if (rest.length) q = rest.map(function (x) { return x.replace(/(?:\s+(?:at|in|on|to|from|for|my|the))+$/i, ""); }).join(", ").replace(/^[-.\s]*(?:(?:and|but|so)\s+)?/i, "");
+            }
           }
           var b = bare(q); m.push({ t: q.charAt(0).toUpperCase() + q.slice(1), w: w, line: i, done: ASKS.test(b) || !TIMES.test(q) && (b !== q || !content(b).length || name.indexOf(q.toLowerCase().split(/\s+/)[0]) !== -1) && !content(b).some(function (z) { return name.indexOf(z) === -1; }) });
         });
@@ -449,13 +489,13 @@
       });
       if (out.length) job.push(out.join("\n"));
     });
-    r.text = job.join("\n");
+    r.text = job.join("\n"); r.job = any;
   }
 
   // ---------- Everything together ----------
   function parse(pages, now) {
     now = now || new Date();
-    var pg = pages.map(clean), groups = [], chips = [], head = "", headConf = 0;
+    var pg = pages.map(function (p) { return p.paste === undefined ? clean(p) : fromPaste(p.paste, now); }), groups = [], chips = [], head = "", headConf = 0;
     pg.forEach(function (p) { groups = groups.concat(p.groups); chips = chips.concat(p.chips); if (!head && p.head) { head = p.head; headConf = p.headConf; } });
     var r = { name: "", phone: "", email: "", street: "", unit: "", city: "", postal: "", date: "", start: null, end: null, whenRaw: "", text: "", left: [], check: {}, note: {} };
     r.found = groups.length > 0; r.guesses = [];
@@ -535,6 +575,16 @@
           var next = g.lines.slice(i + 1, i + 3).map(function (z) { return z.text; }).join(" ");
           if (!phones(next).length && !/@/.test(next) && !STREET.test(next)) return false;
           nv = l.text; return true;
+        });
+      });
+      // "ravi sample" or "Ravi" with the phone, email or address right after it or on the next line. The name on top of the chat is surer than this.
+      if (!nv && !nameOnTop(head)) theirs.some(function (g) {
+        return g.lines.some(function (l, i) {
+          var NM = "\\p{L}[\\p{L}'.\\-]+(?: \\p{L}[\\p{L}'.\\-]*){0,3}", TEL = "\\(?(?:\\+?1[\\s.\\-]*)?\\(?\\d{3}\\)?[\\s.\\-]*\\d{3}[\\s.\\-]*\\d{4}(?!\\d)|\\S+@\\S+";
+          var nx = g.lines[i + 1] ? g.lines[i + 1].text : "", m = l.text.match(new RegExp("^(" + NM + ")[\\s,;|\\-]+(?:" + TEL + ")", "u")), t = m ? m[1] : l.text.replace(/[\s,.]+$/, "");
+          if (!m && !(new RegExp("^" + NM + "$", "u").test(t) && (new RegExp("^\\W*(?:" + TEL + ")").test(nx) || STREET.test(nx)))) return false;
+          if (t.length < 3 || JOB.test(t) || MAYBE.test(t) || cityIn(t) || new RegExp("\\b(?:" + TYPES + ")$", "i").test(t) || /\b(?:call|text|tel|ph|contact|whatsapp|tenant|landlord|owner|wife|husband|mother|father|info|details?)\b/i.test(t) || t.toLowerCase().split(" ").some(function (w) { return FILL[w]; })) return false;
+          nv = t.split(" ").map(function (w) { return w === w.toLowerCase() || w === w.toUpperCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w; }).join(" "); return true;
         });
       });
       if (nv) r.check.name = "Guessed from the chat.";

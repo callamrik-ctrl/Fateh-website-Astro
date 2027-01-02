@@ -39,9 +39,19 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
       <section class="ob-card ob-c-photo">
         <input type="file" id="ob-photo" accept="image/*" multiple hidden>
-        <button type="button" class="ob-photo-btn" id="ob-photo-btn">📷 Fill from screenshot</button>
-        <button type="button" class="ob-photo-more" id="ob-photo-more" hidden>+ Add another photo</button>
-        <p class="ob-note" id="ob-photo-note" role="status">Choose a WhatsApp screenshot. The photo is not saved anywhere.</p>
+        <div class="ob-fill-row">
+          <button type="button" class="ob-photo-btn" id="ob-photo-btn">📷 Fill from screenshot</button>
+          <button type="button" class="ob-photo-btn" id="ob-paste-btn" aria-controls="ob-paste">📋 Paste message</button>
+        </div>
+        <div class="ob-fill-row" id="ob-more-row" hidden>
+          <button type="button" class="ob-photo-more" id="ob-photo-more">+ Add another photo</button>
+          <button type="button" class="ob-photo-more" id="ob-paste-more" aria-controls="ob-paste">+ Paste another message</button>
+        </div>
+        <div class="ob-paste" id="ob-paste" hidden>
+          <label class="ob-field"><span>Paste the customer's message here</span><textarea id="ob-paste-text" rows="5" autocomplete="off" placeholder="Name, phone, address, what they need…"></textarea></label>
+          <div class="ob-fill-row"><button type="button" class="ob-photo-more" id="ob-paste-close">Close</button><button type="button" class="ob-photo-more ob-paste-go" id="ob-paste-go">Fill the form</button></div>
+        </div>
+        <p class="ob-note" id="ob-photo-note" role="status">Choose a WhatsApp screenshot, or copy the customer's message and paste it. Nothing is saved until you book.</p>
       </section>
 
       <section class="ob-card ob-c-find">
@@ -130,7 +140,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
-  <script is:inline src="/owner-booking-photo.js?v=6"></script>
+  <script is:inline src="/owner-booking-photo.js?v=7"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -228,6 +238,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
     keyIn.addEventListener("change", function () { if (dateIn.value && !slotsEl.children.length) dateIn.dispatchEvent(new Event("change")); });
+    var src = "screenshot";     // what the boxes were filled from last: "screenshot" or "message" (pasted)
     var wanted = null;          // time read from a screenshot, chosen once the day's slots are on screen
     dateIn.addEventListener("change", function () {
       setCheck("when", "");
@@ -249,7 +260,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         var c = document.createElement("button");
         c.type = "button"; c.className = "ob-slot ob-slot-custom"; c.dataset.custom = "1"; c.innerHTML = "Custom<small>pick any time</small>";
         slotsEl.appendChild(c);
-        if (wanted && (!wanted.date || wanted.date === picked.date)) { chooseTime(wanted.s, wanted.e); if (!wanted.date && !picked.busy) setCheck("when", "Time from the screenshot.", true); wanted = null; }
+        if (wanted && (!wanted.date || wanted.date === picked.date)) { chooseTime(wanted.s, wanted.e); if (!wanted.date && !picked.busy) setCheck("when", "Time from the " + src + ".", true); wanted = null; }
       }).catch(function () { note.textContent = "Network error."; });
     });
     slotsEl.addEventListener("click", function (e) {
@@ -493,22 +504,59 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     // Read on this device (owner-booking-photo.js); the photo is not uploaded. Everything can still be changed before "Book it".
     var photoIn = $("ob-photo"), photoBtn = $("ob-photo-btn"), moreBtn = $("ob-photo-more"), photoNote = $("ob-photo-note");
     var fromPhoto = {}, photoText = "", booked = false, adding = false, detailsEl = $("ob-details"), DETAILS_MAX = 4000;
+    var pasteBtn = $("ob-paste-btn"), pasteMore = $("ob-paste-more"), pasteBox = $("ob-paste"), pasteIn = $("ob-paste-text"), moreRow = $("ob-more-row"), filling = false;
     photoBtn.addEventListener("click", function () { adding = false; photoIn.click(); });
     moreBtn.addEventListener("click", function () { adding = true; photoIn.click(); });
+    function busyFill(on) { filling = on; [photoBtn, moreBtn, pasteBtn, pasteMore, $("ob-paste-go")].forEach(function (b) { b.disabled = on; }); }
+    function fillError(m) { photoNote.classList.add("is-bad"); photoNote.textContent = "❌ " + m; }
+
+    // ---------- Fill the form from a pasted message ----------
+    // Same rules as the screenshot. Where the browser lets the page read what was copied, one tap is enough; otherwise a box opens to paste in.
+    var pasteTurn = 0, asking = false;
+    function openPaste(more) {
+      if (filling) return;
+      adding = more; photoNote.classList.remove("is-bad");
+      if (asking || !pasteBox.hidden || !navigator.clipboard || !navigator.clipboard.readText) { showPaste(); return; }
+      var turn = ++pasteTurn; asking = true; photoNote.textContent = "If your browser asks, tap Paste or Allow.";
+      navigator.clipboard.readText().then(function (t) {
+        if (turn !== pasteTurn) return;
+        asking = false; if (t.trim()) fillFromPaste(t); else showPaste();
+      }, function () { if (turn === pasteTurn) showPaste(); });
+    }
+    function showPaste() { pasteTurn++; asking = false; pasteBox.hidden = false; photoNote.textContent = "Paste the message in the box above. The form fills by itself."; pasteIn.focus(); }
+    function closePaste() { pasteTurn++; asking = false; pasteBox.hidden = true; pasteIn.value = ""; }
+    pasteBtn.addEventListener("click", function () { openPaste(false); });
+    pasteMore.addEventListener("click", function () { openPaste(true); });
+    $("ob-paste-close").addEventListener("click", function () { closePaste(); photoNote.classList.remove("is-bad"); photoNote.textContent = ""; });
+    $("ob-paste-go").addEventListener("click", function () { fillFromPaste(pasteIn.value); });
+    pasteIn.addEventListener("paste", function () { setTimeout(function () { if (!pasteBox.hidden) fillFromPaste(pasteIn.value); }, 0); });
+    async function fillFromPaste(t) {
+      if (filling) return;
+      if (!t.trim()) { fillError("The box is empty. Copy the customer's message first, then paste it."); return; }
+      var r = ObPhoto.parse([{ paste: t }], new Date());
+      if (!r.phone && !r.email && !r.street && !r.postal && !r.job) { if (pasteBox.hidden) showPaste(); fillError("No phone, address or job in what was copied. Copy the customer's message and paste it in the box."); return; }
+      busyFill(true); photoNote.classList.remove("is-bad"); photoNote.textContent = "Reading the message…"; src = "message";
+      try {
+        if (adding && !booked) await addFromPhoto(r); else await fillFromPhoto(r);
+        finishPhoto(); closePaste(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      } catch (e) { fillError(e && e.message || "The message could not be read."); }
+      busyFill(false);
+    }
     photoIn.addEventListener("change", async function () {
       var files = Array.prototype.slice.call(photoIn.files || [], 0, 4), more = adding; photoIn.value = "";
-      if (!files.length) return;
-      photoBtn.disabled = moreBtn.disabled = true; photoNote.classList.remove("is-bad"); photoNote.textContent = "Reading the photo…";
+      if (!files.length || filling) return;
+      closePaste(); busyFill(true); photoNote.classList.remove("is-bad"); photoNote.textContent = "Reading the photo…";
       try {
         var pages = await ObPhoto.read(files, function (n) { photoNote.textContent = "Reading the photo… " + n + "%"; });
         var r = ObPhoto.parse(pages, new Date());
         if (!r.found) throw new Error("No message found in this photo. Try another screenshot.");
+        src = "screenshot";
         if (more) await addFromPhoto(r); else await fillFromPhoto(r);
         finishPhoto();
       } catch (e) {
-        photoNote.classList.add("is-bad"); photoNote.textContent = "❌ " + (e && e.message || "The photo could not be read.");
+        fillError(e && e.message || "The photo could not be read.");
       }
-      photoBtn.disabled = moreBtn.disabled = false;
+      busyFill(false);
     });
     function box(f) { return $(BOX[f]).value.trim(); }
     function put(f, v) {
@@ -523,7 +571,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       dateIn.value = r.date; view = new Date(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, 1);
       if (wide.matches) drawCal();
       dateIn.dispatchEvent(new Event("change"));
-      setCheck("when", r.start === null ? "No time found in the screenshot. Pick a slot." : r.check.when || "");
+      setCheck("when", r.start === null ? "No time found in the " + src + ". Pick a slot." : r.check.when || "");
     }
     /** Puts a Google address in the boxes. Grey note = only another spelling or postal code; red = another city. keep = boxes that may not be replaced. */
     function useGoogle(g, want, keep) {
@@ -579,7 +627,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       else {
         if (booked && dateIn.value) { dateIn.value = ""; if (wide.matches) drawCal(); dateIn.dispatchEvent(new Event("change")); }
         wanted = r.start === null || dateIn.value ? null : { date: "", s: r.start, e: r.end };     // used once a day is picked
-        if (!dateIn.value) setCheck("when", "No day found in the screenshot" + (r.whenRaw ? " (time: " + r.whenRaw + ")" : "") + ". Pick the date.");
+        if (!dateIn.value) setCheck("when", "No day found in the " + src + (r.whenRaw ? " (time: " + r.whenRaw + ")" : "") + ". Pick the date.");
       }
       booked = false;
       Object.keys(r.check).forEach(function (f) { if (BOX[f] && box(f)) setCheck(f, r.check[f]); });
@@ -597,7 +645,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         var f = x[0], v = x[1]; if (!v) return;
         if (!box(f)) { put(f, v); if (r.check[f]) setCheck(f, r.check[f]); if (f === "address") newStreet = true; }
         else if (f === "postal" && plain(box(f)) === plain(googlePostal) && plain(googlePostal) !== plain(v)) setCheck(f, "From Google. Customer wrote " + v + ".", true);
-        else if (!(same[f] ? same[f](box(f), v) : plain(box(f)) === plain(v)) && !(f === "name" && r.check.name)) setCheck(f, "The new photo says: " + v);
+        else if (!(same[f] ? same[f](box(f), v) : plain(box(f)) === plain(v)) && !(f === "name" && r.check.name)) setCheck(f, "The new " + (src === "message" ? src : "photo") + " says: " + v);
       });
       $("ob-address").type = "text";
 
@@ -612,7 +660,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       else if (r.date) {
         var now = picked.custom && cust ? cust.s : /^\d/.test(picked.start) ? +picked.start.slice(0, 2) * 60 + +picked.start.slice(3) : wanted ? wanted.s : null;
         var says = new Date(r.date + "T12:00").toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }) + (r.start === null ? "" : ", " + fmt(r.start));
-        if (r.date !== dateIn.value || r.start !== null && now !== null && r.start !== now) setCheck("when", "The new photo says: " + says);
+        if (r.date !== dateIn.value || r.start !== null && now !== null && r.start !== now) setCheck("when", "The new " + (src === "message" ? src : "photo") + " says: " + says);
         else if (now === null && r.start !== null) setDay(r);
       } else if (r.start !== null && dateIn.value && !picked.start && !wanted) { r.date = dateIn.value; r.check.when = "Check the day and time."; setDay(r); }
 
@@ -627,10 +675,10 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     }
     function finishPhoto() {
       var need = { name: "Name", phone: "Phone", address: "Address", city: "City", postal: "Postal code" };
-      Object.keys(need).forEach(function (f) { if (!box(f)) setCheck(f, need[f] + " not found in the screenshot."); });
+      Object.keys(need).forEach(function (f) { if (!box(f)) setCheck(f, need[f] + " not found in the " + src + "."); });
       fitDetails(); showLeft();
-      if (!detailsEl.value.trim()) setCheck("details", "The job is not in the screenshot.", true);
-      moreBtn.hidden = false;
+      if (!detailsEl.value.trim()) setCheck("details", "The job is not in the " + src + ".", true);
+      moreRow.hidden = false;
       photoNote.textContent = document.querySelector(".is-check") ? "✅ Filled. Check the red boxes, then choose the service." : "✅ Filled. Take a quick look, then choose the service.";
     }
 
@@ -789,7 +837,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       var btn = $("ob-go"); btn.disabled = true; btn.textContent = "Booking…";
       post(f).then(function (j) {
         if (j.ok) {
-          booked = true; clearPicks(); renameIn.checked = false; showRename(); moreBtn.hidden = true; left = []; showLeft();
+          booked = true; clearPicks(); renameIn.checked = false; showRename(); moreRow.hidden = true; closePaste(); left = []; showLeft();
           saveKey(key()); showKey();
           if (rDay) loadRoute(!!rData);
           done.hidden = false;
@@ -907,6 +955,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     /* ---- Fill from a screenshot ---- */
     .ob-photo-btn { width: 100%; min-height: 52px; border: 1.5px dashed #16a34a; border-radius: 14px; background: color-mix(in srgb, #16a34a 12%, var(--card)); color: var(--h-cust); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
     .ob-photo-more { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--h-cust); font: inherit; font-weight: 600; cursor: pointer; }
+    .ob-fill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ob-fill-row .ob-photo-btn { padding: 8px 6px; line-height: 1.25; }
+    .ob-paste { margin-top: 12px; }
+    .ob-paste .ob-field { margin-bottom: 0; }
+    .ob-paste textarea { min-height: 120px; }
+    .ob-fill-row .ob-paste-go { background: #15803d; border-color: #15803d; color: #fff; }
     .ob-photo-btn:disabled, .ob-photo-more:disabled { opacity: .6; }
     .ob-c-photo .ob-note { text-align: center; }
     .ob-note.is-bad { color: var(--err); font-weight: 600; }
