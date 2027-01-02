@@ -587,7 +587,7 @@
           nv = t.split(" ").map(function (w) { return w === w.toLowerCase() || w === w.toUpperCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w; }).join(" "); return true;
         });
       });
-      if (nv) r.check.name = "Guessed from the chat.";
+      if (nv) r.check.name = pages[0] && pages[0].paste !== undefined ? "Guessed from the message." : "Guessed from the chat.";
     }
     // The name on top of the chat: used when no name was written, or when it is the longer form of the same name
     var topName = nameOnTop(head);

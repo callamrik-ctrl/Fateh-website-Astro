@@ -44,7 +44,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         </div>
         <div class="ob-fill-row" id="ob-more-row" hidden>
           <button type="button" class="ob-photo-more" id="ob-photo-more">+ Add another photo</button>
-          <button type="button" class="ob-photo-more" id="ob-paste-more" aria-controls="ob-paste">+ Paste another message</button>
+          <button type="button" class="ob-photo-more" id="ob-paste-more" aria-controls="ob-paste">+ Paste another</button>
         </div>
         <div class="ob-paste" id="ob-paste" hidden>
           <label class="ob-field"><span>Paste the customer's message here</span><textarea id="ob-paste-text" rows="5" autocomplete="off" placeholder="Name, phone, address, what they need…"></textarea></label>
@@ -156,7 +156,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     </div>
   </main>
 
-  <script is:inline src="/owner-booking-photo.js?v=7"></script>
+  <script is:inline src="/owner-booking-photo.js?v=8"></script>
   <script is:inline define:vars={{ MAPS_KEY }}>
   (function () {
     var API = "/api/owner-book.php";
@@ -601,7 +601,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       if (filling) return;
       adding = more; photoNote.classList.remove("is-bad");
       if (asking || !pasteBox.hidden || !navigator.clipboard || !navigator.clipboard.readText) { showPaste(); return; }
-      var turn = ++pasteTurn; asking = true; photoNote.textContent = "If your browser asks, tap Paste or Allow.";
+      var turn = ++pasteTurn; asking = true; photoNote.textContent = "If your browser asks, tap Paste or Allow. Nothing came up? Tap Paste message again.";
       navigator.clipboard.readText().then(function (t) {
         if (turn !== pasteTurn) return;
         asking = false; if (t.trim()) fillFromPaste(t); else showPaste();
