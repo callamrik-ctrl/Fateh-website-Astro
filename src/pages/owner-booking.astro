@@ -1,7 +1,7 @@
 ---
 // Owner-only booking page → /owner-booking.html (noindex, not linked anywhere on the site).
 // Simple, phone-friendly form. Follows the phone's light/dark setting. Saves through
-// /api/owner-book.php, which needs the owner key (kept on this device after first use).
+// /api/owner-book.php, which needs a login: a code by SMS, then this device is remembered.
 // The owner can pick any window, even a busy one (sent with force=1).
 const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 ---
@@ -31,10 +31,9 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
 
     <form id="ob-form" novalidate autocomplete="off">
       <section class="ob-card" id="ob-key-card">
-        <div id="ob-key-saved" class="ob-keyline" hidden>🔑 Key saved on this device · <a href="#" id="ob-key-change">change</a></div>
-        <label id="ob-key-wrap" class="ob-field"><span>Owner key</span>
-          <input type="text" id="ob-key" class="ob-secret" name="ob-owner-code" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Paste the owner key">
-        </label>
+        <div class="ob-keyline" id="ob-in" hidden>✅ Logged in on this device · <a href="#" id="ob-logout">Log out</a></div>
+        <div class="ob-keyline ob-keyline-out" id="ob-out" hidden><span>🔒 Not logged in</span><button type="button" class="ob-login-go" id="ob-login-open">Log in</button></div>
+        <div class="ob-keyline" id="ob-wait">Checking the login…</div>
       </section>
 
       <section class="ob-card ob-c-photo">
@@ -123,6 +122,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       </div></div>
 
       <p class="ob-error" id="ob-error" role="alert"></p>
+      <p class="ob-note ob-again" id="ob-again" role="status" hidden>✅ Logged in. Tap Book it again.</p>
       <button class="ob-btn" type="submit" id="ob-go">Book it</button>
       <div class="ob-done" id="ob-done" hidden></div>
     </form>
@@ -138,6 +138,22 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
         <div class="ob-pop-btns"><button type="button" class="ob-pop-cancel" id="ob-pop-cancel">Cancel</button><button type="button" class="ob-pop-ok" id="ob-pop-ok">Done</button></div>
       </div>
     </div>
+
+    <div class="ob-pop" id="ob-login" hidden>
+      <div class="ob-pop-box ob-login" role="dialog" aria-modal="true" aria-labelledby="ob-login-h">
+        <h3 id="ob-login-h">Log in</h3>
+        <p class="ob-note">A 6-digit code comes by text message to the business phone. This device then stays logged in.</p>
+        <label class="ob-field" id="ob-code-wrap" hidden><span>Code</span><input id="ob-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
+        <button type="button" class="ob-login-go" id="ob-code-go" hidden>Log in</button>
+        <button type="button" class="ob-login-go" id="ob-code-send">Text me a code</button>
+        <p class="ob-note" id="ob-login-msg" role="status"></p>
+        <p class="ob-login-foot"><a href="#" id="ob-login-other">No text? Use the owner key</a><button type="button" class="ob-linkbtn" id="ob-login-close">Close</button></p>
+        <div id="ob-login-key" hidden>
+          <label class="ob-field"><span>Owner key</span><input type="text" id="ob-key" class="ob-secret" name="ob-owner-code" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Paste the owner key"></label>
+          <button type="button" class="ob-login-go is-second" id="ob-key-go">Log in with the key</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script is:inline src="/owner-booking-photo.js?v=7"></script>
@@ -149,27 +165,98 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     var picked = { date: "", start: "", busy: false };
     function safe(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 
-    // ---------- Owner key (remembered on this phone; can also come from a link #k=...) ----------
-    var keyIn = $("ob-key");
+    // ---------- Login: a code by SMS, then this device is remembered (the server keeps the login in a cookie) ----------
+    // A device that saved the owner key before stays in with it; the key is also the spare way in when no text comes (or from a link #k=...).
     function getKey() { try { return localStorage.getItem("ownerBookKey") || ""; } catch (e) { return ""; } }
-    function saveKey(k) { try { localStorage.setItem("ownerBookKey", k); } catch (e) {} }
+    function saveKey(k) { try { if (k) localStorage.setItem("ownerBookKey", k); else localStorage.removeItem("ownerBookKey"); } catch (e) {} }
+    function keep(k, v) { try { if (v === undefined) return sessionStorage.getItem(k) || ""; if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch (e) {} return ""; }
     var hk = (location.hash.match(/[#&]k=([^&]+)/) || [])[1];
     if (hk) { saveKey(decodeURIComponent(hk)); history.replaceState(null, "", location.pathname); }
-    function showKey() { var k = getKey(); $("ob-key-saved").hidden = !k; $("ob-key-wrap").hidden = !!k; keyIn.value = k; }
-    showKey();
-    $("ob-key-change").addEventListener("click", function (e) { e.preventDefault(); $("ob-key-saved").hidden = true; $("ob-key-wrap").hidden = false; keyIn.focus(); });
-    // Saved key wins; the box is only used when it is open (stops browser autofill sending a wrong value).
-    function key() { return $("ob-key-wrap").hidden ? getKey() : (keyIn.value.trim() || getKey()); }
-    function badKey(msg) {
-      try { localStorage.removeItem("ownerBookKey"); } catch (e) {}
-      keyIn.value = ""; $("ob-key-saved").hidden = true; $("ob-key-wrap").hidden = false;
-      return msg + " Paste the key again in the box at the top.";
-    }
-    function post(fields) {
-      var fd = new FormData(); fd.set("key", key());
+    var logBox = $("ob-login"), logMsg = $("ob-login-msg"), codeIn = $("ob-code"), sendBtn = $("ob-code-send"), codeGo = $("ob-code-go"), keyBox = $("ob-login-key"), keyIn = $("ob-key"), logBusy = false, ticket = "";
+    function ask(fields) {
+      var fd = new FormData(); fd.set("key", getKey());
       Object.keys(fields).forEach(function (k) { fd.set(k, fields[k]); });
-      return fetch(API, { method: "POST", body: fd }).then(function (r) { return r.json(); });
+      return fetch(API, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-Owner-Page": "1" } }).then(function (r) { return r.json(); });
     }
+    /** Every call goes through here. Not logged in: the login box opens over the page, and what is filled in stays as it is. */
+    function post(fields) {
+      return ask(fields).then(function (j) {
+        if (j.login) { if (getKey()) saveKey(""); showIn(false); openLogin(/^Log in/.test(j.error || "") ? "" : j.error); }
+        return j;
+      });
+    }
+    function showIn(on) { $("ob-in").hidden = !on; $("ob-out").hidden = on; $("ob-wait").hidden = true; }
+    function logSay(m, bad) { logMsg.textContent = m; logMsg.classList.toggle("is-bad", !!bad); }
+    function showCode(on) { $("ob-code-wrap").hidden = codeGo.hidden = !on; sendBtn.textContent = on ? "Send a new code" : "Text me a code"; sendBtn.classList.toggle("is-second", on); }
+    function openLogin(m) {
+      if (!logBox.hidden) { if (m) logSay(m, true); return; }
+      keepForm(); logBox.hidden = false; document.body.classList.add("ob-noscroll"); keyBox.hidden = true; codeIn.value = ""; logSay(m || "", !!m);
+      var at = Number(keep("obCodeAt")), on = !!keep("obTicket") && Date.now() - at < 600000;       // a code is on its way (he may have been in Messages to read it)
+      showCode(on); (on ? codeIn : sendBtn).focus();
+    }
+    function closeLogin() { logBox.hidden = true; document.body.classList.remove("ob-noscroll"); }
+    function loginDone() {
+      keep("obTicket", ""); keep("obCodeAt", ""); keep("obForm", ""); codeIn.value = ""; keyIn.value = ""; closeLogin(); showIn(true);
+      // Carry on where he was
+      if (rDay) loadRoute(false);
+      if (dateIn.value && !slotsEl.children.length) dateIn.dispatchEvent(new Event("change"));
+      if (/Log in/.test(findList.textContent)) findNote("Logged in. Tap Find again.");
+      if (/Log in/.test(err.textContent)) { err.textContent = ""; $("ob-again").hidden = false; }
+    }
+    function logStep(btn, fields, then) {
+      if (logBusy) return; logBusy = true; btn.disabled = true; logSay(fields.mode === "send_code" ? "Sending…" : "Checking…");
+      ask(fields).then(function (j) { if (j.ok) then(j); else logSay(j.error || "That did not work. Try again.", true); })
+        .catch(function () { logSay("Network error. Try again.", true); })
+        .finally(function () { logBusy = false; btn.disabled = false; });
+    }
+    sendBtn.addEventListener("click", function () {
+      logStep(sendBtn, { mode: "send_code", ticket: keep("obTicket") || ticket }, function (j) { ticket = j.ticket; keep("obTicket", j.ticket); keep("obCodeAt", String(Date.now())); showCode(true); logSay("Code sent to the business phone. It works for 10 minutes."); codeIn.focus(); });
+    });
+    function tryCode() {
+      var c = codeIn.value.replace(/\D/g, ""); if (c.length !== 6) { logSay("Type the 6 numbers from the text message.", true); return; }
+      logStep(codeGo, { mode: "verify", ticket: keep("obTicket") || ticket, code: c }, loginDone);
+    }
+    codeGo.addEventListener("click", tryCode);
+    codeIn.addEventListener("input", function () { if (/^\d{6}$/.test(codeIn.value.replace(/\s/g, ""))) tryCode(); });
+    codeIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); tryCode(); } });
+    $("ob-login-close").addEventListener("click", function () { closeLogin(); keep("obForm", ""); });
+    $("ob-login-open").addEventListener("click", function () { openLogin(""); });
+    $("ob-login-other").addEventListener("click", function (e) { e.preventDefault(); keyBox.hidden = !keyBox.hidden; if (!keyBox.hidden) keyIn.focus(); });
+    function tryKey() {
+      var k = keyIn.value.trim(); if (!k) { logSay("Paste the owner key first.", true); return; }
+      logStep($("ob-key-go"), { mode: "status", key: k }, function () { saveKey(k); loginDone(); });
+    }
+    $("ob-key-go").addEventListener("click", tryKey);
+    keyIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); tryKey(); } });
+    $("ob-logout").addEventListener("click", function (e) {
+      e.preventDefault();
+      ask({ mode: "logout" }).then(function (j) { if (!j.ok) return; saveKey(""); openRoute(""); showIn(false); }).catch(function () {});
+    });
+    // While the login box is open he goes to Messages for the code, and a phone may load the page again when he is back: what he filled in is kept in this tab until he is in
+    function keepForm() {
+      if (booked) return;
+      var v = {}; form.querySelectorAll("input[id]:not([type=file]):not([type=checkbox]), select[id], textarea[id]").forEach(function (x) { if (x.id !== "ob-find" && x.id !== "ob-paste-text") v[x.id] = x.value; });
+      if (!["ob-name", "ob-phone", "ob-email", "ob-address", "ob-details", "ob-date"].some(function (i) { return (v[i] || "").trim(); })) return;
+      var s = picked.custom && cust ? cust : /^\d/.test(picked.start) ? { s: +picked.start.slice(0, 2) * 60 + +picked.start.slice(3), e: +picked.start.slice(0, 2) * 60 + +picked.start.slice(3) + 120 } : wanted;
+      keep("obForm", JSON.stringify({ at: Date.now(), v: v, time: s ? { s: s.s, e: s.e } : null, zoho: fromZoho, rename: renameIn.checked }));
+    }
+    function bringBack() {
+      var k = null; try { k = JSON.parse(keep("obForm") || "null"); } catch (e) {}
+      keep("obForm", ""); if (!k || Date.now() - k.at > 3600000) return;
+      Object.keys(k.v).forEach(function (i) { if ($(i) && i !== "ob-date") $(i).value = k.v[i]; });
+      if ($("ob-address").value) $("ob-address").type = "text";
+      $("ob-service-other-wrap").hidden = $("ob-service-pick").value !== "other";
+      fromZoho = k.zoho || null; renameIn.checked = !!k.rename; showRename(); fitDetails();
+      if (k.v["ob-date"] && k.v["ob-date"] >= dateIn.min) { if (k.time) wanted = { date: k.v["ob-date"], s: k.time.s, e: k.time.e }; dateIn.value = k.v["ob-date"]; if (wide.matches) { view = new Date(dateIn.value.slice(0, 4), dateIn.value.slice(5, 7) - 1, 1); drawCal(); } }
+    }
+    window.addEventListener("load", function () {
+      bringBack();
+      ask({ mode: "status" }).then(function (j) {
+        if (!j.ok && !j.login) { $("ob-wait").textContent = j.error || "The login could not be checked."; return; }
+        if (j.ok) { keep("obTicket", ""); showIn(true); if (dateIn.value && !slotsEl.children.length) dateIn.dispatchEvent(new Event("change")); return; }
+        if (getKey()) saveKey(""); showIn(false); openLogin(/^Log in/.test(j.error || "") ? "" : j.error);
+      }).catch(function () { $("ob-wait").textContent = "No connection. The login is checked when you use the page."; });
+    });
 
     // ---------- Today / Tomorrow: that day's jobs and the route ----------
     // Reads the calendar only. Jobs go in time order; the numbers are the stops in Google Maps.
@@ -216,11 +303,10 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     function loadRoute(quietly) {
       var ask = ++rAsk;
       function fail(m) { if (ask !== rAsk || quietly) return; rData = null; rBox.textContent = ""; rBox.appendChild(mk("p", "ob-note is-bad", m)); }
-      if (!key()) { fail("Enter the owner key first."); return; }
       if (!quietly) { rData = null; rBox.textContent = ""; rBox.appendChild(mk("p", "ob-note", "Checking the calendar…")); }
       post({ mode: "route", day: rDay }).then(function (j) {
         if (ask !== rAsk) return;
-        if (!j.ok) { fail(/owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not load the jobs.")); return; }
+        if (!j.ok) { fail(j.login ? "Log in to see the jobs." : (j.error || "Could not load the jobs.")); return; }
         rData = j; rAt = Date.now(); drawRoute();
       }).catch(function () { fail("Network error. Tap the button again."); });
     }
@@ -237,17 +323,15 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     // ---------- Date (phone calendar) → time slots ----------
     var dateIn = $("ob-date"), slotsEl = $("ob-slots"), note = $("ob-note");
     var t = new Date(); dateIn.min = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
-    keyIn.addEventListener("change", function () { if (dateIn.value && !slotsEl.children.length) dateIn.dispatchEvent(new Event("change")); });
     var src = "screenshot";     // what the boxes were filled from last: "screenshot" or "message" (pasted)
     var wanted = null;          // time read from a screenshot, chosen once the day's slots are on screen
     dateIn.addEventListener("change", function () {
       setCheck("when", "");
       picked.date = dateIn.value; picked.start = ""; picked.custom = false; $("ob-custom").hidden = true; slotsEl.innerHTML = ""; cust = null;
       if (!picked.date) return;
-      if (!key()) { note.textContent = "Enter the owner key first."; return; }
       note.textContent = "Checking the calendar…";
       post({ mode: "day", date: picked.date }).then(function (j) {
-        if (!j.ok) { note.textContent = /owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not load times."); return; }
+        if (!j.ok) { note.textContent = j.login ? "Log in to see the time slots." : (j.error || "Could not load times."); return; }
         var wins = j.windows.filter(function (w) { return !w.past; });
         note.textContent = wins.length ? "Tap a slot (busy ones can still be booked). Tap Custom again to change its time." : "No standard slots left this day — use Custom.";
         wins.forEach(function (w) {
@@ -697,11 +781,10 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     function find() {
       var d = digits(findIn.value), ask = ++findAsk;
       if (d.length < 4) { findNote("Type the last 4 digits of the phone, or the full number.", true); return; }
-      if (!key()) { findNote("Enter the owner key first.", true); return; }
       findBtn.disabled = true; findNote("Looking in Zoho…"); if (document.activeElement === findIn) findIn.blur();
       post({ mode: "find", digits: d }).then(function (j) {
         if (ask !== findAsk) return;
-        if (!j.ok) { findNote(/owner key/i.test(j.error || "") ? badKey(j.error) : (j.error || "Could not search."), true); return; }
+        if (!j.ok) { findNote(j.login ? "Log in to search old customers." : (j.error || "Could not search."), true); return; }
         if (!j.list.length) { findNote("No customer in Zoho with a phone ending in " + d + ". Fill in the form as a new customer."); return; }
         drawFound(j, d);
       }).catch(function () { if (ask === findAsk) findNote("Network error. Tap Find again.", true); })
@@ -822,8 +905,7 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     // ---------- Submit ----------
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      err.textContent = ""; done.hidden = true;
-      if (!key()) { err.textContent = "Enter the owner key."; return; }
+      err.textContent = ""; $("ob-again").hidden = true; done.hidden = true;
       if (!picked.date || !picked.start) { err.textContent = "Pick a date and a time slot."; return; }
       var cs = "", ce = "";
       if (picked.custom) { if (!cust) { err.textContent = "Pick the custom time."; return; } cs = hm(cust.s); ce = hm(Math.min(cust.e, 23 * 60 + 59)); }
@@ -838,13 +920,12 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
       post(f).then(function (j) {
         if (j.ok) {
           booked = true; clearPicks(); renameIn.checked = false; showRename(); moreRow.hidden = true; closePaste(); left = []; showLeft();
-          saveKey(key()); showKey();
           if (rDay) loadRoute(!!rData);
           done.hidden = false;
           done.innerHTML = "<strong>✅ Booked (yellow). No message was sent to the customer.</strong><p>" + safe(j.when) + "<br>" + safe(j.customer) + "</p><p><a href=\"" + safe(j.link) + "\">Open booking to Confirm</a><br>There you see the message and choose if it goes out.</p>";
           done.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
-          if (/owner key/i.test(j.error || "")) { err.textContent = "❌ " + badKey(j.error); return; }
+          if (j.login) { err.textContent = "Log in first. What you filled in stays here."; return; }
           err.textContent = "❌ " + (j.error || "Error") + (j.fields ? " " + Object.values(j.fields).join(" · ") : "");
         }
       }).catch(function () { err.textContent = "❌ Network error."; })
@@ -1054,7 +1135,18 @@ const MAPS_KEY = import.meta.env.PUBLIC_GOOGLE_MAPS_KEY || "";
     .ob-keyline { color: var(--muted); font-size: .9rem; }
     .ob-keyline a { color: var(--brand); }
     #ob-key-card { padding: 12px 16px; }
-    #ob-key-card .ob-field { margin-bottom: 0; }
+    .ob-keyline-out { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); font-weight: 600; }
+    .ob-login-go { min-height: 48px; padding: 8px 20px; border: 1px solid var(--brand); border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .ob-keyline-out .ob-login-go { min-height: 42px; }
+    .ob-login .ob-login-go { display: block; width: 100%; margin-top: 10px; }
+    .ob-login-go.is-second { background: transparent; color: var(--brand); }
+    .ob-login-go:disabled { opacity: .6; }
+    .ob-login .ob-note { margin: 0 0 10px; text-align: center; }
+    .ob-login #ob-login-msg { min-height: 1.45em; margin: 10px 0 0; }
+    .ob-login #ob-code { text-align: center; font-size: 1.5rem; letter-spacing: .3em; }
+    .ob-login-foot { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 0; font-size: .9rem; }
+    .ob-login-foot a { color: var(--brand); padding: 8px 0; }
+    .ob-again { text-align: center; }
     #ob-place-slot { min-width: 0; max-width: 100%; }
     .ob-place { display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background-color: var(--card); color-scheme: light dark; }
     .ob-error { color: var(--err); font-weight: 600; text-align: center; margin: 4px 0 0; }

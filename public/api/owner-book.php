@@ -4,16 +4,19 @@
 // Open booking (Confirm / Change time / Decline) link. Nothing goes to the customer
 // until he presses Confirm on that page.
 //
-// Protected by a secret key kept OUTSIDE the website folder:
+// Protected by a login: a code by SMS, then the device is remembered (_owner-login.php).
+// The secret key kept OUTSIDE the website folder works too (Claude's bookings, devices that saved it, and the spare way in when no SMS comes):
 //   booking-private/owner-key.txt   (one line, at least 20 characters)
 // (or the OWNER_BOOK_KEY environment variable).
 //
-// GET  /api/owner-book.php                      → small form page (key remembered on this device)
+// GET  /api/owner-book.php?old=1                 → small form page
+// POST /api/owner-book.php  mode=status|send_code|verify|logout → the login (JSON, only from our own page)
 // POST /api/owner-book.php  mode=day&date=...    → real free/busy windows for that date (JSON)
 // POST /api/owner-book.php  mode=route&day=today|tomorrow → that day's jobs for the route list (JSON, only reads the calendar)
 // POST /api/owner-book.php  mode=find&digits=...  → old customers from Zoho whose phone ends with these digits (JSON, only reads Zoho)
 // POST /api/owner-book.php  (booking fields)     → creates the booking (JSON)
 require __DIR__ . '/_booking.php';
+require __DIR__ . '/_owner-login.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
@@ -52,12 +55,22 @@ function ob_find_allowed(): bool {
   return $ok;
 }
 
+/** Calls from our own page carry this header; another website can't send it along. */
+function ob_own_page(): bool { return ($_SERVER['HTTP_X_OWNER_PAGE'] ?? '') === '1' && bk_origin_ok(); }
+
+/** Lets the owner in: a logged-in device on our own page, or the owner key. Anyone else stops here ("login" tells the page to ask for the code). */
+function ob_check_login(): void {
+  if (ob_own_page() && ol_logged_in()) return;
+  if (trim((string) ($_SERVER['HTTP_X_OWNER_KEY'] ?? ($_POST['key'] ?? ''))) === '') bk_json(['ok' => false, 'login' => true, 'error' => 'Log in first.'], 401);
+  ob_check_key();
+}
+
 function ob_check_key(): void {
   $real = ob_key();
   if (strlen($real) < 20) bk_json(['ok' => false, 'error' => 'Owner key is not set up on the server (booking-private/owner-key.txt, 20+ characters).'], 503);
-  if (ob_bad_key_count(false) >= OB_MAX_BAD_KEYS) bk_json(['ok' => false, 'error' => 'Too many wrong keys. Try again in an hour.'], 429);
+  if (ob_bad_key_count(false) >= OB_MAX_BAD_KEYS) bk_json(['ok' => false, 'login' => true, 'error' => 'Too many wrong keys. Try again in an hour.'], 429);
   $given = (string) ($_SERVER['HTTP_X_OWNER_KEY'] ?? ($_POST['key'] ?? ''));
-  if (!hash_equals($real, trim($given))) { ob_bad_key_count(true); bk_json(['ok' => false, 'error' => 'Wrong owner key.'], 403); }
+  if (!hash_equals($real, trim($given))) { ob_bad_key_count(true); bk_json(['ok' => false, 'login' => true, 'error' => 'Wrong owner key.'], 403); }
 }
 
 /** "9-11", "9–11 AM", "5 pm", "17:00", "evening" → "HH:MM" window start, or '' */
@@ -152,7 +165,8 @@ a{color:#2563eb;word-break:break-all}
 <h1>🟡 Owner booking</h1>
 <p class="sub">Adds a yellow NEW booking to the company calendar. The customer gets no message now. You choose that when you press Confirm.</p>
 <form id="f" autocomplete="off">
-<label>Owner key <small>(saved on this device)</small></label><input name="key" id="key" type="password" required>
+<?php if (ol_logged_in()): ?><input id="key" type="hidden"><?php else: ?><p class="sub"><a href="/owner-booking.html">Log in with a code</a> on the booking page, or type the owner key here.</p>
+<label>Owner key <small>(saved on this device)</small></label><input name="key" id="key" type="password" required><?php endif ?>
 <label>Customer name</label><input name="name" required>
 <label>Phone</label><input name="phone" inputmode="tel" required>
 <label>Email (optional)</label><input name="email" type="email">
@@ -172,8 +186,8 @@ const f=document.getElementById('f'),k=document.getElementById('key'),msg=docume
 try{k.value=localStorage.getItem('ownerBookKey')||''}catch(e){}
 const show=(t,ok)=>{msg.className=ok?'ok':'bad';msg.style.display='block';msg.innerHTML=t};
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-async function post(fd){fd.set('key',k.value);try{localStorage.setItem('ownerBookKey',k.value)}catch(e){}
-  const r=await fetch(location.pathname,{method:'POST',body:fd});return r.json();}
+async function post(fd){fd.set('key',k.value);try{if(k.value)localStorage.setItem('ownerBookKey',k.value)}catch(e){}
+  const r=await fetch(location.pathname,{method:'POST',body:fd,headers:{'X-Owner-Page':'1'}});return r.json();}
 document.getElementById('date').addEventListener('change',async e=>{
   slots.textContent='Checking calendar…';const fd=new FormData();fd.set('mode','day');fd.set('date',e.target.value);
   const j=await post(fd);if(!j.ok){slots.textContent=j.error;return}
@@ -188,7 +202,17 @@ f.addEventListener('submit',async e=>{e.preventDefault();const b=document.getEle
 }
 
 // ---------------- API ----------------
-ob_check_key();
+$mode = is_string($_POST['mode'] ?? null) ? $_POST['mode'] : '';
+if (in_array($mode, ['send_code', 'verify', 'logout'], true)) {
+  if (!ob_own_page()) bk_json(['ok' => false, 'error' => 'Not allowed'], 403);
+  $ticket = is_string($_POST['ticket'] ?? null) ? $_POST['ticket'] : '';
+  if ($mode === 'send_code') bk_json(ol_send($ticket));
+  if ($mode === 'logout') { ol_logout(); bk_json(['ok' => true]); }
+  $e = ol_verify($ticket, is_string($_POST['code'] ?? null) ? trim($_POST['code']) : '');
+  bk_json($e === '' ? ['ok' => true] : ['ok' => false, 'error' => $e]);
+}
+ob_check_login();
+if ($mode === 'status') bk_json(['ok' => true]);
 
 // Sheet check: tries to read the bookings sheet and reports the exact error (changes nothing)
 if (($_POST['mode'] ?? '') === 'sheetcheck') {
@@ -209,7 +233,7 @@ if (($_POST['mode'] ?? '') === 'route') {
   catch (Throwable $e) { error_log('[booking] route: ' . $e->getMessage()); bk_json(['ok' => false, 'error' => 'The calendar could not be reached. Try again.'], 503); }
 }
 
-// Old customers from Zoho by the last digits of the phone. Customer details: only behind the owner key, never logged
+// Old customers from Zoho by the last digits of the phone. Customer details: only behind the login, never logged
 if (($_POST['mode'] ?? '') === 'find') {
   $d = bk_clean_phone((string) ($_POST['digits'] ?? ''));
   if (strlen($d) < 4 || strlen($d) > 10) bk_json(['ok' => false, 'error' => 'Type the last 4 digits of the phone, or the full number.'], 422);
